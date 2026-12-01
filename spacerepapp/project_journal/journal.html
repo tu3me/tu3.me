@@ -56,9 +56,10 @@
   tbody.day.open tr.dayhead .caret { transform: rotate(90deg); }
   tr.dayhead b { margin-right: 10px; }
   tr.dayhead .count { color: #4b6170; font-weight: 400; margin-right: 12px; font-variant-numeric: tabular-nums; }
-  tr.dayhead .sum { color: #0f2b3c; font-weight: 400; }
+  tr.dayhead .sum { color: #0f2b3c; font-weight: 400; margin-left: 12px; }
   tr.dayhead .plus { color: #1f7a4d; }
   tr.dayhead .minus { color: #b03a2e; }
+  tr.dayhead .tokens { color: #4b6170; font-weight: 400; margin-left: 12px; font-variant-numeric: tabular-nums; }
   tr.hl td { background: #fff3c4 !important; }
 
   /* Phones: keep the toggle in view. Hash, author, files and type go; the rest
@@ -94,6 +95,7 @@
 
 <script src="commits.js"></script>
 <script src="days.js"></script>
+<script src="tokens.js"></script>
 <script>
   const MONTHS =['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -142,6 +144,14 @@
     document.getElementById('months').innerHTML = out;
   }
 
+  // tokens.js is optional: without it the day headers just have no token figures.
+  const fmt = (n) => n.toLocaleString('ru-RU');
+  function tokensNote(d) {
+    const t = (window.TOKENS || {})[d];
+    if (!t) return '';
+    return `<span class="tokens">вход ${fmt(t.input)} · выход ${fmt(t.output)}</span>`;
+  }
+
   function renderLog(commits, byDay, days, summary) {
     const table = document.getElementById('log');
     for (const d of [...days].reverse()) {          // newest day first
@@ -163,6 +173,7 @@
         `<tr class="dayhead" id="day-${d}"><td colspan="9">` +
         `<span class="caret">▸</span><b>${d}</b>` +
         `<span class="count">${items.length} коммит(ов) · <span class="plus">+${ins}</span> <span class="minus">−${dels}</span></span>` +
+        tokensNote(d) +
         `<span class="sum">${esc(summary[d] || '')}</span>` +
         `</td></tr>`;
       const tbody = document.createElement('tbody');

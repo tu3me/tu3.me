@@ -1,5 +1,41 @@
 window.COMMITS = [
  {
+  "hash": "0e9485a6519bfa6b99a6fac2cce2584217aeb7f8",
+  "short": "0e9485a",
+  "date": "2026-12-01T22:41:00+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Индекс проекта: строки в папках и файлах, корневая папка",
+  "body": "tree-index.py считает строки текстовых файлов (бинарные и больше 5 МБ",
+  "parents": [],
+  "files": 1,
+  "insertions": 46,
+  "deletions": 11
+ },
+ {
+  "hash": "6601023b331152b10b73eeeeb159d21ff6e5b2d8",
+  "short": "6601023",
+  "date": "2026-12-01T22:33:56+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Журнал проекта: токены по дням",
+  "body": "update_journal.py читает транскрипты сессий проекта и пишет tokens.js:",
+  "parents": [],
+  "files": 4,
+  "insertions": 361,
+  "deletions": 1
+ },
+ {
+  "hash": "dccd2088e43b0687d98da635a54c0ab6f51bd32d",
+  "short": "dccd208",
+  "date": "2026-12-01T22:22:33+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Журнал проекта: данные в .js, обновление из git, шаг в деплое",
+  "body": "project_journal/journal.html читает commits.js и days.js через обычные",
+  "parents": [],
+  "files": 7,
+  "insertions": 14990,
+  "deletions": 120
+ },
+ {
   "hash": "bece2cc5704f66dd153254969bc473a64d8e1260",
   "short": "bece2cc",
   "date": "2026-12-01T19:09:36+05:00",
