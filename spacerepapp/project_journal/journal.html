@@ -10,7 +10,8 @@
   .meta { color: #4b6170; margin-bottom: 16px; }
   .error { color: #b03a2e; background: #fdecea; padding: 10px 12px; border-radius: 8px; }
 
-  .heat { position: sticky; top: 0; z-index: 5; background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(15, 43, 60, 0.08); }
+  /* full width of the window: the body padding is cancelled, so scrolled rows never show at the sides */
+  .heat { position: sticky; top: 0; z-index: 5; background: #fff; margin: 0 -24px 14px; padding: 10px 24px; box-shadow: 0 2px 8px rgba(15, 43, 60, 0.08); }
   .heat-toggle { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(238, 246, 243, 0.55); border-radius: 6px; background: none;
                  font: 11px/1 system-ui, sans-serif; color: #eef6f3; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
   .heat-toggle:hover { background: rgba(238, 246, 243, 0.14); border-color: #eef6f3; }
@@ -21,11 +22,11 @@
   .month { border: 1px solid #e3ebe8; border-radius: 8px; padding: 4px 5px 5px; }
   .mt { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 13px; margin-bottom: 3px; }
   .mt span { font-weight: 400; color: #4b6170; font-size: 11px; margin-left: 8px; }
-  .wds, .days { display: grid; grid-template-columns: repeat(7, 12px); gap: 1px; }
+  .wds, .days { display: grid; grid-template-columns: repeat(7, 14.22px); gap: 1px; }
   .wd { text-align: center; font-size: 7px; color: #4b6170; }
 
-  .cell { width: 12px; height: 12px; border-radius: 2px; background: #e8efec; color: #0f2b3c;
-          font-size: 7px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .cell { width: 14.22px; height: 14.22px; border-radius: 2px; background: #e8efec; color: #0f2b3c;
+          font-size: 8.33px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
   .cell.blank { background: transparent; }
   .cell.l1 { background: #b7e4d0; }
   .cell.l2 { background: #7fcfaa; }
@@ -68,6 +69,7 @@
      of the columns shrink instead of pushing the table past the screen. */
   @media (max-width: 640px) {
     body { padding: 12px; }
+    .heat { margin: 0 -12px 14px; padding: 10px 12px; }
     .wrap { margin: 0 -12px; }   /* the table runs edge to edge, past the page padding */
     th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3) { display: none; }
     th, td { padding: 6px 4px; }
@@ -98,7 +100,7 @@
 <script src="days.js"></script>
 <script src="tokens.js"></script>
 <script>
-  const MONTHS =['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
   const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
