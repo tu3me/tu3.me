@@ -941,6 +941,236 @@ function catalog(container) {
         </div>`;
     }
 
+    /*
+     * The AI tab of the new-set form (the owner, 1 December 2026): a plain chat
+     * with a model, through the app's own server -- ai.php, see docs/BACKEND.md,
+     * «Чат с моделью». A first step: later the model is to hand over a set made
+     * in the conversation, for the person to accept or send back for changes.
+     *
+     * Nothing but the chat on the tab, by the owner's call: no hints, no
+     * examples, only the model to talk to, the box and the button.
+     *
+     * Kept in memory and nowhere else, per form: a conversation is worth having
+     * while the form is open, and nothing in it is a set yet. The DOM is drawn
+     * from it in place rather than through render(), which would redraw the
+     * catalog under every answer.
+     */
+    const aiChats = new Map();
+
+    // What the menu offers before the server has said what it has -- the same
+    // list as MODELS in ai.php, the first (the cheapest) being the default.
+    const AI_MODELS = ['gpt-5-nano', 'gpt-5-mini', 'gpt-5', 'gpt-4.1-mini'];
+
+    // The model can take half a minute over one answer; past this the request
+    // is given up and said to have failed.
+    const AI_TIMEOUT = 100000;
+
+    /*
+     * What each feature tells the model it is, by feature. Written here and
+     * not on the server (the owner, 1 December 2026): the prompts are to be
+     * calibrated as the features grow, each feature has its own -- a new set
+     * now; an edited set, a set from a photo later -- and a version of the app
+     * carries the prompts it was tuned with. ai.php passes it on unread.
+     *
+     * In English whatever the interface: the model reads English best, and the
+     * prompt asks it to answer in the language the person writes in.
+     */
+    const AI_PROMPTS = {
+        newSet: 'You are the assistant inside Spaced Repetition, an app where people learn '
+            + 'foreign words with flashcards and small games. Reply in the language the user writes in. '
+            + 'Keep answers short and practical.',
+    };
+
+    function aiChat(id) {
+        if (!aiChats.has(id)) {
+            // `id` names the conversation in the server's record of them (ai_turns):
+            // a new one for each opening of the form, as the chat itself is new.
+            aiChats.set(id, { id: remote.newId(), messages: [], models: null, model: null, pending: false, failed: null, reveal: null });
+        }
+        return aiChats.get(id);
+    }
+
+    function chatHtml(id) {
+        const inputStyle = `flex: 1; min-width: 0; min-height: 38px; max-height: 120px; field-sizing: content; resize: none;`
+            + ` background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder};`
+            + ` border-radius: 10.2px; padding: 6.8px; font-family: inherit; font-size: 13.3px; box-sizing: border-box; outline: none;`;
+
+        return `<div class="ai-chat" data-chat="${id}">
+            <select class="ai-model" style="${selectStyle()}"></select>
+            <div class="ai-log" style="display: flex; flex-direction: column; gap: 5.1px; max-height: 280px; overflow-y: auto; margin: 6.8px 0;"></div>
+            <div class="ai-compose" style="display: flex; gap: 5.1px; align-items: flex-end;">
+                <textarea class="ai-input" rows="1" style="${inputStyle}"></textarea>
+                <button class="ai-send" style="flex: none; padding: 8.5px 12px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('aiSend')}</button>
+            </div>
+        </div>`;
+    }
+
+    // The chat's element wherever it is now: a redraw of the catalog while an
+    // answer was on its way puts a new one in place of the old.
+    function chatRoot(id) {
+        return container.querySelector(`.ai-chat[data-chat="${id}"]`);
+    }
+
+    // Given the element while the form is still being built, before it is in
+    // the page for chatRoot to find.
+    function drawChat(id, root = chatRoot(id)) {
+        if (!root) return;
+
+        const chat = aiChat(id);
+
+        const select = root.querySelector('.ai-model');
+        const models = chat.models || AI_MODELS;
+        if (!chat.model || !models.includes(chat.model)) chat.model = models[0];
+        if (select.options.length !== models.length || [...select.options].some((o, i) => o.value !== models[i])) {
+            select.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
+        }
+        select.value = chat.model;
+
+        const bubble = (text, mine, quiet) => `<div style="align-self: ${mine ? 'flex-end' : 'flex-start'}; max-width: 85%;`
+            + ` padding: 6px 9.4px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.3px; line-height: 1.4;`
+            + ` background: ${mine ? palette.accent : palette.softBg}; color: ${mine ? palette.onAccent : (quiet ? palette.hint : palette.inputText)};">${escapeText(text)}</div>`;
+
+        // The answer being written out shows as far as it has got -- see revealReply.
+        const shownOf = (m, i) => chat.reveal && chat.reveal.index === i ? m.content.slice(0, chat.reveal.shown) : m.content;
+
+        const log = root.querySelector('.ai-log');
+        log.innerHTML = chat.messages.map((m, i) => bubble(shownOf(m, i), m.role === 'user', false)).join('')
+            + (chat.pending ? bubble('…', false, true) : '')
+            + (chat.failed ? bubble(chat.failed, false, true) : '');
+        log.hidden = !log.innerHTML;
+        log.scrollTop = log.scrollHeight;
+
+        root.querySelector('.ai-send').disabled = chat.pending;
+    }
+
+    // The menu as the server has it -- the models the key can reach. Asked once
+    // per form; until it answers, and if it never does, the built-in list.
+    async function loadModels(id) {
+        const chat = aiChat(id);
+        if (chat.models || chat.loading || !remote.enabled()) return;
+
+        chat.loading = true;
+        const answer = await remote.post('ai.php', { action: 'models' });
+        chat.loading = false;
+
+        if (Array.isArray(answer.models) && answer.models.length) {
+            chat.models = answer.models;
+            drawChat(id);
+        }
+    }
+
+    async function sendChat(id) {
+        const root = chatRoot(id);
+        const chat = aiChat(id);
+        if (!root || chat.pending) return;
+
+        const input = root.querySelector('.ai-input');
+        const text = input.value.trim();
+        if (!text) return;
+
+        // An answer still being written out is finished at once: the next
+        // question is not to be asked of a reply half on the screen.
+        chat.reveal = null;
+        chat.messages.push({ role: 'user', content: text });
+        chat.pending = true;
+        chat.failed = null;
+        input.value = '';
+        drawChat(id);
+
+        const answer = remote.enabled()
+            ? await remote.post('ai.php', Object.assign({
+                // Which device and which conversation, for the server's record
+                // of the chats; neither goes on to the model.
+                device: remote.meta().device,
+                chat: chat.id,
+                model: chat.model,
+                messages: [{ role: 'system', content: AI_PROMPTS.newSet }].concat(chat.messages)
+            // The GPT-5 models think first, and at their default effort even a
+            // one-line answer runs into the host's time limit. Older models
+            // reject the option.
+            }, chat.model.startsWith('gpt-5') ? { reasoning_effort: 'minimal' } : {}), null, { timeout: AI_TIMEOUT })
+            : { error: 'offline' };
+
+        chat.pending = false;
+
+        // The provider's answer as it came: ai.php passes it on unread.
+        const reply = answer.choices && answer.choices[0] && answer.choices[0].message && answer.choices[0].message.content;
+
+        if (typeof reply === 'string' && reply) {
+            chat.messages.push({ role: 'assistant', content: reply });
+            revealReply(id);
+            return;
+        } else {
+            // The question goes back into the box rather than staying in the
+            // log unanswered: sending it again is then one press, and the
+            // conversation the server is given next time has no gap in it.
+            chat.messages.pop();
+            const box = chatRoot(id) && chatRoot(id).querySelector('.ai-input');
+            if (box && !box.value) box.value = text;
+
+            chat.failed = tr(answer.error === 'http 429' ? 'aiLimit' : 'aiError');
+            console.warn('ai.php:', answer.error, answer.body || '');
+        }
+
+        drawChat(id);
+    }
+
+    /*
+     * The last answer written out a few words at a time, the way a chat with
+     * a model is expected to look (the owner, 1 December 2026: "pseudo-
+     * streaming", without the provider's streaming API). The answer has
+     * already arrived whole; this only shows it gradually.
+     *
+     * Whole words, cut at the last space before the point reached, because
+     * that is how streamed text arrives and letters appearing one by one read
+     * as a typewriter instead. A short answer takes longer per letter than a
+     * long one, so neither is a blink nor a wait: 18 ms a character, between
+     * 0.4 and 2.5 seconds in all.
+     *
+     * Not with reduced motion asked for, and not past the chat's own element:
+     * a form closed or redrawn mid-way is shown whole.
+     */
+    function revealReply(id) {
+        const chat = aiChat(id);
+        const index = chat.messages.length - 1;
+        const full = chat.messages[index].content;
+
+        if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || full.length < 2) {
+            drawChat(id);
+            return;
+        }
+
+        const duration = Math.min(2500, Math.max(400, full.length * 18));
+        const start = performance.now();
+        chat.reveal = { index: index, shown: 0 };
+
+        const step = (now) => {
+            // Finished early -- a new question was sent, or the form went away.
+            if (!chat.reveal || chat.reveal.index !== index) return;
+
+            const t = Math.min(1, (now - start) / duration);
+            let cut = Math.round(full.length * t);
+
+            if (t < 1) {
+                const space = full.lastIndexOf(' ', cut);
+                if (space > 0) cut = space;
+            }
+
+            chat.reveal.shown = cut;
+
+            if (t >= 1 || !chatRoot(id)) {
+                chat.reveal = null;
+                drawChat(id);
+                return;
+            }
+
+            drawChat(id);
+            requestAnimationFrame(step);
+        };
+
+        requestAnimationFrame(step);
+    }
+
     // Compact timer text for bubble badges (e.g. "5m", "2h", "3d")
     function getCompactTimerText(nextReview) {
         if (!nextReview) return null;
@@ -4263,6 +4493,7 @@ function catalog(container) {
 
         editing.delete(draft.id);
         forgetForm(draft.id);
+        aiChats.delete(draft.id);
         draft = null;
     }
 
@@ -4685,9 +4916,33 @@ function catalog(container) {
                 + routeList().map(r => foldingSection(r.question, steps(r), false, r.id)).join('')
                 + `</div>`;
 
+            /*
+             * A new set's form has two tabs (the owner, 1 December 2026): the
+             * chat with a model, and the form as it was. Only a new set's: an
+             * existing one is opened to change its words, and there is nobody
+             * to talk to about that yet.
+             *
+             * The form as it was is the one shown first. The chat needs the
+             * server, and a form that opens on something that may not answer
+             * is a form that may not work at all.
+             */
+            const mode = guided && form && form.mode === 'ai' ? 'ai' : 'manual';
+
+            const tab = (name, label) => `<button class="set-mode-tab" data-mode="${name}" role="tab" aria-selected="${mode === name}" style="flex: 1; padding: 5.1px 6.8px; border: none; border-radius: 8.5px; font-family: inherit; font-size: 12.3px; font-weight: 600; cursor: pointer;`
+                + ` background: ${mode === name ? palette.cardBg : 'transparent'}; color: ${mode === name ? palette.heading : palette.softColor};`
+                + ` box-shadow: ${mode === name ? `0 0 0 1px ${palette.softBorder}` : 'none'};">${label}</button>`;
+
+            const tabs = `<div class="set-mode-tabs" role="tablist" style="display: flex; gap: 2.6px; padding: 2.6px; margin-bottom: 6.8px; background: ${palette.softBg}; border-radius: 11px;">`
+                + tab('ai', tr('aiMode')) + tab('manual', tr('manualMode'))
+                + `</div>`;
+
+            const manualBody = staticSection(tr('pasteWords'), box)
+                + foldingSection(tr('routesLabel'), routes, false, 'routes');
+
             const formBody = guided
-                ? staticSection(tr('pasteWords'), box)
-                    + foldingSection(tr('routesLabel'), routes, false, 'routes')
+                ? tabs
+                    + `<div class="set-mode-panel" data-mode="ai"${mode === 'ai' ? '' : ' hidden'}>${chatHtml(set.id)}</div>`
+                    + `<div class="set-mode-panel" data-mode="manual"${mode === 'manual' ? '' : ' hidden'}>${manualBody}</div>`
                 : box;
 
             // The page turns selection off everywhere — it is a popup full of
@@ -4698,7 +4953,7 @@ function catalog(container) {
                 <div class="set-edit-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
                     <span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>
                     <div class="set-edit-actions" style="display: flex; gap: 5.1px;">
-                        <button class="set-save-btn" style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
+                        <button class="set-save-btn"${mode === 'ai' ? ' hidden' : ''} style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
                         <button class="set-cancel-btn" style="padding: 3.4px 8.5px; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('cancel')}</button>
                     </div>
                 </div>
@@ -4719,6 +4974,51 @@ function catalog(container) {
                     toggle.querySelector('.set-fold-chevron').style.transform = `rotate(${opening ? 90 : 0}deg)`;
                 });
             });
+
+            // The two tabs of a new set's form, switched in place: the box keeps
+            // what was typed in it and the chat what was said, whichever is shown.
+            // Save belongs to the box -- the chat has nothing to save yet.
+            const showMode = (name) => {
+                if (form) form.mode = name;
+
+                editForm.querySelectorAll('.set-mode-tab').forEach(t => {
+                    const on = t.dataset.mode === name;
+                    t.setAttribute('aria-selected', on);
+                    t.style.background = on ? palette.cardBg : 'transparent';
+                    t.style.color = on ? palette.heading : palette.softColor;
+                    t.style.boxShadow = on ? `0 0 0 1px ${palette.softBorder}` : 'none';
+                });
+                editForm.querySelectorAll('.set-mode-panel').forEach(p => { p.hidden = p.dataset.mode !== name; });
+                editForm.querySelector('.set-save-btn').hidden = name === 'ai';
+
+                if (name === 'ai') {
+                    drawChat(set.id, editForm.querySelector('.ai-chat'));
+                    loadModels(set.id);
+                    editForm.querySelector('.ai-input').focus();
+                }
+            };
+
+            editForm.querySelectorAll('.set-mode-tab').forEach(t => {
+                t.addEventListener('click', () => showMode(t.dataset.mode));
+            });
+
+            const chatEl = editForm.querySelector('.ai-chat');
+            if (chatEl) {
+                drawChat(set.id, chatEl);
+                if (mode === 'ai') loadModels(set.id);
+
+                chatEl.querySelector('.ai-model').addEventListener('change', (e) => { aiChat(set.id).model = e.target.value; });
+                chatEl.querySelector('.ai-send').addEventListener('click', () => sendChat(set.id));
+
+                // Enter sends and Shift+Enter breaks the line, as in every chat;
+                // not while an input method is still composing a word.
+                chatEl.querySelector('.ai-input').addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                        e.preventDefault();
+                        sendChat(set.id);
+                    }
+                });
+            }
 
             editForm.querySelector('.set-voice-key').addEventListener('click', (e) => {
                 if (form) form.voicesShown = true;
@@ -4960,6 +5260,7 @@ function catalog(container) {
 
                 editing.delete(set.id);
                 forgetForm(set.id);
+                aiChats.delete(set.id);
                 store.save().then(syncCatalog);
 
                 if (fresh) render();

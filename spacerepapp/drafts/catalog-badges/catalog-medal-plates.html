@@ -90,8 +90,6 @@
     .one-text { display: flex; flex-direction: column; gap: 1.7px; min-width: 0; }
     .one-name { font-size: 15.4px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
     .one-more { font-size: 12.5px; font-weight: 700; line-height: 1.15; color: var(--muted); white-space: nowrap; }
-    /* medals stick out over the button top, so the row makes room for them above */
-.one-row:has(.one-medal:not([hidden])) { padding-top: 23px !important; }
 .plate-cap { margin: 0; padding: 10px 14px 0; color: #eef6f7; font-size: 13px; font-weight: 700; }
 .plate-cap b { color: #f5b942; margin-right: 4px; }
 .plate-cap code { color: #9bb4c1; font-weight: 400; font-size: 11px; margin-left: 6px; }
@@ -100,7 +98,14 @@
 [data-mv="12"] .one-medal[title="Honeycomb"] { background: #d6e9fb; box-shadow: 0 2px 0 #2f6ea8; }
 .one-line { white-space: nowrap; font-size: 15.4px; font-weight: 800; line-height: 1.15; }
 .one-line .one-name, .one-line .one-more { display: inline; font: inherit; color: inherit; }
-.one-wins { display: flex; align-items: center; gap: 6px; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); }
+/*
+ * The name level with the tile and the medals under it, inside the button
+ * (the owner, 29 November: first on plate 2, then on all of them). They used
+ * to hang over the button's top edge, and the row grew a padding to hold them.
+ */
+.one-text { gap: 5px; }
+.one-line { order: -1; }
+.one-wins { display: flex; align-items: center; gap: 6px; }
     .one-wins:not(:has(.one-medal:not([hidden]))) { display: none; }
 
     /* A medal: its shape, and a mark on it at most */

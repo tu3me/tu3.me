@@ -192,12 +192,17 @@ function remote() {
      * Chrome refuses the request outright (measured: 50 KB went, 70 KB was
      * refused). A body that large goes without it; a plain request still left
      * a closing popup in every case measured.
+     *
+     * `timeout` for a request that is slow by nature: the model of the AI
+     * tab (ai.php) can take half a minute over one answer, where sync is
+     * either quick or broken.
      */
     const TIMEOUT = 15000;
     const KEEPALIVE_LIMIT = 60000;
 
     async function post(path, body, key, options) {
         const leaving = !!(options && options.leaving);
+        const limit = (options && options.timeout) || TIMEOUT;
         const json = JSON.stringify(body);
         const headers = { 'Content-Type': 'application/json', 'X-Sync-Key': key || meta.user };
 
@@ -212,7 +217,7 @@ function remote() {
         }
 
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), TIMEOUT);
+        const timer = setTimeout(() => controller.abort(), limit);
 
         try {
             const answer = await fetch(new URL(path, base()).href, {
@@ -225,7 +230,13 @@ function remote() {
                 signal: controller.signal
             });
 
-            if (!answer.ok) return { error: 'http ' + answer.status };
+            // The server's own word on what went wrong rides along when it sent
+            // one -- ai.php says what the model's provider answered.
+            if (!answer.ok) {
+                let said = null;
+                try { said = await answer.json(); } catch (e) { }
+                return { error: 'http ' + answer.status, body: said };
+            }
             return await answer.json();
         } catch (e) {
             return { error: e && e.name === 'AbortError' ? 'timeout' : 'network' };

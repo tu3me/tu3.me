@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Каталог под iOS</title>
+<!--
+    A draft, not the app (the owner, 29 November 2026): the catalog of
+    drafts/catalog-badges/catalog-medal-plates.html -- three sets, their words,
+    the "Flashcards and more" button and the three medals -- redrawn the way an
+    iPhone app would draw it, in four directions, each in light and dark.
+
+    Built on Apple's own conventions and nothing else: the large title that
+    folds into the bar on scroll, the system type ramp (34 / 22 / 17 / 15 / 13
+    / 12), the grouped background with inset cards, system colours for both
+    appearances, 44 pt touch targets, SF-style glyphs drawn inline, and
+    material (blur) only where iOS itself uses it -- bars and, in the glass
+    direction, everything.
+
+    The data is the owner's test profile as the source draft has it. The
+    medals are the source draft's drawings, unchanged. Ready words are those
+    with no timer; the rest show when they come back.
+
+    Opened as a file, it needs nothing but itself.
+-->
+<style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; }
+    body {
+        background: #c9ccd2;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- the page around the phones ---------- */
+    .page { padding: 28px 16px 60px; display: flex; flex-direction: column; gap: 44px; align-items: center; }
+    .variant { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 100%; }
+    .variant-cap { text-align: center; color: #1d1f23; max-width: 820px; }
+    .variant-cap h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+    .variant-cap p { margin: 0; font-size: 14px; line-height: 1.45; color: #4a4f57; }
+    .pair { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; }
+
+    /* ---------- iPhone 15 frame, 390 x 844 pt ---------- */
+    .phone {
+        position: relative; width: 414px; height: 868px; padding: 12px; border-radius: 64px;
+        background: #0c0c0e; box-shadow: 0 0 0 2px #3a3a3e, 0 30px 60px -20px rgba(0,0,0,.45);
+        flex: none;
+    }
+    .screen {
+        position: relative; width: 390px; height: 844px; border-radius: 52px; overflow: hidden;
+        background: var(--bg); color: var(--label);
+    }
+    .island { position: absolute; z-index: 30; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; border-radius: 20px; background: #000; }
+    .home { position: absolute; z-index: 30; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--label); opacity: .9; pointer-events: none; }
+    .status {
+        position: absolute; z-index: 25; top: 0; left: 0; right: 0; height: 54px; padding: 0 30px 0 50px;
+        display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 600; color: var(--label);
+        pointer-events: none;
+    }
+    .status .icons { display: flex; gap: 6px; align-items: center; }
+    .status svg { display: block; fill: currentColor; }
+    .scroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+    .scroll::-webkit-scrollbar { display: none; }
+
+    /* Phone-sized windows: no frame, the screen is the window */
+    @media (max-width: 460px) {
+        .page { padding: 18px 0 40px; gap: 34px; }
+        .variant-cap { padding: 0 16px; }
+        .pair { gap: 18px; }
+        .phone { width: 100vw; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+        .screen { width: 100vw; height: 760px; border-radius: 0; }
+        .island, .home { display: none; }
+    }
+
+    /* ---------- system colours ---------- */
+    .light {
+        --bg: #f2f2f7; --card: #fff; --card2: #f2f2f7; --label: #000; --label2: rgba(60,60,67,.6); --label3: rgba(60,60,67,.3);
+        --sep: rgba(60,60,67,.18); --fill: rgba(118,118,128,.12); --fill2: rgba(120,120,128,.16);
+        --blue: #007aff; --green: #34c759; --orange: #ff9500; --indigo: #5856d6; --teal: #30b0c7; --red: #ff3b30;
+        --tint: #1d6f95; --tint-soft: rgba(29,111,149,.12); --bar: rgba(249,249,249,.78);
+    }
+    .dark {
+        --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --label: #fff; --label2: rgba(235,235,245,.6); --label3: rgba(235,235,245,.3);
+        --sep: rgba(84,84,88,.6); --fill: rgba(118,118,128,.24); --fill2: rgba(120,120,128,.32);
+        --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --indigo: #5e5ce6; --teal: #40c8e0; --red: #ff453a;
+        --tint: #4fb3dc; --tint-soft: rgba(79,179,220,.18); --bar: rgba(22,22,24,.78);
+        color-scheme: dark;
+    }
+
+    /* ---------- shared parts ---------- */
+    .nav { position: sticky; top: 0; z-index: 20; height: 98px; padding-top: 54px; }
+    .nav::before {
+        content: ""; position: absolute; inset: 0; background: var(--bar);
+        -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+        border-bottom: .5px solid var(--sep); opacity: 0; transition: opacity .2s;
+    }
+    .screen.folded .nav::before { opacity: 1; }
+    .nav-row { position: relative; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+    .nav-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .screen.folded .nav-title { opacity: 1; }
+    .nav-btns { margin-left: auto; display: flex; gap: 8px; }
+    .icon-btn {
+        width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center;
+        background: var(--fill); color: var(--tint); cursor: pointer;
+    }
+    .icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .large-title { margin: 0; padding: 2px 16px 8px; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: .01em; }
+    .lead { margin: -4px 16px 14px; font-size: 15px; color: var(--label2); }
+
+    .medal { display: block; width: 33px; height: 24px; }
+    .medal svg { display: block; width: 100%; height: 100%; }
+    .tile-icon svg { display: block; width: 100%; height: 100%; }
+
+    .chev.down { transform: rotate(90deg); }
+    .chev { width: 8px; height: 14px; flex: none; stroke: var(--label3); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ======================================================================
+       A · Inset grouped -- Settings / Reminders
+       ====================================================================== */
+    .va .sets { padding: 0 16px 40px; display: flex; flex-direction: column; gap: 22px; }
+    .va .sec-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px 7px; }
+    .va .sec-head h3 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .01em; }
+    .va .sec-head span { font-size: 15px; color: var(--label2); }
+    .va .group { background: var(--card); border-radius: 12px; overflow: hidden; }
+    .va .row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 16px; }
+    .va .row + .row::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; border-top: .5px solid var(--sep); }
+    .va .row.indent + .row::before { left: 60px; }
+    .va .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 12px 0; }
+    .va .stat { text-align: center; position: relative; }
+    .va .stat + .stat::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; border-left: .5px solid var(--sep); }
+    .va .stat b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .va .stat span { font-size: 12px; color: var(--label2); }
+    .va .stat.ready b { color: var(--tint); }
+    .va .meter { padding: 2px 16px 14px; }
+    .va .track { height: 6px; border-radius: 3px; background: var(--fill2); overflow: hidden; }
+    .va .track i { display: block; height: 100%; border-radius: 3px; background: var(--tint); }
+    .va .words { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px; }
+    .va .chip { display: inline-flex; align-items: baseline; gap: 5px; height: 30px; padding: 0 11px; border-radius: 15px; background: var(--fill); font-size: 15px; line-height: 30px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .va .chip em { font-style: normal; font-size: 13px; color: var(--label2); }
+    .va .chip.later { background: none; box-shadow: inset 0 0 0 .5px var(--sep); color: var(--label2); }
+    .va .chip.later em { color: var(--label3); }
+    .va .chip .t { font-size: 12px; color: var(--label3); font-variant-numeric: tabular-nums; }
+    .va .chip.more { color: var(--tint); font-weight: 600; }
+    .va .play-row { cursor: pointer; padding-top: 12px; padding-bottom: 12px; }
+    .va .play-row .tile-icon { width: 44px; height: 44px; flex: none; border-radius: 10px; overflow: hidden; }
+    .va .play-row .txt { flex: 1; min-width: 0; }
+    .va .play-row .txt b { display: block; font-size: 17px; font-weight: 600; }
+    .va .play-row .txt span { display: block; font-size: 13px; color: var(--label2); margin-top: 1px; }
+    .va .play-row .medals { display: flex; gap: 4px; }
+    .va .play-row .medal { width: 26px; height: 19px; }
+
+    /* ======================================================================
+       B · Big cards -- Fitness / App Store Today
+       ====================================================================== */
+    .vb .sets { padding: 0 16px 40px; display: flex; flex-direction: column; gap: 16px; }
+    .vb .card { background: var(--card); border-radius: 22px; padding: 18px 18px 16px; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+    .dark.vb .card { box-shadow: none; }
+    .vb .top { display: flex; align-items: center; gap: 14px; }
+    .vb .ring { position: relative; width: 58px; height: 58px; flex: none; }
+    .vb .ring svg { display: block; transform: rotate(-90deg); }
+    .vb .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .vb .head { flex: 1; min-width: 0; }
+    .vb .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--label2); }
+    .vb .head h3 { margin: 1px 0 0; font-size: 22px; line-height: 27px; font-weight: 700; }
+    .vb .more-btn { align-self: flex-start; }
+    .vb .words { margin: 16px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vb .w { padding: 9px 12px; border-radius: 14px; background: var(--card2); min-width: 0; }
+    .light.vb .w { background: #f4f5f8; }
+    .vb .w b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vb .w span { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--label2); }
+    .vb .w span i { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vb .w .t { color: var(--label3); font-variant-numeric: tabular-nums; flex: none; }
+    .vb .w.ready b::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 6px 2px 0; border-radius: 50%; background: var(--tint); vertical-align: middle; }
+    .vb .all { display: block; margin: 10px 0 0; font-size: 15px; color: var(--tint); font-weight: 600; }
+    .vb .cta {
+        margin-top: 16px; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 8px 0 18px;
+        border: 0; border-radius: 28px; background: var(--tint); color: #fff; font: inherit; cursor: pointer;
+    }
+    .dark.vb .cta { color: #00202d; }
+    .vb .cta .txt { flex: 1; min-width: 0; text-align: left; font-size: 17px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+    .vb .cta .txt span { display: block; font-size: 13px; line-height: 16px; font-weight: 500; opacity: .75; }
+    .vb .cta .medals { display: flex; gap: 3px; padding: 6px 8px; border-radius: 20px; background: rgba(255,255,255,.92); }
+    .vb .cta .medal { width: 26px; height: 19px; }
+    .vb .cta .go { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.22); display: grid; place-items: center; flex: none; }
+    .dark.vb .cta .go { background: rgba(0,32,45,.16); }
+    .vb .cta .go svg { width: 14px; height: 16px; fill: currentColor; margin-left: 2px; }
+
+    /* ======================================================================
+       C · Liquid glass -- iOS 26 materials
+       ====================================================================== */
+    .vc { background: var(--wall); }
+    .light.vc { --wall: radial-gradient(120% 60% at 0% 0%, #a9dcf3 0%, transparent 60%), radial-gradient(90% 55% at 100% 30%, #f6d7a6 0%, transparent 60%), radial-gradient(100% 60% at 30% 100%, #c8c4f2 0%, transparent 65%), #eef3f8;
+        --glass: rgba(255,255,255,.52); --glass-edge: rgba(255,255,255,.75); --glass-shadow: 0 8px 30px -12px rgba(30,60,90,.35); }
+    .dark.vc { --wall: radial-gradient(120% 60% at 0% 0%, #12506e 0%, transparent 60%), radial-gradient(90% 55% at 100% 35%, #5a3a17 0%, transparent 60%), radial-gradient(100% 60% at 30% 100%, #2e2766 0%, transparent 65%), #05080c;
+        --glass: rgba(40,44,52,.42); --glass-edge: rgba(255,255,255,.14); --glass-shadow: 0 8px 30px -12px rgba(0,0,0,.7); }
+    .vc .nav::before { background: transparent; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .vc .icon-btn, .vc .glass {
+        background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+        box-shadow: inset 0 0 0 .5px var(--glass-edge), var(--glass-shadow);
+    }
+    .vc .icon-btn { width: 44px; height: 44px; color: var(--label); }
+    .vc .sets { padding: 0 14px 130px; display: flex; flex-direction: column; gap: 14px; }
+    .vc .card { border-radius: 30px; padding: 16px; }
+    .vc .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; }
+    .vc .head h3 { margin: 0; font-size: 20px; font-weight: 700; }
+    .vc .badge { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 12px; background: var(--fill); color: var(--label2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .vc .dots { display: flex; gap: 4px; margin: 12px 2px 0; }
+    .vc .dots i { flex: 1; height: 5px; border-radius: 3px; background: var(--fill2); }
+    .vc .dots i.on { background: var(--label); opacity: .85; }
+    .vc .words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+    .vc .chip { display: inline-flex; flex-direction: column; padding: 6px 11px; border-radius: 16px; background: var(--fill); max-width: 100%; }
+    .vc .chip b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vc .chip span { font-size: 12px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vc .chip.later { opacity: .55; }
+    .vc .chip.more { justify-content: center; font-size: 15px; font-weight: 600; }
+    .vc .cta {
+        margin-top: 14px; display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px 8px 8px; border: 0; border-radius: 24px;
+        font: inherit; color: var(--label); cursor: pointer;
+        background: rgba(255,255,255,.38); box-shadow: inset 0 0 0 .5px var(--glass-edge), inset 0 1px 0 rgba(255,255,255,.6);
+    }
+    .dark.vc .cta { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px var(--glass-edge), inset 0 1px 0 rgba(255,255,255,.12); }
+    .vc .cta .tile-icon { width: 46px; height: 46px; border-radius: 14px; overflow: hidden; flex: none; }
+    .vc .cta .txt { flex: 1; text-align: left; min-width: 0; }
+    .vc .cta .txt b { display: block; font-size: 17px; font-weight: 600; }
+    .vc .cta .txt span { display: block; font-size: 13px; color: var(--label2); }
+    .vc .cta .medals { display: flex; gap: 2px; }
+    .vc .cta .medal { width: 25px; height: 18px; }
+    .vc .dock {
+        position: absolute; z-index: 22; left: 14px; right: 14px; bottom: 26px; height: 62px; border-radius: 31px;
+        display: flex; align-items: center; gap: 8px; padding: 0 8px 0 18px;
+    }
+    .vc .dock .search { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--label2); }
+    .vc .dock .search svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; }
+    .vc .dock .add { height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: var(--label); color: var(--bgx); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+    .light.vc { --bgx: #fff; } .dark.vc { --bgx: #000; }
+
+    /* ======================================================================
+       D · Plain list with a focused set -- Notes / Music library
+       ====================================================================== */
+    .vd { --bg: var(--card); }
+    .light.vd { --bg: #fff; } .dark.vd { --bg: #000; }
+    .vd .seg { margin: 0 16px 14px; display: flex; padding: 2px; border-radius: 9px; background: var(--fill); }
+    .vd .seg span { flex: 1; text-align: center; font-size: 13px; font-weight: 500; line-height: 28px; border-radius: 7px; color: var(--label); }
+    .vd .seg span.on { background: var(--segon); font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
+    .light.vd { --segon: #fff; } .dark.vd { --segon: #636366; }
+    .vd .set { border-top: .5px solid var(--sep); margin-left: 16px; }
+    .vd .set:last-child { border-bottom: .5px solid var(--sep); }
+    .vd .set-row { display: flex; align-items: center; gap: 12px; padding: 11px 16px 11px 0; cursor: pointer; }
+    .vd .art { width: 52px; height: 52px; border-radius: 10px; flex: none; display: grid; place-items: center; color: #fff; font-size: 22px; font-weight: 700; }
+    .vd .meta { flex: 1; min-width: 0; }
+    .vd .meta b { display: block; font-size: 17px; font-weight: 600; }
+    .vd .meta span { display: block; font-size: 15px; color: var(--label2); }
+    .vd .pct { font-size: 15px; color: var(--label2); font-variant-numeric: tabular-nums; }
+    .vd .open { padding: 0 16px 18px 0; }
+    .vd .list { border-radius: 12px; background: var(--card2); overflow: hidden; }
+    .light.vd .list { background: #f2f2f7; }
+    .vd .li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 14px; position: relative; }
+    .vd .li + .li::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; border-top: .5px solid var(--sep); }
+    .vd .li b { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vd .li span { grid-column: 1; font-size: 14px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vd .li .when { grid-row: 1 / 3; grid-column: 2; align-self: center; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--label3); }
+    .vd .li .when.now { color: var(--tint); font-weight: 600; }
+    .vd .showall { padding: 10px 14px; font-size: 15px; color: var(--tint); border-top: .5px solid var(--sep); }
+    .vd .actions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+    .vd .big {
+        display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border: 0; border-radius: 14px;
+        background: var(--tint-soft); color: var(--tint); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+    }
+    .vd .big svg { width: 14px; height: 16px; fill: currentColor; }
+    .vd .unlocks { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 13px; color: var(--label2); }
+    .vd .unlocks .u { display: flex; align-items: center; gap: 5px; }
+    .vd .unlocks .medal { width: 22px; height: 16px; }
+    .vd .unlocks .u.off .medal { filter: grayscale(1); opacity: .35; }
+</style>
+</head>
+
+<body>
+<main class="page" id="page"></main>
+
+<script>
+/* The owner's test profile, as the source draft shows it */
+const SETS = [
+    { name: 'Слова набора', pct: 46, won: 3, color: '#ff9500', words: [
+        ['wonder', 'чудо', ''], ['brave', 'смелый', ''], ['journey', 'путешествие', ''], ['forest', 'лес', ''],
+        ['spark', 'искра', ''], ['adventure', 'приключение', '5d'], ['mist', 'туман', ''], ['cozy', 'уютный', ''],
+        ['apple', 'яблоко', ''], ['heart', 'сердце', ''], ['story', 'история', '4h'], ['star', 'звезда', ''],
+        ['book', 'книга', '58d'], ['focus', 'сосредоточенность', '2d'], ['sky', 'небо', ''], ['dream', 'мечта', '239d'],
+        ['to pull oneself together', 'взять себя в руки', '238d']] },
+    { name: 'Early', pct: 14, won: 0, color: '#5856d6', words: [['one', '1', '']] },
+    { name: 'Español A1', pct: 0, won: 0, color: '#34c759', words: [
+        ['la casa', 'дом', ''], ['el agua', 'вода', ''], ['gracias', 'спасибо', ''], ['hola', 'привет', ''], ['por favor', 'пожалуйста', '']] },
+];
+
+/* The medals, drawn as in drafts/catalog-badges (viewBox 0 0 33 24) */
+const MEDALS = [
+    ['Quiz', '<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x=".5" y="1.8" width="32" height="9.4" rx="2.6"/><rect x=".5" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x=".5" y=".5" width="32" height="9.4" rx="2.6" fill="#e3ad22"/><g fill="#f2cd62"><rect x=".5" y="13.2" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="13.2" width="15.2" height="8.6" rx="2.2"/></g></g><rect x="2.1" y="1.5" width="28.8" height="1.5" rx=".75" fill="#fff" opacity=".38"/>'],
+    ['Spell', '<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><circle cx="5.6" cy="8.3" r="5.2"/><circle cx="16.5" cy="8.3" r="5.2"/><circle cx="27.4" cy="8.3" r="5.2"/><circle cx="5.6" cy="7" r="5.2" fill="#9b72d4"/><circle cx="16.5" cy="7" r="5.2" fill="#b796e0"/><circle cx="27.4" cy="7" r="5.2" fill="#d6c6f0"/><g fill="#b796e0"><rect x="1.1" y="18.6" width="9" height="3" rx="1.5"/><rect x="12" y="18.6" width="9" height="3" rx="1.5"/><rect x="22.9" y="18.6" width="9" height="3" rx="1.5"/></g></g><g fill="#fff" opacity=".5"><ellipse cx="4" cy="4.6" rx="1.8" ry="1"/><ellipse cx="14.9" cy="4.6" rx="1.8" ry="1"/><ellipse cx="25.8" cy="4.6" rx="1.8" ry="1"/></g>'],
+    ['Honeycomb', '<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9" stroke-linejoin="round" transform="translate(.46 0)"><polygon points="10.84,10.75 5.65,13.75 0.45,10.75 0.45,4.75 5.65,1.75 10.84,4.75"/><polygon points="10.84,9.45 5.65,12.45 0.45,9.45 0.45,3.45 5.65,0.45 10.84,3.45" fill="#3d8bd4"/><ellipse cx="4.45" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="21.23,10.75 16.04,13.75 10.84,10.75 10.84,4.75 16.04,1.75 21.23,4.75"/><polygon points="21.23,9.45 16.04,12.45 10.84,9.45 10.84,3.45 16.04,0.45 21.23,3.45" fill="#6fb0ea"/><ellipse cx="14.84" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="31.63,10.75 26.43,13.75 21.23,10.75 21.23,4.75 26.43,1.75 31.63,4.75"/><polygon points="31.63,9.45 26.43,12.45 21.23,9.45 21.23,3.45 26.43,0.45 31.63,3.45" fill="#3d8bd4"/><ellipse cx="25.23" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="16.04,19.75 10.84,22.75 5.65,19.75 5.65,13.75 10.84,10.75 16.04,13.75"/><polygon points="16.04,18.45 10.84,21.45 5.65,18.45 5.65,12.45 10.84,9.45 16.04,12.45" fill="#559ee0"/><ellipse cx="9.64" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="26.43,19.75 21.23,22.75 16.04,19.75 16.04,13.75 21.23,10.75 26.43,13.75"/><polygon points="26.43,18.45 21.23,21.45 16.04,18.45 16.04,12.45 21.23,9.45 26.43,12.45" fill="#559ee0"/><ellipse cx="20.03" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/></g>'],
+];
+const medal = ([title, body]) => `<span class="medal" title="${title}"><svg viewBox="0 0 33 24" aria-hidden="true">${body}</svg></span>`;
+const medalsOf = (s) => MEDALS.slice(0, s.won).map(medal).join('');
+
+/* The Flashcards tile, as the app draws it; its gradients get an id per copy */
+let tileN = 0;
+function tile() {
+    const n = ++tileN;
+    return `<span class="tile-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="fc-c${n}" x2="0" y2="1"><stop offset="0" stop-color="#ffdca0" stop-opacity="0"/><stop offset="1" stop-color="#ffdca0" stop-opacity=".33"/></linearGradient><radialGradient id="fc-g${n}"><stop offset="0" stop-color="#ffe2a6" stop-opacity=".6"/><stop offset="1" stop-color="#ffe2a6" stop-opacity="0"/></radialGradient></defs><rect width="48" height="48" fill="#172c44"/><path d="M7.3 26.7H40.7L47.2 0H.8Z" fill="url(#fc-c${n})"/><path d="M5.8 26.7L24 21.1V32.2Z" fill="#4b3725"/><path d="M24 21.1L42.2 26.7L24 32.2Z" fill="#6b4e36"/><g stroke="#1e140c" stroke-opacity=".4" stroke-width=".5"><path d="M31.9 29.4Q31.6 31 33.2 31.5L38.5 33.1Q40 33.6 40.2 32L41.2 25.2Q41.4 23.6 39.9 23.1L34.6 21.5Q33.1 21.1 32.9 22.6Z" fill="#d8bc64"/><path d="M23.9 31.1Q24.2 32.6 25.7 33.1L32.1 35.1Q33.6 35.5 33.4 34L32.4 28.1Q32.2 26.5 30.6 26L24.3 24.1Q22.7 23.6 23 25.2Z" fill="#9a64d8"/><path d="M16.5 29.9Q16.4 31.5 17.9 32L24.3 33.9Q25.8 34.4 26 32.8L26.7 26.2Q26.9 24.6 25.4 24.1L19 22.1Q17.5 21.7 17.3 23.3Z" fill="#6492d8"/><path d="M8.7 31.6Q8.9 33.1 10.4 33.6L15.8 35.2Q17.3 35.7 17.1 34.1L16.2 28.2Q16 26.6 14.5 26.1L9.2 24.5Q7.7 24 7.9 25.6Z" fill="#64d8a9"/></g><g stroke="#6e5038" stroke-width=".7" stroke-linejoin="round"><path d="M5.8 38.1L24 43.6V32.2L5.8 26.7Z" fill="#bf9a71"/><path d="M42.2 38.1L24 43.6V32.2L42.2 26.7Z" fill="#957152"/></g><path d="M5.8 26.7L24 32.2L42.2 26.7" fill="none" stroke="#e6cba4" stroke-width=".9" stroke-linejoin="round"/><ellipse cx="23.3" cy="15.8" rx="14.4" ry="10.5" fill="url(#fc-g${n})"/><path d="M16.2 17.3Q16.4 19.1 18.2 19.3L29.5 20.4Q31.3 20.6 31 18.8L30.4 14.2Q30.1 12.4 28.3 12.2L17.1 11.2Q15.3 11 15.5 12.8Z" fill="#ece3cf"/><circle cx="39" cy="8" r="2.7" fill="url(#fc-g${n})"/><path d="M39 6.1Q39.4 7.6 40.9 8Q39.4 8.4 39 9.9Q38.6 8.4 37.1 8Q38.6 7.6 39 6.1Z" fill="#fff8dc"/></svg></span>`;
+}
+
+/* SF-style glyphs */
+const G = {
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    more: '<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>',
+    play: '<svg viewBox="0 0 14 16"><path d="M1 1.6v12.8c0 .8.9 1.3 1.6.9l10.6-6.4c.7-.4.7-1.4 0-1.8L2.6.7C1.9.3 1 .8 1 1.6z"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 8 14"><path d="M1.5 1.5L6.5 7l-5 5.5"/></svg>',
+};
+
+const ready = (s) => s.words.filter(w => !w[2]).length;
+const wordsWord = (n) => n === 1 ? '1 word' : `${n} words`;
+const moreLine = (s) => s.won ? 'and more' : 'and more as you learn';
+
+/* ---------- the frame ---------- */
+function statusBar() {
+    return `<div class="status"><span>9:41</span><span class="icons">
+        <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="5" y="5.5" width="3" height="6.5" rx=".8"/><rect x="10" y="3" width="3" height="9" rx=".8"/><rect x="15" y="0" width="3" height="12" rx=".8"/></svg>
+        <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 2.4c2.2 0 4.2.9 5.7 2.3l1.1-1.1A9.6 9.6 0 0 0 8 .8 9.6 9.6 0 0 0 1.2 3.6l1.1 1.1A8 8 0 0 1 8 2.4zm0 3.2c1.3 0 2.5.5 3.4 1.4l1.1-1.1A6.4 6.4 0 0 0 8 4a6.4 6.4 0 0 0-4.5 1.9L4.6 7A4.8 4.8 0 0 1 8 5.6zm0 3.2c.5 0 .9.2 1.2.5L8 10.5 6.8 9.3c.3-.3.7-.5 1.2-.5z"/></svg>
+        <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2.2"/><path d="M25 4.4v4.2c.8-.3 1.4-1.1 1.4-2.1s-.6-1.8-1.4-2.1z" opacity=".45"/></svg></span></div>`;
+}
+function phone(theme, cls, inner, extra = '') {
+    return `<div class="phone"><div class="screen ${theme} ${cls}">${statusBar()}<div class="island"></div>
+        <div class="scroll">${inner}</div>${extra}<div class="home"></div></div></div>`;
+}
+function nav(title, btns) {
+    return `<div class="nav"><div class="nav-row"><div class="nav-title">${title}</div><div class="nav-btns">${btns}</div></div></div>
+        <h1 class="large-title">${title}</h1>`;
+}
+
+/* ---------- A ---------- */
+function A() {
+    const sets = SETS.map(s => {
+        const shown = s.words.slice(0, 9);
+        const rest = s.words.length - shown.length;
+        return `<section>
+            <div class="sec-head"><h3>${s.name}</h3><span>${s.pct}%</span></div>
+            <div class="group">
+                <div class="stats">
+                    <div class="stat ready"><b>${ready(s)}</b><span>Ready</span></div>
+                    <div class="stat"><b>${s.words.length - ready(s)}</b><span>Later</span></div>
+                    <div class="stat"><b>${s.words.length}</b><span>Words</span></div>
+                </div>
+                <div class="meter"><div class="track"><i style="width:${Math.max(s.pct, 2)}%"></i></div></div>
+                <div class="row" style="padding:0"><div class="words">${shown.map(w =>
+                    `<span class="chip${w[2] ? ' later' : ''}">${w[0]} <em>${w[1]}</em>${w[2] ? ` <span class="t">${w[2]}</span>` : ''}</span>`).join('')}${rest ? `<span class="chip more">+${rest}</span>` : ''}</div></div>
+                <div class="row play-row">${tile()}<div class="txt"><b>Flashcards</b><span>${moreLine(s)}</span></div>
+                    <div class="medals">${medalsOf(s)}</div>${G.chev}</div>
+            </div></section>`;
+    }).join('');
+    return nav('Sets', `<button class="icon-btn" title="New set">${G.plus}</button><button class="icon-btn" title="Settings">${G.more}</button>`)
+        + `<p class="lead">3 sets · ${SETS.reduce((n, s) => n + ready(s), 0)} words ready to review</p><div class="sets">${sets}</div>`;
+}
+
+/* ---------- B ---------- */
+function ring(p) {
+    const r = 25, c = 2 * Math.PI * r;
+    return `<svg width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--fill2)" stroke-width="6"/>
+        <circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--tint)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c * p / 100} ${c}"/></svg>`;
+}
+function B() {
+    const sets = SETS.map(s => {
+        const shown = s.words.slice(0, 6);
+        return `<article class="card">
+            <div class="top"><div class="ring">${ring(s.pct)}<b>${s.pct}%</b></div>
+                <div class="head"><div class="eyebrow">${wordsWord(s.words.length)} · ${ready(s)} ready</div><h3>${s.name}</h3></div>
+                <button class="icon-btn more-btn" title="Set options">${G.more}</button></div>
+            <div class="words">${shown.map(w => `<div class="w${w[2] ? '' : ' ready'}"><b>${w[0]}</b><span><i>${w[1]}</i>${w[2] ? `<em class="t">${w[2]}</em>` : ''}</span></div>`).join('')}</div>
+            ${s.words.length > shown.length ? `<span class="all">Show all ${s.words.length}</span>` : ''}
+            <button class="cta"><span class="txt">Flashcards <span>and more</span></span>${s.won ? `<span class="medals">${medalsOf(s)}</span>` : ''}<span class="go">${G.play}</span></button>
+        </article>`;
+    }).join('');
+    return nav('Sets', `<button class="icon-btn" title="New set">${G.plus}</button><button class="icon-btn" title="Settings">${G.gear}</button>`)
+        + `<div class="sets">${sets}</div>`;
+}
+
+/* ---------- C ---------- */
+function C() {
+    const sets = SETS.map(s => {
+        const shown = s.words.slice(0, 8);
+        const rest = s.words.length - shown.length;
+        const on = Math.round(s.pct / 100 * 13);
+        return `<article class="card glass">
+            <div class="head"><h3>${s.name}</h3><span class="badge">${ready(s)} ready · ${s.pct}%</span></div>
+            <div class="dots">${Array.from({ length: 13 }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</div>
+            <div class="words">${shown.map(w => `<span class="chip${w[2] ? ' later' : ''}"><b>${w[0]}</b><span>${w[2] ? w[2] + ' · ' : ''}${w[1]}</span></span>`).join('')}${rest ? `<span class="chip more">+${rest}</span>` : ''}</div>
+            <button class="cta">${tile()}<span class="txt"><b>Flashcards</b><span>${moreLine(s)}</span></span><span class="medals">${medalsOf(s)}</span></button>
+        </article>`;
+    }).join('');
+    const dock = `<div class="dock glass"><span class="search">${G.search}Search words</span><button class="add">New set</button></div>`;
+    return [nav('Sets', `<button class="icon-btn" title="Settings">${G.gear}</button>`) + `<div class="sets">${sets}</div>`, dock];
+}
+
+/* ---------- D ---------- */
+function D() {
+    const letters = { 'Слова набора': 'С', 'Early': 'E', 'Español A1': 'Ñ' };
+    const rows = SETS.map((s, i) => {
+        const open = i === 0;
+        const shown = s.words.slice(0, 6);
+        return `<div class="set">
+            <div class="set-row"><span class="art" style="background:${s.color}">${letters[s.name]}</span>
+                <span class="meta"><b>${s.name}</b><span>${wordsWord(s.words.length)} · ${ready(s)} ready</span></span>
+                <span class="pct">${s.pct}%</span>${open ? G.chev.replace('class="chev"', 'class="chev down"') : G.chev}</div>
+            ${open ? `<div class="open">
+                <div class="list">${shown.map(w => `<div class="li"><b>${w[0]}</b><span>${w[1]}</span><span class="when${w[2] ? '' : ' now'}">${w[2] || 'Now'}</span></div>`).join('')}
+                    <div class="showall">Show all ${s.words.length} words</div></div>
+                <div class="actions"><button class="big">${G.play} Flashcards and more</button>
+                    <div class="unlocks">${MEDALS.map((m, k) => `<span class="u${k < s.won ? '' : ' off'}">${medal(m)}${m[0]}</span>`).join('')}</div></div>
+            </div>` : ''}
+        </div>`;
+    }).join('');
+    return nav('Sets', `<button class="icon-btn" title="New set">${G.plus}</button>`)
+        + `<div class="seg"><span class="on">All</span><span>Ready</span><span>Learning</span></div><div class="sets">${rows}</div>`;
+}
+
+/* ---------- the page ---------- */
+const VARIANTS = [
+    ['A · Inset grouped', 'Как «Настройки» и «Напоминания»: серый фон, белые скруглённые группы, разделители с отступом. Сверху у набора три числа (готово, позже, всего), под ними тонкая полоса прогресса, слова — плашками, а «Flashcards and more» — последняя строка группы со значком приложения, медалями и шевроном.', 'va', A],
+    ['B · Большие карточки', 'Как «Фитнес» и «Сегодня» в App Store: карточка с радиусом 22, кольцо прогресса, слова сеткой два на три (готовые отмечены точкой цвета), а запуск — крупная кнопка-капсула на всю ширину с медалями на светлой подложке.', 'vb', B],
+    ['C · Liquid Glass', 'Материалы iOS 26: размытая цветная подложка, наборы — стеклянные карточки, круглые стеклянные кнопки навигации, плавающая панель внизу с поиском и «New set». Прогресс — 13 делений, как точки в приложении.', 'vc', C],
+    ['D · Список и раскрытый набор', 'Как медиатека «Музыки» и «Заметки»: простой список наборов с обложками, сверху сегменты-фильтры. Выбранный набор раскрыт — слова таблицей со сроком справа, ниже тонированная кнопка запуска и медали подписями, ещё не открытые — серые.', 'vd', D],
+];
+
+const page = document.getElementById('page');
+page.innerHTML = VARIANTS.map(([title, text, cls, fn]) => {
+    const pair = ['light', 'dark'].map(theme => {
+        const r = fn();
+        const [inner, extra] = Array.isArray(r) ? r : [r, ''];
+        return phone(theme, cls, inner, extra);
+    }).join('');
+    return `<section class="variant"><div class="variant-cap"><h2>${title}</h2><p>${text}</p></div><div class="pair">${pair}</div></section>`;
+}).join('');
+
+// The large title folds into the bar once it scrolls under it, as UINavigationBar does
+document.querySelectorAll('.scroll').forEach(sc => {
+    const screen = sc.parentElement;
+    sc.addEventListener('scroll', () => screen.classList.toggle('folded', sc.scrollTop > 40), { passive: true });
+});
+</script>
+</body>
+
+</html>

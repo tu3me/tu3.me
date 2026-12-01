@@ -144,9 +144,9 @@ figure::after {
   The counter lives on this page and nowhere near the extension. app/ must not
   hold a single string like mc.yandex.ru: the Web Store listing declares that no
   data is collected, and the store's scanners look for exactly such strings. This
-  page is a website published to spacerepeat.app, build.sh never copies
-  welcome-page/ into dist/, and the store zip is app/ alone — so the two cannot
-  meet. See ARCHITECTURE.md §11.
+  page is a website published to spacerepeat.app, welcome-page/ lies outside
+  app/, and the store zip is built from app/ alone — so the two cannot meet.
+  See ARCHITECTURE.md §11.
 
   Placed at the top of the body rather than the bottom, which is what Metrica
   asks for: this is a page people glance at once and close, and a counter that
