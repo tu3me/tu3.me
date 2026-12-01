@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "ed9bcf04a177b67f473af388de5647cb520d1460",
+  "short": "ed9bcf0",
+  "date": "2026-12-01T22:51:24+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Журнал проекта: колонка Тип и отдельный столбец календаря убраны",
+  "body": "Колонка Тип пустовала (слияний в истории нет) и удалена. Файлов, + и −",
+  "parents": [],
+  "files": 3,
+  "insertions": 39,
+  "deletions": 17
+ },
+ {
   "hash": "0e9485a6519bfa6b99a6fac2cce2584217aeb7f8",
   "short": "0e9485a",
   "date": "2026-12-01T22:41:00+05:00",
