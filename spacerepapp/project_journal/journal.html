@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Журнал проекта: коммиты</title>
+<style>
+  body { margin: 0; padding: 24px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f7f6; color: #0f2b3c; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .meta { color: #4b6170; margin-bottom: 16px; }
+  .error { color: #b03a2e; background: #fdecea; padding: 10px 12px; border-radius: 8px; }
+
+  .heat { position: sticky; top: 0; z-index: 5; background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(15, 43, 60, 0.08); }
+  .heat-toggle { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(238, 246, 243, 0.55); border-radius: 6px; background: none;
+                 font: 11px/1 system-ui, sans-serif; color: #eef6f3; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .heat-toggle:hover { background: rgba(238, 246, 243, 0.14); border-color: #eef6f3; }
+  th.toggle-cell { width: 36px; text-align: center; padding: 6px 4px; }
+  .heat.collapsed { display: none; }
+
+  .months { display: flex; flex-wrap: wrap; gap: 6px; }
+  .month { border: 1px solid #e3ebe8; border-radius: 8px; padding: 4px 5px 5px; }
+  .mt { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+  .mt span { font-weight: 400; color: #4b6170; font-size: 11px; margin-left: 8px; }
+  .wds, .days { display: grid; grid-template-columns: repeat(7, 12px); gap: 1px; }
+  .wd { text-align: center; font-size: 7px; color: #4b6170; }
+
+  .cell { width: 12px; height: 12px; border-radius: 2px; background: #e8efec; color: #0f2b3c;
+          font-size: 7px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .cell.blank { background: transparent; }
+  .cell.l1 { background: #b7e4d0; }
+  .cell.l2 { background: #7fcfaa; }
+  .cell.l3 { background: #3fae7b; color: #fff; }
+  .cell.l4 { background: #1f7a4d; color: #fff; }
+  .days .cell[data-target] { cursor: pointer; }
+  .days .cell[data-target]:hover { outline: 2px solid #0f2b3c; outline-offset: 1px; }
+
+  .wrap { overflow-x: clip; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #e3ebe8; vertical-align: top; text-align: left; }
+  th { position: sticky; top: var(--heat-h, 0px); z-index: 2; background: #1d3f4d; color: #eef6f3; font-weight: 600; }
+  th.num, td.num { text-align: right; }
+  tr[id] { scroll-margin-top: calc(var(--heat-h, 0px) + 34px); }
+  td.date, td.hash { white-space: nowrap; color: #4b6170; font-variant-numeric: tabular-nums; }
+  td.hash { font-family: ui-monospace, Consolas, monospace; }
+  td.subject { min-width: 320px; }
+  td.plus { color: #1f7a4d; }
+  td.minus { color: #b03a2e; }
+  pre.msg { white-space: pre-wrap; background: #f4f7f6; padding: 8px; border-radius: 6px; margin: 0; font: 13px/1.4 system-ui, sans-serif; }
+
+  /* days start collapsed; a day opens by its header or by a click on the calendar */
+  tbody.day tr.c { display: none; }
+  tbody.day.open tr.c { display: table-row; }
+  tr.dayhead td { background: #eef4f2; cursor: pointer; padding: 8px; border-bottom: 1px solid #d5e2dd; font-size: 13px; }
+  tr.dayhead:hover td { background: #e2ece8; }
+  tr.dayhead .caret { display: inline-block; width: 16px; color: #4b6170; transition: transform 0.15s; }
+  tbody.day.open tr.dayhead .caret { transform: rotate(90deg); }
+  tr.dayhead b { margin-right: 10px; }
+  tr.dayhead .count { color: #4b6170; font-weight: 400; margin-right: 12px; font-variant-numeric: tabular-nums; }
+  tr.dayhead .sum { color: #0f2b3c; font-weight: 400; }
+  tr.dayhead .plus { color: #1f7a4d; }
+  tr.dayhead .minus { color: #b03a2e; }
+  tr.hl td { background: #fff3c4 !important; }
+
+  /* Phones: keep the toggle in view. Hash, author, files and type go; the rest
+     of the columns shrink instead of pushing the table past the screen. */
+  @media (max-width: 640px) {
+    body { padding: 12px; }
+    th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3),
+    th:nth-child(5), td:nth-child(5), th:nth-child(8), td:nth-child(8) { display: none; }
+    th, td { padding: 6px 4px; }
+    td.subject { min-width: 0; }
+    td.date { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<h1>Журнал проекта: коммиты</h1>
+<div class="meta" id="meta">Загрузка данных…</div>
+<div id="error"></div>
+
+<section class="heat">
+  <div class="months" id="months"></div>
+</section>
+
+<div class="wrap">
+  <table id="log">
+    <thead><tr>
+      <th>Дата</th><th>Хэш</th><th>Автор</th><th>Тема и описание</th>
+      <th class="num">Файлов</th><th class="num">+</th><th class="num">−</th><th>Тип</th>
+      <th class="toggle-cell"><button class="heat-toggle" id="heat-toggle" type="button" aria-label="Свернуть календарь" aria-expanded="true"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="2" r="1.1"/><circle cx="6" cy="2" r="1.1"/><circle cx="10" cy="2" r="1.1"/><circle cx="2" cy="6" r="1.1"/><circle cx="6" cy="6" r="1.1"/><circle cx="10" cy="6" r="1.1"/><circle cx="2" cy="10" r="1.1"/><circle cx="6" cy="10" r="1.1"/><circle cx="10" cy="10" r="1.1"/></g></svg></button></th>
+    </tr></thead>
+  </table>
+</div>
+
+<script src="commits.js"></script>
+<script src="days.js"></script>
+<script>
+  const MONTHS =['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const pad = (n) => String(n).padStart(2, '0');
+  const dayOf = (iso) => iso.slice(0, 10);
+  const level = (n) => (n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 7 ? 3 : 4);
+  const message = (c) => c.subject + (c.body ? '\n\n' + c.body : '');
+
+  // days.txt: "yyyy-mm-dd <summary>", one day per line
+  function parseDays(text) {
+    const summary = {};
+    for (const line of text.split(/\r?\n/)) {     // Windows writes CRLF
+      const m = line.trim().match(/^(\d{4}-\d{2}-\d{2})\s+(.*)$/);
+      if (m) summary[m[1]] = m[2].trim();
+    }
+    return summary;
+  }
+
+  function renderCalendar(perDay, days) {
+    const [fy, fm] = days[0].split('-').map(Number);
+    const [ly, lm] = days[days.length - 1].split('-').map(Number);
+    let out = '';
+    let y = fy, m = fm;
+    while (y < ly || (y === ly && m <= lm)) {
+      const count = new Date(y, m, 0).getDate();          // days in month m
+      const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7; // Monday first
+      let cells = '<div class="cell blank"></div>'.repeat(offset);
+      let total = 0;
+      for (let d = 1; d <= count; d++) {
+        const key = `${y}-${pad(m)}-${pad(d)}`;
+        const n = perDay[key] || 0;
+        total += n;
+        const attr = n ? ` data-target="day-${key}"` : '';
+        const title = `${d} ${MONTHS_GEN[m - 1]} ${y}: ${n} коммит(ов)`;
+        cells += `<div class="cell l${level(n)}"${attr} title="${esc(title)}">${d}</div>`;
+      }
+      const wds = WEEKDAYS.map((w) => `<div class="wd">${w}</div>`).join('');
+      out += `<div class="month"><div class="mt">${MONTHS[m - 1]} ${y}<span>${total}</span></div>` +
+             `<div class="wds">${wds}</div><div class="days">${cells}</div></div>`;
+      m++;
+      if (m > 12) { m = 1; y++; }
+    }
+    document.getElementById('months').innerHTML = out;
+  }
+
+  function renderLog(commits, byDay, days, summary) {
+    const table = document.getElementById('log');
+    for (const d of [...days].reverse()) {          // newest day first
+      const items = byDay[d];
+      const ins = items.reduce((s, c) => s + c.insertions, 0);
+      const dels = items.reduce((s, c) => s + c.deletions, 0);
+      const rows = items.map((c) =>
+        `<tr class="c">` +
+        `<td class="date">${esc(c.date.slice(0, 16).replace('T', ' '))}</td>` +
+        `<td class="hash" title="${esc(c.hash)}">${esc(c.short)}</td>` +
+        `<td>${esc(c.author)}</td>` +
+        `<td class="subject"><pre class="msg">${esc(message(c))}</pre></td>` +
+        `<td class="num">${c.files}</td>` +
+        `<td class="num plus">+${c.insertions}</td>` +
+        `<td class="num minus">-${c.deletions}</td>` +
+        `<td>${c.parents.length > 1 ? 'слияние' : ''}</td>` +
+        `</tr>`).join('');
+      const head =
+        `<tr class="dayhead" id="day-${d}"><td colspan="9">` +
+        `<span class="caret">▸</span><b>${d}</b>` +
+        `<span class="count">${items.length} коммит(ов) · <span class="plus">+${ins}</span> <span class="minus">−${dels}</span></span>` +
+        `<span class="sum">${esc(summary[d] || '')}</span>` +
+        `</td></tr>`;
+      const tbody = document.createElement('tbody');
+      tbody.className = 'day';
+      tbody.innerHTML = head + rows;
+      table.appendChild(tbody);
+    }
+  }
+
+  function wire() {
+    document.querySelectorAll('tr.dayhead').forEach((head) => {
+      head.addEventListener('click', () => head.parentElement.classList.toggle('open'));
+    });
+
+    // The calendar stays on top while the table scrolls under it, so the table
+    // header and every jump target have to start below it.
+    const heat = document.querySelector('.heat');
+    const setHeatHeight = () => document.documentElement.style.setProperty('--heat-h', heat.offsetHeight + 'px');
+    setHeatHeight();
+    window.addEventListener('resize', setHeatHeight);
+
+    // Collapsing the calendar shrinks the sticky block, so the header moves up with it.
+    const toggle = document.getElementById('heat-toggle');
+    toggle.addEventListener('click', () => {
+      const collapsed = heat.classList.toggle('collapsed');
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      setHeatHeight();
+    });
+
+    document.querySelectorAll('.days .cell[data-target]').forEach((cell) => {
+      cell.addEventListener('click', () => {
+        const row = document.getElementById(cell.dataset.target);
+        if (!row) return;
+        row.parentElement.classList.add('open');
+        row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // The highlight stays until the cursor goes over that row.
+        document.querySelectorAll('tr.hl').forEach((r) => r.classList.remove('hl'));
+        row.classList.add('hl');
+        row.addEventListener('mouseenter', () => row.classList.remove('hl'), { once: true });
+      });
+    });
+  }
+
+  // commits.js and days.js come before this script and set window.COMMITS and
+  // window.DAYS. Plain script tags load fine from file://, so the page works
+  // when opened by double-click.
+  function load() {
+    if (!window.COMMITS || typeof window.DAYS !== 'string') {
+      document.getElementById('error').innerHTML =
+        `<div class="error">Не найдены commits.js и days.js рядом с журналом. ` +
+        `Их пишет генератор: положите оба файла в ту же папку, что и journal.html.</div>`;
+      return;
+    }
+    const commits = window.COMMITS;
+    const summary = parseDays(window.DAYS);
+    const perDay = {}, byDay = {};
+    for (const c of commits) {
+      const d = dayOf(c.date);
+      perDay[d] = (perDay[d] || 0) + 1;
+      (byDay[d] ||= []).push(c);
+    }
+    const days = Object.keys(byDay).sort();
+    document.getElementById('meta').textContent =
+      `Ветка main, всего коммитов: ${commits.length}, дней с коммитами: ${days.length}. Новые сверху. День берётся из даты коммита.`;
+    renderCalendar(perDay, days);
+    renderLog(commits, byDay, days, summary);
+    wire();
+  }
+
+  load();
+</script>
+</body>
+</html>
