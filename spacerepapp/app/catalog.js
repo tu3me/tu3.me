@@ -957,6 +957,15 @@ function catalog(container) {
      */
     const aiChats = new Map();
 
+    /*
+     * The model as it is, for testing (the owner, 2 December 2026): no system
+     * prompt, and none of what stands in for one -- the note on a picture,
+     * the checks and their rewrites, the app's own answer to a bare link.
+     * The conversation goes as typed. Kept until the page is reloaded and not
+     * saved: a chat left without its prompt by mistake should not stay so.
+     */
+    let aiNoPrompt = false;
+
     // What the menu offers before the server has said what it has -- the same
     // list as MODELS in ai.php, the first (the cheapest) being the default.
     const AI_MODELS = ['gpt-5-nano', 'gpt-5-mini', 'gpt-5', 'gpt-4.1-mini'];
@@ -1137,7 +1146,10 @@ function catalog(container) {
                 </div>
                 <input class="ai-photo-file" type="file" accept="image/*" hidden>
                 <input class="ai-camera-file" type="file" accept="image/*" capture="environment" hidden>
-                <select class="ai-model" style="max-width: 50%; ${small}"></select>
+                <div style="display: flex; align-items: center; gap: 5.1px; min-width: 0;">
+                    <button class="ai-prompt" aria-pressed="${!aiNoPrompt}" style="${small}"></button>
+                    <select class="ai-model" style="max-width: 9em; ${small}"></select>
+                </div>
             </div>
         </div>`;
     }
@@ -1231,6 +1243,14 @@ function catalog(container) {
             select.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
         }
         select.value = chat.model;
+
+        // Struck through while the prompt is off, so a chat answering oddly
+        // says why at a glance.
+        const promptKey = root.querySelector('.ai-prompt');
+        promptKey.textContent = tr('aiPrompt');
+        promptKey.setAttribute('aria-pressed', !aiNoPrompt);
+        promptKey.style.textDecoration = aiNoPrompt ? 'line-through' : 'none';
+        promptKey.style.opacity = aiNoPrompt ? '0.6' : '1';
 
         const bubble = (html, mine, quiet) => `<div style="align-self: ${mine ? 'flex-end' : 'flex-start'}; max-width: 85%;`
             + ` padding: 6px 9.4px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.3px; line-height: 1.4;`
@@ -1343,7 +1363,7 @@ function catalog(container) {
         // the address in half the tries, its own review letting them through.
         // A link inside a pasted text goes on to the model, whose prompt
         // says the same.
-        if (!picture && bareLink(text)) {
+        if (!aiNoPrompt && !picture && bareLink(text)) {
             input.value = '';
             chat.input = '';
             chat.failed = null;
@@ -1483,12 +1503,14 @@ function catalog(container) {
         // for an empty one and offered topics, three times out of three, while
         // the same picture sent alone was read (the owner's tries, 2 December
         // 2026).
+        // Without the prompt the picture goes with only what was typed, or
+        // alone -- see aiNoPrompt.
         const last = messages.map(m => !!m.picture).lastIndexOf(true);
+        const said = (m) => aiNoPrompt ? m.content : (m.content ? m.content + '\n\n' : '') + AI_PICTURE_NOTE;
         const wire = messages.map((m, i) => !m.picture ? { role: m.role, content: m.content }
-            : i === last ? { role: m.role, content: [
-                { type: 'text', text: (m.content ? m.content + '\n\n' : '') + AI_PICTURE_NOTE },
+            : i === last ? { role: m.role, content: (said(m) ? [{ type: 'text', text: said(m) }] : []).concat([
                 { type: 'image_url', image_url: { url: m.picture.data, detail: 'high' } }
-            ] }
+            ]) }
             : { role: m.role, content: (m.content ? m.content + '\n' : '') + '[a picture, sent earlier]' });
 
         const answer = await remote.post('ai.php', Object.assign({
@@ -1538,6 +1560,14 @@ function catalog(container) {
      */
     async function answerWithChecks(chatKey) {
         const chat = aiChat(chatKey);
+
+        // The model as it is: one request, nothing checked -- see aiNoPrompt.
+        if (aiNoPrompt) {
+            chat.attempt = 1;
+            drawChat(chatKey);
+            return askModel(chat, chat.messages);
+        }
+
         // The button is named as the person sees it, in the interface's language.
         const system = { role: 'system', content: fillPrompt(AI_PROMPTS.newSet, chat) };
 
@@ -5536,6 +5566,10 @@ function catalog(container) {
                 if (mode === 'ai') loadModels(set.id);
 
                 chatEl.querySelector('.ai-model').addEventListener('change', (e) => { aiChat(set.id).model = e.target.value; });
+                chatEl.querySelector('.ai-prompt').addEventListener('click', () => {
+                    aiNoPrompt = !aiNoPrompt;
+                    drawChat(set.id);
+                });
                 chatEl.querySelector('.ai-send').addEventListener('click', () => sendChat(set.id));
 
                 // A picture is picked, shrunk and held above the box until
