@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "7438e83162ff41d14683ceb1d8dea0988086d076",
+  "short": "7438e83",
+  "date": "2026-12-02T09:28:01+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Индекс проекта: журнал внутри index.html, строки кода через слеш",
+  "body": "tree-index.py строит журнал коммитов прямо в index.html: отдельного",
+  "parents": [],
+  "files": 4,
+  "insertions": 304,
+  "deletions": 279
+ },
+ {
   "hash": "c5a80d5d0c1d5b34f13940a218ddf4916fb1e20c",
   "short": "c5a80d5",
   "date": "2026-12-01T23:01:35+05:00",
