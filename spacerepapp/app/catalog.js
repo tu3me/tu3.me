@@ -979,6 +979,10 @@ function catalog(container) {
         // The pairs in the app's own format, so that the chat can offer them
         // as a set -- see pairOf: "--", nothing in front of the word.
         //
+        // No example of a title: nano copies it. With "such as \"Food\"" a set
+        // of clothes came out "Food", and with "Clothes" in its place a text
+        // about a market came out "Clothes" (2 December 2026).
+        //
         // Links are said outright to be unreadable (the owner, 2 December
         // 2026): sent a link to a kitchen vocabulary page, nano offered topics
         // "from that page" read off the address, and would have made up the
@@ -1008,7 +1012,8 @@ function catalog(container) {
             + '- after the first list, tell the user in one short sentence of your own, in {replyIn}, that the button '
             + '"{addSet}" under the message adds these words as a set\n\n'
             + 'A list of words:\n'
-            + '- a short title line first, naming the topic, such as "Food"\n'
+            + '- a short title line first: two or three words saying what the words in this very list are about; for '
+            + 'words from a text or a picture, what the text is about. Never a title from an earlier list\n'
             + '- then one pair per line: WORD -- TRANSLATION\n'
             + '- WORD is in the language the user is learning; TRANSLATION is in the user\'s own language\n'
             + '- the two are separated by two hyphens with one space on each side: " -- "\n'
@@ -1026,6 +1031,8 @@ function catalog(container) {
             + 'Otherwise the reply must:\n'
             + '- answer the user\'s last message: a named topic or goal gets a list, a question gets an answer; '
             + 'only a greeting, "help" or a meaningless message gets an offer of topics\n'
+            + '- a message with a picture gets a list of the words read off it (or of the things in it), whatever '
+            + 'the message says besides; never an offer of topics\n'
             + '- when the user sent a text, a list of words or a picture, have only words from it in its list\n'
             + '- if it has no word pairs, nothing else below applies\n'
             + '- give every word pair on a line of its own, exactly: WORD -- TRANSLATION, with nothing before WORD\n'
@@ -1103,7 +1110,11 @@ function catalog(container) {
         // each, where the pointer is a finger -- a desktop has no camera to
         // point at a page and keeps the one.
         const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-        const icon = (path) => `<svg width="11.9" height="11.9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+        const icon = (path) => `<svg width="18.8" height="18.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+        // Icons alone, a size up, like the card's own pencil and eye (the
+        // owner, 2 December 2026); the words stay as their names for a hover
+        // and a screen reader. Pulled left so the first icon lines up with the box.
+        const iconButton = (name, label, svg, first) => `<button class="${name}" title="${label}" aria-label="${label}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px;${first ? ' margin-left: -4.3px;' : ''} padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">${svg}</button>`;
         const cameraIcon = icon('<path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.5"></circle>');
         const galleryIcon = icon('<rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M21 16l-5-5-9 9"></path>');
 
@@ -1120,9 +1131,9 @@ function catalog(container) {
                 <button class="ai-send" style="flex: none; padding: 8.5px 12px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('aiSend')}</button>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 5.1px; margin-top: 5.1px;">
-                <div style="display: flex; gap: 5.1px;">
-                    ${touch ? `<button class="ai-camera" style="display: inline-flex; align-items: center; gap: 4.3px; ${small}">${cameraIcon}${tr('aiCamera')}</button>` : ''}
-                    <button class="ai-photo" style="display: inline-flex; align-items: center; gap: 4.3px; ${small}">${touch ? galleryIcon : cameraIcon}${tr('aiPhoto')}</button>
+                <div style="display: flex; gap: 2.6px;">
+                    ${touch ? iconButton('ai-camera', tr('aiCamera'), cameraIcon, true) : ''}
+                    ${iconButton('ai-photo', tr('aiPhoto'), touch ? galleryIcon : cameraIcon, !touch)}
                 </div>
                 <input class="ai-photo-file" type="file" accept="image/*" hidden>
                 <input class="ai-camera-file" type="file" accept="image/*" capture="environment" hidden>
@@ -1143,6 +1154,10 @@ function catalog(container) {
      * would be parsed again each time.
      */
     const AI_PICTURE_SIDE = 1600;
+    const AI_PICTURE_NOTE = '(A picture is attached. Read the words on it, printed or handwritten; if it has no text, '
+        + 'name the things in it. Make the list from the words on it worth learning: single words or short phrases, '
+        + 'not whole sentences; no articles or other small words; each word once. Give them as pairs WORD -- TRANSLATION '
+        + 'with two hyphens, even where the picture has another dash.)';
     function pictureForChat(file) {
         return new Promise((resolve, reject) => {
             const source = URL.createObjectURL(file);
@@ -1401,11 +1416,15 @@ function catalog(container) {
         const pairs = lines.map((l, n) => off && off.includes(n) ? null : pairOf(l)).filter(Boolean);
         if (!pairs.length) return '';
 
+        // A line that leads into the list ("Here is a list of words:") is not
+        // its name, however short: more than three words and a colon at the
+        // end. Seen as the title of a set from a picture, 2 December 2026.
         let title = '';
         for (let i = first - 1; i >= 0; i--) {
             const line = lines[i].trim();
             if (!line) continue;
-            if (line.length <= 60) title = line.replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/[:：]\s*$/, '').trim();
+            const intro = /[:：]\s*$/.test(line) && line.split(/\s+/).length > 3;
+            if (line.length <= 60 && !intro) title = line.replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/[:：]\s*$/, '').trim();
             break;
         }
 
@@ -1458,10 +1477,16 @@ function catalog(container) {
         // The conversation's last picture goes as itself, earlier ones as a
         // word: the model has answered them already, and each would cost its
         // tokens and its megabyte every time the conversation is sent again.
+        //
+        // The picture always comes with what to do with it, after whatever the
+        // person typed: asked "what is in this photo?", nano took the question
+        // for an empty one and offered topics, three times out of three, while
+        // the same picture sent alone was read (the owner's tries, 2 December
+        // 2026).
         const last = messages.map(m => !!m.picture).lastIndexOf(true);
         const wire = messages.map((m, i) => !m.picture ? { role: m.role, content: m.content }
             : i === last ? { role: m.role, content: [
-                { type: 'text', text: m.content || 'Here is a picture.' },
+                { type: 'text', text: (m.content ? m.content + '\n\n' : '') + AI_PICTURE_NOTE },
                 { type: 'image_url', image_url: { url: m.picture.data, detail: 'high' } }
             ] }
             : { role: m.role, content: (m.content ? m.content + '\n' : '') + '[a picture, sent earlier]' });
@@ -1529,7 +1554,7 @@ function catalog(container) {
             draft = answer.reply;
             if (attempt === AI_ATTEMPTS) break;
 
-            const byLetters = scriptProblem(draft);
+            const byLetters = pictureProblem(chat, draft) || scriptProblem(draft);
             const problem = byLetters || await reviewProblem(chat, draft);
 
             console.log(`[ai] attempt ${attempt}: ${problem ? (byLetters ? 'letters: ' : 'review: ') + problem : 'passed'}`);
@@ -1537,7 +1562,10 @@ function catalog(container) {
 
             extra = [
                 { role: 'assistant', content: draft },
-                { role: 'user', content: `Your reply did not pass a check: ${problem} Write the whole reply again, fixed, as if it were your first.` }
+                // "As if it were your first" was not enough: nano opened the
+                // rewrite with "here is the corrected set", which then stood
+                // above the pairs as the set's title.
+                { role: 'user', content: `Your reply did not pass a check: ${problem} Write the whole reply again, fixed, as if it were your first. Do not mention the check or that anything was corrected.` }
             ];
         }
 
@@ -1554,6 +1582,22 @@ function catalog(container) {
      * Russian should be does not. A draft without pairs, or a side whose
      * letters say nothing, passes. The sentence it returns goes to the model.
      */
+    /*
+     * A picture is always answered with a list, so a reply to one without a
+     * single pair in the app's format is turned back here, before the model's
+     * own review: nano offered topics instead, or copied a notebook's pairs
+     * with the long dash it had on the page -- no pairs for the app, no button
+     * -- and its review let both through (tests, 2 December 2026).
+     */
+    function pictureProblem(chat, draft) {
+        const asked = chat.messages.filter(m => m.role === 'user').pop();
+        if (!asked || !asked.picture) return null;
+        if (String(draft).split('\n').some(line => pairOf(line))) return null;
+
+        return 'A picture was sent, and the reply has no list: read the words off the picture and give them as pairs, '
+            + 'one per line, WORD -- TRANSLATION with two hyphens, even where the picture uses another dash.';
+    }
+
     function scriptProblem(draft) {
         const pairs = String(draft).split('\n').map(pairOf).filter(Boolean).map(line => {
             const cut = line.search(/\t|--/);

@@ -3,4 +3,4 @@
  * after every change, never by hand. See there, and buildLine and updated
  * in catalog.js.
  */
-const CODE_STAMP = { version: '0.2.9', changed: '2026-12-02T20:17:29+05:00' };
+const CODE_STAMP = { version: '0.2.9', changed: '2026-12-02T23:24:01+05:00' };
