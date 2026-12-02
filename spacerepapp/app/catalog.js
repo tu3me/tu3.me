@@ -976,10 +976,83 @@ function catalog(container) {
      * prompt asks it to answer in the language the person writes in.
      */
     const AI_PROMPTS = {
-        newSet: 'You are the assistant inside Spaced Repetition, an app where people learn '
-            + 'foreign words with flashcards and small games. Reply in the language the user writes in. '
-            + 'Keep answers short and practical.',
+        // The pairs in the app's own format, so that the chat can offer them
+        // as a set -- see pairOf: "--", nothing in front of the word.
+        newSet: 'You are the assistant in the chat of Spaced Repetition, an app where people learn '
+            + 'foreign words with flashcards and small games. This chat sits on the screen for making a new set of cards: '
+            + 'your job is to help the user put together a set of words to learn.\n\n'
+            + 'How to talk:\n'
+            + '- write every sentence of your reply in {replyIn}; only WORD is in the language being learned\n'
+            + '- keep it short: a few sentences at most around a list\n'
+            + '- if the user names a topic or a goal (a trip, an exam, a job) or asks for words, give the list right away; '
+            + 'if they ask a question, answer it\n'
+            + '- the user may have just opened the app and not know what to do. Only when there is nothing to go on -- '
+            + 'a greeting, "help", an empty or meaningless message -- say in one or two sentences that you can make '
+            + 'a set of words on any topic, and offer three topics to choose from, such as travel, food or work\n'
+            + '- when the user wants words, give 10 useful words on one topic, unless they ask for another number\n'
+            + '- after the first list, tell the user in one short sentence of your own, in {replyIn}, that the button '
+            + '"{addSet}" under the message adds these words as a set\n\n'
+            + 'A list of words:\n'
+            + '- a short title line first, naming the topic, such as "Food"\n'
+            + '- then one pair per line: WORD -- TRANSLATION\n'
+            + '- WORD is in the language the user is learning; TRANSLATION is in the user\'s own language\n'
+            + '- the two are separated by two hyphens with one space on each side: " -- "\n'
+            + '- nothing before WORD: no numbers, bullets, dashes or other markers; no bold or other formatting\n'
+            + '- WORD is a real, common word or short phrase; the translation is correct; no repeats; no pairs for '
+            + 'punctuation or nonsense\n'
+            + '- the order never changes. For an English speaker learning Spanish: "agua -- water", never "water -- agua"',
+
+        // The self-check of every answer before it is shown -- see reviewProblem.
+        review: 'You check a reply of the assistant in the chat of Spaced Repetition, an app where people learn '
+            + 'foreign words with flashcards, before the user sees it. The reply must:\n'
+            + '- answer the user\'s last message: a named topic or goal gets a list, a question gets an answer; '
+            + 'only a greeting, "help" or a meaningless message gets an offer of topics\n'
+            + '- be written in {replyIn}, except WORD\n'
+            + '- if it has no word pairs, nothing else below applies\n'
+            + '- give every word pair on a line of its own, exactly: WORD -- TRANSLATION, with nothing before WORD\n'
+            + '- have WORD in the language the user is learning and TRANSLATION in the user\'s own language\n'
+            + '- use real, common words with correct translations, no repeats, no pairs for punctuation or nonsense',
     };
+
+    /*
+     * The languages the person has told the app, said to the model with every
+     * request -- the owner, 2 December 2026, after asking how to learn Tatar and
+     * then for "some words" got Russian words with English translations: the
+     * model had the whole conversation, and still nothing told it which side of
+     * a pair is which, or what the person's own language is. Read at the moment
+     * of sending, so a language changed in the settings counts from the next
+     * message. Named in English, like the rest of the prompt.
+     */
+    /*
+     * A prompt with what changes from message to message put in: the button
+     * named as the person sees it, the language to reply in, and the
+     * languages from the settings. The reply's language is named outright,
+     * because "the language of the user's messages" was not followed: nano
+     * answered English messages in Spanish, the language being learned, in 7
+     * of 15 (prompt tests, 2 December 2026). Read off the last message with
+     * the detector the voices use; the person's own language where the
+     * letters say nothing ("hi", "?").
+     */
+    function fillPrompt(text, chat) {
+        const said = (chat.messages.filter(m => m.role === 'user').pop() || {}).content || '';
+        const own = shownMyLang();
+        const tag = speech.languageOfAll([said], own ? [own] : []).lang || own;
+
+        return text.split('{addSet}').join(tr('aiAddSet'))
+            .split('{replyIn}').join(languageName(tag) || 'the language of the user\'s messages')
+            + languagesForPrompt();
+    }
+
+    function languagesForPrompt() {
+        const own = languageName(shownMyLang());
+        const learning = languageName(learnedReally()[0]);
+
+        if (!own && !learning) return '';
+
+        return '\n\nThe user\'s languages:'
+            + (own ? `\n- own language, for TRANSLATION: ${own}` : '')
+            + (learning ? `\n- language being learned, for WORD: ${learning}` : '');
+    }
 
     function aiChat(id) {
         if (!aiChats.has(id)) {
@@ -995,14 +1068,39 @@ function catalog(container) {
             + ` background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder};`
             + ` border-radius: 10.2px; padding: 6.8px; font-family: inherit; font-size: 13.3px; box-sizing: border-box; outline: none;`;
 
+        // The model menu is small and under the box (the owner, 2 December
+        // 2026): it is changed once in a while, and the height is the log's.
+        // The log has no height of its own -- see fitChatLog.
         return `<div class="ai-chat" data-chat="${id}">
-            <select class="ai-model" style="${selectStyle()}"></select>
-            <div class="ai-log" style="display: flex; flex-direction: column; gap: 5.1px; max-height: 280px; overflow-y: auto; margin: 6.8px 0;"></div>
+            <div class="ai-log" style="display: flex; flex-direction: column; gap: 5.1px; overflow-y: auto; margin-bottom: 6.8px;"></div>
             <div class="ai-compose" style="display: flex; gap: 5.1px; align-items: flex-end;">
-                <textarea class="ai-input" rows="1" style="${inputStyle}"></textarea>
+                <textarea class="ai-input" rows="1" style="${inputStyle}">${escapeText(aiChat(id).input || '')}</textarea>
                 <button class="ai-send" style="flex: none; padding: 8.5px 12px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('aiSend')}</button>
             </div>
+            <select class="ai-model" style="display: block; margin-top: 5.1px; max-width: 100%; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; padding: 2.6px 5.1px; font-family: inherit; font-size: 10.8px; font-weight: 600; cursor: pointer; outline: none;"></select>
         </div>`;
+    }
+
+    /*
+     * The log grows with the chat until the card it is in would pass the
+     * bottom of the screen, and only then scrolls (the owner, 2 December 2026):
+     * a fixed height either wasted the screen or cut a short chat into a
+     * scrolling box.
+     *
+     * Read off the window, as search's roomBelow does: the popup's own height
+     * follows the content, so there it is the 600 Chrome lets it reach. A
+     * measurement and not a CSS rule, which in the popup would close the loop
+     * app.css warns about.
+     */
+    function fitChatLog(root) {
+        const log = root.querySelector('.ai-log');
+        const card = root.closest('.set-card');
+        if (log.hidden || !card) return;
+
+        const room = Math.max(window.innerHeight, 600) / appScale();
+        const below = appRect(card).bottom - appRect(log).bottom;
+        log.style.maxHeight = `${Math.max(120, room - appRect(log).top - below - SCREEN_EDGE)}px`;
+        log.scrollTop = log.scrollHeight;
     }
 
     // The chat's element wherever it is now: a redraw of the catalog while an
@@ -1026,19 +1124,56 @@ function catalog(container) {
         }
         select.value = chat.model;
 
-        const bubble = (text, mine, quiet) => `<div style="align-self: ${mine ? 'flex-end' : 'flex-start'}; max-width: 85%;`
+        const bubble = (html, mine, quiet) => `<div style="align-self: ${mine ? 'flex-end' : 'flex-start'}; max-width: 85%;`
             + ` padding: 6px 9.4px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.3px; line-height: 1.4;`
-            + ` background: ${mine ? palette.accent : palette.softBg}; color: ${mine ? palette.onAccent : (quiet ? palette.hint : palette.inputText)};">${escapeText(text)}</div>`;
+            + ` background: ${mine ? palette.accent : palette.softBg}; color: ${mine ? palette.onAccent : (quiet ? palette.hint : palette.inputText)};">${html}</div>`;
 
         // The answer being written out shows as far as it has got -- see revealReply.
-        const shownOf = (m, i) => chat.reveal && chat.reveal.index === i ? m.content.slice(0, chat.reveal.shown) : m.content;
+        const writing = (i) => chat.reveal && chat.reveal.index === i;
+        const shownOf = (m, i) => writing(i) ? m.content.slice(0, chat.reveal.shown) : m.content;
+
+        // A line that reads as "word -- translation" sits on a chip of a word's
+        // colour, its text untouched; a message with such lines gets the button
+        // that makes them a set -- once it has been written out in full.
+        // Lower than the line it stands on (1.15 against the message's 1.4), so
+        // two pairs on neighbouring lines keep a gap between their chips.
+        const pairChip = `display: inline-block; padding: 0 6px; line-height: 1.15; border-radius: 6px; background: ${stageRamp[1].fill}; color: ${stageRamp[1].ink};`;
+        // A chip pressed before the set is added is left out of it: struck
+        // through and grey, and pressed again it is back (the owner, 2 December
+        // 2026). Once the set is added, the chips no longer answer.
+        const offChip = `display: inline-block; padding: 0 6px; line-height: 1.15; border-radius: 6px; background: ${palette.softBorder}; color: ${palette.hint}; text-decoration: line-through;`;
+        const textOf = (text, m, i) => text.split('\n').map((line, n) => {
+            if (!pairOf(line)) return escapeText(line);
+            const off = m.off && m.off.includes(n);
+            const live = !writing(i) && !m.added;
+            return `<span class="ai-pair" data-index="${i}" data-line="${n}" style="${off ? offChip : pairChip}${live ? ' cursor: pointer;' : ''}">${escapeText(line)}</span>`;
+        }).join('\n');
+
+        const addButton = (m, i) => writing(i) || !setTextOf(m.content) || (!m.added && !setTextOf(m.content, m.off)) ? ''
+            : `<button class="ai-add-set" data-index="${i}"${m.added ? ' disabled' : ''} style="display: block; margin-top: 6px; padding: 4.3px 9.4px;`
+                + ` background: ${palette.cardBg}; color: ${palette.title}; border: 1px solid ${palette.softBorder}; border-radius: 9.4px;`
+                + ` font-family: inherit; font-size: 12.3px; font-weight: 600; cursor: ${m.added ? 'default' : 'pointer'}; opacity: ${m.added ? 0.7 : 1};">`
+                + `${tr(m.added ? 'aiSetAdded' : 'aiAddSet')}</button>`;
+
+        // The waiting bubble: a dot for each attempt at the answer, the last one
+        // blinking -- see answerWithChecks. Nothing says what they count.
+        const dot = (live) => `<span class="${live ? 'ai-dot-live' : ''}" style="display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: currentColor; vertical-align: middle;"></span>`;
+        const dots = (n) => {
+            const count = Math.max(1, n || 1);
+            return Array.from({ length: count }, (_, i) => dot(i === count - 1)).join('');
+        };
 
         const log = root.querySelector('.ai-log');
-        log.innerHTML = chat.messages.map((m, i) => bubble(shownOf(m, i), m.role === 'user', false)).join('')
-            + (chat.pending ? bubble('…', false, true) : '')
-            + (chat.failed ? bubble(chat.failed, false, true) : '');
+        log.innerHTML = chat.messages.map((m, i) => bubble(textOf(shownOf(m, i), m, i) + addButton(m, i), m.role === 'user', false)).join('')
+            + (chat.pending ? bubble(dots(chat.attempt), false, true) : '')
+            + (chat.failed ? bubble(escapeText(chat.failed), false, true) : '');
         log.hidden = !log.innerHTML;
         log.scrollTop = log.scrollHeight;
+
+        // A form still being built is not in the page and measures as nothing;
+        // fitted once it is.
+        if (root.isConnected) fitChatLog(root);
+        else requestAnimationFrame(() => { if (root.isConnected) fitChatLog(root); });
 
         root.querySelector('.ai-send').disabled = chat.pending;
     }
@@ -1075,26 +1210,15 @@ function catalog(container) {
         chat.pending = true;
         chat.failed = null;
         input.value = '';
+        chat.input = '';
         drawChat(id);
 
-        const answer = remote.enabled()
-            ? await remote.post('ai.php', Object.assign({
-                // Which device and which conversation, for the server's record
-                // of the chats; neither goes on to the model.
-                device: remote.meta().device,
-                chat: chat.id,
-                model: chat.model,
-                messages: [{ role: 'system', content: AI_PROMPTS.newSet }].concat(chat.messages)
-            // The GPT-5 models think first, and at their default effort even a
-            // one-line answer runs into the host's time limit. Older models
-            // reject the option.
-            }, chat.model.startsWith('gpt-5') ? { reasoning_effort: 'minimal' } : {}), null, { timeout: AI_TIMEOUT })
-            : { error: 'offline' };
+        const answer = await answerWithChecks(id);
 
         chat.pending = false;
+        chat.attempt = 0;
 
-        // The provider's answer as it came: ai.php passes it on unread.
-        const reply = answer.choices && answer.choices[0] && answer.choices[0].message && answer.choices[0].message.content;
+        const reply = answer.reply;
 
         if (typeof reply === 'string' && reply) {
             chat.messages.push({ role: 'assistant', content: reply });
@@ -1113,6 +1237,231 @@ function catalog(container) {
         }
 
         drawChat(id);
+    }
+
+    /*
+     * A line of the chat as a pair for a set, or null when it is not one: the
+     * rule readWords reads the form's box by -- "--" or a tab, a word before it
+     * and a translation after -- so a line the chat offers is a line the box
+     * would take. Less a list's marker in front ("- ", "1. ", "•") and a
+     * markdown bold, which a model writes round words and no set should keep.
+     */
+    function pairOf(line) {
+        const text = String(line).trim().replace(/^([-*•]|\d+[.)])\s+/, '').replace(/\*\*/g, '').trim();
+        const cut = text.search(/\t|--/);
+        if (cut <= 0) return null;
+
+        const translation = text.slice(cut).replace(/^(\t|--)/, '').trim();
+        return translation ? text : null;
+    }
+
+    /*
+     * A message as the text of a set -- what the form's box would hold -- or
+     * '' when it has no pairs. The title is the line just above the first
+     * pair when there is one short enough to be a heading ("Spanish food:");
+     * without one, readWords names the set as the form does.
+     */
+    function setTextOf(content, off) {
+        const lines = String(content).split('\n');
+        const first = lines.findIndex(l => pairOf(l));
+        if (first === -1) return '';
+
+        // Less the lines pressed off -- see textOf in drawChat.
+        const pairs = lines.map((l, n) => off && off.includes(n) ? null : pairOf(l)).filter(Boolean);
+        if (!pairs.length) return '';
+
+        let title = '';
+        for (let i = first - 1; i >= 0; i--) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            if (line.length <= 60) title = line.replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/[:：]\s*$/, '').trim();
+            break;
+        }
+
+        return (title ? [title] : []).concat(pairs).join('\n');
+    }
+
+    /*
+     * The pairs of one message added to the catalog as a set, the chat left
+     * open: the same reading and naming as Save on the form (readWords, the
+     * detector for the languages, the language noted as one being learned),
+     * dated as a set a person made. A message adds its set once.
+     *
+     * What the form's Save also writes to the analytics is left out for now:
+     * the chat's analytics are a stage of their own (the owner's call).
+     */
+    function addChatSet(chatKey, index) {
+        const chat = aiChat(chatKey);
+        const message = chat.messages[index];
+        if (!message || message.added) return;
+
+        const set = { id: Date.now().toString(), title: '', words: [] };
+        const parsed = readWords(setTextOf(message.content, message.off), set);
+        if (!parsed || !parsed.words.length) return;
+
+        set.title = parsed.title;
+        set.words = parsed.words;
+
+        store.label(set, preferredLangs());
+        const guessed = ['originalLang', 'translationLang'].filter(field => set[field]);
+        if (guessed.length) set.guessedLangs = guessed;
+
+        noteLearnLang(set.originalLang);
+        store.addSet(set, true);
+        message.added = true;
+
+        store.save().then(syncCatalog);
+        render();
+    }
+
+    // How many answers one question may cost at most: the first, and two more
+    // when a check turns it back. The last one is shown whatever the checks say.
+    const AI_ATTEMPTS = 3;
+
+    // One request to the model, answered with its text or with { error }. The
+    // provider's answer comes back as it was written -- ai.php passes it on
+    // unread -- so the text is taken out here.
+    async function askModel(chat, messages) {
+        if (!remote.enabled()) return { error: 'offline' };
+
+        const answer = await remote.post('ai.php', Object.assign({
+            // Which device and which conversation, for the server's record of
+            // the chats; neither goes on to the model.
+            device: remote.meta().device,
+            chat: chat.id,
+            model: chat.model,
+            messages: messages
+        // The GPT-5 models think first, and at their default effort even a
+        // one-line answer runs into the host's time limit. Older models reject
+        // the option.
+        }, chat.model.startsWith('gpt-5') ? { reasoning_effort: 'minimal' } : {}), null, { timeout: AI_TIMEOUT });
+
+        const reply = answer.choices && answer.choices[0] && answer.choices[0].message && answer.choices[0].message.content;
+
+        logTurn(chat, messages, reply, answer);
+
+        return typeof reply === 'string' && reply ? { reply: reply } : { error: answer.error || 'empty', body: answer.body };
+    }
+
+    /*
+     * Every request to the model and what came back, in the console under
+     * "[ai]" (the owner, 2 December 2026: to see what goes on under the hood --
+     * the hidden drafts and reviews included). Folded, one group per request,
+     * so the console stays readable until one is opened.
+     */
+    function logTurn(chat, messages, reply, answer) {
+        console.groupCollapsed(`[ai] ${chat.model} · ${messages.length} messages → ${reply ? reply.slice(0, 60).replace(/\n/g, ' ') + (reply.length > 60 ? '…' : '') : 'error ' + answer.error}`);
+        messages.forEach(m => console.log(`%c${m.role}`, 'font-weight: bold', '\n' + m.content));
+        if (reply) console.log('%creply', 'font-weight: bold; color: #2a7', '\n' + reply);
+        else console.log('%cerror', 'font-weight: bold; color: #c33', answer.error, answer.body || '');
+        console.groupEnd();
+    }
+
+    /*
+     * The answer to the last question, checked before anybody sees it (the
+     * owner, 2 December 2026): first by the letters, then by the model itself,
+     * and written again when either turns it back. Each attempt is one more dot
+     * in the waiting bubble -- see drawChat; the person is not told what they
+     * mean, only those who know will read them.
+     *
+     * What a turned-back draft costs is two hidden messages on the next
+     * request: the draft, and what was wrong with it. Neither joins the chat.
+     * A draft that failed a check still beats an error, so a request that
+     * fails after the first leaves the last draft standing.
+     */
+    async function answerWithChecks(chatKey) {
+        const chat = aiChat(chatKey);
+        // The button is named as the person sees it, in the interface's language.
+        const system = { role: 'system', content: fillPrompt(AI_PROMPTS.newSet, chat) };
+
+        let extra = [];
+        let draft = null;
+
+        for (let attempt = 1; attempt <= AI_ATTEMPTS; attempt++) {
+            chat.attempt = attempt;
+            drawChat(chatKey);
+
+            const answer = await askModel(chat, [system].concat(chat.messages, extra));
+            if (answer.error) return draft ? { reply: draft } : answer;
+
+            draft = answer.reply;
+            if (attempt === AI_ATTEMPTS) break;
+
+            const byLetters = scriptProblem(draft);
+            const problem = byLetters || await reviewProblem(chat, draft);
+
+            console.log(`[ai] attempt ${attempt}: ${problem ? (byLetters ? 'letters: ' : 'review: ') + problem : 'passed'}`);
+            if (!problem) break;
+
+            extra = [
+                { role: 'assistant', content: draft },
+                { role: 'user', content: `Your reply did not pass a check: ${problem} Write the whole reply again, fixed, as if it were your first.` }
+            ];
+        }
+
+        return { reply: draft };
+    }
+
+    /*
+     * The check by letters: the pairs of a draft read the way the app reads
+     * the words of a set for its voices (speech.languageOfAll, the detector
+     * store.label names sets with), against the languages the person has
+     * told the app -- the words in the one being learned, the translations in
+     * their own. It can only turn down what the letters rule out: Russian on a
+     * side that should be Tatar passes, both being Cyrillic, and English where
+     * Russian should be does not. A draft without pairs, or a side whose
+     * letters say nothing, passes. The sentence it returns goes to the model.
+     */
+    function scriptProblem(draft) {
+        const pairs = String(draft).split('\n').map(pairOf).filter(Boolean).map(line => {
+            const cut = line.search(/\t|--/);
+            return [line.slice(0, cut).trim(), line.slice(cut).replace(/^(\t|--)/, '').trim()];
+        });
+        if (!pairs.length) return null;
+
+        const learn = learnedReally()[0];
+        const own = shownMyLang();
+        const wrong = [];
+
+        // Line by line rather than the column at once: a column of two scripts
+        // is named by nobody, and "manzana -- яблоко" among English
+        // translations passed as a whole (measured). The offenders are named
+        // to the model, so it knows what to fix.
+        const side = (texts, tag, what) => {
+            if (!tag) return;
+
+            const off = texts.filter(text => {
+                const found = speech.languageOfAll([text], [tag]).lang;
+                return found && found !== tag;
+            });
+
+            if (off.length) wrong.push(`${what} are not in ${languageName(tag)}: ${off.slice(0, 3).join(', ')}.`);
+        };
+
+        side(pairs.map(p => p[0]), learn, 'The words on the left of "--"');
+        side(pairs.map(p => p[1]), own, 'The translations on the right of "--"');
+
+        return wrong.length ? wrong.join(' ') : null;
+    }
+
+    /*
+     * The check by the model: the draft put back to it with the rules, and
+     * what it says of it. "OK" passes; anything else is the reason to write
+     * the answer again. A review that could not be had passes too -- it is a
+     * check, not a gate the chat can get stuck at.
+     */
+    async function reviewProblem(chat, draft) {
+        const answer = await askModel(chat, [{ role: 'system', content: fillPrompt(AI_PROMPTS.review, chat) }]
+            .concat(chat.messages, [
+                { role: 'assistant', content: draft },
+                { role: 'user', content: 'Review your last reply against the rules. Answer exactly OK if it is right, otherwise one short sentence saying what is wrong.' }
+            ]));
+        if (answer.error) return null;
+
+        const verdict = answer.reply.trim();
+        if (/^ok\b/i.test(verdict) && verdict.length < 20) return null;
+
+        return verdict.replace(/^(fix|not ok)\s*[:.\-–—]?\s*/i, '').slice(0, 300);
     }
 
     /*
@@ -3607,10 +3956,6 @@ function catalog(container) {
                 .map(c => `<option value="${c.tag}"${c.tag === chosenTag ? ' selected' : ''}>${c.name}</option>`)
                 .join('');
 
-        const chip = (tag) => `<span class="dict-lang-chip" data-tag="${tag}" style="display: inline-flex; align-items: center; gap: 3.4px; padding: 2.6px 3.4px 2.6px 6.8px; background: ${palette.cardBg}; color: ${palette.dialogText}; border: 1px solid ${palette.cardBorder}; border-radius: 999px; font-size: 11.3px; font-weight: 600;">
-                ${languageName(tag)}
-                <button class="dict-lang-drop" data-tag="${tag}" title="${tr('remove')}" style="display: inline-flex; align-items: center; justify-content: center; width: 13.7px; height: 13.7px; padding: 0; background: transparent; color: ${palette.hint}; border: none; font-family: inherit; font-size: 12px; line-height: 1; cursor: pointer;">×</button>
-            </span>`;
 
         // The same line as the first screen, in the same order, because it is the
         // same question: somebody who answered it there and comes here to change
@@ -3639,8 +3984,7 @@ function catalog(container) {
                 </div>
 
                 <div style="margin-top: 8.5px;">${caption(tr('languagesToLearn'))}</div>
-                <div style="display: flex; flex-wrap: wrap; gap: 3.4px; margin-bottom: ${learnLangs.length ? '3.4px' : '0'};">${learnLangs.map(chip).join('')}</div>
-                <select class="dict-learn-lang" style="${field}">${options(tr('addOne'), learnLangs, null)}</select>`;
+                <select class="dict-learn-lang" style="${field}">${options(learnLangs.length ? null : tr('addOne'), [], learnLangs[0])}</select>`;
     }
 
     /*
@@ -3857,7 +4201,7 @@ function catalog(container) {
         const panel = overlay.querySelector('.dict-settings-panel');
         const body = panel.querySelector('.dict-settings-body');
 
-        blinkSame(panel, '.dict-my-lang', `.dict-lang-chip[data-tag="${shownMyLang()}"]`);
+        if (learnLangs[0] === shownMyLang()) blinkSame(panel, '.dict-my-lang', '.dict-learn-lang');
 
         // Placed before anything is shown, because where it is placed is also
         // where it grows from: the button's own middle, in the panel's
@@ -3906,7 +4250,7 @@ function catalog(container) {
             // seen, and in nothing else -- not saved, not told to the
             // analytics, no sets made -- until it goes; see blinkSame
             if (e.target.value === shownMyLang()) {
-                learnLangs = learnLangs.concat(e.target.value);
+                learnLangs = [e.target.value];
                 render();
                 return;
             }
@@ -3922,29 +4266,17 @@ function catalog(container) {
                 if (myLang) await saveSetting('myLang', myLang);
             }
 
-            learnLangs = learnLangs.concat(e.target.value);
+            // One language to learn (the owner, 2 December 2026): the choice
+            // replaces the list rather than joining it. Told to the analytics as
+            // the language added, which it is; the list it leaves is in the
+            // event beside it.
+            learnLangs = [e.target.value];
 
             await saveLearnLangs();
             await langsChanged('add');
             await makeSets(e.target.value);
 
             render();
-        });
-
-        overlay.querySelectorAll('.dict-lang-drop').forEach(button => {
-            button.addEventListener('click', async () => {
-                const same = button.dataset.tag === shownMyLang();
-                learnLangs = learnLangs.filter(tag => tag !== button.dataset.tag);
-
-                // The reader's own language taken off: nothing had been
-                // saved or told -- see blinkSame
-                if (same) return render();
-
-                await saveLearnLangs();
-                await langsChanged('drop');
-
-                render();
-            });
         });
 
         /*
@@ -4917,31 +5249,34 @@ function catalog(container) {
                 + `</div>`;
 
             /*
-             * A new set's form has two tabs (the owner, 1 December 2026): the
+             * A new set's form has two modes (the owner, 1 December 2026): the
              * chat with a model, and the form as it was. Only a new set's: an
              * existing one is opened to change its words, and there is nobody
              * to talk to about that yet.
              *
-             * The form as it was is the one shown first. The chat needs the
-             * server, and a form that opens on something that may not answer
-             * is a form that may not work at all.
+             * The chat is the one shown first (the owner, 2 December 2026).
+             * Until then it was the form as it was, since the chat needs the
+             * server and may not answer; that is what the switch is for now,
+             * one press away in the title row.
              */
-            const mode = guided && form && form.mode === 'ai' ? 'ai' : 'manual';
+            const mode = guided && !(form && form.mode === 'manual') ? 'ai' : 'manual';
 
-            const tab = (name, label) => `<button class="set-mode-tab" data-mode="${name}" role="tab" aria-selected="${mode === name}" style="flex: 1; padding: 5.1px 6.8px; border: none; border-radius: 8.5px; font-family: inherit; font-size: 12.3px; font-weight: 600; cursor: pointer;`
-                + ` background: ${mode === name ? palette.cardBg : 'transparent'}; color: ${mode === name ? palette.heading : palette.softColor};`
-                + ` box-shadow: ${mode === name ? `0 0 0 1px ${palette.softBorder}` : 'none'};">${label}</button>`;
-
-            const tabs = `<div class="set-mode-tabs" role="tablist" style="display: flex; gap: 2.6px; padding: 2.6px; margin-bottom: 6.8px; background: ${palette.softBg}; border-radius: 11px;">`
-                + tab('ai', tr('aiMode')) + tab('manual', tr('manualMode'))
-                + `</div>`;
-
+            // A switch beside the form's title rather than a row of tabs under it
+            // (the owner, 2 December 2026): the row took height the chat needs.
+            // It shares the row with Save and Cancel, so its label is the short
+            // word where "AI mode" is long (ИИ, KI, IA) -- in six languages the
+            // full one wrapped and took the title onto two lines with it. Both
+            // are kept on one line besides, as the room left in Russian is a
+            // few pixels and another system's font may be wider.
+            const modeSwitch = guided ? `<button class="set-mode-switch" role="switch" aria-checked="${mode === 'ai'}" style="display: inline-flex; align-items: center; gap: 5.1px; padding: 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 600; white-space: nowrap; color: ${palette.softColor}; cursor: pointer;">`
+                + `<span class="set-mode-track" style="position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 8px; background: ${mode === 'ai' ? palette.accent : palette.softBorder}; transition: background 0.15s;">`
+                + `<span class="set-mode-knob" style="position: absolute; top: 2px; left: ${mode === 'ai' ? 13 : 2}px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left 0.15s;"></span></span>`
+                + `${tr('aiMode')}</button>` : '';
             const manualBody = staticSection(tr('pasteWords'), box)
                 + foldingSection(tr('routesLabel'), routes, false, 'routes');
 
             const formBody = guided
-                ? tabs
-                    + `<div class="set-mode-panel" data-mode="ai"${mode === 'ai' ? '' : ' hidden'}>${chatHtml(set.id)}</div>`
+                ? `<div class="set-mode-panel" data-mode="ai"${mode === 'ai' ? '' : ' hidden'}>${chatHtml(set.id)}</div>`
                     + `<div class="set-mode-panel" data-mode="manual"${mode === 'manual' ? '' : ' hidden'}>${manualBody}</div>`
                 : box;
 
@@ -4949,12 +5284,19 @@ function catalog(container) {
             // things to tap, and a dragged finger selecting a label is noise.
             // This form is the exception: the prompts are here to be carried out
             // to another app, and the hint explains a format worth copying.
+            //
+            // Cancel is a cross at the right end of the title row (the owner,
+            // 2 December 2026), in either mode: a word there took the room the
+            // mode switch needs. The class is the old one, as analytics counts
+            // the presses under it.
             const editForm = $(card, `<div class="set-edit-form" style="user-select: text; -webkit-user-select: text;">
                 <div class="set-edit-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
-                    <span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>
-                    <div class="set-edit-actions" style="display: flex; gap: 5.1px;">
+                    <div style="display: flex; align-items: center; gap: 8.5px; min-width: 0;"><span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; white-space: nowrap; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>${modeSwitch}</div>
+                    <div class="set-edit-actions" style="display: flex; align-items: center; gap: 5.1px;">
                         <button class="set-save-btn"${mode === 'ai' ? ' hidden' : ''} style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
-                        <button class="set-cancel-btn" style="padding: 3.4px 8.5px; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('cancel')}</button>
+                        <button class="set-cancel-btn" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="display: inline-flex; align-items: center; justify-content: center; width: 23.9px; height: 23.9px; margin-right: -5.1px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">
+                            <svg width="13.7" height="13.7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                        </button>
                     </div>
                 </div>
                 ${formBody}
@@ -4981,13 +5323,12 @@ function catalog(container) {
             const showMode = (name) => {
                 if (form) form.mode = name;
 
-                editForm.querySelectorAll('.set-mode-tab').forEach(t => {
-                    const on = t.dataset.mode === name;
-                    t.setAttribute('aria-selected', on);
-                    t.style.background = on ? palette.cardBg : 'transparent';
-                    t.style.color = on ? palette.heading : palette.softColor;
-                    t.style.boxShadow = on ? `0 0 0 1px ${palette.softBorder}` : 'none';
-                });
+                const toggle = editForm.querySelector('.set-mode-switch');
+                if (toggle) {
+                    toggle.setAttribute('aria-checked', name === 'ai');
+                    toggle.querySelector('.set-mode-track').style.background = name === 'ai' ? palette.accent : palette.softBorder;
+                    toggle.querySelector('.set-mode-knob').style.left = (name === 'ai' ? 13 : 2) + 'px';
+                }
                 editForm.querySelectorAll('.set-mode-panel').forEach(p => { p.hidden = p.dataset.mode !== name; });
                 editForm.querySelector('.set-save-btn').hidden = name === 'ai';
 
@@ -4998,9 +5339,10 @@ function catalog(container) {
                 }
             };
 
-            editForm.querySelectorAll('.set-mode-tab').forEach(t => {
-                t.addEventListener('click', () => showMode(t.dataset.mode));
-            });
+            const modeToggle = editForm.querySelector('.set-mode-switch');
+            if (modeToggle) {
+                modeToggle.addEventListener('click', () => showMode(modeToggle.getAttribute('aria-checked') === 'true' ? 'manual' : 'ai'));
+            }
 
             const chatEl = editForm.querySelector('.ai-chat');
             if (chatEl) {
@@ -5009,6 +5351,34 @@ function catalog(container) {
 
                 chatEl.querySelector('.ai-model').addEventListener('change', (e) => { aiChat(set.id).model = e.target.value; });
                 chatEl.querySelector('.ai-send').addEventListener('click', () => sendChat(set.id));
+
+                // Kept as typed, so a redraw of the catalog -- adding a set from
+                // the chat is one -- does not take the half-written line with it.
+                // Refitted too: the box grows with its text and takes the room
+                // from under the log.
+                chatEl.querySelector('.ai-input').addEventListener('input', (e) => {
+                    aiChat(set.id).input = e.target.value;
+                    fitChatLog(chatEl);
+                });
+
+                // On the log, not on each button: the log is redrawn while an
+                // answer is written out, and its buttons with it.
+                chatEl.querySelector('.ai-log').addEventListener('click', (e) => {
+                    const chip = e.target.closest('.ai-pair');
+                    if (chip) {
+                        const message = aiChat(set.id).messages[Number(chip.dataset.index)];
+                        if (!message || message.added || aiChat(set.id).reveal) return;
+
+                        const n = Number(chip.dataset.line);
+                        const off = message.off || [];
+                        message.off = off.includes(n) ? off.filter(x => x !== n) : off.concat(n);
+                        drawChat(set.id);
+                        return;
+                    }
+
+                    const button = e.target.closest('.ai-add-set');
+                    if (button && !button.disabled) addChatSet(set.id, Number(button.dataset.index));
+                });
 
                 // Enter sends and Shift+Enter breaks the line, as in every chat;
                 // not while an input method is still composing a word.
@@ -6350,12 +6720,10 @@ function catalog(container) {
     }
 
     /*
-     * A language met for the first time joins the list in the settings.
-     *
-     * Somebody who writes a set in Greek is learning Greek, whatever they
-     * answered on the first screen, and the settings are meant to say what they
-     * are learning. Nothing is made for it, now or later -- the set they just wrote
-     * is what they wanted, see writtenOnly -- so this only widens the answer.
+     * A language met in a set somebody wrote names the language being learned
+     * -- only when there is none yet: one language is learned at a time since
+     * 2 December 2026, see noteLearnLang. Nothing is made for it, now or later --
+     * the set they just wrote is what they wanted, see writtenOnly.
      */
     // Which languages each side of a set is likely to be in, the owner's call,
     // 5 November 2026: the words in what this person is learning, the translations in
@@ -6371,7 +6739,13 @@ function catalog(container) {
     function noteLearnLang(tag) {
         if (!tag || tag === myLang || learnLangs.includes(tag)) return null;
 
-        learnLangs = learnLangs.concat(tag);
+        // One language to learn since 2 December 2026 (the owner): a set written
+        // in another names it only when none is chosen yet, and never replaces
+        // the one that is -- a set of Greek words written by somebody learning
+        // Spanish is a set, not a change of what they are learning.
+        if (learnedReally().length) return null;
+
+        learnLangs = [tag];
 
         return saveSetting('learnLangs', learnLangs).then(() => langsChanged('set'));
     }
@@ -6531,10 +6905,6 @@ function catalog(container) {
 
         const caption = (text) => `<div style="font-size: 12.8px; font-weight: 700; letter-spacing: 0.04em; color: ${palette.hint}; margin: 0 0 6.8px; padding-left: ${textEdge}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${text}</div>`;
 
-        const chip = (tag) => `<span class="dict-start-chip" data-tag="${tag}" style="display: inline-flex; align-items: center; gap: 5.1px; padding: 5.1px 6.8px 5.1px 10.2px; background: ${palette.cardBg}; color: ${palette.title}; border: 1px solid ${palette.cardBorder}; border-radius: 999px; font-size: 12.3px; font-weight: 600;">
-                ${languageName(tag)}
-                <button class="dict-start-drop" data-tag="${tag}" title="${tr('remove')}" style="display: inline-flex; align-items: center; justify-content: center; width: 15.4px; height: 15.4px; padding: 0; background: transparent; color: ${palette.hint}; border: none; border-radius: 999px; font-family: inherit; font-size: 13.3px; line-height: 1; cursor: pointer;">×</button>
-            </span>`;
 
         /*
          * The same air on all four sides, so the screen is a block sitting in
@@ -6559,8 +6929,7 @@ function catalog(container) {
             </div>
 
             <div style="margin-top: 27.3px;">${caption(tr('languagesToLearn'))}</div>
-            <div class="dict-start-chips" style="display: flex; flex-wrap: wrap; gap: 6.8px; margin-bottom: ${picking.learn.length ? '6.8px' : '0'};">${picking.learn.map(chip).join('')}</div>
-            <select class="dict-start-learn" style="${field}">${options(tr('addOne'), picking.learn, null)}</select>
+            <select class="dict-start-learn" style="${field}">${options(picking.learn.length ? null : tr('addOne'), [], picking.learn[0])}</select>
 
             <div class="dict-start-note" style="margin-top: 8.5px; padding-left: ${textEdge}; font-size: 11.3px; font-weight: 600; line-height: 1.35; color: ${palette.hint};">${tr('startNote')}</div>
 
@@ -6587,20 +6956,14 @@ function catalog(container) {
             render();
         });
 
-        blinkSame(panel, '.dict-start-mine', `.dict-start-chip[data-tag="${picking.mine}"]`);
+        if (picking.learn[0] === picking.mine) blinkSame(panel, '.dict-start-mine', '.dict-start-learn');
 
         panel.querySelector('.dict-start-learn').addEventListener('change', (e) => {
             if (!e.target.value) return;
 
-            picking = { mine: picking.mine, learn: picking.learn.concat(e.target.value) };
+            // One language to learn, as in the settings: the choice replaces it.
+            picking = { mine: picking.mine, learn: [e.target.value] };
             render();
-        });
-
-        panel.querySelectorAll('.dict-start-drop').forEach(button => {
-            button.addEventListener('click', () => {
-                picking = { mine: picking.mine, learn: picking.learn.filter(t => t !== button.dataset.tag) };
-                render();
-            });
         });
 
         /*

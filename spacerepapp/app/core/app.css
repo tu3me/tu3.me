@@ -987,7 +987,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
     .word-bubble-card,
     .set-view-hop,
-    .set-tile-name {
+    .set-tile-name,
+    .ai-dot-live {
         animation: none !important;
     }
 
@@ -1028,4 +1029,18 @@ body {
     .dict-feedback-text {
         resize: vertical;
     }
+}
+
+/*
+ * The AI chat's waiting bubble: a dot for each attempt at the answer, and the
+ * one being made blinks -- see answerWithChecks in catalog.js. Still under
+ * reduced motion, like everything that moves for no reason of its own.
+ */
+@keyframes ai-dot {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+}
+
+.ai-dot-live {
+    animation: ai-dot 1s ease-in-out infinite;
 }
