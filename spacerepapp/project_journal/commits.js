@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "817bb27d0d03d915a58e60f992a3447c2e4dac6d",
+  "short": "817bb27",
+  "date": "2026-12-02T09:44:16+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Журнал в индексе: ??? без саммари, строка дня по-английски, выделение дня",
+  "body": "update_journal.py больше не пишет саммари в days.js; дня без строки в",
+  "parents": [],
+  "files": 4,
+  "insertions": 38,
+  "deletions": 65
+ },
+ {
   "hash": "7438e83162ff41d14683ceb1d8dea0988086d076",
   "short": "7438e83",
   "date": "2026-12-02T09:28:01+05:00",

@@ -1,13 +1,13 @@
-"""Обновляет commits.js и days.js из истории git.
+"""Обновляет commits.js и tokens.js из истории git и транскриптов.
 
 Запускается из update_journal.bat двойным кликом или вручную:
     python update_journal.py
 
 commits.js — `window.COMMITS = [...]`, все коммиты ветки, новые сверху.
-days.js    — `window.DAYS = \\`...\\``, по строке на день: `yyyy-mm-dd саммари`.
-Саммари, которые уже есть в days.js, не перезаписываются: строку можно
-переписать вручную, и она сохранится. Для новых дней саммари пишется
-автоматически по префиксам тем коммитов (то, что до двоеточия).
+tokens.js  — `window.TOKENS = {...}`, по дню: входные и выходные токены.
+
+days.js (саммари дней) этот скрипт не трогает: его пишет человек. Дня без
+строки в days.js в журнале показывается «???».
 """
 
 import json
@@ -15,7 +15,7 @@ import os
 import re
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime
 
 JOURNAL_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -60,48 +60,9 @@ def read_commits():
     return commits
 
 
-def topic(subject):
-    # "Змейка: ..." -> "Змейка"; a subject without a prefix keeps its first two words
-    head = subject.split(":", 1)[0] if ":" in subject[:40] else " ".join(subject.split()[:2])
-    return head.strip()[:24] or "прочее"
-
-
-def auto_summary(items):
-    topics = Counter(topic(c["subject"]) for c in items)
-    text = ", ".join(f"{t} ×{n}" for t, n in topics.most_common(3))
-    if len(topics) > 3:
-        text += f" и ещё {len(topics) - 3}"
-    return text
-
-
-def read_summaries():
-    path = os.path.join(JOURNAL_DIR, "days.js")
-    if not os.path.exists(path):
-        return {}
-    with open(path, encoding="utf-8") as f:
-        m = re.search(r"window\.DAYS\s*=\s*`(.*)`;", f.read(), re.S)
-    if not m:
-        return {}
-    # undo the escapes written by write_days: backslash, backtick, dollar
-    text = re.sub(r"\\(.)", r"\1", m.group(1))
-    summary = {}
-    for line in text.splitlines():
-        m = re.match(r"^(\d{4}-\d{2}-\d{2})\s+(.*)$", line.strip())
-        if m:
-            summary[m.group(1)] = m.group(2).strip()
-    return summary
-
-
 def write_commits(commits):
     with open(os.path.join(JOURNAL_DIR, "commits.js"), "w", encoding="utf-8") as f:
         f.write("window.COMMITS = " + json.dumps(commits, ensure_ascii=False, indent=1) + ";\n")
-
-
-def write_days(summary):
-    body = "".join(f"{d} {summary[d]}\n" for d in sorted(summary, reverse=True))
-    escaped = body.replace("\\", "\\\\").replace("`", "\\`").replace("$", "\\$")
-    with open(os.path.join(JOURNAL_DIR, "days.js"), "w", encoding="utf-8") as f:
-        f.write("window.DAYS = `" + escaped + "`;\n")
 
 
 def transcripts_dir():
@@ -160,18 +121,12 @@ def main():
     for c in commits:
         by_day[c["date"][:10]].append(c)
 
-    summary = read_summaries()
-    added = [d for d in by_day if d not in summary]
-    for d in added:
-        summary[d] = auto_summary(by_day[d])
-
     write_commits(commits)
-    write_days(summary)
     write_tokens(read_tokens())
 
-    print(f"Коммитов: {len(commits)}, дней: {len(by_day)}, новых дней: {len(added)}.")
+    print(f"Коммитов: {len(commits)}, дней: {len(by_day)}.")
     print(f"Записано: {os.path.join(JOURNAL_DIR, 'commits.js')}")
-    print(f"          {os.path.join(JOURNAL_DIR, 'days.js')}")
+    print(f"          {os.path.join(JOURNAL_DIR, 'tokens.js')}")
 
 
 if __name__ == "__main__":
