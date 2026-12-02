@@ -1096,6 +1096,17 @@ function catalog(container) {
         const small = `background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 8.5px;`
             + ` padding: 2.6px 5.1px; font-family: inherit; font-size: 10.8px; font-weight: 600; cursor: pointer; outline: none;`;
 
+        // On a phone the camera is a button of its own (the owner, 2 December
+        // 2026). Android's photo picker, which Chrome now opens for a plain
+        // image input, offers the gallery and no camera; an input with
+        // `capture` opens the camera and nothing else. So two buttons, one of
+        // each, where the pointer is a finger -- a desktop has no camera to
+        // point at a page and keeps the one.
+        const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+        const icon = (path) => `<svg width="11.9" height="11.9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+        const cameraIcon = icon('<path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.5"></circle>');
+        const galleryIcon = icon('<rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M21 16l-5-5-9 9"></path>');
+
         return `<div class="ai-chat" data-chat="${id}">
             <div class="ai-log" style="display: flex; flex-direction: column; gap: 5.1px; overflow-y: auto; margin-bottom: 6.8px;"></div>
             <div class="ai-attach" style="position: relative; display: none; margin-bottom: 5.1px;">
@@ -1109,12 +1120,13 @@ function catalog(container) {
                 <button class="ai-send" style="flex: none; padding: 8.5px 12px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('aiSend')}</button>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 5.1px; margin-top: 5.1px;">
-                <button class="ai-photo" style="display: inline-flex; align-items: center; gap: 4.3px; ${small}">
-                    <svg width="11.9" height="11.9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
-                    ${tr('aiPhoto')}
-                </button>
+                <div style="display: flex; gap: 5.1px;">
+                    ${touch ? `<button class="ai-camera" style="display: inline-flex; align-items: center; gap: 4.3px; ${small}">${cameraIcon}${tr('aiCamera')}</button>` : ''}
+                    <button class="ai-photo" style="display: inline-flex; align-items: center; gap: 4.3px; ${small}">${touch ? galleryIcon : cameraIcon}${tr('aiPhoto')}</button>
+                </div>
                 <input class="ai-photo-file" type="file" accept="image/*" hidden>
-                <select class="ai-model" style="max-width: 60%; ${small}"></select>
+                <input class="ai-camera-file" type="file" accept="image/*" capture="environment" hidden>
+                <select class="ai-model" style="max-width: 50%; ${small}"></select>
             </div>
         </div>`;
     }
@@ -5485,9 +5497,7 @@ function catalog(container) {
                 // A picture is picked, shrunk and held above the box until
                 // Send; a new pick replaces it. Cleared after reading, so the
                 // same file can be picked again.
-                const file = chatEl.querySelector('.ai-photo-file');
-                chatEl.querySelector('.ai-photo').addEventListener('click', () => file.click());
-                file.addEventListener('change', async () => {
+                const pick = async (file) => {
                     const picked = file.files && file.files[0];
                     file.value = '';
                     if (!picked) return;
@@ -5502,6 +5512,12 @@ function catalog(container) {
                     drawChat(set.id);
                     const box = chatRoot(set.id) && chatRoot(set.id).querySelector('.ai-input');
                     if (box) box.focus();
+                };
+                [['.ai-photo', '.ai-photo-file'], ['.ai-camera', '.ai-camera-file']].forEach(([button, input]) => {
+                    const file = chatEl.querySelector(input);
+                    const press = chatEl.querySelector(button);
+                    if (press) press.addEventListener('click', () => file.click());
+                    file.addEventListener('change', () => pick(file));
                 });
                 chatEl.querySelector('.ai-attach-drop').addEventListener('click', () => {
                     aiChat(set.id).picture = null;

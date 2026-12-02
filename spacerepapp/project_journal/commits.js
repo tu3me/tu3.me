@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "7b2361d06278e7f668099f4ca5bc2afd49c33a52",
+  "short": "7b2361d",
+  "date": "2026-12-02T20:18:12+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Чат с моделью: на телефоне отдельная кнопка «Camera» рядом с «Photo»",
+  "body": "Фотопикер Android, который Chrome открывает для поля картинки, предлагает",
+  "parents": [],
+  "files": 4,
+  "insertions": 43,
+  "deletions": 10
+ },
+ {
   "hash": "b0614c64f2642117ae5441d4ba1205bc8426116f",
   "short": "b0614c6",
   "date": "2026-12-02T18:44:15+05:00",
