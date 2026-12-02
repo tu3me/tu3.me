@@ -978,6 +978,12 @@ function catalog(container) {
     const AI_PROMPTS = {
         // The pairs in the app's own format, so that the chat can offer them
         // as a set -- see pairOf: "--", nothing in front of the word.
+        //
+        // Links are said outright to be unreadable (the owner, 2 December
+        // 2026): sent a link to a kitchen vocabulary page, nano offered topics
+        // "from that page" read off the address, and would have made up the
+        // words -- the chat has no way to the web. A bare link never gets
+        // here (see bareLink); this is for one inside a longer message.
         newSet: 'You are the assistant in the chat of Spaced Repetition, an app where people learn '
             + 'foreign words with flashcards and small games. This chat sits on the screen for making a new set of cards: '
             + 'your job is to help the user put together a set of words to learn.\n\n'
@@ -990,6 +996,15 @@ function catalog(container) {
             + 'a greeting, "help", an empty or meaningless message -- say in one or two sentences that you can make '
             + 'a set of words on any topic, and offer three topics to choose from, such as travel, food or work\n'
             + '- when the user wants words, give 10 useful words on one topic, unless they ask for another number\n'
+            + '- when the user sends a text or a list of words (from a page, a book, anywhere), make the list from the '
+            + 'words worth learning in it and only those: no articles or other small words, each word once, none of '
+            + 'your own however few there are; name the title after them\n'
+            + '- the user may send a picture: a photo of a textbook or a notebook page, a screenshot, a printed or '
+            + 'handwritten text. Read the words on it and treat them as a text the user sent. If a word on it already '
+            + 'has a translation next to it, keep that pair. If nothing on it can be read, say so and ask for a clearer photo\n'
+            + '- you cannot open links. If the user sends a link without the text of the page, say so in one sentence '
+            + 'and ask them to copy the words or the text from the page and send it here -- and nothing else: no list, '
+            + 'no topics to choose from. Never guess what a page says from its address\n'
             + '- after the first list, tell the user in one short sentence of your own, in {replyIn}, that the button '
             + '"{addSet}" under the message adds these words as a set\n\n'
             + 'A list of words:\n'
@@ -1004,10 +1019,14 @@ function catalog(container) {
 
         // The self-check of every answer before it is shown -- see reviewProblem.
         review: 'You check a reply of the assistant in the chat of Spaced Repetition, an app where people learn '
-            + 'foreign words with flashcards, before the user sees it. The reply must:\n'
+            + 'foreign words with flashcards, before the user sees it. Every reply is written in {replyIn}, except WORD.\n\n'
+            + 'First, links: the assistant cannot open them. If the user\'s last message has a link and not the text '
+            + 'of the page, even when it asks for a set, the right reply says only that links cannot be opened and '
+            + 'asks for the text from the page. Such a reply passes; one that also gives a list or offers topics does not.\n\n'
+            + 'Otherwise the reply must:\n'
             + '- answer the user\'s last message: a named topic or goal gets a list, a question gets an answer; '
             + 'only a greeting, "help" or a meaningless message gets an offer of topics\n'
-            + '- be written in {replyIn}, except WORD\n'
+            + '- when the user sent a text, a list of words or a picture, have only words from it in its list\n'
             + '- if it has no word pairs, nothing else below applies\n'
             + '- give every word pair on a line of its own, exactly: WORD -- TRANSLATION, with nothing before WORD\n'
             + '- have WORD in the language the user is learning and TRANSLATION in the user\'s own language\n'
@@ -1058,7 +1077,7 @@ function catalog(container) {
         if (!aiChats.has(id)) {
             // `id` names the conversation in the server's record of them (ai_turns):
             // a new one for each opening of the form, as the chat itself is new.
-            aiChats.set(id, { id: remote.newId(), messages: [], models: null, model: null, pending: false, failed: null, reveal: null });
+            aiChats.set(id, { id: remote.newId(), messages: [], models: null, model: null, pending: false, failed: null, reveal: null, picture: null });
         }
         return aiChats.get(id);
     }
@@ -1071,14 +1090,76 @@ function catalog(container) {
         // The model menu is small and under the box (the owner, 2 December
         // 2026): it is changed once in a while, and the height is the log's.
         // The log has no height of its own -- see fitChatLog.
+        // The photo button on the left under the box and the model menu on the
+        // right (the owner, 2 December 2026). A picture waiting to be sent
+        // shows above the box, with a cross to take it back.
+        const small = `background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 8.5px;`
+            + ` padding: 2.6px 5.1px; font-family: inherit; font-size: 10.8px; font-weight: 600; cursor: pointer; outline: none;`;
+
         return `<div class="ai-chat" data-chat="${id}">
             <div class="ai-log" style="display: flex; flex-direction: column; gap: 5.1px; overflow-y: auto; margin-bottom: 6.8px;"></div>
+            <div class="ai-attach" style="position: relative; display: none; margin-bottom: 5.1px;">
+                <img class="ai-attach-img" alt="" style="display: block; max-width: 85px; max-height: 85px; border-radius: 8.5px; border: 1px solid ${palette.softBorder};">
+                <button class="ai-attach-drop" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="position: absolute; top: -6px; right: -6px; display: inline-flex; align-items: center; justify-content: center; width: 18.8px; height: 18.8px; padding: 0; background: ${palette.cardBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 50%; cursor: pointer;">
+                    <svg width="8.5" height="8.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                </button>
+            </div>
             <div class="ai-compose" style="display: flex; gap: 5.1px; align-items: flex-end;">
                 <textarea class="ai-input" rows="1" style="${inputStyle}">${escapeText(aiChat(id).input || '')}</textarea>
                 <button class="ai-send" style="flex: none; padding: 8.5px 12px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('aiSend')}</button>
             </div>
-            <select class="ai-model" style="display: block; margin-top: 5.1px; max-width: 100%; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; padding: 2.6px 5.1px; font-family: inherit; font-size: 10.8px; font-weight: 600; cursor: pointer; outline: none;"></select>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 5.1px; margin-top: 5.1px;">
+                <button class="ai-photo" style="display: inline-flex; align-items: center; gap: 4.3px; ${small}">
+                    <svg width="11.9" height="11.9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+                    ${tr('aiPhoto')}
+                </button>
+                <input class="ai-photo-file" type="file" accept="image/*" hidden>
+                <select class="ai-model" style="max-width: 60%; ${small}"></select>
+            </div>
         </div>`;
+    }
+
+    /*
+     * A picture as the model is given it: the long side at most 1600 px, as
+     * JPEG. A textbook page stays readable at that size and a phone's twelve
+     * megapixels do not travel. Transparency goes white, as JPEG has none and
+     * a screenshot's text would be black on black.
+     *
+     * Two forms of one picture: the data URL that goes in the request, and an
+     * object URL for the screen. The log is redrawn whole many times a second
+     * while an answer is written out, and a megabyte of data URL in its markup
+     * would be parsed again each time.
+     */
+    const AI_PICTURE_SIDE = 1600;
+    function pictureForChat(file) {
+        return new Promise((resolve, reject) => {
+            const source = URL.createObjectURL(file);
+            const img = new Image();
+
+            img.onload = () => {
+                URL.revokeObjectURL(source);
+
+                const scale = Math.min(1, AI_PICTURE_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                const data = canvas.toDataURL('image/jpeg', 0.85);
+                canvas.toBlob(blob => resolve({ data: data, view: blob ? URL.createObjectURL(blob) : data }), 'image/jpeg', 0.85);
+            };
+            // A format the browser cannot draw -- HEIC on a desktop, say.
+            img.onerror = () => {
+                URL.revokeObjectURL(source);
+                reject(new Error('picture'));
+            };
+
+            img.src = source;
+        });
     }
 
     /*
@@ -1095,7 +1176,7 @@ function catalog(container) {
     function fitChatLog(root) {
         const log = root.querySelector('.ai-log');
         const card = root.closest('.set-card');
-        if (log.hidden || !card) return;
+        if (log.style.display === 'none' || !card) return;
 
         const room = Math.max(window.innerHeight, 600) / appScale();
         const below = appRect(card).bottom - appRect(log).bottom;
@@ -1163,12 +1244,23 @@ function catalog(container) {
             return Array.from({ length: count }, (_, i) => dot(i === count - 1)).join('');
         };
 
+        // A picture sent with a message, above its words; by its object URL --
+        // see pictureForChat.
+        const pictureOf = (m) => !m.picture ? ''
+            : `<img src="${m.picture.view}" alt="" style="display: block; max-width: 140px; max-height: 140px; border-radius: 8.5px;${m.content ? ' margin-bottom: 4.3px;' : ''}">`;
+
         const log = root.querySelector('.ai-log');
-        log.innerHTML = chat.messages.map((m, i) => bubble(textOf(shownOf(m, i), m, i) + addButton(m, i), m.role === 'user', false)).join('')
+        log.innerHTML = chat.messages.map((m, i) => bubble(pictureOf(m) + textOf(shownOf(m, i), m, i) + addButton(m, i), m.role === 'user', false)).join('')
             + (chat.pending ? bubble(dots(chat.attempt), false, true) : '')
             + (chat.failed ? bubble(escapeText(chat.failed), false, true) : '');
-        log.hidden = !log.innerHTML;
+        // By the style and not the hidden attribute, which the element's own
+        // display: flex outranks.
+        log.style.display = log.innerHTML ? 'flex' : 'none';
         log.scrollTop = log.scrollHeight;
+
+        const attach = root.querySelector('.ai-attach');
+        attach.style.display = chat.picture ? 'inline-block' : 'none';
+        if (chat.picture) attach.querySelector('.ai-attach-img').src = chat.picture.view;
 
         // A form still being built is not in the page and measures as nothing;
         // fitted once it is.
@@ -1194,6 +1286,13 @@ function catalog(container) {
         }
     }
 
+    // A message that is a link with a few words around it, as against a text
+    // pasted from a page that has a link somewhere in it.
+    const LINK = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
+    function bareLink(text) {
+        return !!text.match(LINK) && text.replace(LINK, '').trim().length < 200;
+    }
+
     async function sendChat(id) {
         const root = chatRoot(id);
         const chat = aiChat(id);
@@ -1201,12 +1300,31 @@ function catalog(container) {
 
         const input = root.querySelector('.ai-input');
         const text = input.value.trim();
-        if (!text) return;
+        // A picture goes with whatever is in the box, or alone.
+        const picture = chat.picture;
+        if (!text && !picture) return;
 
         // An answer still being written out is finished at once: the next
         // question is not to be asked of a reply half on the screen.
         chat.reveal = null;
-        chat.messages.push({ role: 'user', content: text });
+        chat.picture = null;
+        chat.messages.push(picture ? { role: 'user', content: text, picture: picture } : { role: 'user', content: text });
+
+        // A link and little else is answered here and not by the model (the
+        // owner, 2 December 2026): the chat has no way to the web, and told so
+        // in its prompt nano still offered topics "from that page" read off
+        // the address in half the tries, its own review letting them through.
+        // A link inside a pasted text goes on to the model, whose prompt
+        // says the same.
+        if (!picture && bareLink(text)) {
+            input.value = '';
+            chat.input = '';
+            chat.failed = null;
+            chat.messages.push({ role: 'assistant', content: tr('aiNoLinks') });
+            revealReply(id);
+            return;
+        }
+
         chat.pending = true;
         chat.failed = null;
         input.value = '';
@@ -1231,6 +1349,7 @@ function catalog(container) {
             chat.messages.pop();
             const box = chatRoot(id) && chatRoot(id).querySelector('.ai-input');
             if (box && !box.value) box.value = text;
+            if (!chat.picture) chat.picture = picture;
 
             chat.failed = tr(answer.error === 'http 429' ? 'aiLimit' : 'aiError');
             console.warn('ai.php:', answer.error, answer.body || '');
@@ -1324,13 +1443,24 @@ function catalog(container) {
     async function askModel(chat, messages) {
         if (!remote.enabled()) return { error: 'offline' };
 
+        // The conversation's last picture goes as itself, earlier ones as a
+        // word: the model has answered them already, and each would cost its
+        // tokens and its megabyte every time the conversation is sent again.
+        const last = messages.map(m => !!m.picture).lastIndexOf(true);
+        const wire = messages.map((m, i) => !m.picture ? { role: m.role, content: m.content }
+            : i === last ? { role: m.role, content: [
+                { type: 'text', text: m.content || 'Here is a picture.' },
+                { type: 'image_url', image_url: { url: m.picture.data, detail: 'high' } }
+            ] }
+            : { role: m.role, content: (m.content ? m.content + '\n' : '') + '[a picture, sent earlier]' });
+
         const answer = await remote.post('ai.php', Object.assign({
             // Which device and which conversation, for the server's record of
             // the chats; neither goes on to the model.
             device: remote.meta().device,
             chat: chat.id,
             model: chat.model,
-            messages: messages
+            messages: wire
         // The GPT-5 models think first, and at their default effort even a
         // one-line answer runs into the host's time limit. Older models reject
         // the option.
@@ -1351,7 +1481,7 @@ function catalog(container) {
      */
     function logTurn(chat, messages, reply, answer) {
         console.groupCollapsed(`[ai] ${chat.model} · ${messages.length} messages → ${reply ? reply.slice(0, 60).replace(/\n/g, ' ') + (reply.length > 60 ? '…' : '') : 'error ' + answer.error}`);
-        messages.forEach(m => console.log(`%c${m.role}`, 'font-weight: bold', '\n' + m.content));
+        messages.forEach(m => console.log(`%c${m.role}`, 'font-weight: bold', '\n' + (m.picture ? '[picture] ' : '') + m.content));
         if (reply) console.log('%creply', 'font-weight: bold; color: #2a7', '\n' + reply);
         else console.log('%cerror', 'font-weight: bold; color: #c33', answer.error, answer.body || '');
         console.groupEnd();
@@ -5351,6 +5481,32 @@ function catalog(container) {
 
                 chatEl.querySelector('.ai-model').addEventListener('change', (e) => { aiChat(set.id).model = e.target.value; });
                 chatEl.querySelector('.ai-send').addEventListener('click', () => sendChat(set.id));
+
+                // A picture is picked, shrunk and held above the box until
+                // Send; a new pick replaces it. Cleared after reading, so the
+                // same file can be picked again.
+                const file = chatEl.querySelector('.ai-photo-file');
+                chatEl.querySelector('.ai-photo').addEventListener('click', () => file.click());
+                file.addEventListener('change', async () => {
+                    const picked = file.files && file.files[0];
+                    file.value = '';
+                    if (!picked) return;
+
+                    const chat = aiChat(set.id);
+                    try {
+                        chat.picture = await pictureForChat(picked);
+                        chat.failed = null;
+                    } catch (e) {
+                        chat.failed = tr('aiError');
+                    }
+                    drawChat(set.id);
+                    const box = chatRoot(set.id) && chatRoot(set.id).querySelector('.ai-input');
+                    if (box) box.focus();
+                });
+                chatEl.querySelector('.ai-attach-drop').addEventListener('click', () => {
+                    aiChat(set.id).picture = null;
+                    drawChat(set.id);
+                });
 
                 // Kept as typed, so a redraw of the catalog -- adding a set from
                 // the chat is one -- does not take the half-written line with it.
