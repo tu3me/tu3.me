@@ -964,8 +964,22 @@ function catalog(container) {
      */
     const aiGens = new Map();
 
-    // The cheapest of the models ai.php offers -- see MODELS there.
-    const AI_MODEL = 'gpt-5-nano';
+    /*
+     * The models ai.php offers -- see MODELS there -- the cheapest first and
+     * the default. Which one the form asks is a knob in the settings for
+     * testing (the owner, 4 December 2026), kept on the device like api-base
+     * in remote.js: nothing a set or another device needs to know. Unlabelled
+     * by the owner's call, the names being their own label.
+     */
+    const AI_MODELS = ['gpt-5-nano', 'gpt-5-mini', 'gpt-5', 'gpt-4.1-mini'];
+
+    function aiModel() {
+        try {
+            const chosen = localStorage.getItem('ai-model');
+            if (AI_MODELS.includes(chosen)) return chosen;
+        } catch (e) { }
+        return AI_MODELS[0];
+    }
 
     // How long an answer may take: the GPT-5 models think before writing, and
     // a picture adds to it. Under ai.php's own 90 s with the proxy, so the
@@ -1304,17 +1318,18 @@ function catalog(container) {
                 { type: 'image_url', image_url: { url: m.picture.data, detail: 'high' } }
             ]) });
 
-        const answer = await remote.post('ai.php', {
+        const model = aiModel();
+        const answer = await remote.post('ai.php', Object.assign({
             // Which device and which conversation, for the server's record of
             // the requests; neither goes on to the model.
             device: remote.meta().device,
             chat: gen.id,
-            model: AI_MODEL,
-            messages: wire,
-            // The GPT-5 models think first, and at their default effort even a
-            // short answer runs into the host's time limit.
-            reasoning_effort: 'minimal'
-        }, null, { timeout: AI_TIMEOUT });
+            model: model,
+            messages: wire
+        // The GPT-5 models think first, and at their default effort even a
+        // short answer runs into the host's time limit. Older models reject
+        // the option.
+        }, model.startsWith('gpt-5') ? { reasoning_effort: 'minimal' } : {}), null, { timeout: AI_TIMEOUT });
 
         const reply = answer.choices && answer.choices[0] && answer.choices[0].message && answer.choices[0].message.content;
 
@@ -1329,7 +1344,7 @@ function catalog(container) {
      * the rewrites included). Folded, one group per request.
      */
     function logTurn(messages, reply, answer) {
-        console.groupCollapsed(`[ai] ${AI_MODEL} · ${messages.length} messages → ${reply ? reply.slice(0, 60).replace(/\n/g, ' ') + (reply.length > 60 ? '…' : '') : 'error ' + answer.error}`);
+        console.groupCollapsed(`[ai] ${aiModel()} · ${messages.length} messages → ${reply ? reply.slice(0, 60).replace(/\n/g, ' ') + (reply.length > 60 ? '…' : '') : 'error ' + answer.error}`);
         messages.forEach(m => console.log(`%c${m.role}`, 'font-weight: bold', '\n' + (m.picture ? '[picture] ' : '') + m.content));
         if (reply) console.log('%creply', 'font-weight: bold; color: #2a7', '\n' + reply);
         else console.log('%cerror', 'font-weight: bold; color: #c33', answer.error, answer.body || '');
@@ -2740,9 +2755,10 @@ function catalog(container) {
      * the content box, so padding alone would hold the card 27.3px tall with
      * nothing in it.
      *
-     * Nothing fades. The card grows out of nothing and shrinks back into it,
-     * which is one block changing shape — a fade would blank it for a moment
-     * instead, and there is nothing underneath worth a glimpse of.
+     * It fades as it goes (the owner, 4 December 2026): out while it shrinks,
+     * in while it grows, on the same clock and curve as the height. Until then
+     * nothing faded -- one block changing shape, the reasoning went -- and the
+     * last of a shrinking form was its content cut off by a closing edge.
      *
      * The list spaces its cards with a flex gap, which no card can animate. A
      * negative margin of the same size cancels it, so the cards below slide
@@ -2971,6 +2987,10 @@ function catalog(container) {
 
     function unfoldInto(card) {
         const opened = card.scrollHeight;
+        // What max-height opens to: the content box, which is all it caps --
+        // scrollHeight, padding included, had the content full-grown a fifth
+        // of the way early and the padding finishing the growth alone.
+        const content = getComputedStyle(card).height;
         const gap = listGap(card);
         const lead = listLead(card);
 
@@ -2997,6 +3017,7 @@ function catalog(container) {
         // it with no height, and the shelf exactly where it was standing.
         coverStrip(rise);
         collapsed(card, gap, lead, rise ? rise - gap : -gap);
+        card.style.opacity = '0';
 
         pin(card);
 
@@ -3006,9 +3027,10 @@ function catalog(container) {
         // is covered: it is driven by hand from there on, and a transition on a
         // property being written every frame is a property that never arrives.
         card.style.transition = `max-height ${FOLD_OPEN}ms ease-out,`
-            + ` padding ${FOLD_OPEN}ms ease-out, border-width ${FOLD_OPEN}ms ease-out`
+            + ` padding ${FOLD_OPEN}ms ease-out, border-width ${FOLD_OPEN}ms ease-out, opacity ${FOLD_OPEN}ms ease-out`
             + (rise ? '' : `, margin-bottom ${FOLD_OPEN}ms ease-out`);
-        card.style.maxHeight = `${opened}px`;
+        card.style.maxHeight = content;
+        card.style.opacity = '';
         card.style.paddingTop = padTop;
         card.style.paddingBottom = padBottom;
         card.style.borderTopWidth = lineTop;
@@ -3037,16 +3059,25 @@ function catalog(container) {
         const rise = onbCovered ? onbRise : 0;
 
         card.style.overflow = 'hidden';
-        card.style.maxHeight = `${card.scrollHeight}px`;
+        // The content box's own height, not scrollHeight: max-height caps the
+        // content box, and scrollHeight counts the padding too, so the fold
+        // spent its first 27px bringing the cap down to the content -- nothing
+        // moved -- and then took off mid-curve, a jump of 3px a frame to 17.
+        card.style.maxHeight = getComputedStyle(card).height;
 
         pin(card);
 
-        if (lead) lead.style.transition = `margin-top ${FOLD_SHUT}ms ease-in`;
+        // Eased at both ends rather than speeding up into the end: ease-in
+        // stopped the fold at its fastest, some 23px a frame and then nothing,
+        // and that stop read as a jerk in its last tenth (the owner, 4
+        // December 2026).
+        if (lead) lead.style.transition = `margin-top ${FOLD_SHUT}ms ease-in-out`;
 
-        card.style.transition = `max-height ${FOLD_SHUT}ms ease-in,`
-            + ` padding ${FOLD_SHUT}ms ease-in, border-width ${FOLD_SHUT}ms ease-in`
-            + (rise ? '' : `, margin-bottom ${FOLD_SHUT}ms ease-in`);
+        card.style.transition = `max-height ${FOLD_SHUT}ms ease-in-out,`
+            + ` padding ${FOLD_SHUT}ms ease-in-out, border-width ${FOLD_SHUT}ms ease-in-out, opacity ${FOLD_SHUT}ms ease-in-out`
+            + (rise ? '' : `, margin-bottom ${FOLD_SHUT}ms ease-in-out`);
         collapsed(card, gap, lead, rise ? rise - gap : -gap);
+        card.style.opacity = '0';
 
         // The same hand on the same margin, running backwards: the shelf stays
         // where it is until the shrinking form has let go of it, and the strip
@@ -3057,10 +3088,14 @@ function catalog(container) {
         // back by the redraw that follows, which draws it afresh -- and by then
         // the collapsed card is holding exactly the room the strip is about to
         // take back, so the column does not move.
+        //
+        // A little after the fold rather than on its last millisecond, as the
+        // opening's clean-up is: the transition starts a frame after this timer
+        // does, and a redraw on time cut the fold's last frame short.
         setTimeout(() => {
             onbCovered = false;
             done();
-        }, FOLD_SHUT);
+        }, FOLD_SHUT + 40);
     }
 
     // The card the New Set button opened, or null once it is gone.
@@ -4048,6 +4083,7 @@ function catalog(container) {
                 </button>
                 <div class="dict-intervals-fold" style="overflow: hidden;"${intervalsOpen ? '' : ' hidden'}>${intervalRows()}</div>
                 <div class="dict-settings-body" style="margin-top: 12px;"></div>
+                <select class="dict-ai-model" style="display: block; margin-top: 10.2px; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; padding: 2.6px 5.1px; font-family: inherit; font-size: 10.8px; font-weight: 600; cursor: pointer; outline: none;">${AI_MODELS.map(m => `<option value="${m}"${m === aiModel() ? ' selected' : ''}>${m}</option>`).join('')}</select>
                 <div class="dict-build-line" style="margin-top: 10.2px; font-size: 9.7px; font-weight: 600; line-height: 1.4; color: ${palette.hint}; font-variant-numeric: tabular-nums;">${buildLine()}</div>
                 </div>
                 </div>
@@ -4056,6 +4092,11 @@ function catalog(container) {
 
         const panel = overlay.querySelector('.dict-settings-panel');
         const body = panel.querySelector('.dict-settings-body');
+
+        // The model the new set form asks -- see aiModel.
+        panel.querySelector('.dict-ai-model').addEventListener('change', (e) => {
+            try { localStorage.setItem('ai-model', e.target.value); } catch (err) { }
+        });
 
         if (learnLangs[0] === shownMyLang()) blinkSame(panel, '.dict-my-lang', '.dict-learn-lang');
 

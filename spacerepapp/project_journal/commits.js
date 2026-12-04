@@ -1,5 +1,41 @@
 window.COMMITS = [
  {
+  "hash": "b77fb62df27f762b0fae3bd1e8280aeaff2a67e6",
+  "short": "b77fb62",
+  "date": "2026-12-04T14:27:36+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Настройки: выпадающий список модели ИИ для тестов",
+  "body": "В «Advanced» над строкой версии, без подписи (решение владельца — без",
+  "parents": [],
+  "files": 3,
+  "insertions": 36,
+  "deletions": 12
+ },
+ {
+  "hash": "1da29f4c6d23d7505efb56efda6de0b0032dd9e5",
+  "short": "1da29f4",
+  "date": "2026-12-04T14:24:51+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Анимация формы нового набора: прозрачность вместе с высотой",
+  "body": "Форма проявляется при раскрытии и гаснет при сворачивании, на тех же",
+  "parents": [],
+  "files": 2,
+  "insertions": 10,
+  "deletions": 6
+ },
+ {
+  "hash": "8f6d81ab2514456fd24305a1636077842be049a5",
+  "short": "8f6d81a",
+  "date": "2026-12-04T14:20:03+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Анимация формы нового набора: без рывков при закрытии и открытии",
+  "body": "Две причины, обе измерены по кадрам. max-height начинал с scrollHeight, а",
+  "parents": [],
+  "files": 2,
+  "insertions": 24,
+  "deletions": 8
+ },
+ {
   "hash": "25286129da7df84ab3e395b5867227f0a1f8c6d3",
   "short": "2528612",
   "date": "2026-12-04T13:16:57+05:00",
