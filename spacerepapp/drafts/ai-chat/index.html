@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI chat (draft)</title>
+    <!--
+        The chat with a model that was the new-set form's AI tab from 1 to 4
+        December 2026, kept as a tool of its own: the form now asks for one set
+        and nothing more (see aiGen in app/catalog.js). No catalog, no games.
+
+        Same origin as the app, so the same profile and the same server: the
+        test one from tu3.me and localhost, as remote.js decides.
+    -->
+    <style>
+        :root {
+            --bg: #f4f2ec; --card: #ffffff; --soft: #efece4; --border: #dcd6c8;
+            --text: #23262b; --hint: #7c7a72; --accent: #e5654b; --on-accent: #ffffff;
+            --chip: #fbe7b0; --chip-ink: #5a4400; --off: #e2ded4;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #14232f; --card: #1c3242; --soft: #213a4b; --border: #2f4c5f;
+                --text: #e8eef2; --hint: #8ea3b1; --accent: #ec6f55; --on-accent: #ffffff;
+                --chip: #5b4a17; --chip-ink: #fff2c4; --off: #2b4555;
+            }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+        main { max-width: 640px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; min-height: 100vh; }
+        header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+        h1 { font-size: 16px; margin: 0 auto 0 0; }
+        select, button, textarea { font: inherit; color: inherit; }
+        select, .small { background: var(--soft); border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .off { text-decoration: line-through; opacity: 0.6; }
+        .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; font-size: 11px; color: var(--hint); font-weight: 700; }
+        .langs select { width: 100%; margin-top: 3px; font-size: 13px; padding: 5px 8px; }
+        #log { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 4px 0 10px; }
+        .bubble { max-width: 85%; padding: 7px 10px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); }
+        .bubble.mine { align-self: flex-end; background: var(--accent); color: var(--on-accent); }
+        .bubble.quiet { color: var(--hint); }
+        .bubble img { display: block; max-width: 160px; max-height: 160px; border-radius: 8px; margin-bottom: 4px; }
+        .pair { display: inline-block; padding: 0 6px; line-height: 1.15; border-radius: 6px; background: var(--chip); color: var(--chip-ink); cursor: pointer; }
+        .pair.dropped { background: var(--off); color: var(--hint); text-decoration: line-through; }
+        .copy { display: block; margin-top: 6px; }
+        .dot { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: currentColor; vertical-align: middle; }
+        .dot.live { animation: blink 1s ease-in-out infinite; }
+        @keyframes blink { 50% { opacity: 0.2; } }
+        #attached { position: relative; display: none; margin-bottom: 6px; width: max-content; }
+        #attached img { display: block; max-width: 85px; max-height: 85px; border-radius: 8px; border: 1px solid var(--border); }
+        #unclip { position: absolute; top: -6px; right: -6px; width: 19px; height: 19px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); cursor: pointer; padding: 0; line-height: 1; }
+        .compose { position: sticky; bottom: 12px; display: flex; align-items: flex-end; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+        .icon { flex: none; width: 34px; height: 34px; border: none; border-radius: 10px; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+        #send { color: var(--accent); }
+        #text { flex: 1; min-width: 0; min-height: 34px; max-height: 180px; field-sizing: content; resize: none; padding: 8px 4px; border: none; background: transparent; outline: none; }
+        #menu { position: absolute; left: 4px; bottom: calc(100% + 6px); display: none; min-width: 140px; padding: 4px 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+        #menu button { display: block; width: 100%; padding: 8px 12px; border: none; background: transparent; text-align: left; cursor: pointer; font-weight: 600; }
+        @media (prefers-reduced-motion: reduce) { .dot.live { animation: none; } }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <h1>AI chat <span style="color: var(--hint); font-weight: 400;">(draft)</span></h1>
+            <select id="model" title="Model"></select>
+            <button id="prompt" class="small" title="The system prompt; struck through, the model gets the conversation as it is">Prompt</button>
+            <button id="restart" class="small">New chat</button>
+        </header>
+        <div class="langs">
+            <label>Your language<select id="own"></select></label>
+            <label>Language to learn<select id="learn"></select></label>
+        </div>
+        <div id="log"></div>
+        <div id="attached"><img alt=""><button id="unclip" title="Remove">×</button></div>
+        <div class="compose">
+            <button id="clip" class="icon" title="Attach a picture"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M21 16l-5-5-9 9"></path></svg></button>
+            <textarea id="text" rows="1" placeholder="Message"></textarea>
+            <button id="send" class="icon" title="Send"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5 10.8 13.2"></path><path d="M21.5 2.5 15 21.5l-4.2-8.3L2.5 9z"></path></svg></button>
+            <div id="menu"><button id="camera">Camera</button><button id="gallery">Gallery</button></div>
+        </div>
+        <input id="gallery-file" type="file" accept="image/*" hidden>
+        <input id="camera-file" type="file" accept="image/*" capture="environment" hidden>
+    </main>
+
+    <script src="../../app/core/storage.js"></script>
+    <script src="../../app/core/stamp.js"></script>
+    <script src="../../app/core/remote.js"></script>
+    <script src="../../app/core/speech.js"></script>
+    <script src="chat.js"></script>
+</body>
+</html>

@@ -942,216 +942,88 @@ function catalog(container) {
     }
 
     /*
-     * The AI tab of the new-set form (the owner, 1 December 2026): a plain chat
-     * with a model, through the app's own server -- ai.php, see docs/BACKEND.md,
-     * «Чат с моделью». A first step: later the model is to hand over a set made
-     * in the conversation, for the person to accept or send back for changes.
+     * A new set made by a model, through the app's own server -- ai.php, see
+     * docs/BACKEND.md, «Чат с моделью» (the owner, 1-4 December 2026).
      *
-     * Nothing but the chat on the tab, by the owner's call: no hints, no
-     * examples, only the model to talk to, the box and the button.
+     * One box, as in a messenger (the owner, 4 December 2026): what the set
+     * should be, a picture clipped to it or not -- a page of a paper book, a
+     * notebook, a screenshot -- and the arrow. Sent, the box gives way to the
+     * set in a box of its own, to be changed by hand and added to the catalog,
+     * or made again: Regenerate brings the box back with the message and the
+     * picture still in it, and sending it again starts from scratch.
      *
-     * Kept in memory and nowhere else, per form: a conversation is worth having
-     * while the form is open, and nothing in it is a set yet. The DOM is drawn
-     * from it in place rather than through render(), which would redraw the
-     * catalog under every answer.
+     * Not a chat. The chat this began as was too much to make work for
+     * everything, and lives on as a draft of its own: drafts/ai-chat.
+     *
+     * Checked by the letters against the person's two languages, and for
+     * pairs at all; nothing is checked by the model (the owner, 3 December
+     * 2026: its review cost a request a turn and let most of it through).
+     *
+     * Kept in memory per form, so a redraw of the catalog finds it again, and
+     * gone with the form.
      */
-    const aiChats = new Map();
+    const aiGens = new Map();
 
-    /*
-     * The model as it is, for testing (the owner, 2 December 2026): no system
-     * prompt, and none of what stands in for one -- the note on a picture,
-     * the checks and their rewrites, the app's own answer to a bare link.
-     * The conversation goes as typed. Kept until the page is reloaded and not
-     * saved: a chat left without its prompt by mistake should not stay so.
-     */
-    let aiNoPrompt = false;
+    // The cheapest of the models ai.php offers -- see MODELS there.
+    const AI_MODEL = 'gpt-5-nano';
 
-    // What the menu offers before the server has said what it has -- the same
-    // list as MODELS in ai.php, the first (the cheapest) being the default.
-    const AI_MODELS = ['gpt-5-nano', 'gpt-5-mini', 'gpt-5', 'gpt-4.1-mini'];
-
-    // The model can take half a minute over one answer; past this the request
-    // is given up and said to have failed.
+    // How long an answer may take: the GPT-5 models think before writing, and
+    // a picture adds to it. Under ai.php's own 90 s with the proxy, so the
+    // server's error, when there is one, is what arrives.
     const AI_TIMEOUT = 100000;
 
-    /*
-     * What each feature tells the model it is, by feature. Written here and
-     * not on the server (the owner, 1 December 2026): the prompts are to be
-     * calibrated as the features grow, each feature has its own -- a new set
-     * now; an edited set, a set from a photo later -- and a version of the app
-     * carries the prompts it was tuned with. ai.php passes it on unread.
-     *
-     * In English whatever the interface: the model reads English best, and the
-     * prompt asks it to answer in the language the person writes in.
-     */
-    const AI_PROMPTS = {
-        // The pairs in the app's own format, so that the chat can offer them
-        // as a set -- see pairOf: "--", nothing in front of the word.
-        //
-        // No example of a title: nano copies it. With "such as \"Food\"" a set
-        // of clothes came out "Food", and with "Clothes" in its place a text
-        // about a market came out "Clothes" (2 December 2026).
-        //
-        // Links are said outright to be unreadable (the owner, 2 December
-        // 2026): sent a link to a kitchen vocabulary page, nano offered topics
-        // "from that page" read off the address, and would have made up the
-        // words -- the chat has no way to the web. A bare link never gets
-        // here (see bareLink); this is for one inside a longer message.
-        newSet: 'You are the assistant in the chat of Spaced Repetition, an app where people learn '
-            + 'foreign words with flashcards and small games. This chat sits on the screen for making a new set of cards: '
-            + 'your job is to help the user put together a set of words to learn.\n\n'
-            + 'How to talk:\n'
-            + '- write every sentence of your reply in {replyIn}; only WORD is in the language being learned\n'
-            + '- keep it short: a few sentences at most around a list\n'
-            + '- if the user names a topic or a goal (a trip, an exam, a job) or asks for words, give the list right away; '
-            + 'if they ask a question, answer it\n'
-            + '- the user may have just opened the app and not know what to do. Only when there is nothing to go on -- '
-            + 'a greeting, "help", an empty or meaningless message -- say in one or two sentences that you can make '
-            + 'a set of words on any topic, and offer three topics to choose from, such as travel, food or work\n'
-            + '- when the user wants words, give 10 useful words on one topic, unless they ask for another number\n'
-            + '- when the user sends a text or a list of words (from a page, a book, anywhere), make the list from the '
-            + 'words worth learning in it and only those: no articles or other small words, each word once, none of '
-            + 'your own however few there are; name the title after them\n'
-            + '- the user may send a picture: a photo of a textbook or a notebook page, a screenshot, a printed or '
-            + 'handwritten text. Read the words on it and treat them as a text the user sent. If a word on it already '
-            + 'has a translation next to it, keep that pair. If nothing on it can be read, say so and ask for a clearer photo\n'
-            + '- you cannot open links. If the user sends a link without the text of the page, say so in one sentence '
-            + 'and ask them to copy the words or the text from the page and send it here -- and nothing else: no list, '
-            + 'no topics to choose from. Never guess what a page says from its address\n'
-            + '- after the first list, tell the user in one short sentence of your own, in {replyIn}, that the button '
-            + '"{addSet}" under the message adds these words as a set\n\n'
-            + 'A list of words:\n'
-            + '- a short title line first: two or three words saying what the words in this very list are about; for '
-            + 'words from a text or a picture, what the text is about. Never a title from an earlier list\n'
-            + '- then one pair per line: WORD -- TRANSLATION\n'
-            + '- WORD is in the language the user is learning; TRANSLATION is in the user\'s own language\n'
-            + '- the two are separated by two hyphens with one space on each side: " -- "\n'
-            + '- nothing before WORD: no numbers, bullets, dashes or other markers; no bold or other formatting\n'
-            + '- WORD is a real, common word or short phrase; the translation is correct; no repeats; no pairs for '
-            + 'punctuation or nonsense\n'
-            + '- the order never changes. For an English speaker learning Spanish: "agua -- water", never "water -- agua"',
+    // How many answers one request may cost at most: the first, and two more
+    // when a check turns it back. The last one is shown whatever the checks say.
+    const AI_ATTEMPTS = 3;
 
-        // The self-check of every answer before it is shown -- see reviewProblem.
-        review: 'You check a reply of the assistant in the chat of Spaced Repetition, an app where people learn '
-            + 'foreign words with flashcards, before the user sees it. Every reply is written in {replyIn}, except WORD.\n\n'
-            + 'First, links: the assistant cannot open them. If the user\'s last message has a link and not the text '
-            + 'of the page, even when it asks for a set, the right reply says only that links cannot be opened and '
-            + 'asks for the text from the page. Such a reply passes; one that also gives a list or offers topics does not.\n\n'
-            + 'Otherwise the reply must:\n'
-            + '- answer the user\'s last message: a named topic or goal gets a list, a question gets an answer; '
-            + 'only a greeting, "help" or a meaningless message gets an offer of topics\n'
-            + '- a message with a picture gets a list of the words read off it (or of the things in it), whatever '
-            + 'the message says besides; never an offer of topics\n'
-            + '- when the user sent a text, a list of words or a picture, have only words from it in its list\n'
-            + '- if it has no word pairs, nothing else below applies\n'
-            + '- give every word pair on a line of its own, exactly: WORD -- TRANSLATION, with nothing before WORD\n'
-            + '- have WORD in the language the user is learning and TRANSLATION in the user\'s own language\n'
-            + '- use real, common words with correct translations, no repeats, no pairs for punctuation or nonsense',
-    };
+    // The set alone, so it can go straight into the box: the title in the
+    // person's own language, as everything the app writes into a set is (see
+    // tr.of), then the pairs. No example of a pair or a title anywhere: nano
+    // copies them -- "agua -- water" at the top of a set about the weather,
+    // "Food" as the name of a set of clothes (3 December 2026).
+    const AI_SET_PROMPT = 'You make a set of words for Spaced Repetition, an app where people learn foreign words with '
+        + 'flashcards. Reply with the set and nothing else:\n'
+        + '- the first line is the title: two or three words in {own} saying what the words are about, with no hyphens\n'
+        + '- then one pair per line: WORD -- TRANSLATION\n'
+        + '- WORD is in {learn}; TRANSLATION is in {own}\n'
+        + '- the two are separated by two hyphens with one space on each side: " -- "\n'
+        + '- nothing before WORD: no numbers, bullets or other markers; no formatting; no empty lines; no text before '
+        + 'the title or after the last pair\n'
+        + '- real, common words or short phrases with correct translations; each word once\n'
+        + '- the order never changes: the word in {learn} on the left, its translation in {own} on the right\n\n'
+        + 'The user says what set they want: a topic, a level, how many words or other wishes. Follow them; make 10 '
+        + 'pairs when they do not say how many.\n\n'
+        + 'The user may attach a picture: a page of a paper book or a notebook, a screenshot, a printed or handwritten '
+        + 'text. Then make the set from the words on it worth learning: single words or short phrases, not whole '
+        + 'sentences; no articles or other small words; none of your own, however few there are. Where a word on it '
+        + 'has a translation in {own} next to it, use that translation. If the picture has no text, name the things in '
+        + 'it. If nothing on it can be read, reply with the single word NOTHING.';
 
-    /*
-     * The languages the person has told the app, said to the model with every
-     * request -- the owner, 2 December 2026, after asking how to learn Tatar and
-     * then for "some words" got Russian words with English translations: the
-     * model had the whole conversation, and still nothing told it which side of
-     * a pair is which, or what the person's own language is. Read at the moment
-     * of sending, so a language changed in the settings counts from the next
-     * message. Named in English, like the rest of the prompt.
-     */
-    /*
-     * A prompt with what changes from message to message put in: the button
-     * named as the person sees it, the language to reply in, and the
-     * languages from the settings. The reply's language is named outright,
-     * because "the language of the user's messages" was not followed: nano
-     * answered English messages in Spanish, the language being learned, in 7
-     * of 15 (prompt tests, 2 December 2026). Read off the last message with
-     * the detector the voices use; the person's own language where the
-     * letters say nothing ("hi", "?").
-     */
-    function fillPrompt(text, chat) {
-        const said = (chat.messages.filter(m => m.role === 'user').pop() || {}).content || '';
-        const own = shownMyLang();
-        const tag = speech.languageOfAll([said], own ? [own] : []).lang || own;
-
-        return text.split('{addSet}').join(tr('aiAddSet'))
-            .split('{replyIn}').join(languageName(tag) || 'the language of the user\'s messages')
-            + languagesForPrompt();
+    function setPrompt(gen) {
+        return AI_SET_PROMPT
+            .split('{own}').join(languageName(gen.own) || 'the user\'s language')
+            .split('{learn}').join(languageName(gen.learn) || 'the language the user is learning');
     }
 
-    function languagesForPrompt() {
-        const own = languageName(shownMyLang());
-        const learning = languageName(learnedReally()[0]);
-
-        if (!own && !learning) return '';
-
-        return '\n\nThe user\'s languages:'
-            + (own ? `\n- own language, for TRANSLATION: ${own}` : '')
-            + (learning ? `\n- language being learned, for WORD: ${learning}` : '');
-    }
-
-    function aiChat(id) {
-        if (!aiChats.has(id)) {
-            // `id` names the conversation in the server's record of them (ai_turns):
-            // a new one for each opening of the form, as the chat itself is new.
-            aiChats.set(id, { id: remote.newId(), messages: [], models: null, model: null, pending: false, failed: null, reveal: null, picture: null });
+    function aiGen(id) {
+        if (!aiGens.has(id)) {
+            aiGens.set(id, {
+                id: remote.newId(),     // the conversation's id in ai_turns
+                stage: 'ask',           // 'ask': the box; 'wait': the dots; 'set': the set
+                text: '',
+                picture: null,          // { data, view } -- see pictureForSet
+                menu: false,            // camera or gallery, on a phone
+                // The two languages, chosen on the form (the owner, 4
+                // December 2026), the settings' to begin with.
+                own: shownMyLang() || '',
+                learn: learnedReally()[0] || '',
+                result: null,           // the set as made, or as edited since
+                made: 0,                // counts sets, so the box is filled once per set
+                attempt: 0,
+                failed: null
+            });
         }
-        return aiChats.get(id);
-    }
-
-    function chatHtml(id) {
-        const inputStyle = `flex: 1; min-width: 0; min-height: 38px; max-height: 120px; field-sizing: content; resize: none;`
-            + ` background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder};`
-            + ` border-radius: 10.2px; padding: 6.8px; font-family: inherit; font-size: 13.3px; box-sizing: border-box; outline: none;`;
-
-        // The model menu is small and under the box (the owner, 2 December
-        // 2026): it is changed once in a while, and the height is the log's.
-        // The log has no height of its own -- see fitChatLog.
-        // The photo button on the left under the box and the model menu on the
-        // right (the owner, 2 December 2026). A picture waiting to be sent
-        // shows above the box, with a cross to take it back.
-        const small = `background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 8.5px;`
-            + ` padding: 2.6px 5.1px; font-family: inherit; font-size: 10.8px; font-weight: 600; cursor: pointer; outline: none;`;
-
-        // On a phone the camera is a button of its own (the owner, 2 December
-        // 2026). Android's photo picker, which Chrome now opens for a plain
-        // image input, offers the gallery and no camera; an input with
-        // `capture` opens the camera and nothing else. So two buttons, one of
-        // each, where the pointer is a finger -- a desktop has no camera to
-        // point at a page and keeps the one.
-        const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-        const icon = (path) => `<svg width="18.8" height="18.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-        // Icons alone, a size up, like the card's own pencil and eye (the
-        // owner, 2 December 2026); the words stay as their names for a hover
-        // and a screen reader. Pulled left so the first icon lines up with the box.
-        const iconButton = (name, label, svg, first) => `<button class="${name}" title="${label}" aria-label="${label}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px;${first ? ' margin-left: -4.3px;' : ''} padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">${svg}</button>`;
-        const cameraIcon = icon('<path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="3.5"></circle>');
-        const galleryIcon = icon('<rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M21 16l-5-5-9 9"></path>');
-
-        return `<div class="ai-chat" data-chat="${id}">
-            <div class="ai-log" style="display: flex; flex-direction: column; gap: 5.1px; overflow-y: auto; margin-bottom: 6.8px;"></div>
-            <div class="ai-attach" style="position: relative; display: none; margin-bottom: 5.1px;">
-                <img class="ai-attach-img" alt="" style="display: block; max-width: 85px; max-height: 85px; border-radius: 8.5px; border: 1px solid ${palette.softBorder};">
-                <button class="ai-attach-drop" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="position: absolute; top: -6px; right: -6px; display: inline-flex; align-items: center; justify-content: center; width: 18.8px; height: 18.8px; padding: 0; background: ${palette.cardBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 50%; cursor: pointer;">
-                    <svg width="8.5" height="8.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-                </button>
-            </div>
-            <div class="ai-compose" style="display: flex; gap: 5.1px; align-items: flex-end;">
-                <textarea class="ai-input" rows="1" style="${inputStyle}">${escapeText(aiChat(id).input || '')}</textarea>
-                <button class="ai-send" style="flex: none; padding: 8.5px 12px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('aiSend')}</button>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 5.1px; margin-top: 5.1px;">
-                <div style="display: flex; gap: 2.6px;">
-                    ${touch ? iconButton('ai-camera', tr('aiCamera'), cameraIcon, true) : ''}
-                    ${iconButton('ai-photo', tr('aiPhoto'), touch ? galleryIcon : cameraIcon, !touch)}
-                </div>
-                <input class="ai-photo-file" type="file" accept="image/*" hidden>
-                <input class="ai-camera-file" type="file" accept="image/*" capture="environment" hidden>
-                <div style="display: flex; align-items: center; gap: 5.1px; min-width: 0;">
-                    <button class="ai-prompt" aria-pressed="${!aiNoPrompt}" style="${small}"></button>
-                    <select class="ai-model" style="max-width: 9em; ${small}"></select>
-                </div>
-            </div>
-        </div>`;
+        return aiGens.get(id);
     }
 
     /*
@@ -1161,16 +1033,11 @@ function catalog(container) {
      * a screenshot's text would be black on black.
      *
      * Two forms of one picture: the data URL that goes in the request, and an
-     * object URL for the screen. The log is redrawn whole many times a second
-     * while an answer is written out, and a megabyte of data URL in its markup
-     * would be parsed again each time.
+     * object URL for the screen, which is redrawn while the dots blink and
+     * would otherwise parse a megabyte of markup each time.
      */
     const AI_PICTURE_SIDE = 1600;
-    const AI_PICTURE_NOTE = '(A picture is attached. Read the words on it, printed or handwritten; if it has no text, '
-        + 'name the things in it. Make the list from the words on it worth learning: single words or short phrases, '
-        + 'not whole sentences; no articles or other small words; each word once. Give them as pairs WORD -- TRANSLATION '
-        + 'with two hyphens, even where the picture has another dash.)';
-    function pictureForChat(file) {
+    function pictureForSet(file) {
         return new Promise((resolve, reject) => {
             const source = URL.createObjectURL(file);
             const img = new Image();
@@ -1201,216 +1068,192 @@ function catalog(container) {
         });
     }
 
-    /*
-     * The log grows with the chat until the card it is in would pass the
-     * bottom of the screen, and only then scrolls (the owner, 2 December 2026):
-     * a fixed height either wasted the screen or cut a short chat into a
-     * scrolling box.
-     *
-     * Read off the window, as search's roomBelow does: the popup's own height
-     * follows the content, so there it is the 600 Chrome lets it reach. A
-     * measurement and not a CSS rule, which in the popup would close the loop
-     * app.css warns about.
-     */
-    function fitChatLog(root) {
-        const log = root.querySelector('.ai-log');
-        const card = root.closest('.set-card');
-        if (log.style.display === 'none' || !card) return;
+    function genHtml(id) {
+        const gen = aiGen(id);
 
-        const room = Math.max(window.innerHeight, 600) / appScale();
-        const below = appRect(card).bottom - appRect(log).bottom;
-        log.style.maxHeight = `${Math.max(120, room - appRect(log).top - below - SCREEN_EDGE)}px`;
-        log.scrollTop = log.scrollHeight;
+        // On a phone the clip offers the camera and the gallery: Android's
+        // photo picker, which Chrome opens for a plain image input, has no
+        // camera, and an input with `capture` has nothing but (2 December
+        // 2026). A desktop has no camera to point at a page and goes straight
+        // to its files.
+        const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+
+        const icon = (path, size) => `<svg width="${size || 18.8}" height="${size || 18.8}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+        const iconButton = (name, label, svg, style) => `<button class="${name}" title="${label}" aria-label="${label}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32.4px; height: 32.4px; padding: 0; border: none; border-radius: 10.2px; cursor: pointer; ${style}">${svg}</button>`;
+        // A picture rather than a paper clip (the owner, 4 December 2026):
+        // a picture is the one thing it attaches.
+        const clip = icon('<rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M21 16l-5-5-9 9"></path>');
+        // Send as a plain icon, like the picture beside it (the owner, 4
+        // December 2026): the paper plane of the feedback box under the
+        // catalog -- see SEND_PLANE -- rather than an arrow, which without its
+        // round backing read as "scroll up".
+        const arrow = icon('<path d="M21.5 2.5 10.8 13.2"></path><path d="M21.5 2.5 15 21.5l-4.2-8.3L2.5 9z"></path>');
+        const again = icon('<path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 4v7h-7"></path>');
+        const menuItem = (name, label) => `<button class="${name}" style="display: block; width: 100%; padding: 8.5px 11.9px; background: transparent; color: ${palette.inputText}; border: none; font-family: inherit; font-size: 13.3px; font-weight: 600; text-align: left; cursor: pointer;">${label}</button>`;
+        const box = `background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder}; border-radius: 12px;`;
+
+        // The two languages as the settings and the first screen ask them,
+        // own language first, in columns of one width whatever is in them.
+        const field = `width: 100%; box-sizing: border-box; background: ${palette.softBg}; color: ${palette.softColor};`
+            + ` border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 5.1px 8.5px; text-overflow: ellipsis;`
+            + ` font-family: inherit; font-size: 12.8px; font-weight: 600; cursor: pointer; outline: none;`;
+        const caption = (text) => `<div style="font-size: 10.8px; font-weight: 700; letter-spacing: 0.04em; color: ${palette.hint}; margin: 0 0 3.4px; padding-left: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${text}</div>`;
+        const options = (chosen) => (chosen ? '' : `<option value="">${tr('addOne')}</option>`)
+            + CATALOG_CHOICES.concat(extra(gen.own))
+                .map(c => `<option value="${c.tag}"${c.tag === chosen ? ' selected' : ''}>${c.name}</option>`).join('');
+
+        return `<div class="ai-gen" data-gen="${id}">
+            <div class="ai-gen-ask">
+                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6.8px; margin-bottom: 8.5px;">
+                    <div>${caption(tr('yourLanguage'))}<select class="ai-gen-own" style="${field}">${options(gen.own)}</select></div>
+                    <div>${caption(tr('languagesToLearn'))}<select class="ai-gen-learn" style="${field}">${options(gen.learn)}</select></div>
+                </div>
+                <div class="ai-gen-attached" style="position: relative; display: none; margin-bottom: 6.8px;">
+                    <img class="ai-gen-thumb" alt="" style="display: block; max-width: 85px; max-height: 85px; border-radius: 8.5px; border: 1px solid ${palette.softBorder};">
+                    <button class="ai-gen-unclip" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="position: absolute; top: -6px; right: -6px; display: inline-flex; align-items: center; justify-content: center; width: 18.8px; height: 18.8px; padding: 0; background: ${palette.cardBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 50%; cursor: pointer;">
+                        <svg width="8.5" height="8.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                    </button>
+                </div>
+                <div style="position: relative; display: flex; align-items: flex-end; gap: 2.6px; padding: 3.4px; ${box}">
+                    ${iconButton('ai-gen-clip', tr('aiAttach'), clip, `background: transparent; color: ${palette.softColor};`)}
+                    <textarea class="ai-gen-text" rows="1" placeholder="${escapeText(tr('aiAsk'))}" style="flex: 1; min-width: 0; min-height: 32.4px; max-height: 160px; field-sizing: content; resize: none; padding: 7.7px 3.4px; background: transparent; color: ${palette.inputText}; border: none; font-family: inherit; font-size: 13.3px; line-height: 1.3; box-sizing: border-box; outline: none;">${escapeText(gen.text)}</textarea>
+                    ${iconButton('ai-gen-send', tr('aiSend'), arrow, `background: transparent; color: ${palette.accent};`)}
+                    ${touch ? `<div class="ai-gen-menu" style="position: absolute; left: 3.4px; bottom: calc(100% + 5.1px); z-index: 5; display: none; min-width: 140px; padding: 3.4px 0; background: ${palette.cardBg}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);">
+                        ${menuItem('ai-gen-camera', tr('aiCamera'))}${menuItem('ai-gen-gallery', tr('aiGallery'))}
+                    </div>` : ''}
+                </div>
+                <input class="ai-gen-gallery-file" type="file" accept="image/*" hidden>
+                <input class="ai-gen-camera-file" type="file" accept="image/*" capture="environment" hidden>
+            </div>
+            <div class="ai-gen-status" style="font-size: 12.3px; color: ${palette.hint};"></div>
+            <div class="ai-gen-set" style="display: none;">
+                <textarea class="ai-gen-result" style="width: 100%; height: 180px; box-sizing: border-box; padding: 6.8px; ${box} border-radius: 10.2px; font-family: inherit; font-size: 13.3px; resize: vertical; outline: none;"></textarea>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6.8px;">
+                    ${iconButton('ai-gen-again', tr('aiRegenerate'), again, `margin-left: -4.3px; background: transparent; color: ${palette.softColor};`)}
+                    <button class="ai-gen-add" style="padding: 6.8px 15.3px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-size: 12.8px; font-weight: 700; cursor: pointer;">${tr('aiAdd')}</button>
+                </div>
+            </div>
+        </div>`;
     }
 
-    // The chat's element wherever it is now: a redraw of the catalog while an
-    // answer was on its way puts a new one in place of the old.
-    function chatRoot(id) {
-        return container.querySelector(`.ai-chat[data-chat="${id}"]`);
-    }
-
-    // Given the element while the form is still being built, before it is in
-    // the page for chatRoot to find.
-    function drawChat(id, root = chatRoot(id)) {
+    // What the form shows follows the state; the boxes the person types in
+    // are only written when the state has something new for them -- a set the
+    // box has not seen -- so a redraw never takes a keystroke back.
+    function drawGen(id, root = container.querySelector(`.ai-gen[data-gen="${id}"]`)) {
         if (!root) return;
+        const gen = aiGen(id);
 
-        const chat = aiChat(id);
+        root.querySelector('.ai-gen-ask').style.display = gen.stage === 'ask' ? 'block' : 'none';
+        root.querySelector('.ai-gen-set').style.display = gen.stage === 'set' ? 'block' : 'none';
 
-        const select = root.querySelector('.ai-model');
-        const models = chat.models || AI_MODELS;
-        if (!chat.model || !models.includes(chat.model)) chat.model = models[0];
-        if (select.options.length !== models.length || [...select.options].some((o, i) => o.value !== models[i])) {
-            select.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
-        }
-        select.value = chat.model;
+        const attached = root.querySelector('.ai-gen-attached');
+        attached.style.display = gen.picture ? 'inline-block' : 'none';
+        const thumb = root.querySelector('.ai-gen-thumb');
+        if (gen.picture && thumb.getAttribute('src') !== gen.picture.view) thumb.src = gen.picture.view;
 
-        // Struck through while the prompt is off, so a chat answering oddly
-        // says why at a glance.
-        const promptKey = root.querySelector('.ai-prompt');
-        promptKey.textContent = tr('aiPrompt');
-        promptKey.setAttribute('aria-pressed', !aiNoPrompt);
-        promptKey.style.textDecoration = aiNoPrompt ? 'line-through' : 'none';
-        promptKey.style.opacity = aiNoPrompt ? '0.6' : '1';
+        const menu = root.querySelector('.ai-gen-menu');
+        if (menu) menu.style.display = gen.menu ? 'block' : 'none';
 
-        const bubble = (html, mine, quiet) => `<div style="align-self: ${mine ? 'flex-end' : 'flex-start'}; max-width: 85%;`
-            + ` padding: 6px 9.4px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.3px; line-height: 1.4;`
-            + ` background: ${mine ? palette.accent : palette.softBg}; color: ${mine ? palette.onAccent : (quiet ? palette.hint : palette.inputText)};">${html}</div>`;
+        const text = root.querySelector('.ai-gen-text');
+        if (text.value !== gen.text) text.value = gen.text;
 
-        // The answer being written out shows as far as it has got -- see revealReply.
-        const writing = (i) => chat.reveal && chat.reveal.index === i;
-        const shownOf = (m, i) => writing(i) ? m.content.slice(0, chat.reveal.shown) : m.content;
+        const send = root.querySelector('.ai-gen-send');
+        send.disabled = !gen.text.trim() && !gen.picture;
+        send.style.opacity = send.disabled ? '0.45' : '1';
 
-        // A line that reads as "word -- translation" sits on a chip of a word's
-        // colour, its text untouched; a message with such lines gets the button
-        // that makes them a set -- once it has been written out in full.
-        // Lower than the line it stands on (1.15 against the message's 1.4), so
-        // two pairs on neighbouring lines keep a gap between their chips.
-        const pairChip = `display: inline-block; padding: 0 6px; line-height: 1.15; border-radius: 6px; background: ${stageRamp[1].fill}; color: ${stageRamp[1].ink};`;
-        // A chip pressed before the set is added is left out of it: struck
-        // through and grey, and pressed again it is back (the owner, 2 December
-        // 2026). Once the set is added, the chips no longer answer.
-        const offChip = `display: inline-block; padding: 0 6px; line-height: 1.15; border-radius: 6px; background: ${palette.softBorder}; color: ${palette.hint}; text-decoration: line-through;`;
-        const textOf = (text, m, i) => text.split('\n').map((line, n) => {
-            if (!pairOf(line)) return escapeText(line);
-            const off = m.off && m.off.includes(n);
-            const live = !writing(i) && !m.added;
-            return `<span class="ai-pair" data-index="${i}" data-line="${n}" style="${off ? offChip : pairChip}${live ? ' cursor: pointer;' : ''}">${escapeText(line)}</span>`;
-        }).join('\n');
-
-        const addButton = (m, i) => writing(i) || !setTextOf(m.content) || (!m.added && !setTextOf(m.content, m.off)) ? ''
-            : `<button class="ai-add-set" data-index="${i}"${m.added ? ' disabled' : ''} style="display: block; margin-top: 6px; padding: 4.3px 9.4px;`
-                + ` background: ${palette.cardBg}; color: ${palette.title}; border: 1px solid ${palette.softBorder}; border-radius: 9.4px;`
-                + ` font-family: inherit; font-size: 12.3px; font-weight: 600; cursor: ${m.added ? 'default' : 'pointer'}; opacity: ${m.added ? 0.7 : 1};">`
-                + `${tr(m.added ? 'aiSetAdded' : 'aiAddSet')}</button>`;
-
-        // The waiting bubble: a dot for each attempt at the answer, the last one
-        // blinking -- see answerWithChecks. Nothing says what they count.
+        // The dots of a request on its way, one per attempt, the last one
+        // blinking; or what went wrong, above the box it came back to.
         const dot = (live) => `<span class="${live ? 'ai-dot-live' : ''}" style="display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: currentColor; vertical-align: middle;"></span>`;
-        const dots = (n) => {
-            const count = Math.max(1, n || 1);
-            return Array.from({ length: count }, (_, i) => dot(i === count - 1)).join('');
-        };
+        const count = Math.max(1, gen.attempt);
+        const status = root.querySelector('.ai-gen-status');
+        status.innerHTML = gen.stage === 'wait'
+            ? Array.from({ length: count }, (_, i) => dot(i === count - 1)).join('')
+            : (gen.failed ? escapeText(gen.failed) : '');
+        status.style.padding = status.innerHTML ? (gen.stage === 'wait' ? '10.2px 4.3px' : '0 2.6px 6.8px') : '0';
+        if (gen.stage === 'ask' && gen.failed) root.querySelector('.ai-gen-ask').before(status);
+        else root.querySelector('.ai-gen-ask').after(status);
 
-        // A picture sent with a message, above its words; by its object URL --
-        // see pictureForChat.
-        const pictureOf = (m) => !m.picture ? ''
-            : `<img src="${m.picture.view}" alt="" style="display: block; max-width: 140px; max-height: 140px; border-radius: 8.5px;${m.content ? ' margin-bottom: 4.3px;' : ''}">`;
-
-        const log = root.querySelector('.ai-log');
-        log.innerHTML = chat.messages.map((m, i) => bubble(pictureOf(m) + textOf(shownOf(m, i), m, i) + addButton(m, i), m.role === 'user', false)).join('')
-            + (chat.pending ? bubble(dots(chat.attempt), false, true) : '')
-            + (chat.failed ? bubble(escapeText(chat.failed), false, true) : '');
-        // By the style and not the hidden attribute, which the element's own
-        // display: flex outranks.
-        log.style.display = log.innerHTML ? 'flex' : 'none';
-        log.scrollTop = log.scrollHeight;
-
-        const attach = root.querySelector('.ai-attach');
-        attach.style.display = chat.picture ? 'inline-block' : 'none';
-        if (chat.picture) attach.querySelector('.ai-attach-img').src = chat.picture.view;
-
-        // A form still being built is not in the page and measures as nothing;
-        // fitted once it is.
-        if (root.isConnected) fitChatLog(root);
-        else requestAnimationFrame(() => { if (root.isConnected) fitChatLog(root); });
-
-        root.querySelector('.ai-send').disabled = chat.pending;
-    }
-
-    // The menu as the server has it -- the models the key can reach. Asked once
-    // per form; until it answers, and if it never does, the built-in list.
-    async function loadModels(id) {
-        const chat = aiChat(id);
-        if (chat.models || chat.loading || !remote.enabled()) return;
-
-        chat.loading = true;
-        const answer = await remote.post('ai.php', { action: 'models' });
-        chat.loading = false;
-
-        if (Array.isArray(answer.models) && answer.models.length) {
-            chat.models = answer.models;
-            drawChat(id);
+        const result = root.querySelector('.ai-gen-result');
+        if (gen.result !== null && result.dataset.made !== String(gen.made)) {
+            result.value = gen.result;
+            result.dataset.made = String(gen.made);
         }
-    }
-
-    // A message that is a link with a few words around it, as against a text
-    // pasted from a page that has a link somewhere in it.
-    const LINK = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
-    function bareLink(text) {
-        return !!text.match(LINK) && text.replace(LINK, '').trim().length < 200;
-    }
-
-    async function sendChat(id) {
-        const root = chatRoot(id);
-        const chat = aiChat(id);
-        if (!root || chat.pending) return;
-
-        const input = root.querySelector('.ai-input');
-        const text = input.value.trim();
-        // A picture goes with whatever is in the box, or alone.
-        const picture = chat.picture;
-        if (!text && !picture) return;
-
-        // An answer still being written out is finished at once: the next
-        // question is not to be asked of a reply half on the screen.
-        chat.reveal = null;
-        chat.picture = null;
-        chat.messages.push(picture ? { role: 'user', content: text, picture: picture } : { role: 'user', content: text });
-
-        // A link and little else is answered here and not by the model (the
-        // owner, 2 December 2026): the chat has no way to the web, and told so
-        // in its prompt nano still offered topics "from that page" read off
-        // the address in half the tries, its own review letting them through.
-        // A link inside a pasted text goes on to the model, whose prompt
-        // says the same.
-        if (!aiNoPrompt && !picture && bareLink(text)) {
-            input.value = '';
-            chat.input = '';
-            chat.failed = null;
-            chat.messages.push({ role: 'assistant', content: tr('aiNoLinks') });
-            revealReply(id);
-            return;
-        }
-
-        chat.pending = true;
-        chat.failed = null;
-        input.value = '';
-        chat.input = '';
-        drawChat(id);
-
-        const answer = await answerWithChecks(id);
-
-        chat.pending = false;
-        chat.attempt = 0;
-
-        const reply = answer.reply;
-
-        if (typeof reply === 'string' && reply) {
-            chat.messages.push({ role: 'assistant', content: reply });
-            revealReply(id);
-            return;
-        } else {
-            // The question goes back into the box rather than staying in the
-            // log unanswered: sending it again is then one press, and the
-            // conversation the server is given next time has no gap in it.
-            chat.messages.pop();
-            const box = chatRoot(id) && chatRoot(id).querySelector('.ai-input');
-            if (box && !box.value) box.value = text;
-            if (!chat.picture) chat.picture = picture;
-
-            chat.failed = tr(answer.error === 'http 429' ? 'aiLimit' : 'aiError');
-            console.warn('ai.php:', answer.error, answer.body || '');
-        }
-
-        drawChat(id);
     }
 
     /*
-     * A line of the chat as a pair for a set, or null when it is not one: the
-     * rule readWords reads the form's box by -- "--" or a tab, a word before it
-     * and a translation after -- so a line the chat offers is a line the box
-     * would take. Less a list's marker in front ("- ", "1. ", "•") and a
-     * markdown bold, which a model writes round words and no set should keep.
+     * The set asked for, in the two languages chosen on the form. Up to three
+     * attempts while the reply has no pairs or the letters say a side is in
+     * the wrong language.
+     */
+    async function runGen(id) {
+        const gen = aiGen(id);
+        if (gen.stage === 'wait' || (!gen.text.trim() && !gen.picture)) return;
+
+        const asked = gen.picture
+            ? { role: 'user', content: gen.text.trim(), picture: gen.picture }
+            : { role: 'user', content: gen.text.trim() };
+        const messages = [{ role: 'system', content: setPrompt(gen) }, asked];
+
+        gen.stage = 'wait';
+        gen.menu = false;
+        gen.failed = null;
+
+        let extra = [];
+        let draft = null;
+        let error = null;
+
+        for (let attempt = 1; attempt <= AI_ATTEMPTS; attempt++) {
+            gen.attempt = attempt;
+            drawGen(id);
+
+            const answer = await askModel(gen, messages.concat(extra));
+            if (answer.error) {
+                error = answer.error;
+                break;
+            }
+
+            draft = answer.reply;
+            if (attempt === AI_ATTEMPTS || draft.trim() === 'NOTHING') break;
+
+            const problem = (draft.split('\n').some(line => pairOf(line)) ? null
+                : 'The reply has no pairs: give the set as WORD -- TRANSLATION, one pair per line.')
+                || scriptProblem(draft, gen.learn, gen.own);
+
+            console.log(`[ai] attempt ${attempt}: ${problem ? 'check: ' + problem : 'passed'}`);
+            if (!problem) break;
+
+            // "As if it were your first" was not enough in the chat: nano
+            // opened the rewrite with "here is the corrected set", which then
+            // stood above the pairs as the set's title.
+            extra = [
+                { role: 'assistant', content: draft },
+                { role: 'user', content: `Your reply did not pass a check: ${problem} Write the whole set again, fixed. Reply with the set only, and do not mention the check.` }
+            ];
+        }
+
+        gen.attempt = 0;
+
+        const set = draft ? setTextOf(draft) : '';
+        if (set) {
+            gen.result = set;
+            gen.made++;
+            gen.stage = 'set';
+        } else {
+            // Back to the box, the message still in it.
+            gen.stage = 'ask';
+            gen.failed = draft && draft.trim() === 'NOTHING' ? tr('aiUnreadable')
+                : tr(error === 'http 429' ? 'aiLimit' : (error ? 'aiError' : 'aiNoSet'));
+        }
+
+        drawGen(id);
+    }
+
+    /*
+     * Whether a line reads as "word -- translation", by the same rule readWords
+     * reads the form's box by -- "--" or a tab, a word before it and a
+     * translation after -- so a line the model writes is a line the box would
+     * take. Less a list's marker in front ("- ", "1. ", "•") and a markdown
+     * bold, which a model writes round words and no set should keep.
      */
     function pairOf(line) {
         const text = String(line).trim().replace(/^([-*•]|\d+[.)])\s+/, '').replace(/\*\*/g, '').trim();
@@ -1422,19 +1265,17 @@ function catalog(container) {
     }
 
     /*
-     * A message as the text of a set -- what the form's box would hold -- or
-     * '' when it has no pairs. The title is the line just above the first
-     * pair when there is one short enough to be a heading ("Spanish food:");
-     * without one, readWords names the set as the form does.
+     * A reply as the text of a set -- what the form's box would hold -- or ''
+     * when it has no pairs. The title is the line just above the first pair
+     * when there is one short enough to be a heading; without one, readWords
+     * names the set as the form does.
      */
-    function setTextOf(content, off) {
+    function setTextOf(content) {
         const lines = String(content).split('\n');
         const first = lines.findIndex(l => pairOf(l));
         if (first === -1) return '';
 
-        // Less the lines pressed off -- see textOf in drawChat.
-        const pairs = lines.map((l, n) => off && off.includes(n) ? null : pairOf(l)).filter(Boolean);
-        if (!pairs.length) return '';
+        const pairs = lines.map(pairOf).filter(Boolean);
 
         // A line that leads into the list ("Here is a list of words:") is not
         // its name, however short: more than three words and a colon at the
@@ -1451,95 +1292,44 @@ function catalog(container) {
         return (title ? [title] : []).concat(pairs).join('\n');
     }
 
-    /*
-     * The pairs of one message added to the catalog as a set, the chat left
-     * open: the same reading and naming as Save on the form (readWords, the
-     * detector for the languages, the language noted as one being learned),
-     * dated as a set a person made. A message adds its set once.
-     *
-     * What the form's Save also writes to the analytics is left out for now:
-     * the chat's analytics are a stage of their own (the owner's call).
-     */
-    function addChatSet(chatKey, index) {
-        const chat = aiChat(chatKey);
-        const message = chat.messages[index];
-        if (!message || message.added) return;
-
-        const set = { id: Date.now().toString(), title: '', words: [] };
-        const parsed = readWords(setTextOf(message.content, message.off), set);
-        if (!parsed || !parsed.words.length) return;
-
-        set.title = parsed.title;
-        set.words = parsed.words;
-
-        store.label(set, preferredLangs());
-        const guessed = ['originalLang', 'translationLang'].filter(field => set[field]);
-        if (guessed.length) set.guessedLangs = guessed;
-
-        noteLearnLang(set.originalLang);
-        store.addSet(set, true);
-        message.added = true;
-
-        store.save().then(syncCatalog);
-        render();
-    }
-
-    // How many answers one question may cost at most: the first, and two more
-    // when a check turns it back. The last one is shown whatever the checks say.
-    const AI_ATTEMPTS = 3;
-
     // One request to the model, answered with its text or with { error }. The
     // provider's answer comes back as it was written -- ai.php passes it on
-    // unread -- so the text is taken out here.
-    async function askModel(chat, messages) {
+    // unread -- so the text is picked out of it here. A picture goes as a
+    // part of the message, with only what was typed beside it.
+    async function askModel(gen, messages) {
         if (!remote.enabled()) return { error: 'offline' };
 
-        // The conversation's last picture goes as itself, earlier ones as a
-        // word: the model has answered them already, and each would cost its
-        // tokens and its megabyte every time the conversation is sent again.
-        //
-        // The picture always comes with what to do with it, after whatever the
-        // person typed: asked "what is in this photo?", nano took the question
-        // for an empty one and offered topics, three times out of three, while
-        // the same picture sent alone was read (the owner's tries, 2 December
-        // 2026).
-        // Without the prompt the picture goes with only what was typed, or
-        // alone -- see aiNoPrompt.
-        const last = messages.map(m => !!m.picture).lastIndexOf(true);
-        const said = (m) => aiNoPrompt ? m.content : (m.content ? m.content + '\n\n' : '') + AI_PICTURE_NOTE;
-        const wire = messages.map((m, i) => !m.picture ? { role: m.role, content: m.content }
-            : i === last ? { role: m.role, content: (said(m) ? [{ type: 'text', text: said(m) }] : []).concat([
+        const wire = messages.map(m => !m.picture ? { role: m.role, content: m.content }
+            : { role: m.role, content: (m.content ? [{ type: 'text', text: m.content }] : []).concat([
                 { type: 'image_url', image_url: { url: m.picture.data, detail: 'high' } }
-            ]) }
-            : { role: m.role, content: (m.content ? m.content + '\n' : '') + '[a picture, sent earlier]' });
+            ]) });
 
-        const answer = await remote.post('ai.php', Object.assign({
+        const answer = await remote.post('ai.php', {
             // Which device and which conversation, for the server's record of
-            // the chats; neither goes on to the model.
+            // the requests; neither goes on to the model.
             device: remote.meta().device,
-            chat: chat.id,
-            model: chat.model,
-            messages: wire
-        // The GPT-5 models think first, and at their default effort even a
-        // one-line answer runs into the host's time limit. Older models reject
-        // the option.
-        }, chat.model.startsWith('gpt-5') ? { reasoning_effort: 'minimal' } : {}), null, { timeout: AI_TIMEOUT });
+            chat: gen.id,
+            model: AI_MODEL,
+            messages: wire,
+            // The GPT-5 models think first, and at their default effort even a
+            // short answer runs into the host's time limit.
+            reasoning_effort: 'minimal'
+        }, null, { timeout: AI_TIMEOUT });
 
         const reply = answer.choices && answer.choices[0] && answer.choices[0].message && answer.choices[0].message.content;
 
-        logTurn(chat, messages, reply, answer);
+        logTurn(messages, reply, answer);
 
         return typeof reply === 'string' && reply ? { reply: reply } : { error: answer.error || 'empty', body: answer.body };
     }
 
     /*
      * Every request to the model and what came back, in the console under
-     * "[ai]" (the owner, 2 December 2026: to see what goes on under the hood --
-     * the hidden drafts and reviews included). Folded, one group per request,
-     * so the console stays readable until one is opened.
+     * "[ai]" (the owner, 2 December 2026: to see what goes on under the hood,
+     * the rewrites included). Folded, one group per request.
      */
-    function logTurn(chat, messages, reply, answer) {
-        console.groupCollapsed(`[ai] ${chat.model} · ${messages.length} messages → ${reply ? reply.slice(0, 60).replace(/\n/g, ' ') + (reply.length > 60 ? '…' : '') : 'error ' + answer.error}`);
+    function logTurn(messages, reply, answer) {
+        console.groupCollapsed(`[ai] ${AI_MODEL} · ${messages.length} messages → ${reply ? reply.slice(0, 60).replace(/\n/g, ' ') + (reply.length > 60 ? '…' : '') : 'error ' + answer.error}`);
         messages.forEach(m => console.log(`%c${m.role}`, 'font-weight: bold', '\n' + (m.picture ? '[picture] ' : '') + m.content));
         if (reply) console.log('%creply', 'font-weight: bold; color: #2a7', '\n' + reply);
         else console.log('%cerror', 'font-weight: bold; color: #c33', answer.error, answer.body || '');
@@ -1547,96 +1337,22 @@ function catalog(container) {
     }
 
     /*
-     * The answer to the last question, checked before anybody sees it (the
-     * owner, 2 December 2026): first by the letters, then by the model itself,
-     * and written again when either turns it back. Each attempt is one more dot
-     * in the waiting bubble -- see drawChat; the person is not told what they
-     * mean, only those who know will read them.
-     *
-     * What a turned-back draft costs is two hidden messages on the next
-     * request: the draft, and what was wrong with it. Neither joins the chat.
-     * A draft that failed a check still beats an error, so a request that
-     * fails after the first leaves the last draft standing.
-     */
-    async function answerWithChecks(chatKey) {
-        const chat = aiChat(chatKey);
-
-        // The model as it is: one request, nothing checked -- see aiNoPrompt.
-        if (aiNoPrompt) {
-            chat.attempt = 1;
-            drawChat(chatKey);
-            return askModel(chat, chat.messages);
-        }
-
-        // The button is named as the person sees it, in the interface's language.
-        const system = { role: 'system', content: fillPrompt(AI_PROMPTS.newSet, chat) };
-
-        let extra = [];
-        let draft = null;
-
-        for (let attempt = 1; attempt <= AI_ATTEMPTS; attempt++) {
-            chat.attempt = attempt;
-            drawChat(chatKey);
-
-            const answer = await askModel(chat, [system].concat(chat.messages, extra));
-            if (answer.error) return draft ? { reply: draft } : answer;
-
-            draft = answer.reply;
-            if (attempt === AI_ATTEMPTS) break;
-
-            const byLetters = pictureProblem(chat, draft) || scriptProblem(draft);
-            const problem = byLetters || await reviewProblem(chat, draft);
-
-            console.log(`[ai] attempt ${attempt}: ${problem ? (byLetters ? 'letters: ' : 'review: ') + problem : 'passed'}`);
-            if (!problem) break;
-
-            extra = [
-                { role: 'assistant', content: draft },
-                // "As if it were your first" was not enough: nano opened the
-                // rewrite with "here is the corrected set", which then stood
-                // above the pairs as the set's title.
-                { role: 'user', content: `Your reply did not pass a check: ${problem} Write the whole reply again, fixed, as if it were your first. Do not mention the check or that anything was corrected.` }
-            ];
-        }
-
-        return { reply: draft };
-    }
-
-    /*
      * The check by letters: the pairs of a draft read the way the app reads
      * the words of a set for its voices (speech.languageOfAll, the detector
-     * store.label names sets with), against the languages the person has
-     * told the app -- the words in the one being learned, the translations in
-     * their own. It can only turn down what the letters rule out: Russian on a
-     * side that should be Tatar passes, both being Cyrillic, and English where
-     * Russian should be does not. A draft without pairs, or a side whose
-     * letters say nothing, passes. The sentence it returns goes to the model.
+     * store.label names sets with), against the person's two languages -- the
+     * words in the one being learned, the translations in their own. It can
+     * only turn down what the letters rule out: Russian on a side that should
+     * be Tatar passes, both being Cyrillic, and English where Russian should
+     * be does not. A draft without pairs, or a side whose letters say nothing,
+     * passes. The sentence it returns goes to the model.
      */
-    /*
-     * A picture is always answered with a list, so a reply to one without a
-     * single pair in the app's format is turned back here, before the model's
-     * own review: nano offered topics instead, or copied a notebook's pairs
-     * with the long dash it had on the page -- no pairs for the app, no button
-     * -- and its review let both through (tests, 2 December 2026).
-     */
-    function pictureProblem(chat, draft) {
-        const asked = chat.messages.filter(m => m.role === 'user').pop();
-        if (!asked || !asked.picture) return null;
-        if (String(draft).split('\n').some(line => pairOf(line))) return null;
-
-        return 'A picture was sent, and the reply has no list: read the words off the picture and give them as pairs, '
-            + 'one per line, WORD -- TRANSLATION with two hyphens, even where the picture uses another dash.';
-    }
-
-    function scriptProblem(draft) {
+    function scriptProblem(draft, learn, own) {
         const pairs = String(draft).split('\n').map(pairOf).filter(Boolean).map(line => {
             const cut = line.search(/\t|--/);
             return [line.slice(0, cut).trim(), line.slice(cut).replace(/^(\t|--)/, '').trim()];
         });
         if (!pairs.length) return null;
 
-        const learn = learnedReally()[0];
-        const own = shownMyLang();
         const wrong = [];
 
         // Line by line rather than the column at once: a column of two scripts
@@ -1658,82 +1374,6 @@ function catalog(container) {
         side(pairs.map(p => p[1]), own, 'The translations on the right of "--"');
 
         return wrong.length ? wrong.join(' ') : null;
-    }
-
-    /*
-     * The check by the model: the draft put back to it with the rules, and
-     * what it says of it. "OK" passes; anything else is the reason to write
-     * the answer again. A review that could not be had passes too -- it is a
-     * check, not a gate the chat can get stuck at.
-     */
-    async function reviewProblem(chat, draft) {
-        const answer = await askModel(chat, [{ role: 'system', content: fillPrompt(AI_PROMPTS.review, chat) }]
-            .concat(chat.messages, [
-                { role: 'assistant', content: draft },
-                { role: 'user', content: 'Review your last reply against the rules. Answer exactly OK if it is right, otherwise one short sentence saying what is wrong.' }
-            ]));
-        if (answer.error) return null;
-
-        const verdict = answer.reply.trim();
-        if (/^ok\b/i.test(verdict) && verdict.length < 20) return null;
-
-        return verdict.replace(/^(fix|not ok)\s*[:.\-–—]?\s*/i, '').slice(0, 300);
-    }
-
-    /*
-     * The last answer written out a few words at a time, the way a chat with
-     * a model is expected to look (the owner, 1 December 2026: "pseudo-
-     * streaming", without the provider's streaming API). The answer has
-     * already arrived whole; this only shows it gradually.
-     *
-     * Whole words, cut at the last space before the point reached, because
-     * that is how streamed text arrives and letters appearing one by one read
-     * as a typewriter instead. A short answer takes longer per letter than a
-     * long one, so neither is a blink nor a wait: 18 ms a character, between
-     * 0.4 and 2.5 seconds in all.
-     *
-     * Not with reduced motion asked for, and not past the chat's own element:
-     * a form closed or redrawn mid-way is shown whole.
-     */
-    function revealReply(id) {
-        const chat = aiChat(id);
-        const index = chat.messages.length - 1;
-        const full = chat.messages[index].content;
-
-        if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || full.length < 2) {
-            drawChat(id);
-            return;
-        }
-
-        const duration = Math.min(2500, Math.max(400, full.length * 18));
-        const start = performance.now();
-        chat.reveal = { index: index, shown: 0 };
-
-        const step = (now) => {
-            // Finished early -- a new question was sent, or the form went away.
-            if (!chat.reveal || chat.reveal.index !== index) return;
-
-            const t = Math.min(1, (now - start) / duration);
-            let cut = Math.round(full.length * t);
-
-            if (t < 1) {
-                const space = full.lastIndexOf(' ', cut);
-                if (space > 0) cut = space;
-            }
-
-            chat.reveal.shown = cut;
-
-            if (t >= 1 || !chatRoot(id)) {
-                chat.reveal = null;
-                drawChat(id);
-                return;
-            }
-
-            drawChat(id);
-            requestAnimationFrame(step);
-        };
-
-        requestAnimationFrame(step);
     }
 
     // Compact timer text for bubble badges (e.g. "5m", "2h", "3d")
@@ -5041,7 +4681,7 @@ function catalog(container) {
 
         editing.delete(draft.id);
         forgetForm(draft.id);
-        aiChats.delete(draft.id);
+        aiGens.delete(draft.id);
         draft = null;
     }
 
@@ -5474,6 +5114,10 @@ function catalog(container) {
              * Until then it was the form as it was, since the chat needs the
              * server and may not answer; that is what the switch is for now,
              * one press away in the title row.
+             *
+             * Since 3-4 December 2026 "ai" is a set made by the model from
+             * what the person writes or the picture they clip (see aiGen); the
+             * chat moved out to a draft of its own, drafts/ai-chat.
              */
             const mode = guided && !(form && form.mode === 'manual') ? 'ai' : 'manual';
 
@@ -5484,17 +5128,22 @@ function catalog(container) {
             // full one wrapped and took the title onto two lines with it. Both
             // are kept on one line besides, as the room left in Russian is a
             // few pixels and another system's font may be wider.
-            const modeSwitch = guided ? `<button class="set-mode-switch" role="switch" aria-checked="${mode === 'ai'}" style="display: inline-flex; align-items: center; gap: 5.1px; padding: 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 600; white-space: nowrap; color: ${palette.softColor}; cursor: pointer;">`
-                + `<span class="set-mode-track" style="position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 8px; background: ${mode === 'ai' ? palette.accent : palette.softBorder}; transition: background 0.15s;">`
-                + `<span class="set-mode-knob" style="position: absolute; top: 2px; left: ${mode === 'ai' ? 13 : 2}px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left 0.15s;"></span></span>`
+            const withAi = mode !== 'manual';
+            const modeSwitch = guided ? `<button class="set-mode-switch" role="switch" aria-checked="${withAi}" style="display: inline-flex; align-items: center; gap: 5.1px; padding: 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 600; white-space: nowrap; color: ${palette.softColor}; cursor: pointer;">`
+                + `<span class="set-mode-track" style="position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 8px; background: ${withAi ? palette.accent : palette.softBorder}; transition: background 0.15s;">`
+                + `<span class="set-mode-knob" style="position: absolute; top: 2px; left: ${withAi ? 13 : 2}px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left 0.15s;"></span></span>`
                 + `${tr('aiMode')}</button>` : '';
             const manualBody = staticSection(tr('pasteWords'), box)
                 + foldingSection(tr('routesLabel'), routes, false, 'routes');
 
+            const panel = (name, html) => `<div class="set-mode-panel" data-mode="${name}"${mode === name ? '' : ' hidden'}>${html}</div>`;
             const formBody = guided
-                ? `<div class="set-mode-panel" data-mode="ai"${mode === 'ai' ? '' : ' hidden'}>${chatHtml(set.id)}</div>`
-                    + `<div class="set-mode-panel" data-mode="manual"${mode === 'manual' ? '' : ' hidden'}>${manualBody}</div>`
+                ? panel('ai', genHtml(set.id)) + panel('manual', manualBody)
                 : box;
+
+            // Save belongs to the form as it was: a set from the model has an
+            // Add of its own, under it.
+            const saveHidden = mode === 'ai';
 
             // The page turns selection off everywhere — it is a popup full of
             // things to tap, and a dragged finger selecting a label is noise.
@@ -5509,7 +5158,7 @@ function catalog(container) {
                 <div class="set-edit-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
                     <div style="display: flex; align-items: center; gap: 8.5px; min-width: 0;"><span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; white-space: nowrap; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>${modeSwitch}</div>
                     <div class="set-edit-actions" style="display: flex; align-items: center; gap: 5.1px;">
-                        <button class="set-save-btn"${mode === 'ai' ? ' hidden' : ''} style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
+                        <button class="set-save-btn"${saveHidden ? ' hidden' : ''} style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
                         <button class="set-cancel-btn" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="display: inline-flex; align-items: center; justify-content: center; width: 23.9px; height: 23.9px; margin-right: -5.1px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">
                             <svg width="13.7" height="13.7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                         </button>
@@ -5533,110 +5182,114 @@ function catalog(container) {
                 });
             });
 
-            // The two tabs of a new set's form, switched in place: the box keeps
-            // what was typed in it and the chat what was said, whichever is shown.
-            // Save belongs to the box -- the chat has nothing to save yet.
+            // The two modes of a new set's form, switched in place: the box
+            // keeps what was typed in it and the model's form what was asked,
+            // whichever is shown. Save belongs to the box -- a set from the
+            // model is added by its own button.
+            let current = mode;
             const showMode = (name) => {
+                current = name;
                 if (form) form.mode = name;
 
                 const toggle = editForm.querySelector('.set-mode-switch');
                 if (toggle) {
-                    toggle.setAttribute('aria-checked', name === 'ai');
-                    toggle.querySelector('.set-mode-track').style.background = name === 'ai' ? palette.accent : palette.softBorder;
-                    toggle.querySelector('.set-mode-knob').style.left = (name === 'ai' ? 13 : 2) + 'px';
+                    const on = name === 'ai';
+                    toggle.setAttribute('aria-checked', on);
+                    toggle.querySelector('.set-mode-track').style.background = on ? palette.accent : palette.softBorder;
+                    toggle.querySelector('.set-mode-knob').style.left = (on ? 13 : 2) + 'px';
                 }
                 editForm.querySelectorAll('.set-mode-panel').forEach(p => { p.hidden = p.dataset.mode !== name; });
                 editForm.querySelector('.set-save-btn').hidden = name === 'ai';
 
-                if (name === 'ai') {
-                    drawChat(set.id, editForm.querySelector('.ai-chat'));
-                    loadModels(set.id);
-                    editForm.querySelector('.ai-input').focus();
-                }
+                if (name === 'ai') drawGen(set.id, editForm.querySelector('.ai-gen'));
             };
 
             const modeToggle = editForm.querySelector('.set-mode-switch');
             if (modeToggle) {
-                modeToggle.addEventListener('click', () => showMode(modeToggle.getAttribute('aria-checked') === 'true' ? 'manual' : 'ai'));
+                modeToggle.addEventListener('click', () => showMode(current === 'manual' ? 'ai' : 'manual'));
             }
 
-            const chatEl = editForm.querySelector('.ai-chat');
-            if (chatEl) {
-                drawChat(set.id, chatEl);
-                if (mode === 'ai') loadModels(set.id);
+            // The set from the model -- see aiGen.
+            const genEl = editForm.querySelector('.ai-gen');
+            if (genEl) {
+                const gen = aiGen(set.id);
+                drawGen(set.id, genEl);
 
-                chatEl.querySelector('.ai-model').addEventListener('change', (e) => { aiChat(set.id).model = e.target.value; });
-                chatEl.querySelector('.ai-prompt').addEventListener('click', () => {
-                    aiNoPrompt = !aiNoPrompt;
-                    drawChat(set.id);
+                genEl.querySelector('.ai-gen-own').addEventListener('change', (e) => { gen.own = e.target.value; });
+                genEl.querySelector('.ai-gen-learn').addEventListener('change', (e) => { gen.learn = e.target.value; });
+
+                const text = genEl.querySelector('.ai-gen-text');
+                text.addEventListener('input', () => {
+                    gen.text = text.value;
+                    drawGen(set.id);
                 });
-                chatEl.querySelector('.ai-send').addEventListener('click', () => sendChat(set.id));
 
-                // A picture is picked, shrunk and held above the box until
-                // Send; a new pick replaces it. Cleared after reading, so the
-                // same file can be picked again.
-                const pick = async (file) => {
+                // Enter sends and Shift+Enter breaks the line, as in every
+                // messenger; not while an input method is still composing.
+                text.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                        e.preventDefault();
+                        runGen(set.id);
+                    }
+                });
+                genEl.querySelector('.ai-gen-send').addEventListener('click', () => runGen(set.id));
+
+                // The clip: on a phone a choice of camera and gallery, on a
+                // desktop the files at once -- see genHtml. A picture waits
+                // above the box, with a cross, until the arrow is pressed.
+                const gallery = genEl.querySelector('.ai-gen-gallery-file');
+                const camera = genEl.querySelector('.ai-gen-camera-file');
+                genEl.querySelector('.ai-gen-clip').addEventListener('click', () => {
+                    if (!genEl.querySelector('.ai-gen-menu')) {
+                        gallery.click();
+                        return;
+                    }
+                    gen.menu = !gen.menu;
+                    drawGen(set.id);
+                });
+                const choose = (name, input) => {
+                    const item = genEl.querySelector(name);
+                    if (item) item.addEventListener('click', () => {
+                        gen.menu = false;
+                        drawGen(set.id);
+                        input.click();
+                    });
+                };
+                choose('.ai-gen-camera', camera);
+                choose('.ai-gen-gallery', gallery);
+
+                [gallery, camera].forEach(file => file.addEventListener('change', async () => {
                     const picked = file.files && file.files[0];
                     file.value = '';
                     if (!picked) return;
 
-                    const chat = aiChat(set.id);
                     try {
-                        chat.picture = await pictureForChat(picked);
-                        chat.failed = null;
+                        gen.picture = await pictureForSet(picked);
+                        gen.failed = null;
                     } catch (e) {
-                        chat.failed = tr('aiError');
+                        gen.failed = tr('aiError');
                     }
-                    drawChat(set.id);
-                    const box = chatRoot(set.id) && chatRoot(set.id).querySelector('.ai-input');
-                    if (box) box.focus();
-                };
-                [['.ai-photo', '.ai-photo-file'], ['.ai-camera', '.ai-camera-file']].forEach(([button, input]) => {
-                    const file = chatEl.querySelector(input);
-                    const press = chatEl.querySelector(button);
-                    if (press) press.addEventListener('click', () => file.click());
-                    file.addEventListener('change', () => pick(file));
-                });
-                chatEl.querySelector('.ai-attach-drop').addEventListener('click', () => {
-                    aiChat(set.id).picture = null;
-                    drawChat(set.id);
+                    drawGen(set.id);
+                }));
+                genEl.querySelector('.ai-gen-unclip').addEventListener('click', () => {
+                    gen.picture = null;
+                    drawGen(set.id);
                 });
 
-                // Kept as typed, so a redraw of the catalog -- adding a set from
-                // the chat is one -- does not take the half-written line with it.
-                // Refitted too: the box grows with its text and takes the room
-                // from under the log.
-                chatEl.querySelector('.ai-input').addEventListener('input', (e) => {
-                    aiChat(set.id).input = e.target.value;
-                    fitChatLog(chatEl);
+                genEl.querySelector('.ai-gen-result').addEventListener('input', (e) => { gen.result = e.target.value; });
+
+                // Made again: the box back, with what was sent still in it.
+                genEl.querySelector('.ai-gen-again').addEventListener('click', () => {
+                    gen.stage = 'ask';
+                    gen.failed = null;
+                    drawGen(set.id);
+                    text.focus();
                 });
 
-                // On the log, not on each button: the log is redrawn while an
-                // answer is written out, and its buttons with it.
-                chatEl.querySelector('.ai-log').addEventListener('click', (e) => {
-                    const chip = e.target.closest('.ai-pair');
-                    if (chip) {
-                        const message = aiChat(set.id).messages[Number(chip.dataset.index)];
-                        if (!message || message.added || aiChat(set.id).reveal) return;
-
-                        const n = Number(chip.dataset.line);
-                        const off = message.off || [];
-                        message.off = off.includes(n) ? off.filter(x => x !== n) : off.concat(n);
-                        drawChat(set.id);
-                        return;
-                    }
-
-                    const button = e.target.closest('.ai-add-set');
-                    if (button && !button.disabled) addChatSet(set.id, Number(button.dataset.index));
-                });
-
-                // Enter sends and Shift+Enter breaks the line, as in every chat;
-                // not while an input method is still composing a word.
-                chatEl.querySelector('.ai-input').addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                        e.preventDefault();
-                        sendChat(set.id);
-                    }
+                // Added as if it had been typed into the form's own box and
+                // saved -- see the Save handler below.
+                genEl.querySelector('.ai-gen-add').addEventListener('click', () => {
+                    editForm.querySelector('.set-save-btn').click();
                 });
             }
 
@@ -5822,6 +5475,16 @@ function catalog(container) {
             // to type.
 
             editForm.querySelector('.set-save-btn').addEventListener('click', () => {
+                // A set made by the model is saved as if it had been typed
+                // into the box, in the two languages chosen for it -- the
+                // same reading, naming and record as the form as it was.
+                if (current === 'ai') {
+                    const gen = aiGen(set.id);
+                    textarea.value = gen.result || '';
+                    if (gen.learn) choice.originalLang = gen.learn;
+                    if (gen.own) choice.translationLang = gen.own;
+                }
+
                 const parsed = readWords(textarea.value, set);
                 const keep = !!(parsed && parsed.words.length);
 
@@ -5880,7 +5543,7 @@ function catalog(container) {
 
                 editing.delete(set.id);
                 forgetForm(set.id);
-                aiChats.delete(set.id);
+                aiGens.delete(set.id);
                 store.save().then(syncCatalog);
 
                 if (fresh) render();
