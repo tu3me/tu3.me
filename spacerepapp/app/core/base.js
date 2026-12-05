@@ -324,9 +324,10 @@ function resizeGrip() {
      * from storage before the page existed.
      */
     // The viewport a phone lays the page out in, kept to the width the app is
-    // shown at -- see the viewport tag in the pages and prepaint.js, which
-    // also puts iOS's limit on the scale in it; only the width is changed
-    // here. 380 is the stylesheet's own default, for no width held.
+    // shown at -- see the viewport tag in the pages and prepaint.js. 380 is
+    // the stylesheet's own default, for no width held. On iOS the tag says
+    // device-width, which has no number in it to replace, and that is right:
+    // there the body takes its width inside a viewport that stays put.
     function fitViewport() {
         const viewport = document.querySelector('meta[name="viewport"]');
         if (viewport) viewport.setAttribute('content', viewport.getAttribute('content').replace(/width=\d+/, 'width=' + (held || 380)));

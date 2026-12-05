@@ -49,18 +49,45 @@
         // of the screen -- see the viewport tag in the pages. The popup ignores
         // the tag.
         //
-        // On iOS no zoom above 1 as well (the owner, 5 December 2026): Safari
-        // zooms into a field whose type is under 16px of the screen, and every
-        // field here is -- 13px laid out, shown at about 15. A limit on the
-        // scale is what stops it, and Safari lets a person pinch past it all
-        // the same. The cost: on an iPhone wider than the app, the app stands
-        // at its own size in the middle, as on a desktop, rather than filling
-        // the screen. Not on Android, where nothing zooms into a field and the
-        // limit would take pinching away.
+        // Not on iOS (the owner, 5 December 2026). Safari zooms into a field
+        // whose type is under 16px of the screen, and every field here is --
+        // 13px laid out, shown at about 15. What stops it is a cap on the
+        // scale, and the cap only holds where the page already stands at it:
+        // `width=380, maximum-scale=1` still zoomed a little on an iPhone 11
+        // and left the page scrolling sideways, because at 380 the page is
+        // shown at some scale other than 1, and the zoom went from there to the
+        // cap. So iOS gets the one form that is shown at exactly 1 --
+        // device-width, initial and maximum scale 1 -- and the app is made as
+        // wide as the screen by its own zoom instead (fitPhone below). Safari
+        // still lets a person pinch past the cap. Not on Android, where nothing
+        // zooms into a field and the cap would take pinching away.
         const viewport = document.querySelector('meta[name="viewport"]');
         const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
             || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        if (viewport) viewport.setAttribute('content', 'width=' + (width ? width[0] : 380) + (ios ? ', maximum-scale=1' : ''));
+        if (viewport) viewport.setAttribute('content', ios
+            ? 'width=device-width, initial-scale=1, maximum-scale=1'
+            : 'width=' + (width ? width[0] : 380));
+
+        // An iPhone's screen is the app's width, as the viewport at 380 made it
+        // before: the narrow side, so a phone turned on its side shows the same
+        // column in the middle rather than one two and a half times the size.
+        // An iPad keeps the desktop's width, stored or 380, in the middle of
+        // the screen: it can have a pointer, and with it the grip (see
+        // .app-grip), which a phone never shows.
+        //
+        // The screen is in points and the page may not be: Safari's own page
+        // zoom makes CSS pixels larger and leaves screen.width alone, so a page
+        // zoomed to 115% would be 414 wide in a viewport of 360. The width
+        // the page was actually laid out in settles it once the tag above has
+        // taken effect, and again whenever that changes.
+        if (/iPhone|iPod/.test(navigator.userAgent)) {
+            const fitPhone = (laidOut) => root.style.setProperty('--app-width',
+                Math.floor(Math.min(screen.width, screen.height, laidOut || Infinity)));
+            fitPhone();
+            const refit = () => fitPhone(root.clientWidth);
+            document.addEventListener('DOMContentLoaded', refit);
+            window.addEventListener('resize', refit);
+        }
 
         // Popup only: on the web the window height is given from outside and
         // there is nothing to reserve.

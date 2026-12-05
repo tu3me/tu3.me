@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "922bddd196a91b913230391ac941c6dfb4575faf",
+  "short": "922bddd",
+  "date": "2026-12-05T19:27:22+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "iOS: страница в масштабе 1, приложение во всю ширину экрана своим зумом",
+  "body": "С width=380 и maximum-scale=1 Safari на iPhone 11 всё равно немного",
+  "parents": [],
+  "files": 4,
+  "insertions": 56,
+  "deletions": 20
+ },
+ {
   "hash": "57d2a2f727c35745e467a9e76485e9982e96f71d",
   "short": "57d2a2f",
   "date": "2026-12-05T15:21:09+05:00",
