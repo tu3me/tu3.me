@@ -3,7 +3,11 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=350">
+    <!-- The width the app is shown at (380 unless the handle moved it, see
+         prepaint.js), not the 350 it is laid out in: a phone fits this much
+         into its screen, and at 350 the body, 380 wide by default, ran
+         30px past the edge of an iPhone 11 (5 December 2026). -->
+    <meta name="viewport" content="width=380">
     <!-- Always dark, in both themes. The bar is painted from one source and its
          icon colour is chosen from another, so a value that changed with the theme
          left an installed PWA with dark icons on a dark bar — invisible. -->

@@ -43,6 +43,25 @@
         // would be the one thing calc() cannot divide by.
         if (width) root.style.setProperty('--app-width', width[0]);
 
+        // The phone's viewport follows: the page asks for 380, the width shown
+        // when nothing is stored, and a stored width is what the body is wide
+        // instead. Laid out at anything narrower, the body runs past the edge
+        // of the screen -- see the viewport tag in the pages. The popup ignores
+        // the tag.
+        //
+        // On iOS no zoom above 1 as well (the owner, 5 December 2026): Safari
+        // zooms into a field whose type is under 16px of the screen, and every
+        // field here is -- 13px laid out, shown at about 15. A limit on the
+        // scale is what stops it, and Safari lets a person pinch past it all
+        // the same. The cost: on an iPhone wider than the app, the app stands
+        // at its own size in the middle, as on a desktop, rather than filling
+        // the screen. Not on Android, where nothing zooms into a field and the
+        // limit would take pinching away.
+        const viewport = document.querySelector('meta[name="viewport"]');
+        const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (viewport) viewport.setAttribute('content', 'width=' + (width ? width[0] : 380) + (ios ? ', maximum-scale=1' : ''));
+
         // Popup only: on the web the window height is given from outside and
         // there is nothing to reserve.
         //

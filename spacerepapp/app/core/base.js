@@ -323,11 +323,21 @@ function resizeGrip() {
      * writes. One way in for a width, whether it arrives from a drag now or
      * from storage before the page existed.
      */
+    // The viewport a phone lays the page out in, kept to the width the app is
+    // shown at -- see the viewport tag in the pages and prepaint.js, which
+    // also puts iOS's limit on the scale in it; only the width is changed
+    // here. 380 is the stylesheet's own default, for no width held.
+    function fitViewport() {
+        const viewport = document.querySelector('meta[name="viewport"]');
+        if (viewport) viewport.setAttribute('content', viewport.getAttribute('content').replace(/width=\d+/, 'width=' + (held || 380)));
+    }
+
     function paint(width) {
         held = Math.round(width);
 
         // Bare, with no unit: see app.css, where it is divided by.
         root.style.setProperty('--app-width', held);
+        fitViewport();
 
         place();
         remember();
@@ -339,6 +349,7 @@ function resizeGrip() {
         held = null;
 
         root.style.removeProperty('--app-width');
+        fitViewport();
 
         place();
         remember();

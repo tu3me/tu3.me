@@ -1,5 +1,77 @@
 window.COMMITS = [
  {
+  "hash": "57d2a2f727c35745e467a9e76485e9982e96f71d",
+  "short": "57d2a2f",
+  "date": "2026-12-05T15:21:09+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "iOS: страница не увеличивается при фокусе на поле",
+  "body": "На iOS prepaint.js добавляет в viewport maximum-scale=1: Safari",
+  "parents": [],
+  "files": 4,
+  "insertions": 25,
+  "deletions": 5
+ },
+ {
+  "hash": "4e30b6246f820f6f2859b4154fe6c6475bb0872b",
+  "short": "4e30b62",
+  "date": "2026-12-05T15:17:14+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Телефон: вьюпорт по ширине, в которой приложение показано, а не 350",
+  "body": "Мета-тег viewport был width=350, а тело с 1 октября по умолчанию в зуме",
+  "parents": [],
+  "files": 11,
+  "insertions": 63,
+  "deletions": 11
+ },
+ {
+  "hash": "48548b359b9f4b76dd2f0437edfc0b811b2549e5",
+  "short": "48548b3",
+  "date": "2026-12-05T14:43:16+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Форма набора: одна и та же у нового и у правки, новая подсказка о формате",
+  "body": "У нового набора без заголовка «Paste words here» — тот же ящик с",
+  "parents": [],
+  "files": 4,
+  "insertions": 27,
+  "deletions": 62
+ },
+ {
+  "hash": "0bd87bd7546d16e5fa26ce1a82a830af0a8c3c6f",
+  "short": "0bd87bd",
+  "date": "2026-12-05T14:39:10+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Подсветка языка и в режиме ИИ: то же неблокирующее правило везде",
+  "body": "Поля языков проверяются по одному правилу во всех формах: в ручном",
+  "parents": [],
+  "files": 3,
+  "insertions": 27,
+  "deletions": 6
+ },
+ {
+  "hash": "c36e45f5f1b5f9d85187c199c11bd7231f16da75",
+  "short": "c36e45f",
+  "date": "2026-12-05T14:36:31+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Откат «Подсветка языка: строже для английского» (49e64a8)",
+  "body": "Решение владельца: везде одно и то же неблокирующее правило детектора,",
+  "parents": [],
+  "files": 4,
+  "insertions": 8,
+  "deletions": 37
+ },
+ {
+  "hash": "49e64a8c32b4491e0c6699427c95be107381334f",
+  "short": "49e64a8",
+  "date": "2026-12-05T14:33:04+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Подсветка языка: строже для английского, ñ — не английская буква",
+  "body": "Поле языка краснеет, если колонка не подходит языку по его собственным",
+  "parents": [],
+  "files": 4,
+  "insertions": 37,
+  "deletions": 8
+ },
+ {
   "hash": "674af161c770972c56eb715b6e6ac44a737e3cd8",
   "short": "674af16",
   "date": "2026-12-05T12:54:40+05:00",

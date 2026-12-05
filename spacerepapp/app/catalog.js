@@ -155,6 +155,7 @@ function catalog(container) {
 
     function forgetForm(id) {
         openForms.delete(id);
+        langChecks.delete(id);
         if (aiGens.has(id) && aiGens.get(id).picture) storage.set('open_form_picture', null);
         return saveForms();
     }
@@ -1137,29 +1138,6 @@ function catalog(container) {
     }
 
     /*
-     * The box's own section: the same line of type as a route's header, with
-     * nothing to press.
-     *
-     * It does not fold because there is nothing to reveal: it is the box the
-     * whole form exists for, and without it the form is empty. A chevron on it
-     * would offer a fold that the section has no business performing.
-     *
-     * The label sits flush with the form's own left edge — the set name above it
-     * and the format hint below it start there too. It heads the box rather than
-     * joining the folding routes, so it lines up with what it heads rather than
-     * with the column their chevrons push them into.
-     *
-     * The section of the two language dropdowns is one of these too, the owner's
-     * call, 5 November 2026: it folded until then.
-     */
-    function staticSection(label, bodyHtml) {
-        return `<div class="set-fold">
-            <div class="set-fold-label" style="padding: 7.7px 0; color: ${palette.title}; font-size: 12.3px; font-weight: 600; line-height: 1.35;">${label}</div>
-            <div class="set-fold-body" style="padding-bottom: 8.5px;">${bodyHtml}</div>
-        </div>`;
-    }
-
-    /*
      * A new set made by a model, through the app's own server -- ai.php, see
      * docs/BACKEND.md, «Чат с моделью» (the owner, 1-4 December 2026).
      *
@@ -1181,6 +1159,11 @@ function catalog(container) {
      * gone with the form.
      */
     const aiGens = new Map();
+
+    // Each open form's check of its two language fields against its words --
+    // see checkLangs in the form -- for drawGen to run when the model's set
+    // changes under it.
+    const langChecks = new Map();
 
     /*
      * The models ai.php offers -- see MODELS there -- the cheapest first and
@@ -1660,6 +1643,9 @@ function catalog(container) {
         const helpOpen = !!gen.spaces && gen.spacesHelp;
         root.querySelector('.ai-gen-spaces-help').setAttribute('aria-expanded', String(helpOpen));
         root.querySelector('.ai-gen-spaces-note').style.display = helpOpen ? 'block' : 'none';
+
+        const check = langChecks.get(id);
+        if (check) check();
     }
 
     /*
@@ -5405,9 +5391,10 @@ function catalog(container) {
             /*
              * The box, and under it what to put in it (the owner, 5 December
              * 2026): the languages are over the box now -- see langsHtml -- and
-             * the format, which used to head it, follows it. A new set's form
-             * has it as the "Paste words here" section, with the routes under
-             * that; a set being changed has the format alone.
+             * the format, which used to head it, follows it. The same for a new
+             * set and a set being changed; a new set has the routes under it.
+             * Until the same day a new set's had "Paste words here" over the
+             * format.
              */
             const textareaHtml = `<textarea class="set-edit-textarea" placeholder="${tr('newSetName')}&#10;${tr('pairSample')}&#10;${tr('pairSampleMore')}" style="width: 100%; height: 98.2px; background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 6.8px; font-family: inherit; font-size: 13.3px; box-sizing: border-box; resize: vertical; outline: none;">${boxText}</textarea>`;
             const hint = `<label class="set-edit-hint" style="display: block; font-size: 11.3px; font-weight: 600; color: ${palette.hint};">${tr('formHint')}</label>`;
@@ -5470,9 +5457,8 @@ function catalog(container) {
                 + `<span class="set-mode-track" style="position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 8px; background: ${withAi ? palette.accent : palette.softBorder}; transition: background 0.15s;">`
                 + `<span class="set-mode-knob" style="position: absolute; top: 2px; left: ${withAi ? 13 : 2}px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left 0.15s;"></span></span>`
                 + `${tr('aiMode')}</button>` : '';
-            const manualBody = textareaHtml
-                + `<div style="margin-top: 3.4px;">${staticSection(tr('pasteWords'), hint)}</div>`
-                + foldingSection(tr('routesLabel'), routes, false, 'routes');
+            const manualBody = box
+                + `<div style="margin-top: 6.8px;">${foldingSection(tr('routesLabel'), routes, false, 'routes')}</div>`;
 
             const panel = (name, html) => `<div class="set-mode-panel" data-mode="${name}"${mode === name ? '' : ' hidden'}>${html}</div>`;
             const formBody = langs + (guided
@@ -5625,6 +5611,8 @@ function catalog(container) {
                 genEl.querySelector('.ai-gen-result').addEventListener('input', (e) => {
                     gen.result = e.target.value;
                     saveForms();
+                    const check = langChecks.get(set.id);
+                    if (check) check();
                 });
 
                 // On, the set as it stands is put aside and given its spaces;
@@ -5771,17 +5759,21 @@ function catalog(container) {
              * Until then the plates under the box named each side from the
              * words as they were typed, unless somebody had chosen one.
              *
-             * Checked against the box, as it is typed; in the model's mode
-             * there is no box to check, and the red goes.
+             * The same check, and only a sign, in every form (the owner, 5
+             * December 2026): against the box as it is typed, and in the
+             * model's mode against the set it made, as it is edited -- before
+             * there is a set there is nothing to check, and no red.
              */
             const gen = guided ? aiGen(set.id) : null;
             const langsEl = editForm.querySelector('.set-langs');
 
             function checkLangs() {
                 const manual = !guided || current === 'manual';
-                const parsed = manual ? readWords(textarea.value, set) : null;
+                const text = manual ? textarea.value : (gen && gen.stage === 'set' ? gen.result || '' : '');
+                const parsed = text ? readWords(text, set) : null;
                 markLangs(set.id, parsed ? parsed.words : [], sideLang('originalLang'), sideLang('translationLang'));
             }
+            langChecks.set(set.id, checkLangs);
 
             bindLangField(langsEl, `lang-learn-${set.id}`, () => sideLang('originalLang'), (value) => {
                 choice.originalLang = value || null;
