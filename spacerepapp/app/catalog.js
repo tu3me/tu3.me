@@ -99,10 +99,47 @@ function catalog(container) {
             id: id,
             isDraft: !!draft && draft.id === id,
             text: form.text,
-            choice: form.choice
+            choice: form.choice,
+            mode: form.mode || null,
+            voicesHelp: !!form.voicesHelp,
+            gen: genToKeep(id)
         }));
 
         return storage.set('open_forms', list);
+    }
+
+    /*
+     * The new set form's model half, kept with the form so that it outlives
+     * a reload and a closed popup like the box does (the owner, 5 December
+     * 2026): what was asked, the two languages, the set that came back and
+     * what was done to it since. A request still out when the page goes is
+     * lost with it; the form comes back with the request in its box, to be
+     * sent again.
+     *
+     * Not the picture: it is written once, on its own key, when it changes --
+     * see keepPicture -- rather than with every keystroke of the box.
+     */
+    function genToKeep(id) {
+        const gen = aiGens.get(id);
+        if (!gen) return null;
+
+        return {
+            id: gen.id,
+            stage: gen.stage === 'wait' ? 'ask' : gen.stage,
+            text: gen.text,
+            own: gen.own,
+            learn: gen.learn,
+            result: gen.result,
+            spaces: gen.spaces,
+            spacesHelp: gen.spacesHelp
+        };
+    }
+
+    // The picture's data only: its view is an object URL, which dies with the
+    // page -- the data, a data URL, is shown in its place when it comes back.
+    function keepPicture(id) {
+        const gen = aiGens.get(id);
+        return storage.set('open_form_picture', gen && gen.picture ? { id: id, data: gen.picture.data } : null);
     }
 
     // Opening a form is already worth remembering: a box someone opened and left
@@ -118,6 +155,7 @@ function catalog(container) {
 
     function forgetForm(id) {
         openForms.delete(id);
+        if (aiGens.has(id) && aiGens.get(id).picture) storage.set('open_form_picture', null);
         return saveForms();
     }
 
@@ -831,33 +869,6 @@ function catalog(container) {
     }
 
     /*
-     * The first option is hidden and belongs to nobody: it is where a select
-     * puts what it has to say when no single option says it — a set in three
-     * languages, or a word in none.
-     *
-     * Hidden keeps it out of the open list, where it would read as a choice,
-     * and leaves it free to be the selected one, which is all the closed select
-     * ever shows. That is what makes "Auto" a thing you ask for rather than a
-     * thing the form claims to be in: asked for, it is answered by a language,
-     * and the language is what stands there afterwards.
-     */
-    const STATE_VALUE = '__state';
-
-    /*
-     * One dropdown, drawn the same wherever it stands. The set form has a pair
-     * of them per word and the catalogue has two in its header, and a select
-     * that looked different in the two places would read as two controls.
-     *
-     * A function and not a constant because it is built out of the palette,
-     * which changes under the app when the theme does.
-     */
-    function selectStyle() {
-        return `width: 100%; box-sizing: border-box; background: ${palette.softBg}; color: ${palette.softColor};`
-            + ` border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 6px 8.5px;`
-            + ` font-family: inherit; font-size: 11.8px; font-weight: 600; cursor: pointer; outline: none;`;
-    }
-
-    /*
      * The languages the app has sets in: the table's columns, named the way the
      * form's dropdowns name them but without the speaker marks.
      *
@@ -939,15 +950,18 @@ function catalog(container) {
      * A caption its column cuts short -- the ellipsis of "Language to l…" --
      * shown whole for a second on a press (the owner, 4 December 2026): over
      * the caption, on the background it stands on, so whatever it runs into
-     * is covered rather than written over. Only a caption that is cut; a
-     * press on one that fits does nothing.
+     * is covered rather than written over.
+     *
+     * On every press, cut or not (the owner, 5 December 2026): over a caption
+     * that fits, the tip is the same text in the same place and nothing shows.
+     * Asking whether it is cut was the weak part -- a caption one pixel short
+     * of fitting, as the Vietnamese one was, passed for whole under the pixel
+     * of slack the measuring needed, and stayed cut on the press.
      *
      * In the layout's pixels, the tip being placed from inside the app's zoom
      * -- see appRect.
      */
     function showWholeLabel(label) {
-        if (label.scrollWidth <= label.clientWidth + 1) return;
-
         let behind = label;
         let ground = 'transparent';
         while (behind && behind !== document.documentElement) {
@@ -981,19 +995,54 @@ function catalog(container) {
         state.look = look;
         state.label = label;
 
+        // `look.marks`: each language with the speaker saying how this device
+        // would read it, as the set form's voice dropdowns have them -- see
+        // markedName and refreshLangMarks. `look.after`: something beside the
+        // field, level with the control; caption and control both give up the
+        // room for it, so "Other" stays over the control's right end (the
+        // owner, 5 December 2026).
         const empty = look.empty && !value ? `<option value="">${look.empty}</option>` : '';
         const control = state.typing
             ? `<input class="lang-input" type="text" value="${escapeText(state.typed)}" style="${look.field} cursor: text;">`
             : `<select class="lang-select" style="${look.field}">${empty}${LANGUAGE_CHOICES
-                .map(c => `<option value="${c.tag}"${c.tag === value ? ' selected' : ''}>${c.name}</option>`).join('')}</select>`;
+                .map(c => `<option value="${c.tag}"${c.tag === value ? ' selected' : ''}>${look.marks ? markedName(c.tag) : c.name}</option>`).join('')}</select>`;
 
-        return `<div class="lang-field" data-field="${name}">
-            <div style="display: flex; align-items: baseline; gap: 5.1px; margin: ${look.captionGap};">
+        const field = `<div style="display: flex; align-items: baseline; gap: 5.1px; margin: ${look.captionGap};">
                 <div class="fit-label" style="flex: 1; min-width: 0; ${look.caption}">${label}</div>
                 <button class="lang-switch" style="flex: none; padding: 0 ${look.inset || '0'} 0 0; background: none; border: none; font-family: inherit; font-size: ${look.small}; font-weight: 400; color: ${palette.hint}; opacity: 0.7; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2.6px; cursor: pointer;">${tr(state.typing ? 'langList' : 'langOther')}</button>
             </div>
-            ${control}
+            ${control}`;
+
+        return `<div class="lang-field" data-field="${name}"${look.marks ? ' data-marks' : ''}>
+            ${look.after ? `<div style="display: flex; align-items: flex-end; gap: 5.1px;"><div style="flex: 1; min-width: 0;">${field}</div>${look.after}</div>` : field}
         </div>`;
+    }
+
+    // The speakers in the dropdowns that carry them, put right once the
+    // voice list has come: it lands after the page does, and a form drawn
+    // before it marks every language optimistically -- see speech.onVoices.
+    function refreshLangMarks() {
+        container.querySelectorAll('.lang-field[data-marks] .lang-select option').forEach(option => {
+            if (option.value) option.textContent = markedName(option.value);
+        });
+    }
+
+    /*
+     * Runs `then` once the press under way, if there is one, has had its
+     * click. A field redrawn on losing focus would otherwise take away the
+     * button the press came down on -- Start on the first screen, where the
+     * redraw is the whole screen -- and the click with it. On a phone the
+     * press is the mouse events the browser makes up after the touch, and
+     * the focus moves on those as well. A focus lost to the keyboard runs it
+     * at once.
+     */
+    let pressing = false;
+    document.addEventListener('mousedown', () => { pressing = true; }, true);
+    document.addEventListener('mouseup', () => { pressing = false; }, true);
+
+    function afterPress(then) {
+        if (!pressing) return then();
+        window.addEventListener('mouseup', () => setTimeout(then), { once: true });
     }
 
     /*
@@ -1002,28 +1051,43 @@ function catalog(container) {
      * without redrawing anything -- a redraw would take the box from under
      * the caret. `current` says what the field stands on, for the switch back
      * to the list.
+     *
+     * A typed name the list has turns back into the list when the box loses
+     * focus, standing on that language (the owner, 5 December 2026): the
+     * list coming back is how the person learns the name was recognised. A
+     * name the list does not have stays typed. Not on the window losing
+     * focus -- the box still has it then, and going to another window is
+     * not being done with the field.
      */
     function bindLangField(root, name, current, onValue) {
         const field = root.querySelector(`.lang-field[data-field="${name}"]`);
         if (!field) return;
         const state = langFields[name];
 
+        const redraw = (value) => {
+            field.outerHTML = langFieldHtml(name, state.label, value, state.look);
+            bindLangField(root, name, current, onValue);
+            onValue(value);
+        };
+
         field.querySelector('.lang-switch').addEventListener('click', () => {
             state.typing = !state.typing;
 
             // Back to the list on what was typed, if the list has it, and on
-            // what the list stood on before otherwise.
-            let value = current();
+            // what the list stood on before otherwise -- kept when the box
+            // opened, as the box's every keystroke tells its value onward: an
+            // empty box had made the language nothing, and "Other" then "List"
+            // left the field on "Choose" (5 December 2026).
+            let value;
             if (!state.typing) {
                 const typed = langOf(state.typed);
-                value = isLangTag(typed) ? typed : (isLangTag(value) ? value : '');
+                value = isLangTag(typed) ? typed : (isLangTag(state.listed) ? state.listed : '');
             } else {
+                state.listed = current();
                 value = langOf(state.typed);
             }
 
-            field.outerHTML = langFieldHtml(name, state.label, value, state.look);
-            bindLangField(root, name, current, onValue);
-            onValue(value);
+            redraw(value);
 
             if (state.typing) {
                 const input = root.querySelector(`.lang-field[data-field="${name}"] .lang-input`);
@@ -1035,10 +1099,24 @@ function catalog(container) {
         if (select) select.addEventListener('change', (e) => onValue(e.target.value));
 
         const input = field.querySelector('.lang-input');
-        if (input) input.addEventListener('input', (e) => {
+        if (!input) return;
+
+        input.addEventListener('input', (e) => {
             state.typed = e.target.value;
             onValue(langOf(state.typed));
         });
+
+        // Checked again after the press: "List" may have redrawn the field
+        // already, or the press may have put the caret back in the box.
+        input.addEventListener('blur', () => afterPress(() => {
+            if (!input.isConnected || !state.typing || document.activeElement === input) return;
+
+            const value = langOf(state.typed);
+            if (!isLangTag(value)) return;
+
+            state.typing = false;
+            redraw(value);
+        }));
     }
 
     // The languages the catalog itself can be read in, named in English like every
@@ -1050,35 +1128,6 @@ function catalog(container) {
     const uiOptions = () => UI_CHOICES
         .map(c => `<option value="${c.tag}"${c.tag === tr.now ? ' selected' : ''}>${c.name}</option>`)
         .join('');
-
-    function languageOptions() {
-        return `<option value="${STATE_VALUE}" hidden></option><option value="auto">${tr('auto')}</option>`
-            + LANGUAGE_CHOICES.map(c => `<option value="${c.tag}">${markedName(c.tag)}</option>`).join('');
-    }
-
-    /*
-     * Shows a select which language its side is in: the language itself when one
-     * of its options is it, and the hidden option when there is none -- an empty
-     * box, or a column of digits the detector could make nothing of.
-     *
-     * The hidden option used to carry a list, because a set could be in several
-     * languages at once and the select had to say so. A set is one language a
-     * side now, so the only thing left for it to say is that nothing is known
-     * yet.
-     */
-    function showLanguage(select, tag) {
-        const known = tag && select.querySelector(`option[value="${tag}"]`);
-
-        select.title = tag ? markedName(tag) : '–';
-
-        if (known) {
-            select.value = tag;
-            return;
-        }
-
-        select.querySelector(`option[value="${STATE_VALUE}"]`).textContent = '–';
-        select.value = STATE_VALUE;
-    }
 
     // The words come from a textarea, so they are whatever was typed
     function escapeText(text) {
@@ -1150,6 +1199,26 @@ function catalog(container) {
         return AI_MODELS[0];
     }
 
+    /*
+     * The last request typed into the new set form, which the next form opens
+     * with (the owner, 5 December 2026) -- without the picture, which is
+     * attached again. Kept on the device like the model above: nothing a set
+     * or another device needs.
+     */
+    function lastPrompt() {
+        try {
+            return localStorage.getItem('ai-last-prompt') || '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function rememberPrompt(text) {
+        try {
+            localStorage.setItem('ai-last-prompt', text);
+        } catch (e) { }
+    }
+
     // How long an answer may take: the GPT-5 models think before writing, and
     // a picture adds to it. Under ai.php's own 90 s with the proxy, so the
     // server's error, when there is one, is what arrives.
@@ -1164,6 +1233,11 @@ function catalog(container) {
     // tr.of), then the pairs. No example of a pair or a title anywhere: nano
     // copies them -- "agua -- water" at the top of a set about the weather,
     // "Food" as the name of a set of clothes (3 December 2026).
+    //
+    // The ten pairs asked for when no number is named are not for a set from
+    // a picture: told both "make 10" and "none of your own", nano once put six
+    // words of its own under the four of a picture (5 December 2026). Rare --
+    // once in some two dozen runs -- but the two rules said opposite things.
     const AI_SET_PROMPT = 'You make a set of words for Spaced Repetition, an app where people learn foreign words with '
         + 'flashcards. Reply with the set and nothing else:\n'
         + '- the first line is the title: two or three words in {own} saying what the words are about, with no hyphens\n'
@@ -1174,11 +1248,12 @@ function catalog(container) {
         + 'the title or after the last pair\n'
         + '- real, common words or short phrases with correct translations; each word once\n'
         + '- the order never changes: the word in {learn} on the left, its translation in {own} on the right\n\n'
-        + 'The user says what set they want: a topic, a level, how many words or other wishes. Follow them; make 10 '
-        + 'pairs when they do not say how many.\n\n'
+        + 'The user says what set they want: a topic, a level, how many words or other wishes. Follow them; when they '
+        + 'do not say how many, make 10 pairs, or, from a picture, as many as it has words to learn.\n\n'
         + 'The user may attach a picture: a page of a paper book or a notebook, a screenshot, a printed or handwritten '
         + 'text. Then make the set from the words on it worth learning: single words or short phrases, not whole '
-        + 'sentences; no articles or other small words; none of your own, however few there are. Where a word on it '
+        + 'sentences; no articles or other small words; none of your own, however few there are: as many pairs as '
+        + 'the picture has such words, fewer than 10 or more. Where a word on it '
         + 'has a translation in {own} next to it, use that translation. If the picture has no text, name the things in '
         + 'it. If nothing on it can be read, reply with the single word NOTHING.';
 
@@ -1200,11 +1275,110 @@ function catalog(container) {
         + '- nothing before WORD: no numbers, bullets or other markers; no formatting; no empty lines; no text before '
         + 'the title or after the last pair\n'
         + '- real words in their usual spelling and case, each word once\n\n'
-        + 'The user says what set they want: a topic, a level, how many words or other wishes. Follow them; make 10 '
-        + 'pairs when they do not say how many.\n\n'
+        + 'The user says what set they want: a topic, a level, how many words or other wishes. Follow them; when they '
+        + 'do not say how many, make 10 pairs, or, from a picture, as many as it has difficult words.\n\n'
         + 'The user may attach a picture: a page of a paper book or a notebook, a screenshot, a printed or handwritten '
-        + 'text. Then make the set from the difficult words on it, none of your own, however few there are. If nothing '
-        + 'on it can be read, reply with the single word NOTHING.';
+        + 'text. Then make the set from the difficult words on it, none of your own, however few there are: as many '
+        + 'pairs as the picture has such words, fewer than 10 or more. If nothing on it can be read, reply with the '
+        + 'single word NOTHING.';
+
+    /*
+     * Spaces between the words of a set in a language that runs its words
+     * together, put in by the browser's word breaker under a switch below
+     * the set (the owner, 5 December 2026). The games find words by spaces
+     * only -- see speech.words -- so 洗手间在哪里 is one word to them and
+     * 洗手间 在 哪里 three, each to be tapped and heard on its own; a set
+     * works either way.
+     *
+     * Not asked of the model. Asked to, nano and mini alike put spaces between
+     * the characters of a word as often as between words -- 谢 谢, 对 不 起,
+     * เทอ ร์ มิ นั ล -- or none at all, and the rule cost nano the rest of
+     * the set: single words only, the title in Japanese. A person who wants
+     * the model's spaces asks for them; what the switch then finds to add is
+     * nothing, and it is not shown.
+     *
+     * The switch shows where the breaker has something to add, and is on
+     * where it breaks known words right: what it does with a language is a
+     * matter of the browser and the device -- Chrome on Android was built
+     * without the Chinese dictionary and breaks between every two Han
+     * characters -- so it is asked here rather than listed. The words are
+     * ones it got wrong when the breaker was measured against gpt-5 on 5
+     * December 2026: Japanese cut inside words (くだ|さい), Lao, Khmer and
+     * Burmese inside compounds and syllables, Tibetan at every syllable mark.
+     * Chinese and Thai passed, and their switch is on.
+     *
+     * Only on the side being learned: the translation is in the person's own
+     * language, which they read without help. Not for a language given by a
+     * typed name, there being no way to tell how it is written.
+     */
+    const UNSPACED = ['zh', 'ja', 'th', 'lo', 'km', 'my', 'bo', 'dz'];
+
+    // Known words, and how many words each is: all right, and the switch is on.
+    const SPACING_PROBES = {
+        zh: [['咖啡', 1], ['洗手间', 1]],
+        th: [['ขอบคุณมาก', 2], ['ห้องน้ำอยู่ที่ไหน', 3]],
+        ja: [['ください', 1]],
+        lo: [['ຫໍພັກ', 1], ['ຫ້ອງນ້ຳ', 1]],
+        km: [['សួស្តី', 1]],
+        my: [['ကျွန်တော်', 1], ['တက်ရောက်', 1]],
+        bo: [['བཀྲ་ཤིས', 1]],
+        dz: [['བཀྲ་ཤིས', 1]]
+    };
+
+    function wordBreaker(lang) {
+        if (!UNSPACED.includes(lang) || typeof Intl === 'undefined' || !Intl.Segmenter) return null;
+        try {
+            return new Intl.Segmenter(lang, { granularity: 'word' });
+        } catch (e) {
+            return null;
+        }
+    }
+
+    const wordsIn = (breaker, text) => [...breaker.segment(text)].filter(part => part.isWordLike).length;
+
+    const breaksRight = (breaker, lang) => !!SPACING_PROBES[lang]
+        && SPACING_PROBES[lang].every(([text, count]) => wordsIn(breaker, text) === count);
+
+    /*
+     * The set with a space put between every two words of the side being
+     * learned that have none between them, and nothing else touched: the
+     * title, the translations, the separators and every space already there
+     * stay as they were -- so the set grows exactly by what was added, and
+     * a set that does not grow had nothing to add.
+     */
+    function spacedSet(set, breaker) {
+        return set.split('\n').map(line => {
+            const cut = line.search(/\t|--/);
+            if (cut <= 0) return line;
+
+            const head = line.slice(0, cut);
+            const words = head.trimEnd();
+            let spaced = '';
+            let afterWord = false;
+            for (const part of breaker.segment(words)) {
+                if (part.isWordLike && afterWord) spaced += ' ';
+                spaced += part.segment;
+                afterWord = !!part.isWordLike;
+            }
+
+            return spaced + head.slice(words.length) + line.slice(cut);
+        }).join('\n');
+    }
+
+    /*
+     * The Spaces switch again for a language chosen over a set already made
+     * -- the languages stay above the set (the owner, 5 December 2026). Off,
+     * it shows or goes by what the breaker of the new language finds to add;
+     * on, it stays, so that turning it off still gives the set back.
+     */
+    function spacesFor(gen) {
+        if (gen.spaces && gen.spaces.on) return;
+
+        const breaker = wordBreaker(gen.learn);
+        const text = gen.result || '';
+        const spaced = breaker && spacedSet(text, breaker);
+        gen.spaces = spaced && spaced.length > text.length ? { on: false, before: null } : null;
+    }
 
     function setPrompt(gen) {
         if (gen.own && gen.own === gen.learn) {
@@ -1221,7 +1395,7 @@ function catalog(container) {
             aiGens.set(id, {
                 id: remote.newId(),     // the conversation's id in ai_turns
                 stage: 'ask',           // 'ask': the box; 'wait': the dots; 'set': the set
-                text: '',
+                text: lastPrompt(),
                 picture: null,          // { data, view } -- see pictureForSet
                 menu: false,            // camera or gallery, on a phone
                 // The two languages, chosen on the form (the owner, 4
@@ -1230,6 +1404,11 @@ function catalog(container) {
                 learn: learnedReally()[0] || '',
                 result: null,           // the set as made, or as edited since
                 made: 0,                // counts sets, so the box is filled once per set
+                // The Spaces switch, or null where it is not shown: { on,
+                // before } -- the set as it was when the switch was turned on,
+                // given back whole when it is turned off. See UNSPACED.
+                spaces: null,
+                spacesHelp: false,      // the "(?)" under the set opened
                 attempt: 0,
                 failed: null
             });
@@ -1279,6 +1458,78 @@ function catalog(container) {
         });
     }
 
+    /*
+     * The set's two languages, at the top of every set form -- the model's,
+     * the box of a new set and the box of a set being changed: the same pair
+     * of fields everywhere (the owner, 5 December 2026).
+     *
+     * As the first screen asks them -- every language, and "Other" to type
+     * one in (see langFieldHtml) -- in columns of one width whatever is in
+     * them. The language learned on the left and the person's own on the
+     * right, as the set has them: "word -- translation".
+     *
+     * They are the set's voice languages as well, with the speakers of
+     * markedName, and took the place of the "Text-to-speech languages"
+     * section under the box, whose two dropdowns named the languages
+     * themselves from the words as they were typed. These name nothing: what
+     * they say is what is saved, and a column that reads as another language
+     * turns its field red -- see markLangs. The right one is a little narrower
+     * for the "(?)" that says what the speakers mean.
+     */
+    const LANG_RED = '#e5364b';
+
+    function langsHtml(id, learn, own, helpOpen) {
+        const look = {
+            field: `width: 100%; box-sizing: border-box; height: 29.4px; background: ${palette.softBg}; color: ${palette.softColor};`
+                + ` border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 0 8.5px; text-overflow: ellipsis;`
+                + ` font-family: inherit; font-size: 12.8px; font-weight: 600; cursor: pointer; outline: none;`,
+            caption: `font-size: 10.8px; font-weight: 700; letter-spacing: 0.04em; color: ${palette.hint}; padding-left: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`,
+            captionGap: '0 0 5.1px',
+            small: '10.2px',
+            inset: '9.5px',
+            empty: tr('chooseOne'),
+            marks: true
+        };
+        const help = `<button class="set-voices-help" aria-expanded="${!!helpOpen}" style="flex: none; display: inline-flex; align-items: center; height: 29.4px; padding: 0 2.6px 0 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 400; color: ${palette.hint}; opacity: 0.7; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2.6px; cursor: pointer;">(?)</button>`;
+
+        return `<div class="set-langs" data-langs="${id}" style="margin-bottom: 13.7px;">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6.8px;">
+                ${langFieldHtml(`lang-learn-${id}`, tr('languagesToLearn'), learn, look)}
+                ${langFieldHtml(`lang-own-${id}`, tr('yourLanguage'), own, Object.assign({}, look, { after: help }))}
+            </div>
+            <div class="set-voices-note" style="display: ${helpOpen ? 'block' : 'none'}; margin-top: 6.8px; padding-left: 9.5px; font-size: 11.3px; line-height: 1.55; color: ${palette.hint};">
+                ${[[OWN_VOICE, 'voiceHereOwn'], [BORROWED_VOICE, 'voiceHereBorrowed'], [NO_VOICE, 'voiceHereNone']]
+                    .map(([mark, key]) => `<div style="display: flex; gap: 5.1px; margin-bottom: 2.6px;"><span style="flex: none;">${mark}</span><span>${tr(key)}</span></div>`).join('')}
+            </div>
+        </div>`;
+    }
+
+    /*
+     * Red on a field whose column the letters say is in another language:
+     * read the way the model's sets are checked (speech.languageOfAll), but
+     * the column as a whole rather than line by line, as a box is mid-typing
+     * most of the time -- one line in Latin letters among Cyrillic ones names
+     * nobody, and turns nothing red. A language typed in by name is not
+     * checked: the detector speaks codes.
+     */
+    function markLangs(id, words, learn, own) {
+        const root = container.querySelector(`.set-langs[data-langs="${id}"]`);
+        if (!root) return;
+
+        const off = (texts, tag) => {
+            const said = texts.filter(Boolean);
+            if (!tag || !isLangTag(tag) || !said.length) return false;
+            const found = speech.languageOfAll(said, [tag]).lang;
+            return !!found && found !== tag;
+        };
+
+        [[`lang-learn-${id}`, off(words.map(w => w.original), learn)], [`lang-own-${id}`, off(words.map(w => w.translation), own)]]
+            .forEach(([name, wrong]) => {
+                const control = root.querySelector(`.lang-field[data-field="${name}"] .lang-select, .lang-field[data-field="${name}"] .lang-input`);
+                if (control) control.style.borderColor = wrong ? LANG_RED : palette.softBorder;
+            });
+    }
+
     function genHtml(id) {
         const gen = aiGen(id);
 
@@ -1303,26 +1554,8 @@ function catalog(container) {
         const menuItem = (name, label) => `<button class="${name}" style="display: block; width: 100%; padding: 8.5px 11.9px; background: transparent; color: ${palette.inputText}; border: none; font-family: inherit; font-size: 13.3px; font-weight: 600; text-align: left; cursor: pointer;">${label}</button>`;
         const box = `background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder}; border-radius: 12px;`;
 
-        // The two languages as the first screen asks them -- every language,
-        // and "Other" to type one in (see langFieldHtml) -- own language first,
-        // in columns of one width whatever is in them.
-        const look = {
-            field: `width: 100%; box-sizing: border-box; height: 29.4px; background: ${palette.softBg}; color: ${palette.softColor};`
-                + ` border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 0 8.5px; text-overflow: ellipsis;`
-                + ` font-family: inherit; font-size: 12.8px; font-weight: 600; cursor: pointer; outline: none;`,
-            caption: `font-size: 10.8px; font-weight: 700; letter-spacing: 0.04em; color: ${palette.hint}; padding-left: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`,
-            captionGap: '0 0 5.1px',
-            small: '10.2px',
-            inset: '9.5px',
-            empty: tr('chooseOne')
-        };
-
         return `<div class="ai-gen" data-gen="${id}">
             <div class="ai-gen-ask">
-                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6.8px; margin-bottom: 13.7px;">
-                    ${langFieldHtml(`gen-own-${id}`, tr('yourLanguage'), gen.own, look)}
-                    ${langFieldHtml(`gen-learn-${id}`, tr('languagesToLearn'), gen.learn, look)}
-                </div>
                 <div class="ai-gen-attached" style="position: relative; display: none; margin-bottom: 6.8px;">
                     <img class="ai-gen-thumb" alt="" style="display: block; max-width: 85px; max-height: 85px; border-radius: 8.5px; border: 1px solid ${palette.softBorder};">
                     <button class="ai-gen-unclip" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="position: absolute; top: -6px; right: -6px; display: inline-flex; align-items: center; justify-content: center; width: 18.8px; height: 18.8px; padding: 0; background: ${palette.cardBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 50%; cursor: pointer;">
@@ -1343,10 +1576,19 @@ function catalog(container) {
             <div class="ai-gen-status" style="font-size: 12.3px; color: ${palette.hint};"></div>
             <div class="ai-gen-set" style="display: none;">
                 <textarea class="ai-gen-result" style="width: 100%; height: 180px; box-sizing: border-box; padding: 6.8px; ${box} border-radius: 10.2px; font-family: inherit; font-size: 13.3px; resize: vertical; outline: none;"></textarea>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10.2px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6.8px; margin-top: 10.2px;">
                     ${iconButton('ai-gen-again', tr('aiRegenerate'), again, `margin-left: -4.3px; background: transparent; color: ${palette.softColor};`)}
+                    <div class="ai-gen-spacing" style="display: none; align-items: center; gap: 6.8px; min-width: 0;">
+                        <button class="ai-gen-spaces" role="switch" aria-checked="false" style="display: inline-flex; align-items: center; gap: 5.1px; padding: 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 600; white-space: nowrap; color: ${palette.softColor}; cursor: pointer;">
+                            <span class="ai-gen-spaces-track" style="position: relative; display: inline-block; flex: none; width: 26px; height: 15px; border-radius: 8px; background: ${palette.softBorder}; transition: background 0.15s;">
+                                <span class="ai-gen-spaces-knob" style="position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left 0.15s;"></span>
+                            </span>${tr('aiSpaces')}
+                        </button>
+                        <button class="ai-gen-spaces-help" aria-expanded="false" style="flex: none; padding: 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 400; color: ${palette.hint}; opacity: 0.7; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2.6px; cursor: pointer;">(?)</button>
+                    </div>
                     <button class="ai-gen-add" style="padding: 6.8px 15.3px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-family: inherit; font-size: 12.8px; font-weight: 700; cursor: pointer;">${tr('aiAdd')}</button>
                 </div>
+                <div class="ai-gen-spaces-note" style="display: none; margin-top: 6.8px; font-size: 11.5px; line-height: 1.4; color: ${palette.hint};">${escapeText(tr('aiSpacesHelp'))}</div>
             </div>
         </div>`;
     }
@@ -1368,6 +1610,9 @@ function catalog(container) {
         root.querySelectorAll('.ai-gen-ask textarea, .ai-gen-ask select, .ai-gen-ask input, .ai-gen-ask button').forEach(el => {
             if (!el.classList.contains('ai-gen-send')) el.disabled = waiting;
         });
+        // The languages over the form, held still with the box -- see langsHtml.
+        const langs = container.querySelector(`.set-langs[data-langs="${id}"]`);
+        if (langs) langs.querySelectorAll('select, input, .lang-switch').forEach(el => { el.disabled = waiting; });
         root.querySelector('.ai-gen-set').style.display = gen.stage === 'set' ? 'block' : 'none';
 
         const attached = root.querySelector('.ai-gen-attached');
@@ -1405,6 +1650,16 @@ function catalog(container) {
             result.value = gen.result;
             result.dataset.made = String(gen.made);
         }
+
+        const spacing = root.querySelector('.ai-gen-spacing');
+        spacing.style.display = gen.spaces ? 'flex' : 'none';
+        const on = !!(gen.spaces && gen.spaces.on);
+        root.querySelector('.ai-gen-spaces').setAttribute('aria-checked', String(on));
+        root.querySelector('.ai-gen-spaces-track').style.background = on ? palette.accent : palette.softBorder;
+        root.querySelector('.ai-gen-spaces-knob').style.left = on ? '13px' : '2px';
+        const helpOpen = !!gen.spaces && gen.spacesHelp;
+        root.querySelector('.ai-gen-spaces-help').setAttribute('aria-expanded', String(helpOpen));
+        root.querySelector('.ai-gen-spaces-note').style.display = helpOpen ? 'block' : 'none';
     }
 
     /*
@@ -1507,6 +1762,18 @@ function catalog(container) {
 
         if (made.set) {
             gen.result = made.set;
+            gen.spaces = null;
+
+            // The switch only where the breaker finds words to part -- see
+            // UNSPACED -- and on only where it parts known words right.
+            const breaker = wordBreaker(gen.learn);
+            const spaced = breaker && spacedSet(made.set, breaker);
+            if (spaced && spaced.length > made.set.length) {
+                const on = breaksRight(breaker, gen.learn);
+                gen.spaces = { on: on, before: on ? made.set : null };
+                if (on) gen.result = spaced;
+            }
+
             gen.made++;
             gen.stage = 'set';
         } else {
@@ -1515,6 +1782,8 @@ function catalog(container) {
             gen.failed = made.failed;
         }
 
+        // Unless the form was closed while the set was being made.
+        if (openForms.has(id)) saveForms();
         drawGen(id);
     }
 
@@ -1523,10 +1792,13 @@ function catalog(container) {
      * reads the form's box by -- "--" or a tab, a word before it and a
      * translation after -- so a line the model writes is a line the box would
      * take. Less a list's marker in front ("- ", "1. ", "•") and a markdown
-     * bold, which a model writes round words and no set should keep.
+     * bold, which a model writes round words and no set should keep, and
+     * less a run of spaces: nano, asked for spaces between Japanese words,
+     * wrote two before the hyphens as well (5 December 2026).
      */
     function pairOf(line) {
-        const text = String(line).trim().replace(/^([-*•]|\d+[.)])\s+/, '').replace(/\*\*/g, '').trim();
+        const text = String(line).trim().replace(/^([-*•]|\d+[.)])\s+/, '').replace(/\*\*/g, '')
+            .replace(/[  　]{2,}/g, ' ').trim();
         const cut = text.search(/\t|--/);
         if (cut <= 0) return null;
 
@@ -1616,13 +1888,20 @@ function catalog(container) {
      * be Tatar passes, both being Cyrillic, and English where Russian should
      * be does not. A draft without pairs, or a side whose letters say nothing,
      * passes. The sentence it returns goes to the model.
+     *
+     * The title is held to the person's own language as well: nano wrote the
+     * title of a Japanese set in Japanese -- 海外 旅行 フレーズ over a set for
+     * a Russian (5 December 2026, under a prompt that asked for spaces).
      */
     function scriptProblem(draft, learn, own) {
-        const pairs = String(draft).split('\n').map(pairOf).filter(Boolean).map(line => {
+        const lines = String(draft).split('\n').filter(line => line.trim());
+        const pairs = lines.map(pairOf).filter(Boolean).map(line => {
             const cut = line.search(/\t|--/);
             return [line.slice(0, cut).trim(), line.slice(cut).replace(/^(\t|--)/, '').trim()];
         });
         if (!pairs.length) return null;
+
+        const title = lines.length && !pairOf(lines[0]) ? lines[0].trim() : '';
 
         const wrong = [];
 
@@ -1640,11 +1919,12 @@ function catalog(container) {
                 return found && found !== tag;
             });
 
-            if (off.length) wrong.push(`${what} are not in ${languageName(tag)}: ${off.slice(0, 3).join(', ')}.`);
+            if (off.length) wrong.push(`${what} not in ${languageName(tag)}: ${off.slice(0, 3).join(', ')}.`);
         };
 
-        side(pairs.map(p => p[0]), learn, 'The words on the left of "--"');
-        side(pairs.map(p => p[1]), own, 'The translations on the right of "--"');
+        side(pairs.map(p => p[0]), learn, 'The words on the left of "--" are');
+        side(pairs.map(p => p[1]), own, 'The translations on the right of "--" are');
+        if (title) side([title], own, 'The title is');
 
         return wrong.length ? wrong.join(' ') : null;
     }
@@ -5107,77 +5387,6 @@ function catalog(container) {
 
         if (editing.has(set.id)) {
             /*
-             * Under the box, what the text in it is written in: the words on the
-             * left, their translations on the right.
-             *
-             * A real <select> rather than a plate with a menu built under it.
-             * Clicking it is what opens a dropdown on every platform, the
-             * keyboard works, and on a phone it is the system's own picker —
-             * none of which is worth rewriting to own the arrow.
-             *
-             * What the closed plate shows is the state, not a label: one
-             * language when every word is in it, all of them named in a row when
-             * they differ. refreshPlates keeps both in step with the box.
-             */
-            const SELECT_STYLE = selectStyle();
-
-            // A caption over a dropdown, cut to the width it has. Both of them
-            // are one line high whatever they hold, so the two columns stay
-            // level and the dropdowns under them line up across every row.
-            //
-            // The indent is the dropdown's own: its border plus its padding, so
-            // the word starts exactly above the language it names rather than a
-            // few pixels to the left of it.
-            //
-            // The line height is set rather than inherited, so a caption in Arabic
-            // or Devanagari — both taller than Latin at the same size — takes the
-            // same band as the word next to it in the ordinary case.
-            //
-            // Keeping the two dropdowns level is not left to that, though. The
-            // row is a grid and the captions share one of its rows: whichever of
-            // them turns out taller, both dropdowns begin where that row ends.
-            // Matching two boxes by eye is what was tried first, and a phone
-            // found a script where the numbers did not agree.
-            const caption = (text, strong, indent) => `<div style="font-size: 10.8px; line-height: 17.1px; font-weight: ${strong ? 700 : 600}; color: ${strong ? palette.softColor : palette.hint}; padding-left: ${indent}px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${text}</div>`;
-
-            const langPlate = (side) => `<select class="set-lang-select" data-side="${side}" style="${SELECT_STYLE}">${languageOptions()}</select>`;
-
-            // The pair's captions say which half of the line each dropdown
-            // answers for, in the same words the box uses for them: a line is a
-            // word and a translation, and these are all of one and all of the
-            // other. Set bold, unlike the captions on the rows below, because
-            // these two speak for the whole set and those speak for one word.
-            //
-            // The indent is this dropdown's border plus its padding, which is
-            // not the rows' -- their boxes are smaller. Written out rather than
-            // typed as a number so the two cannot drift apart.
-            const PLATE_INDENT = 1 + 8.5;
-
-            /*
-             * What the section is called, and what the dropdowns are doing
-             * inside it.
-             *
-             * Standing in the open directly beneath a box of "word --
-             * translation" lines, two language dropdowns read as the languages
-             * of the translation -- something to be set before the words mean
-             * anything. They set no such thing. The words are already in
-             * whatever languages they were pasted in, and all these choose is
-             * the voice that reads them aloud.
-             *
-             * So they went inside the section, and the section stopped being
-             * called "Advanced". A name that only says "there is more here" asks
-             * to be opened and then explains nothing; this one answers the
-             * question the dropdowns would otherwise raise.
-             *
-             * There were rows under them once, one per word, each with the same
-             * pair of dropdowns -- a set could be in several languages at a time
-             * and every word had to be able to say which. A set is a pair of
-             * languages now, so those rows answered a question that can no longer
-             * be asked, and the two dropdowns here are the whole of the subject.
-             */
-            const LANG_SECTION = tr('langSection');
-
-            /*
              * What goes in the box: what was typed into it, and the set itself
              * only if nothing was. Every way of opening a form remembers it
              * first, so the second half answers a case that should not arise --
@@ -5191,35 +5400,28 @@ function catalog(container) {
             const form = openForms.get(set.id);
             const boxText = escapeText(form ? form.text : setAsText(set));
 
-            /*
-             * What the speakers in those dropdowns mean, the owner's call, 5 November
-             * 2026: one line, cut where it does not fit, and a press shows all of it,
-             * the same text wrapping where it has to. There is no folding it back, so
-             * the second press does nothing; the next opening of the form starts from
-             * one line again.
-             *
-             * Hence on the form and not in what saveForms writes: a redraw while the
-             * form is open must not fold it under somebody reading it, and a popup
-             * reopened on a form left open is a next opening like any other.
-             */
-            const voicesShown = !!(form && form.voicesShown);
-            const voiceKey = `<button class="set-voice-key" aria-expanded="${voicesShown}"${voicesShown ? ' disabled' : ''} style="color: ${palette.hint};">`
-                + `<span>${OWN_VOICE}&nbsp;${tr('voiceOwn')}</span> <span>${BORROWED_VOICE}&nbsp;${tr('voiceBorrowed')}</span> <span>${NO_VOICE}&nbsp;${tr('voiceNone')}</span>`
-                + `</button>`;
+            const guided = set === draft;
 
-            const box = `<label class="set-edit-hint" style="display: block; font-size: 11.3px; font-weight: 600; color: ${palette.hint}; margin-bottom: 5.1px;">
-                    ${tr('formHint')}
-                </label>
-                <textarea class="set-edit-textarea" placeholder="${tr('newSetName')}&#10;${tr('pairSample')}&#10;${tr('pairSampleMore')}" style="width: 100%; height: 98.2px; background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 6.8px; font-family: inherit; font-size: 13.3px; box-sizing: border-box; resize: vertical; outline: none;">${boxText}</textarea>
-                <div class="set-lang-area" style="margin-top: 6.8px;" hidden>
-                    ${staticSection(LANG_SECTION, `<div class="set-lang-plates" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2.6px 6.8px; align-items: start;">
-                            ${caption(tr('words'), true, PLATE_INDENT)}
-                            ${caption(tr('translations'), true, PLATE_INDENT)}
-                            ${langPlate('originalLang')}
-                            ${langPlate('translationLang')}
-                        </div>
-                        ${voiceKey}`)}
-                </div>`;
+            /*
+             * The box, and under it what to put in it (the owner, 5 December
+             * 2026): the languages are over the box now -- see langsHtml -- and
+             * the format, which used to head it, follows it. A new set's form
+             * has it as the "Paste words here" section, with the routes under
+             * that; a set being changed has the format alone.
+             */
+            const textareaHtml = `<textarea class="set-edit-textarea" placeholder="${tr('newSetName')}&#10;${tr('pairSample')}&#10;${tr('pairSampleMore')}" style="width: 100%; height: 98.2px; background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 6.8px; font-family: inherit; font-size: 13.3px; box-sizing: border-box; resize: vertical; outline: none;">${boxText}</textarea>`;
+            const hint = `<label class="set-edit-hint" style="display: block; font-size: 11.3px; font-weight: 600; color: ${palette.hint};">${tr('formHint')}</label>`;
+            const box = textareaHtml + `<div style="margin-top: 6.8px;">${hint}</div>`;
+
+            // What each field says when the form is drawn: for a new set what
+            // the model's half holds, both modes sharing the pair; for a set
+            // being changed, what was chosen in this form or else what the set
+            // has. An "auto" kept from before the fields is nothing chosen.
+            const chosenIn = (side) => (form && form.choice && form.choice[side] && form.choice[side] !== 'auto') ? form.choice[side] : null;
+            const sideLang = (side) => guided
+                ? (side === 'originalLang' ? aiGen(set.id).learn : aiGen(set.id).own) || ''
+                : chosenIn(side) || set[side] || '';
+            const langs = langsHtml(set.id, sideLang('originalLang'), sideLang('translationLang'), !!(form && form.voicesHelp));
 
             // A set being written from scratch gets the box as the first section,
             // always open — it is the one thing always needed. The three routes
@@ -5228,8 +5430,6 @@ function catalog(container) {
             //
             // Editing an existing set shows none of it: the words are already
             // here, and the only reason the form is open is to change them.
-            const guided = set === draft;
-
             const steps = r => `<ol class="set-fold-steps" style="margin: 0; padding-left: 35.9px; font-size: 11.3px; font-weight: 600; line-height: 1.45; color: ${palette.hint};">`
                 + r.steps.map(s => `<li style="margin-bottom: 2.6px;">${stepBody(s)}</li>`).join('')
                 + `</ol>`;
@@ -5270,13 +5470,14 @@ function catalog(container) {
                 + `<span class="set-mode-track" style="position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 8px; background: ${withAi ? palette.accent : palette.softBorder}; transition: background 0.15s;">`
                 + `<span class="set-mode-knob" style="position: absolute; top: 2px; left: ${withAi ? 13 : 2}px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left 0.15s;"></span></span>`
                 + `${tr('aiMode')}</button>` : '';
-            const manualBody = staticSection(tr('pasteWords'), box)
+            const manualBody = textareaHtml
+                + `<div style="margin-top: 3.4px;">${staticSection(tr('pasteWords'), hint)}</div>`
                 + foldingSection(tr('routesLabel'), routes, false, 'routes');
 
             const panel = (name, html) => `<div class="set-mode-panel" data-mode="${name}"${mode === name ? '' : ' hidden'}>${html}</div>`;
-            const formBody = guided
+            const formBody = langs + (guided
                 ? panel('ai', genHtml(set.id)) + panel('manual', manualBody)
-                : box;
+                : box);
 
             // Save belongs to the form as it was: a set from the model has an
             // Add of its own, under it.
@@ -5326,7 +5527,10 @@ function catalog(container) {
             let current = mode;
             const showMode = (name) => {
                 current = name;
-                if (form) form.mode = name;
+                if (form && form.mode !== name) {
+                    form.mode = name;
+                    saveForms();
+                }
 
                 const toggle = editForm.querySelector('.set-mode-switch');
                 if (toggle) {
@@ -5339,6 +5543,7 @@ function catalog(container) {
                 editForm.querySelector('.set-save-btn').hidden = name === 'ai';
 
                 if (name === 'ai') drawGen(set.id, editForm.querySelector('.ai-gen'));
+                checkLangs();
             };
 
             const modeToggle = editForm.querySelector('.set-mode-switch');
@@ -5352,12 +5557,14 @@ function catalog(container) {
                 const gen = aiGen(set.id);
                 drawGen(set.id, genEl);
 
-                bindLangField(genEl, `gen-own-${set.id}`, () => gen.own, (value) => { gen.own = value; });
-                bindLangField(genEl, `gen-learn-${set.id}`, () => gen.learn, (value) => { gen.learn = value; });
-
+                // Every change of the form is written down as it happens --
+                // see saveForms and genToKeep -- and what is typed here is
+                // also what the next form opens with (rememberPrompt).
                 const text = genEl.querySelector('.ai-gen-text');
                 text.addEventListener('input', () => {
                     gen.text = text.value;
+                    rememberPrompt(gen.text);
+                    saveForms();
                     drawGen(set.id);
                 });
 
@@ -5403,6 +5610,7 @@ function catalog(container) {
                     try {
                         gen.picture = await pictureForSet(picked);
                         gen.failed = null;
+                        keepPicture(set.id);
                     } catch (e) {
                         gen.failed = tr('aiError');
                     }
@@ -5410,15 +5618,47 @@ function catalog(container) {
                 }));
                 genEl.querySelector('.ai-gen-unclip').addEventListener('click', () => {
                     gen.picture = null;
+                    keepPicture(set.id);
                     drawGen(set.id);
                 });
 
-                genEl.querySelector('.ai-gen-result').addEventListener('input', (e) => { gen.result = e.target.value; });
+                genEl.querySelector('.ai-gen-result').addEventListener('input', (e) => {
+                    gen.result = e.target.value;
+                    saveForms();
+                });
+
+                // On, the set as it stands is put aside and given its spaces;
+                // off, it comes back exactly as it was put aside (the owner,
+                // 5 December 2026) -- so what was changed before the switch
+                // was turned on is kept, and what was changed after is not.
+                genEl.querySelector('.ai-gen-spaces').addEventListener('click', () => {
+                    const breaker = gen.spaces && wordBreaker(gen.learn);
+                    if (!breaker) return;
+
+                    if (gen.spaces.on) {
+                        gen.result = gen.spaces.before;
+                        gen.spaces = { on: false, before: null };
+                    } else {
+                        gen.spaces = { on: true, before: gen.result };
+                        gen.result = spacedSet(gen.result, breaker);
+                    }
+
+                    genEl.querySelector('.ai-gen-result').value = gen.result;
+                    saveForms();
+                    drawGen(set.id);
+                });
+
+                genEl.querySelector('.ai-gen-spaces-help').addEventListener('click', () => {
+                    gen.spacesHelp = !gen.spacesHelp;
+                    saveForms();
+                    drawGen(set.id);
+                });
 
                 // Made again: the box back, with what was sent still in it.
                 genEl.querySelector('.ai-gen-again').addEventListener('click', () => {
                     gen.stage = 'ask';
                     gen.failed = null;
+                    saveForms();
                     drawGen(set.id);
                     text.focus();
                 });
@@ -5429,13 +5669,6 @@ function catalog(container) {
                     editForm.querySelector('.set-save-btn').click();
                 });
             }
-
-            editForm.querySelector('.set-voice-key').addEventListener('click', (e) => {
-                if (form) form.voicesShown = true;
-
-                e.currentTarget.setAttribute('aria-expanded', 'true');
-                e.currentTarget.disabled = true;
-            });
 
             editForm.querySelectorAll('.set-prompt-copy').forEach(btn => {
                 btn.addEventListener('click', async () => {
@@ -5466,8 +5699,8 @@ function catalog(container) {
             const textarea = editForm.querySelector('.set-edit-textarea');
 
             // The box is the one thing here that nothing else overhears: the
-            // plates below are redrawn from its text, but the text itself is
-            // only ever in the box.
+            // languages over it are checked against its text (see checkLangs),
+            // but the text itself is only ever in the box.
             textarea.addEventListener('input', () => {
                 if (!form) return;
 
@@ -5476,28 +5709,21 @@ function catalog(container) {
             });
 
             /*
-             * What the person chose on each plate, until the form is closed:
+             * What the person chose in each of the two language fields, until
+             * the form is closed: null for a side left as it came, else the
+             * language. A set being changed shows it over what the set has
+             * (sideLang); Save writes what the fields show either way. Kept
+             * with the form, so a reload brings the choice back.
              *
-             *     null   nothing chosen — a side that has a language keeps it,
-             *            a side that has none is named by the detector;
-             *     'auto' chosen by hand — that side is named again from scratch,
-             *            whatever it carried before;
-             *     a tag  that side is in that language.
-             *
-             * Null and 'auto' differ, and the difference matters: opening the
-             * form must not quietly re-guess what was already known, while
-             * asking for Auto is exactly the request to re-guess it.
+             * An 'auto' here is from before the fields (5 December 2026), when
+             * the plates under the box offered Auto: read as nothing chosen.
              */
             const choice = form ? form.choice : { originalLang: null, translationLang: null };
 
             /*
-             * Puts the two choices onto a set and lets the detector fill in what
-             * neither the person nor the set has answered.
-             *
-             * Given the set it is to write on rather than taking one: the plates
-             * are refreshed against a throwaway built from the box, and Save
-             * calls it on the real thing. One reader, so what the plate shows and
-             * what Save writes cannot disagree.
+             * Puts the two languages of the form onto a set and lets the
+             * detector fill in a side the form leaves empty -- a set saved
+             * before it had languages, a field left on "Choose".
              *
              * A side the detector named and nobody has chosen since is marked as
              * guessed (`guessedLangs` on the set), and a guess is made again
@@ -5510,15 +5736,15 @@ function catalog(container) {
              * plate, and every language saved before the mark existed, is still
              * kept: absent means known.
              */
-            function nameSet(target) {
+            function nameSet(target, chosen) {
                 const guessed = new Set(target.guessedLangs || []);
 
                 ['originalLang', 'translationLang'].forEach(field => {
-                    if (choice[field] === 'auto' || (!choice[field] && guessed.has(field))) {
-                        delete target[field];
-                    } else if (choice[field]) {
-                        target[field] = choice[field];
+                    if (chosen[field]) {
+                        target[field] = chosen[field];
                         guessed.delete(field);
+                    } else if (guessed.has(field)) {
+                        delete target[field];
                     }
                 });
 
@@ -5530,7 +5756,7 @@ function catalog(container) {
                 else delete target.guessedLangs;
             }
 
-            // Which sides a person chose on a plate while this form was open,
+            // Which sides a person chose in a field while this form was open,
             // for the analytics: `o`, `t`, both or neither -- what lets a saved
             // language be read as the person's answer rather than the
             // detector's, see set_add in docs/ANALYTICS.md.
@@ -5538,71 +5764,56 @@ function catalog(container) {
                 + (choice.translationLang && choice.translationLang !== 'auto' ? 't' : '');
 
             /*
-             * The plates follow the box. The words are read exactly as saving
-             * would read them and named exactly as saving would name them — on a
-             * throwaway set built from what readWords returns, never on the one
-             * the app is holding — so what the plate shows is what Save will
-             * write.
+             * The two languages over the form -- see langsHtml. What they say
+             * is what Save writes, and nothing names them from the words any
+             * more (the owner, 5 December 2026): a column the letters say is in
+             * another language turns its field red instead -- see markLangs.
+             * Until then the plates under the box named each side from the
+             * words as they were typed, unless somebody had chosen one.
+             *
+             * Checked against the box, as it is typed; in the model's mode
+             * there is no box to check, and the red goes.
              */
-            const plates = editForm.querySelectorAll('.set-lang-select');
+            const gen = guided ? aiGen(set.id) : null;
+            const langsEl = editForm.querySelector('.set-langs');
 
-            const langArea = editForm.querySelector('.set-lang-area');
-
-            function refreshPlates() {
-                const parsed = readWords(textarea.value, set);
-                const words = parsed ? parsed.words : [];
-
-                // An empty box has no languages to set. The controls arrive with
-                // the first word and leave with the last one.
-                langArea.hidden = !words.length;
-
-                // What Save would write, worked out on something nobody is
-                // holding: the set's own two languages are the starting point, so
-                // a language somebody chose is not re-guessed every keystroke --
-                // only one the detector gave, see nameSet.
-                const probe = {
-                    originalLang: set.originalLang,
-                    translationLang: set.translationLang,
-                    guessedLangs: set.guessedLangs,
-                    words: words
-                };
-
-                nameSet(probe);
-
-                plates.forEach(plate => showLanguage(plate, probe[plate.dataset.side]));
+            function checkLangs() {
+                const manual = !guided || current === 'manual';
+                const parsed = manual ? readWords(textarea.value, set) : null;
+                markLangs(set.id, parsed ? parsed.words : [], sideLang('originalLang'), sideLang('translationLang'));
             }
 
-            if (plates.length) {
-                refreshPlates();
-                textarea.addEventListener('input', refreshPlates);
-
-                /*
-                 * The voice list lands after the page does — getVoices() is
-                 * empty for the first moments — so a form opened right away
-                 * would mark nothing. One redraw when it arrives puts the
-                 * speakers in: the rows are rebuilt from scratch, and the two
-                 * plates keep what they were showing while their options are
-                 * replaced under them.
-                 */
-                if (speech.available()) {
-                    speechSynthesis.addEventListener('voiceschanged', () => {
-                        plates.forEach(plate => {
-                            const kept = plate.value;
-                            plate.innerHTML = languageOptions();
-                            plate.value = kept;
-                        });
-
-                        refreshPlates();
-                    }, { once: true });
+            bindLangField(langsEl, `lang-learn-${set.id}`, () => sideLang('originalLang'), (value) => {
+                choice.originalLang = value || null;
+                if (gen) {
+                    gen.learn = value;
+                    if (gen.stage === 'set') spacesFor(gen);
+                    drawGen(set.id);
                 }
+                saveForms();
+                checkLangs();
+            });
+            bindLangField(langsEl, `lang-own-${set.id}`, () => sideLang('translationLang'), (value) => {
+                choice.translationLang = value || null;
+                if (gen) gen.own = value;
+                saveForms();
+                checkLangs();
+            });
+            speech.onVoices(refreshLangMarks);
 
-                plates.forEach(plate => plate.addEventListener('change', () => {
-                    choice[plate.dataset.side] = plate.value;
+            // Through the form rather than on the button: a field is drawn
+            // again when it swaps to "Other" and back, and the "(?)" with it --
+            // see bindLangField.
+            langsEl.addEventListener('click', (e) => {
+                if (!e.target.closest('.set-voices-help') || !form) return;
+                form.voicesHelp = !form.voicesHelp;
+                langsEl.querySelector('.set-voices-help').setAttribute('aria-expanded', String(form.voicesHelp));
+                langsEl.querySelector('.set-voices-note').style.display = form.voicesHelp ? 'block' : 'none';
+                saveForms();
+            });
 
-                    refreshPlates();
-                    saveForms();
-                }));
-            }
+            textarea.addEventListener('input', checkLangs);
+            checkLangs();
 
             // Neither form takes the caret. On a phone focus raises the keyboard
             // over the half of the form that was just opened, and what is worth
@@ -5634,8 +5845,8 @@ function catalog(container) {
                     set.title = parsed.title;
                     set.words = parsed.words;
 
-                    // The same naming the plates have been showing all along
-                    nameSet(set);
+                    // What the two fields over the form say -- see langsHtml.
+                    nameSet(set, { originalLang: sideLang('originalLang'), translationLang: sideLang('translationLang') });
 
                     // Writing a set in a language is saying you are learning it.
                     noteLearnLang(set.originalLang);
@@ -6495,7 +6706,7 @@ function catalog(container) {
     // Whether any form is open -- see keepPlace.
     catalog.formsOpen = () => editing.size > 0;
 
-    catalog.setOpenForms = (list) => {
+    catalog.setOpenForms = (list, picture) => {
         editing.clear();
         openForms.clear();
         draft = null;
@@ -6513,8 +6724,23 @@ function catalog(container) {
             editing.add(entry.id);
             openForms.set(entry.id, {
                 text: entry.text || '',
-                choice: entry.choice || { originalLang: null, translationLang: null }
+                choice: entry.choice || { originalLang: null, translationLang: null },
+                mode: entry.mode || undefined,
+                voicesHelp: !!entry.voicesHelp
             });
+
+            // The model's half, from the record -- see genToKeep -- unless this
+            // page already has it: after a sync the screen is drawn again from
+            // the record, and the page's own may be waiting on a request the
+            // record does not know about.
+            if (entry.gen && !aiGens.has(entry.id)) {
+                const gen = aiGen(entry.id);
+                ['id', 'stage', 'text', 'own', 'learn', 'result', 'spaces', 'spacesHelp'].forEach(key => {
+                    if (entry.gen[key] !== undefined) gen[key] = entry.gen[key];
+                });
+                if (gen.stage === 'wait' || (gen.stage === 'set' && gen.result === null)) gen.stage = 'ask';
+                if (picture && picture.id === entry.id && picture.data) gen.picture = { data: picture.data, view: picture.data };
+            }
         });
     };
 
@@ -7331,7 +7557,7 @@ async function refreshCatalog(afterSync) {
 
     // After store.load(), which is what decides whether a form still has a set
     // to edit.
-    catalog.setOpenForms(await storage.get('open_forms'));
+    catalog.setOpenForms(await storage.get('open_forms'), await storage.get('open_form_picture'));
 
     catalog.render();
 }
