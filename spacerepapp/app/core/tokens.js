@@ -21,6 +21,14 @@
  * their colour carries meaning and must not follow the theme.
  */
 function tokens() {
+    /*
+     * The light page is the iOS design draft's cream (drafts/ios/pro-design,
+     * the owner, 5 December 2026), a step lighter than the #e8dfd0 it was. The
+     * dark theme took the draft's deeper navy the same day, #0c202d under
+     * #15303f cards, and went back to its own pair within hours: the owner
+     * compared the two side by side (drafts/ios/catalog-redesign) and kept
+     * this one.
+     */
     const DARK = {
         ground: '#0f2b3c',
         surface: '#1a4154',      // cards, quiz options — lifted in the same hue
@@ -35,6 +43,10 @@ function tokens() {
         // theme does is two colours, and these two carry meaning.
         accent: '#ef6f5a',       // coral: the button you press
         onAccent: '#ffffff',
+
+        // The coral as text: the button that is only a word, like New set over
+        // the list. On the navy the coral itself reads, at 5.6.
+        accentInk: '#ef6f5a',
         progress: '#56c4a6',     // mint: progress, and what went right
 
         // The same mint taken deep enough to be a surface. Light mint carries
@@ -64,10 +76,11 @@ function tokens() {
      * competing and the coral and mint on top of it have somewhere to be bright.
      *
      * Four steps of one ladder, set by luminance rather than by eye, so that
-     * each is told from the one above it at a glance: the card at 1.00, the page
-     * at 0.75, the chips and tracks at 0.70, the borders at 0.66. The page keeps
-     * exactly the distance from the card it always had — 1.32 — so a card still
-     * sits on the page rather than in it.
+     * each is told from the one above it at a glance: the card at 1.00, the
+     * page at 0.88, the chips and tracks at 0.70, the borders at 0.65. The page
+     * was 0.75 until it took the design draft's lighter cream (see DARK): a
+     * card stands 1.13 off it now rather than 1.32, and its border is what
+     * tells it from the page.
      *
      * The border is held no darker than the green one it replaces, which is not
      * a free choice: snake lays its banner in it and writes collected letters on
@@ -79,11 +92,11 @@ function tokens() {
      * combination older than either of them.
      *
      * muted is set by contrast, not by eye — it is the one neutral that carries
-     * text, on the white card and on the page both, and at 6.65 and 5.04 it
+     * text, on the white card and on the page both, and at 6.65 and 5.86 it
      * clears 4.5 on each.
      */
     const LIGHT = {
-        ground: '#e8dfd0',
+        ground: '#f5f0e9',
         surface: '#ffffff',
         soft: '#e3d9c8',
         border: '#ddd2bf',
@@ -109,6 +122,10 @@ function tokens() {
 
         accent: '#ef6f5a',
         onAccent: '#ffffff',
+
+        // The coral deep enough to be read as text on the cream: the coral
+        // itself is 2.6 there, and this is 4.5 -- the design draft's tint.
+        accentInk: '#c63f2a',
         progress: '#56c4a6',
         progressFill: '#1f8469',
 

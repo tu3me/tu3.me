@@ -1,5 +1,77 @@
 window.COMMITS = [
  {
+  "hash": "0a6b2bd20beea5702cfbfa733211a1389014934a",
+  "short": "0a6b2bd",
+  "date": "2026-12-05T20:58:21+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Тёмная тема — снова свои цвета: фон #0f2b3c, карточки #1a4154",
+  "body": "Решение владельца после сравнения рядом (drafts/ios/catalog-redesign):",
+  "parents": [],
+  "files": 11,
+  "insertions": 27,
+  "deletions": 28
+ },
+ {
+  "hash": "c2310defdd152626e5a9f48cf5b2e51db255d2e6",
+  "short": "c2310de",
+  "date": "2026-12-05T20:55:33+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик сравнения: номера 1–16 под телефонами",
+  "body": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 17,
+  "deletions": 5
+ },
+ {
+  "hash": "10616b0f45e4bbff448d6dab4751a21e7ff0cc3c",
+  "short": "10616b0",
+  "date": "2026-12-05T20:51:48+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик сравнения: референс картинкой, страница работает и с диска",
+  "body": "Открытая как файл страница не может заглянуть во фрейм, и вырезка",
+  "parents": [],
+  "files": 3,
+  "insertions": 12,
+  "deletions": 33
+ },
+ {
+  "hash": "abcf8fb36ff4f6f8585c3182bcf89b67738e7f6e",
+  "short": "abcf8fb",
+  "date": "2026-12-05T20:47:02+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик сравнения: 8 в ряд в двойном разрешении, второй ряд без онбординга",
+  "body": "Добавлен вариант «новый дизайн, старые цвета» (mixed). Снимки — 780 в",
+  "parents": [],
+  "files": 13,
+  "insertions": 43,
+  "deletions": 59
+ },
+ {
+  "hash": "233503f53cef31e9148b3e239fa08e303fa910c0",
+  "short": "233503f",
+  "date": "2026-12-05T20:33:03+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик: каталог до и после редизайна рядом с референсом",
+  "body": "drafts/ios/catalog-redesign/ — шесть телефонов в ряд, без подписей:",
+  "parents": [],
+  "files": 5,
+  "insertions": 139,
+  "deletions": 0
+ },
+ {
+  "hash": "fd6f46da7819c8c8f05253458596dc20340d1768",
+  "short": "fd6f46d",
+  "date": "2026-12-05T20:19:48+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Каталог: верх по черновику под iOS, онбординг без карточки, новые цвета фона",
+  "body": "По drafts/ios/pro-design (решение владельца): шапка — знак и шестерёнка",
+  "parents": [],
+  "files": 13,
+  "insertions": 340,
+  "deletions": 301
+ },
+ {
   "hash": "922bddd196a91b913230391ac941c6dfb4575faf",
   "short": "922bddd",
   "date": "2026-12-05T19:27:22+05:00",

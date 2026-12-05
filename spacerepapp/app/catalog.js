@@ -499,10 +499,15 @@ function catalog(container) {
      * indistinguishable and half again as long; three began to flatten the
      * valleys into a hexagon. Changing the count, the depth or the sampling
      * means generating it again, not nudging points.
+     *
+     * Larger than the other icons since it lost its outline (the owner, 5
+     * December 2026, after the iOS design draft): a bare mark in the corner of
+     * the header, at the draft's 23 of 390.
      */
+    const GEAR_SIZE = 19;
     const GEAR = chromeIcon(`
         <path d="M21.60 12.00 C21.60 12.69 20.40 13.54 19.73 14.07 C19.05 14.60 17.89 14.60 17.54 15.20 C17.20 15.80 17.78 16.80 17.66 17.66 C17.53 18.51 17.40 19.97 16.80 20.31 C16.20 20.66 14.87 20.05 14.07 19.73 C13.27 19.41 12.69 18.40 12.00 18.40 C11.31 18.40 10.73 19.41 9.93 19.73 C9.13 20.05 7.80 20.66 7.20 20.31 C6.60 19.97 6.47 18.51 6.34 17.66 C6.22 16.80 6.80 15.80 6.46 15.20 C6.11 14.60 4.95 14.60 4.27 14.07 C3.60 13.54 2.40 12.69 2.40 12.00 C2.40 11.31 3.60 10.46 4.27 9.93 C4.95 9.40 6.11 9.40 6.46 8.80 C6.80 8.20 6.22 7.20 6.34 6.34 C6.47 5.49 6.60 4.03 7.20 3.69 C7.80 3.34 9.13 3.95 9.93 4.27 C10.73 4.59 11.31 5.60 12.00 5.60 C12.69 5.60 13.27 4.59 14.07 4.27 C14.87 3.95 16.20 3.34 16.80 3.69 C17.40 4.03 17.53 5.49 17.66 6.34 C17.78 7.20 17.20 8.20 17.54 8.80 C17.89 9.40 19.05 9.40 19.73 9.93 C20.40 10.46 21.60 11.31 21.60 12.00 Z" />
-        <circle cx="12" cy="12" r="3" />`);
+        <circle cx="12" cy="12" r="3" />`, GEAR_SIZE);
 
     const MOON = chromeIcon(`
         <path d="M20.6 14.4A8.7 8.7 0 0 1 9.6 3.4 8.7 8.7 0 1 0 20.6 14.4z" />`);
@@ -3042,6 +3047,15 @@ function catalog(container) {
         const addBg = addingSet ? palette.cardBg : 'transparent';
 
         /*
+         * The top of the screen is the iOS design draft's (drafts/ios/pro-design,
+         * the owner, 5 December 2026): the mark and the gear, a large "Today",
+         * the onboarding under it where the draft has a line of what is due,
+         * and "Your sets" with New set across from it over the list. The
+         * draft's sizes are for a 390 screen and are taken at 350/390 here --
+         * its 34 is 30.5, its 20 is 18, its 22 is 19.7.
+         */
+
+        /*
          * The header keeps no air of its own above it and the page's own measure
          * under it.
          *
@@ -3068,9 +3082,8 @@ function catalog(container) {
                 ${WORDMARK}
             </h1>
             ${updated ? updatedNote() : ''}
-            <div class="dict-header-actions" style="display: flex; align-items: center; gap: 6.8px;">
-                ${langsAsked ? `<button class="dict-add-set-btn" id="add-set-btn" style="flex: none; height: 29px; padding: 0 10.2px; background: ${addBg}; color: ${palette.softColor}; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 12.8px; cursor: pointer; transition: all 0.2s;" title="${tr('newSetHint')}">${tr('newSet')}</button>` : ''}
-                ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: 29px; height: 29px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" title="${tr('settings')}">${GEAR}</button>` : ''}
+            <div class="dict-header-actions" style="display: flex; align-items: center;">
+                ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${LOGO_SIZE}px; height: ${LOGO_SIZE}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" title="${tr('settings')}">${GEAR}</button>` : ''}
             </div>
         </div>`);
 
@@ -3080,9 +3093,6 @@ function catalog(container) {
         // moved by that fraction the moment a swell ended and it was drawn into
         // the page again (reported 26 October 2026). Kept on its layer, it is
         // drawn the same way standing still and moving.
-        const addSetBtn = header.querySelector('#add-set-btn');
-
-        if (addSetBtn) addSetBtn.addEventListener('click', toggleNewSet);
 
         // The mark keeps no state. What it does on its own is blink -- see
         // blinkLogo -- and after an update it is another picture to the end
@@ -3175,14 +3185,43 @@ function catalog(container) {
             return;
         }
 
+        // In 3.6 from the edge the cards stand at, as the draft has it: a
+        // heading that starts where the card does reads as the card's.
+        $(container, `<h2 class="dict-today" style="margin: 3.4px 0 0; padding: 0 3.6px; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${palette.heading};">${tr('today')}</h2>`);
+
         /*
-         * Between the header and the first set: the cards that say what this
+         * The list's heading, with New set across from it: the button stands
+         * over the place the form opens in. In the header until 5 December
+         * 2026, outlined like the gear; now a word in the coral and nothing
+         * around it, as the draft draws it -- in the coral deep enough to be
+         * read as text on the cream (accentInk).
+         *
+         * 17 above it rather than the draft's 19.7: the two arrows off the
+         * onboarding's first card hang into this gap and land just over the
+         * heading and the button -- see POINT_DOWN in onboarding.js.
+         *
+         * Open, the button wears the form's surface, as it did in the header:
+         * the press that opened the form is the press that takes it away.
+         */
+        const sectionHead = $(container, `<div class="dict-sets-head" style="display: flex; align-items: center; justify-content: space-between; gap: 6.8px; padding: 17px 0 0 3.6px;">
+                <h2 style="margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: ${palette.heading};">${tr('yourSets')}</h2>
+                <button class="dict-add-set-btn" id="add-set-btn" style="flex: none; height: 29px; padding: 0 6.8px; background: ${addBg}; color: ${palette.accentInk}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 15.3px; cursor: pointer; transition: background 0.2s;" title="${tr('newSetHint')}">${tr('newSet')}</button>
+            </div>`);
+
+        sectionHead.querySelector('#add-set-btn').addEventListener('click', toggleNewSet);
+
+        /*
+         * Between "Today" and the list's heading: the cards that say what this
          * screen is for, what the colours on it mean and what the corner of the
          * window does. Which of them stand there, and whether any of them do, is
          * decided in onboarding.js -- the catalog's whole part in it is this
          * line, the switch in the settings and the palette it hands over.
+         *
+         * Put in front of the heading drawn just above, rather than drawn
+         * before it: the first card aims an arrow at New set, which has to be
+         * on the page by then.
          */
-        onbStrip = onboarding.at(container);
+        onbStrip = onboarding.at(container, sectionHead);
 
         /*
          * One list, and the one it is of is yours.
@@ -3196,8 +3235,8 @@ function catalog(container) {
          */
         const list = $(container, `<div class="dict-sets-list" style="position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px; margin-top: 6.8px;"></div>`);
 
-        // The form opens where the button that opened it stands -- at the top,
-        // under the header -- above the sets it is about to join.
+        // The form opens under the button that opened it, at the top of the
+        // list, above the sets it is about to join.
         if (draft) renderSetCard(list, draft, intro);
 
         // Only what the answer about languages puts there -- see onShelf.
@@ -3379,7 +3418,10 @@ function catalog(container) {
     }
 
     /*
-     * The new-set form opens over the onboarding strip rather than below it.
+     * The new-set form opened over the onboarding strip rather than below it,
+     * while New set stood in the header -- see stripRise for why it no longer
+     * does. What follows is how it did, and the levers are still in place:
+     * stripRise is the one that switches them off.
      *
      * The form is as tall as a card and the strip is as tall as a card, and one
      * arriving under the other pushed the whole shelf down the screen by both of
@@ -3429,20 +3471,17 @@ function catalog(container) {
     let onbRise = 0;
 
     /*
-     * How much column the strip takes: the distance between the two tops, which
-     * is the strip and the air under it, and never more than the form has to
-     * cover it with. Pulled up further than that, the form could not reach the
-     * shelf even at its full height, and the gap under it would never close.
-     *
-     * In the app's own pixels rather than the screen's, because that is what a
-     * margin is written in and the two differ by whatever the corner is set to.
+     * How much column the strip takes, for the form to grow over -- and
+     * nothing, since 5 December 2026: New set moved from the header to the
+     * list's heading, under the strip, and the form opens under the button
+     * with the heading between it and the strip. Pulled up over the strip, the
+     * heading -- the button just pressed with it -- would jump up the screen
+     * in the frame the form starts to grow. So the form pushes the shelf down,
+     * as a set opened for editing does, and covering the strip is left to
+     * putting its arrows away (coverStrip with nothing to rise by).
      */
-    function stripRise(room) {
-        const list = container.querySelector('.dict-sets-list');
-
-        if (!onbStrip || !list) return 0;
-
-        return Math.max(0, Math.min(appRect(list).top - appRect(onbStrip).top, room));
+    function stripRise() {
+        return 0;
     }
 
     // Read back by the fold rather than measured again: by then the strip is
@@ -4818,15 +4857,6 @@ function catalog(container) {
     }
 
     /*
-     * The blue the onboarding strip is tinted with -- see onbBg -- which was
-     * the "All games" tile's until that went mint (and then went altogether,
-     * 29 October 2026), and stays: the strip's contrasts were measured against
-     * it, and the pale bubbles of the colours card are greens among others,
-     * which a mint ground would swallow.
-     */
-    const STRIP_TINT = '#4a90d9';
-
-    /*
      * The games, as a phone draws an app: a coloured tile with nothing in it but
      * the picture, and the name underneath on the background.
      *
@@ -5368,8 +5398,14 @@ function catalog(container) {
      */
     const TILES_SINK = 1.7;
 
+    /*
+     * The corners of a card, a set's and the form's: the iOS design draft's 22
+     * at 350/390, the owner's call of 5 December 2026; 15.4 until then.
+     */
+    const CARD_RADIUS = 19.7;
+
     function renderSetCard(parent, set, intro) {
-        const card = $(parent, `<div class="set-card" data-set-id="${set.id}" style="background: ${palette.cardBg}; border: 1px solid ${palette.cardBorder}; border-radius: 15.4px; padding: 13.7px;"></div>`);
+        const card = $(parent, `<div class="set-card" data-set-id="${set.id}" style="background: ${palette.cardBg}; border: 1px solid ${palette.cardBorder}; border-radius: ${CARD_RADIUS}px; padding: 13.7px;"></div>`);
 
         if (editing.has(set.id)) {
             /*
@@ -6558,6 +6594,7 @@ function catalog(container) {
             // thing that is meant to be mint.
             barText: t.muted,
             accent: t.accent,
+            accentInk: t.accentInk,
             onAccent: t.onAccent,
             dialogBg: t.surface,
             dialogText: t.ink,
@@ -6566,46 +6603,23 @@ function catalog(container) {
         };
 
         /*
-         * And the strip at the top of the list, which is not a card in that list
-         * and must not be read as one.
-         *
-         * It stands where the sets stand, at the width they have and with their
-         * corners, so the one thing left to tell them apart by is colour. In the
-         * surface the sets wear it was a set whose words had not loaded; in blue
-         * it is the app talking, which is what it is.
-         *
-         * Blue because the app had one: the last tile on every card, the one
-         * that was not a game, was blue until 28 October 2026 -- the last card
-         * of the strip said what the dialog behind that tile did, word for
-         * word. The tile went mint when the snake took the blue, and went
-         * altogether with its dialog on 29 October 2026; the strip kept the
-         * blue -- see STRIP_TINT.
-         *
-         * A third of the way to it in the dark theme and a fifth in the light,
-         * which is where each stops being a tinted surface and becomes a colour.
-         * Further in either and the pale bubbles the colours card is made of
-         * start to sit on it as cut-outs rather than as words.
-         *
-         * And the text goes to full ink on both. The muted grey the catalog
-         * writes its asides in is tuned for the surface under it -- on this
-         * ground it drops to 3.3, which is under the floor for an eleven-pixel
-         * line, and the strip is nothing but eleven-pixel lines.
+         * And the onboarding under "Today", which is no card since 5 December
+         * 2026 (the owner, after the iOS design draft): it is the line the
+         * draft has under the large title, so it takes the page's own colours
+         * -- the heading in the ink, the prose and its furniture in the muted
+         * grey the catalog writes its asides in. Until then it was a card
+         * tinted a third of the way to the blue the "All games" tile had, set
+         * in full ink because the muted grey dropped to 3.3 on that tint.
          *
          * The rest is handed over rather than worked out there: every value is a
          * decision this file has already made, the two colours of a word that
          * went wrong and the tempo of the hop included -- the colours card is a
          * legend for bubbles, and those are defined beside the bubbles.
          */
-        const onbBg = blend(t.surface, STRIP_TINT, isDark ? 0.34 : 0.2);
-        const onbEdge = blend(t.surface, STRIP_TINT, isDark ? 0.62 : 0.46);
-
         onboarding.setLook({
-            cardBg: onbBg,
-            cardBorder: onbEdge,
             heading: t.ink,
-            body: t.ink,
-            softBorder: onbEdge,
-            softColor: t.ink,
+            body: t.muted,
+            softColor: t.muted,
 
             /*
              * Mint, which is this app's colour for what went well, and the
@@ -6614,50 +6628,21 @@ function catalog(container) {
              *
              * The one value here that is not the same in both themes, and it
              * has to be: the ground under it moves while the mint does not.
-             * Pale mint is an object on the dark strip and 2.1 on the light
-             * one, which is not a word anybody reads; the deep mint the timer
-             * badge is filled with is far too dark to find on the navy. One
-             * each, and they are the same colour taken to two depths rather
-             * than two colours.
-             *
-             * Which lands at 3.3 on the dark strip and 3.7 on the light one,
-             * under the 4.5 this app holds its text to, and it is allowed here
-             * for one reason: nothing is carried by the colour. The word is one
-             * of five in a heading whose other four are at 11, it is bold, and
-             * the sentence under it says "free" again in the body's own ink.
-             * Clearing 4.5 would take a third depth of mint on each theme --
-             * two new colours invented for one word, in a file where every
-             * colour is a decision made once and used everywhere.
+             * Pale mint is an object on the navy and 2.1 on the cream, which
+             * is not a word anybody reads; the deep mint the timer badge is
+             * filled with is far too dark to find on the navy. One each, and
+             * they are the same colour taken to two depths rather than two
+             * colours. On the page they land at 7.0 and 4.1 (3.3 and 3.7 on
+             * the tinted card the strip was until December 2026), and the
+             * little under 4.5 on the cream is allowed for one reason: nothing
+             * is carried by the colour -- the sentence under the heading says
+             * "free" again.
              */
             ok: isDark ? t.ok : t.progressFill,
 
             ramp: stageRamp
         });
     };
-
-    /*
-     * One colour laid over another at the given strength, as an opaque value.
-     *
-     * A translucent colour cannot be the background of something that scrolls
-     * under other things, and it cannot be handed to a file that only knows how
-     * to paint. Mixed in the
-     * channels as they are written, which is not how light mixes -- it is how
-     * every colour in this app was chosen by eye, and the eye is what this is
-     * for.
-     */
-    function blend(from, to, strength) {
-        const a = parseInt(from.slice(1), 16);
-        const b = parseInt(to.slice(1), 16);
-
-        const part = (shift) => {
-            const one = (a >> shift) & 255;
-            const two = (b >> shift) & 255;
-
-            return Math.round(one + (two - one) * strength).toString(16).padStart(2, '0');
-        };
-
-        return `#${part(16)}${part(8)}${part(0)}`;
-    }
 
     // Handed on, because one of the onboarding cards is about the corner of the
     // window and a game that was opened is somebody who has seen a game drawn at

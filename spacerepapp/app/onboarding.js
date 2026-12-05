@@ -200,10 +200,13 @@ function onboarding() {
      *  Pieces the cards are built out of
      * ------------------------------------------------------------------ */
 
-    // The body text of every card, and the one size it is set in. Muted rather
-    // than the ink the title is in: the card is prose on a shelf of word sets,
-    // and the sets are what the screen is for.
-    const text = (html) => `<span style="font-size: 11.8px; font-weight: 600; line-height: 1.45; color: ${look.body};">${html}</span>`;
+    // The body text of every card, and the one size it is set in: the iOS
+    // design draft's subhead under the large title, 15 at 350/390, upright and
+    // in the muted grey (the owner, 5 December 2026; 11.8 semibold italic on a
+    // tinted card until then). Muted rather than the ink the heading is in:
+    // this is prose over a shelf of word sets, and the sets are what the
+    // screen is for.
+    const text = (html) => `<span style="font-size: 13.5px; font-weight: 400; line-height: 1.35; color: ${look.body};">${html}</span>`;
 
     const note = (html) => `<span style="font-size: 11.3px; font-weight: 600; line-height: 1.3; color: ${look.body};">${html}</span>`;
 
@@ -267,8 +270,14 @@ function onboarding() {
 
     /*
      * The two arrows on the first card, pointing out of it at the two things it
-     * names: the set standing under the strip, and the New set button in the
-     * header.
+     * names: the set standing under the strip, and the New set button.
+     *
+     * Both point down since 5 December 2026, when New set left the header for
+     * the list's heading under the strip (the iOS design draft): the one off
+     * "this" lands just over that heading, the one to New set just over the
+     * button. Both stop where the heading begins, rather than one crossing it
+     * to reach the set: under "this" there can be the heading's own words, in
+     * a language that puts "this" early in its sentence.
      *
      * Both leave the card, which is the whole of what they have to say, and
      * neither is set in the line of prose: an arrow inside a sentence points at
@@ -298,40 +307,24 @@ function onboarding() {
      * arrow has nothing but air to cross; a line of prose under it would be
      * crossed out by it.
      *
-     * It runs past the bottom of the strip and lands on the set itself, a few
-     * pixels above its title. Ending at the strip's own edge, which is where it
-     * stopped before, left the eye at a gap with the thing being pointed at on
-     * the far side of it -- near enough to guess and not pointed at. A stroke
-     * that laps onto the card hands the eye over instead, and the gap between
-     * the two is the one place on this screen where there is room to do it
-     * without crossing anything.
+     * It runs twenty pixels under the last line, and ends a few over the
+     * list's heading (17 under the strip, see dict-sets-head in
+     * catalog.js). Until the heading was there it ran on and landed on the set
+     * itself: ending at the strip's own edge left the eye at a gap with the
+     * thing being pointed at on the far side of it.
      *
-     * Which is also the one mark here that has to be lifted: the set is drawn
-     * after the strip and would otherwise be drawn over the end of it. `z-index`
-     * on the mark alone, not on the strip, because the strip standing above the
-     * list is the strip becoming a thing in front of the cards rather than the
-     * first of them.
+     * Lifted over whatever is drawn after the strip, which used to be the set
+     * it lapped onto. `z-index` on the mark alone, not on the strip, because
+     * the strip standing above the list is the strip becoming a thing in front
+     * of the cards rather than the first of them.
      *
-     * The upward one comes out of a plus in a circle, the plus on the New set
-     * button drawn in the hand of the arrow, and goes up into that button in a bow,
-     * the owner's call, 4 November 2026. Until then it rose from
-     * the word "create", written beside it in strokes: a word nobody could translate,
-     * on a card that is otherwise in the reader's language. A sign says the same in
-     * all of them.
-     *
-     * The circle stands a little to the right of the button's middle, and that is what
-     * gives the stroke its length and its bend: it leaves the circle on a slant up and
-     * to the left and straightens as it goes, arriving all but upright under the middle
-     * of the button. Whatever the button says and however wide that makes it, so where
-     * they stand is measured on the page -- see aim. The head lies along the last of
-     * the shaft, so its two strokes come out uneven against the page, as a hand's do.
-     *
-     * How far up it reaches is not a choice at all. The header is sticky, opaque
-     * and above everything in the column, which is what has to happen when the
-     * page is scrolled under it; so the head stops two pixels under the header's
-     * own bottom edge -- ten short of the button -- because anything drawn
-     * higher would simply be painted over while standing still. The ten pixels
-     * are air the arrow cannot cross and the eye does not notice.
+     * The one to New set hangs off the bottom of the card, under the middle of
+     * the button whatever the button says and however wide that makes it -- so
+     * where it stands is measured on the page, see aim -- and is as long as the
+     * one off "this", so that the two end level. It came out of a plus drawn in
+     * a circle while it rose to the header (the owner's call, 4 November 2026):
+     * the button has a plus of its own in front of the word, right under the
+     * head of the arrow now.
      */
     /*
      * A stroke that draws itself rather than appearing: the path is told its own
@@ -355,9 +348,8 @@ function onboarding() {
      * it: a head growing while the shaft grows is a shape swelling, and what is
      * wanted is a line arriving somewhere and then pointing.
      */
-    const UP_TIP = 18;
-    const UP_SIGN = 20;
-    const UP_SIGN_ASIDE = 15;
+    // Where the head of the arrow to New set is, from its svg's right edge.
+    const NEW_TIP = 9.9;
 
     const DRAW = (ms, delay) => `pathLength="1" stroke-dasharray="1 2" style="animation: onb-draw ${ms}ms ease-out ${delay}ms both;"`;
 
@@ -385,6 +377,9 @@ function onboarding() {
     const DASH = 3;
     const DASH_GAP = 4;
     let shafts = 0;
+
+    // The strip being painted, for the corner arrow to measure from -- see cornerReach.
+    let drawing = null;
 
     const DASHED = (ms, delay, gaps, d) => {
         const id = `onb-shaft-${++shafts}`;
@@ -418,40 +413,18 @@ function onboarding() {
      * reaches out of its card, and two stand above the list on purpose. See
      * onb-point in app.css.
      */
-    const POINT_UP = () => `<svg width="24" height="25" viewBox="0 0 24 25"
+    const POINT_NEW = () => `<svg width="19" height="22" viewBox="0 0 19 22"
         fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
-        class="onb-point onb-up" aria-hidden="true" style="display: block; position: absolute; right: 58.5px; top: -8.5px;">
-        ${DASHED(360, 620, 3, 'M19 23.5C13.5 20 7.5 13 6 3')}
-        <path ${DRAW(170, 970)} d="M3.7 9.6 6 3 10.2 8.6" />
+        class="onb-point onb-new" aria-hidden="true" style="display: block; position: absolute; right: 40px; top: 100%; z-index: 7;">
+        ${DASHED(300, 900, 2, 'M9.6 1.6c1.7 5.8 1.5 12.6-.5 18.8')}
+        <path ${DRAW(150, 1200)} d="M4.5 14 9.1 20.4 13.9 14.4" />
     </svg>`;
 
-    /*
-     * And what it comes out of: what the button it points at is for.
-     *
-     * Written rather than constructed. A circle and two ruled lines are an icon, and
-     * an icon on this card is a second voice; so the circle is one stroke, not quite
-     * round, whose end runs a little past its beginning at the top, where the arrow
-     * leaves it, and the two strokes of the plus lean and bend a little.
-     *
-     * Drawn in the order a hand would, before the arrow: a stroke setting out from
-     * nothing is a stroke with nothing to say. In the ink and the line of the arrow and
-     * the sentence, so that the three are plainly one hand. It stands level with the
-     * heading, to the right of it, where the card has air; aim keeps the heading from
-     * reaching it.
-     */
-    const PLUS_SIGN = () => `<svg width="${UP_SIGN}" height="${UP_SIGN}" viewBox="0 0 20 20"
-        fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
-        class="onb-point onb-up-sign" aria-hidden="true" style="display: block; position: absolute; right: 51.5px; top: 13px;">
-        <path ${DRAW(300, 120)} d="M12.8 2.9C8.2 .9 2.6 3.6 1.9 9.1 1.2 14.6 5.1 18.7 10.3 18.4 15.4 18.1 18.7 13.6 18.1 8.9 17.6 5 14.2 1.7 8.9 1.9" />
-        <path ${DRAW(90, 420)} d="M10.6 5.6C10 8.4 9.6 11.2 9.8 14.7" />
-        <path ${DRAW(90, 520)} d="M5.4 10.9C8.2 9.9 11.4 9.5 14.6 9.8" />
-    </svg>`;
-
-    const POINT_DOWN = () => `<svg width="19" height="36" viewBox="0 0 19 36"
+    const POINT_DOWN = () => `<svg width="19" height="22" viewBox="0 0 19 22"
         fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
         class="onb-point" aria-hidden="true" style="display: block; position: absolute; left: 50%; margin-left: -9.5px; top: 100%; z-index: 7;">
-        ${DASHED(500, 500, 4, 'M9.6 2.4c2.8 9.6 2.4 20.8-.9 31.2')}
-        <path ${DRAW(150, 1010)} d="M4.1 27.8 8.7 34.2 13.5 28.2" />
+        ${DASHED(300, 500, 2, 'M9.6 1.6c1.7 5.8 1.5 12.6-.5 18.8')}
+        <path ${DRAW(150, 800)} d="M4.5 14 9.1 20.4 13.9 14.4" />
     </svg>`;
 
     /* ------------------------------------------------------------------ *
@@ -490,12 +463,38 @@ function onboarding() {
      * came back in by four, which leaves its leftmost ink a clear two inside
      * and puts the point nearer the middle of the mark it is about.
      */
-    const POINT_CORNER = () => `<svg width="26" height="80" viewBox="0 0 26 80"
-        fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
-        class="onb-point" aria-hidden="true" style="display: block; position: absolute; left: -8.6px; top: -44.5px; z-index: 7;">
-        ${DASHED(560, 320, 9, 'M22 69C17 58 6.5 44 6.5 20L6.5 6')}
-        <path ${DRAW(200, 870)} d="M3.2 12.2 6.5 6 9.8 12.2" />
-    </svg>`;
+    /*
+     * How high it reaches is measured since 5 December 2026, when "Today" came
+     * between the header and the strip (the iOS design draft): the head lands
+     * three pixels under the grip's mark wherever the strip is. It comes out
+     * of the strip beside the round mark at the head of the heading, bends
+     * once, and runs upright 2.1 outside the column's text -- which is what
+     * keeps it off "Today", standing 3.6 inside.
+     *
+     * 38.5 when there is no grip to measure, which is what the header alone
+     * used to leave between the strip and the mark.
+     */
+    const cornerReach = () => {
+        const mark = document.querySelector('.app-grip svg');
+        const box = mark && mark.getBoundingClientRect();
+
+        if (!drawing || !box || !box.height) return 38.5;
+
+        return Math.max(12, appRect(drawing).top - appRect(mark).bottom - 3);
+    };
+
+    const POINT_CORNER = () => {
+        const reach = cornerReach();
+        const foot = reach + 16;
+        const long = foot - 6 + 2;
+
+        return `<svg width="26" height="${foot + 2}" viewBox="0 0 26 ${foot + 2}"
+            fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+            class="onb-point" aria-hidden="true" style="display: block; position: absolute; left: -8.6px; top: -${reach + 6}px; z-index: 7;">
+            ${DASHED(560, 320, Math.max(1, Math.round((long - DASH) / (DASH + DASH_GAP))), `M9.5 ${foot}C7.4 ${foot - 7} 6.5 ${foot - 14} 6.5 ${foot - 22}L6.5 6`)}
+            <path ${DRAW(200, 870)} d="M3.2 12.2 6.5 6 9.8 12.2" />
+        </svg>`;
+    };
 
     /*
      * In the order they are shown, which is the order they come true in.
@@ -520,7 +519,7 @@ function onboarding() {
             moment: () => true,
             title: () => tr('onbStartTitle'),
             body: () => text(tr('onbStartBody', { this: `<span class="onb-this" style="position: relative; display: inline-block; font-weight: 800;">${tr('onbThis')}${POINT_DOWN()}</span>` })),
-            marks: () => `${POINT_UP()}${PLUS_SIGN()}`
+            marks: POINT_NEW
         },
         {
             id: 'colours',
@@ -625,57 +624,33 @@ function onboarding() {
     </svg>`;
 
     /*
-     * An arrow at each edge of the card, and where there is nothing to turn to
+     * An arrow either side of the dots, and where there is nothing to turn to
      * there is no arrow: the first card has only the one on the right, the last
-     * only the one on the left.
+     * only the one on the left. Hidden rather than taken out, so that the dots
+     * stand still as the cards turn.
      *
-     * Gone rather than greyed. A mark drawn faint still has to be read before it
-     * can be dismissed, and the two of them are side by side with the thing they
-     * are the edge of; nothing at all is the one state that costs the eye
-     * nothing. Where they stand is fixed, so none of this moves the card.
-     *
-     * The press is the whole side of the card and not the little chevron drawn
-     * in the middle of it: the button runs the card's full height down its own
-     * margin, where nothing is written, and the drawing sits in the middle of
-     * that. A target thirteen pixels tall is a target to aim at, and nobody
-     * reading a card wants to aim at anything.
+     * In the heading's row, at its end, since 5 December 2026 (the iOS design
+     * draft): there is no card any more to have edges, and everything under
+     * the prose is room the arrows off the first card hang into. Until then
+     * the press was the whole side of the card.
      */
-    const step = (back, off) => (off ? '' : `<button class="onb-step" data-back="${back ? 1 : 0}" data-press="${back ? 'back' : 'next'}"
-        title="${tr(back ? 'onbPrev' : 'onbNext')}" aria-label="${tr(back ? 'onbPrevCard' : 'onbNextCard')}"
-        style="position: absolute; ${back ? 'left' : 'right'}: 4.3px; top: 0; bottom: 0; display: inline-flex;
-        align-items: center; justify-content: center; width: 20.5px; padding: 0; background: transparent;
-        border: none; color: ${look.softColor}; opacity: 0.75; cursor: pointer;">${STEP(back)}</button>`);
+    const step = (back, off) => `<button class="onb-step" data-back="${back ? 1 : 0}" data-press="${back ? 'back' : 'next'}"
+        title="${tr(back ? 'onbPrev' : 'onbNext')}" aria-label="${tr(back ? 'onbPrevCard' : 'onbNextCard')}"${off ? ' tabindex="-1" aria-hidden="true"' : ''}
+        style="display: inline-flex; align-items: center; justify-content: center; width: 20.5px; height: 20.5px; flex: none;
+        padding: 0; background: transparent; border: none; color: ${look.softColor}; cursor: pointer;${off ? ' visibility: hidden;' : ''}">${STEP(back)}</button>`;
 
     /*
-     * How many cards there are and which one this is: a dot for each across the
-     * top of the card, the owner's call, 4 November 2026. As many as this device
-     * shows -- see here -- and the one standing here in the ink, the rest faint.
-     *
-     * Out of the flow, in the air the card keeps above its heading. Not pressable:
-     * the arrows are what turns a card, and a target this small would only be
+     * How many cards there are and which one this is: a dot for each (the
+     * owner's call, 4 November 2026), the one standing here in the ink of the
+     * heading's furniture, the rest faint. Not pressable: the arrows either
+     * side are what turns a card, and a target this small would only be
      * something to miss.
-     *
-     * That air is 18.8 where the card keeps 13.7 under its text, the owner's call.
-     * In the 13.7 the dots stood right on top of the heading: a card a few pixels
-     * taller is the price of their having some room under them as well as over.
-     *
-     * There were none for a while on purpose, because one of these cards was
-     * about the dots under a word, and a second meaning for a dot on the same
-     * screen was a meaning lost. That card is gone.
-     *
-     * Their top is level with the top of the cross in the other corner, so that
-     * the two stand the same distance from the edge -- the owner's call. The ink
-     * of the cross starts 9.25 down: 3.4 to its box, 5.25 to the drawing in the
-     * middle of it, and 0.6 to the end of its stroke. One less here, because this
-     * is measured inside the card's border and that from outside it.
      */
     const PIP = 4.4;
-    const PIP_TOP = 8.25;
-    const PIP_ROOM = 18.8;
 
-    const pips = (count, here) => `<div class="onb-pips" role="img" aria-label="${tr('onbCardOf', { n: here + 1, of: count })}" style="position: absolute; top: ${PIP_TOP}px; left: 0; right: 0; display: flex; justify-content: center; gap: 4.3px; pointer-events: none;">
+    const pips = (count, here) => `<span class="onb-pips" role="img" aria-label="${tr('onbCardOf', { n: here + 1, of: count })}" style="display: inline-flex; align-items: center; gap: 4.3px; padding: 0 1.7px; pointer-events: none;">
             ${Array.from({ length: count }, (_, i) => `<span style="display: block; width: ${PIP}px; height: ${PIP}px; border-radius: 50%; background: ${look.softColor}; opacity: ${i === here ? 1 : 0.3};"></span>`).join('')}
-        </div>`;
+        </span>`;
 
     /*
      * The press that sends the strip away, on every card.
@@ -698,9 +673,8 @@ function onboarding() {
      * are the strip's furniture and not what it says.
      */
     const CLOSE = () => `<button class="onb-close" type="button" title="${tr('hideHelp')}" aria-label="${tr('hideHelp')}"
-        style="position: absolute; top: 3.4px; right: 3.4px; z-index: 1; display: inline-flex; align-items: center;
-        justify-content: center; width: 20.5px; height: 20.5px; padding: 0; background: transparent; border: none;
-        color: ${look.softColor}; opacity: 0.75; cursor: pointer;"><svg width="10" height="10" viewBox="0 0 10 10"
+        style="display: inline-flex; align-items: center; justify-content: center; width: 20.5px; height: 20.5px; flex: none;
+        margin-left: 3.4px; padding: 0; background: transparent; border: none; color: ${look.softColor}; cursor: pointer;"><svg width="10" height="10" viewBox="0 0 10 10"
         fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"
         style="display: block;"><path d="M1.5 1.5 8.5 8.5M8.5 1.5 1.5 8.5" /></svg></button>`;
 
@@ -739,11 +713,9 @@ function onboarding() {
     /*
      * The two marks that are aimed at something, aimed once the card is on the page.
      *
-     * The head of the stroke up to the New set button stands under the middle of the
-     * button, and the circle it comes out of a fixed step to the right of that. The word
-     * on the button is whatever the language calls it, so that middle is measured. A
-     * heading that reaches as far as the circle wraps before it gets there: the room is
-     * taken on this card only, and a wrapped heading only moves the sentence down.
+     * The head of the stroke down to the New set button stands under the middle of the
+     * button. The word on the button is whatever the language calls it, so that middle
+     * is measured.
      *
      * The stroke down to the set hangs off the one word that points at it, and was
      * written knowing that word ends the paragraph at this width. In another language
@@ -753,18 +725,13 @@ function onboarding() {
      */
     function aim(strip) {
         const card = strip.querySelector('.onb-card');
-        const up = card.querySelector('.onb-up');
+        const down = card.querySelector('.onb-new');
         const button = document.getElementById('add-set-btn');
 
-        if (up && button) {
+        if (down && button) {
             const middle = appRect(button);
-            const centre = appRect(card).right - 1 - (middle.left + middle.width / 2);
 
-            const sign = centre - UP_SIGN_ASIDE - UP_SIGN / 2;
-
-            up.style.right = `${centre - UP_TIP}px`;
-            card.querySelector('.onb-up-sign').style.right = `${sign}px`;
-            card.querySelector('.onb-head').style.paddingRight = `${sign + UP_SIGN - 27.3 + 4}px`;
+            down.style.right = `${appRect(card).right - 1 - (middle.left + middle.width / 2) - NEW_TIP}px`;
         }
 
         const word = card.querySelector('.onb-this');
@@ -821,40 +788,35 @@ function onboarding() {
         const was = standing ? getComputedStyle(standing).height : '';
 
         turn = 0;
+        drawing = strip;
 
         mark(card);
         remember(card);
 
         /*
-         * The card's own box is inside the strip rather than being it, because
-         * the arrows stand in the padding of the strip and have to be positioned
-         * against something that does not move when the card changes height.
+         * No card around it since 5 December 2026 (the owner, after the iOS
+         * design draft): it is the line under "Today" -- a heading and the
+         * prose under it, in the page's own colours and upright, and in from
+         * the edge by the 3.6 "Today" is. Until then it was a hairline card
+         * tinted blue and set in italic, the app talking about itself in the
+         * margin; the large title it stands under says that now.
          *
-         * Side padding of 27.3 on the content: the arrow is 20.5 wide at 4.3
-         * from the edge, and prose that ran under it would be prose with an
-         * arrow printed on top of it.
+         * `.onb-card` is still the box the arrows hang off and the one the
+         * cross shrinks into the mark (flyToGear in catalog.js), so it keeps
+         * the name. The heading's row carries everything that is furniture --
+         * the arrows, the dots, the cross -- at its end.
          */
-        /*
-         * The whole card is set in italic -- heading, prose, the little legends
-         * and the words on the stand-in bubbles alike.
-         *
-         * It is the one thing on the screen that is the app talking about
-         * itself, and a lean is how a note in the margin has always been told
-         * apart from the page it is written on. The strip's colour says the same
-         * thing at arm's length; this says it in the sentence.
-         */
-        strip.innerHTML = `<div class="onb-card" style="position: relative; font-style: ${tr.italic()}; background: ${look.cardBg}; border: 1px solid ${look.cardBorder}; border-radius: 15.4px; padding: ${PIP_ROOM}px 27.3px 13.7px;">
-                ${pips(cards.length, place)}
-                ${card.title ? `<div class="onb-head" style="display: flex; align-items: center; gap: 8.5px; margin-bottom: 8.5px;">
+        strip.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;">
+                <div class="onb-head" style="display: flex; align-items: center; gap: 6.8px; margin-bottom: 3.4px;">
                     ${SIGN()}
-                    <span style="font-size: 13.3px; font-weight: 700; line-height: 1.2; color: ${look.heading};">${heading(card)}</span>
-                </div>` : ''}
+                    <span style="flex: 1; min-width: 0; font-size: 15.3px; font-weight: 600; line-height: 1.3; color: ${look.heading};">${card.title ? heading(card) : ''}</span>
+                    <span class="onb-nav" style="display: inline-flex; align-items: center; flex: none; margin-right: -2px;">
+                        ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}${CLOSE()}
+                    </span>
+                </div>
                 <div class="onb-body"${from ? ` style="--onb-from: ${from > 0 ? 10 : -10}px; animation: onb-turn 180ms ease-out;"` : ''}>${card.body()}</div>
                 ${card.marks ? card.marks() : ''}
-            </div>
-            ${step(true, place === 0)}
-            ${step(false, place === cards.length - 1)}
-            ${CLOSE()}`;
+            </div>`;
 
         aim(strip);
         settle(strip.querySelector('.onb-card'), was);
@@ -1071,8 +1033,12 @@ function onboarding() {
      * spends the first pixels of that slide being collapsed away instead of
      * moving anything, which is a form growing while nothing under it stirs.
      * See coverStrip in catalog.js.
+     *
+     * In front of `before`, when given: the catalog draws the list's heading
+     * first, so that New set is on the page by the time the first card aims an
+     * arrow at it.
      */
-    onboarding.at = (parent) => {
+    onboarding.at = (parent, before) => {
         const cards = here();
 
         decide(cards);
@@ -1081,7 +1047,9 @@ function onboarding() {
 
         place = Math.min(place, cards.length - 1);
 
-        const strip = $(parent, `<div class="onb-strip" style="position: relative; margin: 6.8px 0 0;"></div>`);
+        const strip = $(parent, `<div class="onb-strip" style="position: relative; margin: 5.1px 0 0;"></div>`);
+
+        if (before) parent.insertBefore(strip, before);
 
         paint(strip, cards);
 

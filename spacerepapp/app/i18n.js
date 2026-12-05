@@ -32,6 +32,8 @@ const UI_STRINGS = {
     en: {
         newSet: '+ New set',
         newSetHint: 'New card set',
+        today: 'Today',
+        yourSets: 'Your sets',
         settings: 'Settings',
 
         yourLanguage: 'Your language',
@@ -205,6 +207,8 @@ const UI_STRINGS = {
     ru: {
         newSet: '+ Новый набор',
         newSetHint: 'Новый набор карточек',
+        today: 'Сегодня',
+        yourSets: 'Ваши наборы',
         settings: 'Настройки',
 
         yourLanguage: 'Ваш язык',
@@ -385,6 +389,8 @@ const UI_STRINGS = {
     uk: {
         newSet: '+ Новий набір',
         newSetHint: 'Новий набір карток',
+        today: 'Сьогодні',
+        yourSets: 'Ваші набори',
         settings: 'Налаштування',
 
         yourLanguage: 'Ваша мова',
@@ -565,6 +571,8 @@ const UI_STRINGS = {
     es: {
         newSet: '+ Nuevo set',
         newSetHint: 'Nuevo set de tarjetas',
+        today: 'Hoy',
+        yourSets: 'Tus sets',
         settings: 'Ajustes',
 
         yourLanguage: 'Tu idioma',
@@ -745,6 +753,8 @@ const UI_STRINGS = {
     fr: {
         newSet: '+ Nouvelle série',
         newSetHint: 'Nouvelle série de cartes',
+        today: 'Aujourd’hui',
+        yourSets: 'Vos séries',
         settings: 'Paramètres',
 
         yourLanguage: 'Votre langue',
@@ -925,6 +935,8 @@ const UI_STRINGS = {
     de: {
         newSet: '+ Neues Set',
         newSetHint: 'Neues Kartenset',
+        today: 'Heute',
+        yourSets: 'Deine Sets',
         settings: 'Einstellungen',
 
         yourLanguage: 'Deine Sprache',
@@ -1105,6 +1117,8 @@ const UI_STRINGS = {
     it: {
         newSet: '+ Nuovo set',
         newSetHint: 'Nuovo set di schede',
+        today: 'Oggi',
+        yourSets: 'I tuoi set',
         settings: 'Impostazioni',
 
         yourLanguage: 'La tua lingua',
@@ -1285,6 +1299,8 @@ const UI_STRINGS = {
     pt: {
         newSet: '+ Novo conjunto',
         newSetHint: 'Novo conjunto de cartões',
+        today: 'Hoje',
+        yourSets: 'Seus conjuntos',
         settings: 'Configurações',
 
         yourLanguage: 'Seu idioma',
@@ -1465,6 +1481,8 @@ const UI_STRINGS = {
     nl: {
         newSet: '+ Nieuwe set',
         newSetHint: 'Nieuwe kaartenset',
+        today: 'Vandaag',
+        yourSets: 'Jouw sets',
         settings: 'Instellingen',
 
         yourLanguage: 'Jouw taal',
@@ -1645,6 +1663,8 @@ const UI_STRINGS = {
     pl: {
         newSet: '+ Nowy zestaw',
         newSetHint: 'Nowy zestaw fiszek',
+        today: 'Dzisiaj',
+        yourSets: 'Twoje zestawy',
         settings: 'Ustawienia',
 
         yourLanguage: 'Twój język',
@@ -1825,6 +1845,8 @@ const UI_STRINGS = {
     tr: {
         newSet: '+ Yeni set',
         newSetHint: 'Yeni kart seti',
+        today: 'Bugün',
+        yourSets: 'Setleriniz',
         settings: 'Ayarlar',
 
         yourLanguage: 'Diliniz',
@@ -2005,6 +2027,8 @@ const UI_STRINGS = {
     ja: {
         newSet: '+ 新しいセット',
         newSetHint: '新しいカードセット',
+        today: '今日',
+        yourSets: 'あなたのセット',
         settings: '設定',
 
         yourLanguage: 'あなたの言語',
@@ -2185,6 +2209,8 @@ const UI_STRINGS = {
     ko: {
         newSet: '+ 새 세트',
         newSetHint: '새 카드 세트',
+        today: '오늘',
+        yourSets: '내 세트',
         settings: '설정',
 
         yourLanguage: '내 언어',
@@ -2365,6 +2391,8 @@ const UI_STRINGS = {
     zh: {
         newSet: '+ 新建卡组',
         newSetHint: '新建卡组',
+        today: '今天',
+        yourSets: '你的卡组',
         settings: '设置',
 
         yourLanguage: '你的语言',
@@ -2545,6 +2573,8 @@ const UI_STRINGS = {
     vi: {
         newSet: '+ Bộ thẻ mới',
         newSetHint: 'Bộ thẻ mới',
+        today: 'Hôm nay',
+        yourSets: 'Bộ thẻ của bạn',
         settings: 'Cài đặt',
 
         yourLanguage: 'Tiếng bạn dùng',

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог: было, стало, референс</title>
+<!--
+  Two rows of eight phones, with nothing under them but a number, 1 to 16 left
+  to right and row by row, to point at one in a message (the owner, 5 December
+  2026). Left to right, each as a light and a dark pair:
+    1. the catalog before the redesign of fd6f46d (old-*),
+    2. the new design in the old colours (mixed-*),
+    3. the new design (new-*),
+    4. the reference, the catalog phone of ../pro-design/index.html.
+  The top row is with the onboarding, the bottom one with it closed
+  (*-closed). The reference has no onboarding and is the same in both rows.
+
+  At its natural size and without fitting itself to the window, so that the
+  browser's own zoom is what scales it: the page is read zoomed out to see all
+  eight and zoomed in to look at one. The screenshots are taken at twice the
+  phone's pixels (780 wide for a 390 screen) for that, each stitched from two
+  tiles of the browser pane along a row the two tiles agree on. The app shows
+  the owner's own set; the animated hand is hidden, the game names stand at
+  their start and the logo's eyes are open. "Mixed" is the new code with the
+  old ground and surface put back into tokens for the shot.
+
+  The reference is a picture as well (reference-*.png, the whole phone screen
+  of ../pro-design at the same twice the pixels, status bar included). It was
+  drawn live in a frame cut out of its page until the owner opened this file
+  from disk: a page opened as a file may not reach into a frame, so the cut
+  never happened and the frame showed the top of the whole draft. Pictures
+  only, and the page works from disk, from the server and copied anywhere.
+
+  The phone frame, status bar, island and home bar are the reference's, so all
+  of them stand in the same body.
+-->
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: #e9e5df; padding: 48px; width: max-content; }
+.row { display: flex; align-items: flex-start; }
+.row + .row { margin-top: 56px; }
+.pair { display: flex; gap: 18px; }
+.pair + .pair { margin-left: 54px; }
+.phone { margin: 0; }
+.phone figcaption {
+    margin-top: 14px; text-align: center; color: #6c645b;
+    font: 600 28px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.device {
+    width: 410px; height: 864px; padding: 10px; flex: none;
+    border-radius: 56px; background: #121212;
+    box-shadow: 0 0 0 1.5px #3a3a3a inset, 0 24px 60px rgba(30, 20, 10, 0.18);
+}
+.ui {
+    position: relative; width: 390px; height: 844px; overflow: hidden;
+    border-radius: 46px; background: var(--ground); color: var(--ink);
+    font-family: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+}
+/* Twice the pixels, shown at the phone's own 390. */
+.ui > img { position: absolute; top: 50px; left: 0; width: 390px; height: auto; display: block; }
+/* The reference's picture is the whole screen, its own status bar with it. */
+.ui > img.whole { top: 0; }
+
+/* The app's own grounds and inks: the old pair, and the new one. */
+.old.light, .mixed.light { --ground: #e8dfd0; --ink: #153040; }
+.old.dark, .mixed.dark   { --ground: #0f2b3c; --ink: #eef6f7; }
+.new.light { --ground: #f5f0e9; --ink: #153040; }
+.new.dark  { --ground: #0c202d; --ink: #eef6f7; }
+
+.status {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 3; height: 50px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 30px 0 40px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em;
+}
+.status .sys { display: flex; gap: 6px; align-items: center; }
+.island { position: absolute; top: 11px; left: 50%; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #000; z-index: 4; }
+.home { position: absolute; bottom: 8px; left: 50%; z-index: 5; width: 136px; height: 5px; margin-left: -68px; border-radius: 3px; background: var(--ink); }
+</style>
+</head>
+<body>
+
+<div id="rows"></div>
+
+<script>
+// The reference's status bar, word for word.
+const STATUS = `<div class="island"></div><div class="status"><span>9:41</span><span class="sys">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2A10.4 10.4 0 0 0 8 .5 10.4 10.4 0 0 0 .6 3.5l1.2 1.2A8.7 8.7 0 0 1 8 2.2Zm0 3.4c1.5 0 2.8.6 3.8 1.5L13 5.9A7 7 0 0 0 8 3.9a7 7 0 0 0-5 2l1.2 1.2c1-.9 2.3-1.5 3.8-1.5Zm0 3.4c.6 0 1.1.2 1.5.6L8 11.1 6.5 9.6c.4-.4.9-.6 1.5-.6Z"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4a2 2 0 0 0 0-4Z" fill="currentColor" opacity="0.45"/></svg>
+</span></div>`;
+
+// Numbered in the order they are drawn: 1 to 8 across the top row, 9 to 16
+// across the bottom one.
+let count = 0;
+const numbered = (screen) => `<figure class="phone">${screen}<figcaption>${++count}</figcaption></figure>`;
+
+const shot = (version, theme, closed) => numbered(`<div class="device"><div class="ui ${version} ${theme}">
+    ${STATUS}<img src="${version}-${theme}${closed ? '-closed' : ''}.png" alt=""><div class="home"></div></div></div>`);
+
+const reference = (theme) => numbered(`<div class="device"><div class="ui"><img class="whole" src="reference-${theme}.png" alt=""></div></div>`);
+
+const row = (closed) => `<div class="row">
+    ${['old', 'mixed', 'new'].map(v => `<div class="pair">${shot(v, 'light', closed)}${shot(v, 'dark', closed)}</div>`).join('')}
+    <div class="pair">${reference('light')}${reference('dark')}</div>
+</div>`;
+
+document.getElementById('rows').innerHTML = row(false) + row(true);
+
+</script>
+</body>
+</html>
