@@ -438,14 +438,21 @@ function catalog(container) {
     const GLAD_EYES = `<path d="M6.88 18.24 Q11.37 9.55 15.86 18.24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                 <path d="M20.01 17.5 Q23.02 11.68 26.03 17.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />`;
 
-    // Over the mark and to the right of the corner the width is dragged by,
-    // no nearer than 2px to the top of the page. Where the draft has it
-    // against the mark, which here stands in by half of what it is smaller
-    // by -- see logoSvg -- and the note goes in with it.
-    const NOTE_LEFT = 17 + (LOGO_SIZE - UPDATED_LOGO_SIZE) / 2;
+    // Over the mark and a little out to the left of it, into the header's own
+    // padding (the owner, 6 December 2026, by eye and step by step: past the
+    // edge of the coral card, past the line the column starts on, and then
+    // half of the last step back from 2.5). Until then it stood right of the
+    // corner the width was dragged by, and that corner went.
+    //
+    // Tilted as the card is, by seven degrees (see logoSvg), so that it runs
+    // along the card's top edge, and down close over it, a pixel or so of air
+    // between the word and the edge; it leaned by four and stood 3.5 from the
+    // top of the header until the same day.
+    const NOTE_LEFT = 4.65;
+    const NOTE_TOP = 8.5;
 
     function updatedNote() {
-        return `<span class="dict-updated-note" style="position: absolute; top: 3.5px; left: ${NOTE_LEFT}px; white-space: nowrap; pointer-events: none; transform: rotate(-4deg); transform-origin: left bottom; font: italic 600 7px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.03em; color: ${palette.softColor};">Updated</span>`;
+        return `<span class="dict-updated-note" style="position: absolute; top: ${NOTE_TOP}px; left: ${NOTE_LEFT}px; white-space: nowrap; pointer-events: none; transform: rotate(-7deg); transform-origin: left bottom; font: italic 600 7px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.03em; color: ${palette.softColor};">Updated</span>`;
     }
 
     // Chrome icons: the same 24-unit grid and 2-unit stroke as the game icons,
@@ -556,6 +563,12 @@ function catalog(container) {
         <path d="M11 5L6 9H2v6h4l5 4V5z" />
         <path d="M15.5 8.5a5 5 0 0 1 0 7" />
         <path d="M18.8 5.2a9 9 0 0 1 0 13.6" />`);
+
+    // Back to the width the app opens at: an arrow turning back on itself, the
+    // sign every app uses for "as it was" -- see sizeRow.
+    const RESET = chromeIcon(`
+        <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" />
+        <path d="M3.5 4.2v4.6h4.6" />`);
 
     const SPEAKER_OFF = chromeIcon(`
         <path d="M11 5L6 9H2v6h4l5 4V5z" />
@@ -2708,13 +2721,6 @@ function catalog(container) {
      * standing 75px lower than where it was pressed.
      */
     function render(shaped) {
-        // The corner of the window is on every page and is made by base.js, which has
-        // no table to read: a game page keeps it in English. Here it is put right on
-        // every draw, because the language can change under it.
-        const grip = document.querySelector('.app-grip');
-
-        if (grip) grip.title = tr('gripHint');
-
         const page = document.scrollingElement || document.documentElement;
         const toTop = unfolding === 'set';
         const pageTop = toTop ? 0 : page.scrollTop;
@@ -4090,11 +4096,43 @@ function catalog(container) {
             + ` text-overflow: ellipsis;`
             + ` font-family: inherit; font-size: 12.8px; font-weight: 600; cursor: pointer; outline: none;`;
 
-        const caption = (text) => `<div class="fit-label" style="font-size: 10.8px; font-weight: 700; letter-spacing: 0.04em; color: ${palette.hint}; margin: 0 0 3.4px; padding-left: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${text}</div>`;
-
         return `<div style="margin-top: 8.5px;">
-                    ${caption(tr('interfaceLanguage'))}
+                    ${settingsCaption(tr('interfaceLanguage'))}
                     <select class="dict-ui-lang" style="${field}">${uiOptions()}</select>
+                </div>`;
+    }
+
+    // The small heading over a control in the settings, shared by the rows.
+    const settingsCaption = (text) => `<div class="fit-label" style="font-size: 10.8px; font-weight: 700; letter-spacing: 0.04em; color: ${palette.hint}; margin: 0 0 3.4px; padding-left: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${text}</div>`;
+
+    /*
+     * Size: its name, a minus and a plus a per cent of the default width
+     * apart, and a reset between them, all three as signs and no number (the
+     * owner, 6 December 2026). It took over from the handle in the app's top-left
+     * corner and from the onboarding card that pointed at it, by way of a
+     * slider that lasted an hour: a press is one exact step, and a slider is a
+     * guess. The app grows and shrinks under the panel at every press, and
+     * never past the edge of the screen -- see appWidth in base.js for the
+     * bounds and where the width is kept.
+     *
+     * Under the interface language, the other setting about how the app looks
+     * rather than what is in it. The two buttons are drawn like the switches
+     * in the panel's head, at their size, and the name stands level with them:
+     * the caption's own margin under it, there for a control below, is taken
+     * back.
+     *
+     * On every device, the owner's call of the same day. A phone fills its
+     * screen until the minus is pressed, so there the plus starts out with
+     * nothing to add.
+     */
+    function sizeRow() {
+        const button = (cls, sign, label) => `<button class="${cls}" type="button" aria-label="${label}" title="${label}" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; font-family: inherit; font-size: 15.4px; font-weight: 600; line-height: 1; color: ${palette.softColor}; cursor: pointer;">${sign}</button>`;
+
+        return `<div class="dict-size-row" style="display: flex; align-items: center; gap: 5.1px; margin-top: 8.5px;">
+                    <div style="flex: 1; min-width: 0; margin-bottom: -3.4px;">${settingsCaption(tr('appSize'))}</div>
+                    ${button('dict-size-down', '−', tr('appSize') + ' −1%')}
+                    ${button('dict-size-reset', RESET, tr('appSizeReset'))}
+                    ${button('dict-size-up', '+', tr('appSize') + ' +1%')}
                 </div>`;
     }
 
@@ -4288,6 +4326,7 @@ function catalog(container) {
                 </div>
                 ${platformStrip()}
                 ${languageRows()}
+                ${sizeRow()}
                 ${syncRows()}
                 <button class="dict-advanced-line" aria-expanded="${advancedOpen}" style="display: flex; align-items: center; gap: 5.1px; width: 100%; box-sizing: border-box; margin-top: 3.4px; padding: 5.1px 2px; background: transparent; border: none; font-family: inherit; font-size: 10.2px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: ${palette.hint}; cursor: pointer;">
                     <span class="dict-advanced-chevron" style="display: block; flex: none; transform: rotate(${advancedOpen ? 90 : 0}deg); transition: transform 0.18s ease-out;">${CHEVRON_SMALL}</span>
@@ -4323,6 +4362,35 @@ function catalog(container) {
         // to be.
         const origin = hangUnder(panel, anchor);
         panel.style.transformOrigin = origin;
+
+        // A per cent a press. The app changing width under the panel moves the
+        // gear it hangs from, so the panel is hung again after every step, and
+        // a button with nowhere further to go stops being pressable.
+        const size = panel.querySelector('.dict-size-row');
+
+        if (size) {
+            const down = size.querySelector('.dict-size-down');
+            const up = size.querySelector('.dict-size-up');
+            const reset = size.querySelector('.dict-size-reset');
+
+            const show = () => {
+                down.disabled = !appWidth.canShrink();
+                up.disabled = !appWidth.canGrow();
+                down.style.opacity = down.disabled ? '0.4' : '';
+                up.style.opacity = up.disabled ? '0.4' : '';
+            };
+
+            const after = (change) => {
+                change();
+                hangUnder(panel, anchor);
+                show();
+            };
+
+            down.addEventListener('click', () => after(() => appWidth.step(-1)));
+            up.addEventListener('click', () => after(() => appWidth.step(1)));
+            reset.addEventListener('click', () => after(() => appWidth.reset()));
+            show();
+        }
 
         // Two ways out, Escape and a press on the page around it, and the third
         // is the button that opened it. A press
@@ -6398,9 +6466,9 @@ function catalog(container) {
         });
     };
 
-    // Handed on, because one of the onboarding cards is about the corner of the
-    // window and a game that was opened is somebody who has seen a game drawn at
-    // the width the corner sets -- see onboarding.js.
+    // And the onboarding is told, so that it decides its card again on every
+    // arrival: a game played in between is what opens the colours card -- see
+    // onboarding.setSession.
     catalog.setSession = (value) => {
         session = value;
         onboarding.setSession(value);

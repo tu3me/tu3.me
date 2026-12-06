@@ -56,10 +56,6 @@ function onboarding() {
      */
     let look = {};
 
-    // The unfinished session, or null. The catalog has it from active_session;
-    // the width card wants to know whether a game has ever been opened.
-    let session = null;
-
     /*
      * The module's two settings keys, written one at a time.
      *
@@ -97,8 +93,8 @@ function onboarding() {
      * and back -- and a booklet that falls open at page one every time is one
      * nobody gets to the end of.
      *
-     * The id and not the number. Cards come and go by what the device can show
-     * (see `only`) and by what gets written here later; an index is a promise
+     * The id and not the number. Cards come and go by what gets written here
+     * later -- the corner's went on 6 December 2026; an index is a promise
      * about the shape of a list, and this is a promise about one card.
      */
     let at = null;
@@ -144,19 +140,6 @@ function onboarding() {
     function answered() {
         return store.sets().some(set =>
             (set.words || []).some(w => w.repetitions && w.repetitions.length > 0));
-    }
-
-    // A game that was opened counts, answered or not: somebody who started one
-    // and came straight back has seen a game drawn at whatever width the app is.
-    function played() {
-        return !!session || answered();
-    }
-
-    // Where there is no mouse the corner is not drawn at all — see .app-grip in
-    // app.css, which is behind the same question. A card about a mark that is
-    // not on the screen is a card pointing at nothing.
-    function mouse() {
-        return !!(window.matchMedia && window.matchMedia('(any-pointer: fine)').matches);
     }
 
     /* ------------------------------------------------------------------ *
@@ -232,65 +215,6 @@ function onboarding() {
     const RUNGS = [0, 2, 8, 14];
 
     /*
-     * A stroke that draws itself rather than appearing: the path is told its own
-     * length is 1, so one dash of 1 covers it whole whatever its real length,
-     * and running the offset from 1 to 0 uncovers it from its first point to its
-     * last. See onb-draw in app.css, where the trick and the reason are written
-     * out.
-     *
-     * Every arrow in the strip is drawn this way -- the one left is the width
-     * card's, pointing at the corner of the window -- and an arrow that is
-     * simply there is a picture of a direction, while one being
-     * drawn is a hand showing you something. Following the line while it is made
-     * is most of what carries the eye off the card at all.
-     *
-     * Which is also why every one of them is written from the thing it comes off
-     * towards the thing it points at: the direction it draws in is the direction
-     * its `d` is written in, and nothing else decides it.
-     *
-     * The head is a second stroke, started as the shaft lands rather than with
-     * it: a head growing while the shaft grows is a shape swelling, and what is
-     * wanted is a line arriving somewhere and then pointing.
-     */
-    const DRAW = (ms, delay) => `pathLength="1" stroke-dasharray="1 2" style="animation: onb-draw ${ms}ms ease-out ${delay}ms both;"`;
-
-    /*
-     * The shaft of an arrow: in dashes, the owner's call, 5 November 2026, and still
-     * drawing itself.
-     *
-     * A path has one dash pattern and DRAW has already spent it on uncovering the
-     * stroke. So the dashes stay on the path that is seen, and the drawing goes on a
-     * copy of it in a mask, wider than the line so as to uncover all of it. Measured in
-     * the svg's own numbers, because by default a mask is measured on the path's box,
-     * and a shaft close to upright has a box with next to no width.
-     *
-     * The length the path is told is what lands the last dash on the end of the shaft,
-     * right under the head, rather than a gap: `gaps` of them and one dash more than
-     * that, the count that comes nearest its real length.
-     *
-     * The head stays solid. Its two strokes are seven pixels long, and broken up they
-     * stop reading as a point.
-     *
-     * The id is only ever asked for here, and a card coming in stands beside the one
-     * going out for a moment, hence the count.
-     */
-    const DASH = 3;
-    const DASH_GAP = 4;
-    let shafts = 0;
-
-    // The strip being painted, for the corner arrow to measure from -- see cornerReach.
-    let drawing = null;
-
-    const DASHED = (ms, delay, gaps, d) => {
-        const id = `onb-shaft-${++shafts}`;
-
-        return `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
-            <path ${DRAW(ms, delay)} stroke="#fff" stroke-width="4" d="${d}" />
-        </mask>
-        <path pathLength="${gaps * (DASH + DASH_GAP) + DASH}" stroke-dasharray="${DASH} ${DASH_GAP}" mask="url(#${id})" d="${d}" />`;
-    };
-
-    /*
      * A fade, handed out down a card so that its parts arrive one after
      * another rather than all at once.
      *
@@ -307,11 +231,10 @@ function onboarding() {
     const AFTER = (i) => `animation: onb-mark 220ms ease-out ${60 + i * 90}ms both;`;
 
     /*
-     * Every mark drawn by hand on a card is an `onb-point`, so that the new-set
-     * form can put it away when it covers the strip -- see onb-point in
-     * app.css. The first card had two until 6 December 2026 (the owner), off
-     * the word "this", which was set heavier for them, and to the New set
-     * button.
+     * No card draws arrows any more. The first one had two until 6 December
+     * 2026, off the word "this" and to the New set button, and the card about
+     * the corner of the window one up to that corner until the corner itself
+     * went the same day -- the width is set in the settings now (the owner).
      */
 
     /* ------------------------------------------------------------------ *
@@ -319,81 +242,15 @@ function onboarding() {
      * ------------------------------------------------------------------ */
 
     /*
-     * The arrow on the width card, pointing out of the card at the corner of the
-     * app itself -- the one place in the app nobody finds by looking.
-     *
-     * It used to be a picture instead: a little box with the mark drawn in its
-     * top left and an arrow across it. A drawing of a thing is one more thing to
-     * recognise; the mark is fourteen pixels of hairline in the corner of the
-     * window, and what the reader needs is not a portrait of it but a direction
-     * to look in.
-     *
-     * So the stroke leaves the card and runs all the way up to it, finishing dead
-     * upright three pixels under the mark itself.
-     *
-     * Which is the one place in the strip that is drawn over the header. The
-     * header is sticky and opaque and above the whole column -- it has to be,
-     * or the list would scroll across it -- so a stroke reaching the corner has
-     * to be told to go over it. What that costs is a moment during a scroll when
-     * the stroke is seen crossing the header; it crosses the empty margin to the
-     * left of the wordmark, where there is nothing to hide, and the corner's own
-     * mark sits higher still at 200 and keeps its place over everything.
-     *
-     * And it draws itself rather than appearing, as every arrow in the strip
-     * now does -- see DRAW. The corner used to pulse for attention until
-     * somebody took hold of it; what replaced that pulse is a line being drawn
-     * towards it, which says the same thing once instead of for ever.
-     *
-     * How far left it reaches is the other fixed end of it. The head used to
-     * stand a pixel and a half outside the page's own left edge -- an arrow
-     * pointing at the corner of the window from outside the window -- so it
-     * came back in by four, which leaves its leftmost ink a clear two inside
-     * and puts the point nearer the middle of the mark it is about.
-     */
-    /*
-     * How high it reaches is measured since 5 December 2026, when the large
-     * title came between the header and the prose (the iOS design draft): the
-     * head lands three pixels under the grip's mark wherever the strip is. It
-     * comes out of the strip beside the first letter of the title, bends once,
-     * and runs upright 2.1 outside the column's text -- which is what keeps it
-     * off the title, standing 3.6 inside.
-     *
-     * 38.5 when there is no grip to measure, which is what the header alone
-     * used to leave between the strip and the mark.
-     */
-    const cornerReach = () => {
-        const mark = document.querySelector('.app-grip svg');
-        const box = mark && mark.getBoundingClientRect();
-
-        if (!drawing || !box || !box.height) return 38.5;
-
-        return Math.max(12, appRect(drawing).top - appRect(mark).bottom - 3);
-    };
-
-    const POINT_CORNER = () => {
-        const reach = cornerReach();
-        const foot = reach + 16;
-        const long = foot - 6 + 2;
-
-        return `<svg width="26" height="${foot + 2}" viewBox="0 0 26 ${foot + 2}"
-            fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
-            class="onb-point" aria-hidden="true" style="display: block; position: absolute; left: -8.6px; top: -${reach + 6}px; z-index: 7;">
-            ${DASHED(560, 320, Math.max(1, Math.round((long - DASH) / (DASH + DASH_GAP))), `M9.5 ${foot}C7.4 ${foot - 7} 6.5 ${foot - 14} 6.5 ${foot - 22}L6.5 6`)}
-            <path ${DRAW(200, 870)} d="M3.2 12.2 6.5 6 9.8 12.2" />
-        </svg>`;
-    };
-
-    /*
      * In the order they are shown, which is the order they come true in.
      *
      * `moment` is when the card has something to say that is on the screen:
      * two of them are always true — what the app is, and what it promises —
-     * and the two in between wait for the thing they are about.
+     * and the one between waits for the colours it is about.
      *
-     * `only` is the other question, and the width card is the one that has to
-     * ask it: the moment can come on a device that has no corner at all. A card
-     * can be ahead of its moment and still be worth reading; a card about
-     * something that is not on the device is not.
+     * The corner of the window had a card between those, waiting for a game
+     * to have been opened and shown only where there is a mouse, until the
+     * corner went on 6 December 2026: the width is set in the settings now.
      *
      * What a bubble says besides its colour, and what the dots under the word
      * are, had a card each until 4 November 2026: the menu behind the eye on a
@@ -430,14 +287,6 @@ function onboarding() {
                 return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 3.4px; margin-top: 6.8px;">${ladder.join('')}</div>
                     <div style="display: flex; justify-content: space-between; margin-top: 5.1px; ${AFTER(ladder.length)}">${note(tr('onbNew'))}${note(tr('onbLearned'))}</div>`;
             }
-        },
-        {
-            id: 'width',
-            moment: played,
-            only: mouse,
-            title: () => tr('onbWidthTitle'),
-            body: () => text(tr('onbWidthBody')),
-            marks: POINT_CORNER
         },
         {
             /*
@@ -536,9 +385,7 @@ function onboarding() {
      * Clipped while it moves, and only while it moves. A box that is still
      * growing has the new card's full height of content in it already, and
      * without the clip the last lines of it would stand outside the card on the
-     * page. Nothing is lost to the clip: the arrow that hangs off a card, the
-     * width card's at the window's corner, is drawn no earlier than 320ms, by
-     * which time the clip has been taken off again. See DRAW.
+     * page.
      */
     function settle(card, was) {
         const now = getComputedStyle(card).height;
@@ -585,7 +432,6 @@ function onboarding() {
         const was = standing ? getComputedStyle(standing).height : '';
 
         turn = 0;
-        drawing = strip;
 
         mark(card);
         remember(card);
@@ -601,9 +447,8 @@ function onboarding() {
          *
          * No card around any of it since 5 December 2026: until then it was a
          * hairline card tinted blue and set in italic, the app talking about
-         * itself in the margin. `.onb-card` is still the box the width card's
-         * arrow hangs off, so it keeps the name. In from the edge by the 3.6
-         * the draft keeps its title in from the cards.
+         * itself in the margin; `.onb-card` kept the name. In from the edge by
+         * the 3.6 the draft keeps its title in from the cards.
          */
         const enter = from ? ` --onb-from: ${from > 0 ? 10 : -10}px; animation: onb-turn 180ms ease-out;` : '';
 
@@ -613,7 +458,6 @@ function onboarding() {
                 <div class="onb-nav" style="display: flex; align-items: center; justify-content: center; margin-top: 3.4px;">
                     ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}
                 </div>
-                ${card.marks ? card.marks() : ''}
             </div>`;
 
         settle(strip.querySelector('.onb-card'), was);
@@ -717,11 +561,11 @@ function onboarding() {
         track('onb_show', card.id);
     }
 
-    // Every card this device can show, which is all of them unless the device
-    // has nothing to show -- see `only`. Not "every card that is due": the strip
-    // is a booklet and the arrows go through the whole of it.
+    // Every card, and not "every card that is due": the strip is a booklet and
+    // the arrows go through the whole of it. (Every card this device could
+    // show while the corner's card was one only a mouse got.)
     function here() {
-        return CARDS.filter(card => !card.only || card.only());
+        return CARDS;
     }
 
     /*
@@ -788,8 +632,7 @@ function onboarding() {
      * restored whole has the same `live` it was frozen with, and a game played
      * in between is exactly what opens the next card.
      */
-    onboarding.setSession = (value) => {
-        session = value;
+    onboarding.setSession = () => {
         live = null;
     };
 

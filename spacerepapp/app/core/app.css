@@ -89,15 +89,15 @@
 /*
  * How large the app is drawn against how large it is written.
  *
- * The layout is 350px wide and always will be — see body below — and the
- * handle on its left edge does not change that number, it changes the zoom the
- * whole of it is shown at. So one of these is the scale and the other is its
+ * The layout is 350px wide and always will be — see body below — and Size in
+ * the settings (the handle on the left edge until 6 December 2026) does not
+ * change that number, it changes the zoom the whole of it is shown at. So one of these is the scale and the other is its
  * reciprocal, for the two or three things that have to undo it.
  *
  * Unitless, because a zoom is a number and because it is the only form both
  * uses can be written from without nesting one calc inside another.
  * --app-width is a plain count of screen pixels, set by prepaint.js from
- * storage before the first frame and by the handle while it is dragged.
+ * storage before the first frame and by appWidth in base.js after it.
  *
  * Absent is 380: the width the app opens at for someone who has never touched
  * the handle, and the width a double-click on it goes back to. It is not the
@@ -288,79 +288,6 @@ body {
 }
 
 /*
- * The handle in the app's top-left corner, taken hold of to see the layout at
- * a width other than the one it is drawn at.
- *
- * On the left, because that is the edge the popup has to give. Chrome hangs the
- * popup off the toolbar button at the top right and grows it down and to the
- * left, so the right edge is the one that never moves: the window follows the
- * document's size, and the document can only lose width on the left.
- *
- * In the corner, which is the one point of a page that is always in the same
- * place -- and the corner of a window is where a hand already looks for the
- * thing that resizes it. The layout keeps 10.2px of air along both edges, so the
- * mark sits on the app's own empty margin rather than over anything it draws.
- *
- * Only where there is a mouse. It is a small target to be caught and held,
- * which is a thing a pointer does and a fingertip does not, and on a phone it
- * would be a smudge down the side of every screen with nothing able to use it.
- * `any-pointer` rather than `pointer`: a laptop with a touchscreen answers
- * "coarse" to the second one and still has the mouse this is for.
- *
- * Where it sits is set from script -- see resizeGrip in base.js -- because the
- * app is a column held in the middle of whatever it is shown in, and on a wide
- * window the window's own edge is nowhere near the app's.
- */
-.app-grip {
-    display: none;
-    position: fixed;
-
-    /* Over the dialogs, which stop at 100. It is the window's furniture rather
-       than part of what the window is showing, and a dialog is exactly when a
-       popup is at its tallest. */
-    z-index: 200;
-
-    /* Sixteen square, which is the size a window's own resize corner is and
-       nobody has ever missed one. No padding around it: the layout keeps 10.2px
-       of air in this corner and the mark is allowed the four past that, but a
-       hit area any bigger would reach into the button below it — the way out
-       in a game sits at exactly 12,12 — and take the press meant for it. */
-    width: 13.7px;
-    padding: 0;
-    line-height: 0;
-
-    /* Out of the app's zoom, which it is inside of. It is the handle that sets
-       that zoom, and a handle that shrank with what it was shrinking would be
-       at its smallest exactly where it most needs catching -- and would have
-       to have every coordinate the script gives it divided by the same number
-       it is being placed by. */
-    zoom: var(--app-unscale);
-    color: var(--ink);
-    opacity: 0.32;
-
-    /* Sideways, and only sideways: the cursor says what the grip does, and
-       what it does no longer has anything to do with height. */
-    cursor: ew-resize;
-
-    /* A drag here is a resize and never a scroll: without this the browser
-       claims the gesture on anything with a touchscreen before the first
-       pointermove arrives. */
-    touch-action: none;
-
-    transition: opacity 0.2s;
-}
-
-@media (any-pointer: fine) {
-    .app-grip {
-        display: block;
-    }
-}
-
-.app-grip:hover {
-    opacity: 0.7;
-}
-
-/*
  * The sound switch, answering a tap it had to swallow.
  *
  * A word was asked for and nothing was said, which without this reads as a tap
@@ -499,42 +426,6 @@ body {
  * card having arrived from somewhere else on the screen, and the card is not
  * going anywhere -- it is the same card showing something else.
  */
-/*
- * The marks on the first card, arriving after what they are about.
- *
- * The card is a sentence first: somebody who has just opened the app gets the
- * two lines of it to themselves, and only then does the hand come over the top
- * and point at the two things in the room. Drawn at the same instant, the
- * arrows are competing with the words they are an aside to -- and the eye goes
- * to the moving thing, which here is the wrong one.
- *
- * Half a second is the wait, which is about as long as the sentence takes to
- * land and shorter than anybody would call a delay.
- */
-/*
- * The arrow on the width card, drawing itself from the card up to the corner.
- *
- * A stroke that arrives all at once is a picture; a stroke that is drawn is a
- * hand showing you something, and the thing it is showing is a long way from
- * where the sentence is. Following the line while it is being made is the whole
- * of what carries the eye up there.
- *
- * Done with the dash: the path is told its own length is 1 -- see pathLength on
- * the paths themselves -- so one dash of 1 covers it whole, and sliding the
- * offset from 1 to 0 uncovers it from its first point to its last. Which means
- * the direction it draws in is the direction the path is written in, and that
- * is why the shaft is written from the card and not from the corner.
- *
- * From a little past 1, and with a gap of 2 rather than 1, so that nothing shows
- * before a stroke starts. At exactly 1 the dash ends on the path's first point, and
- * its round cap stood there as a dot for as long as the stroke waited its turn; the
- * longer gap keeps the next dash from coming in at the far end instead.
- */
-@keyframes onb-draw {
-    from { stroke-dashoffset: 1.1; }
-    to { stroke-dashoffset: 0; }
-}
-
 @keyframes onb-mark {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -545,22 +436,6 @@ body {
     to { opacity: 1; translate: 0 0; }
 }
 
-/*
- * The strip's hand-drawn marks, put away while the new-set form covers the
- * strip (data-covered, see coverStrip in catalog.js).
- *
- * The form covers the card and nothing that reaches out of it: the arrow at
- * New set rises above the card's top edge, and the arrow off "this" stands over
- * the list on purpose, so that it can land on the first set -- which put it
- * over the form as well, across the help text, pointing at nothing. Hidden
- * rather than sent under the form, because a layer low enough to go under the
- * form is under the set it was lifted to reach.
- *
- * Gone from the moment the form starts to open, in a fade shorter than the
- * form takes to grow, so that the arrow at the bottom of the card has left
- * before the form's edge gets there. Visibility after the fade, because a
- * stroke at nought opacity still takes the presses that land on it.
- */
 /*
  * The arrows either side of the onboarding's dots, seen only while the pointer
  * is over their row (the owner, 6 December 2026). A card is turned by a swipe
@@ -589,11 +464,6 @@ body {
     pointer-events: auto;
 }
 
-.onb-strip[data-covered] .onb-point {
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 120ms ease-out, visibility 0s linear 120ms;
-}
 
 
 /*

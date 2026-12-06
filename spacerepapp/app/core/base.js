@@ -158,23 +158,25 @@ function popupHeight() {
 popupHeight();
 
 /**
- * The handle on the left edge: drag it sideways and the app changes width.
+ * The width the app is shown at: Size in the settings, a minus, a plus and a
+ * reset (the owner, 6 December 2026). Until then a handle in the app's
+ * top-left corner was dragged sideways, and a card of the onboarding pointed
+ * at it; both went for a control found where the other settings are. A slider
+ * stood there for an hour first, and was taken back: the buttons make one
+ * exact step a press, a per cent of the default width.
  *
- * Which corner it is and why it is mouse-only is in app.css, with the rest of
- * its looks. What is here is where it sits, what a drag does to the body and
- * where the width is kept.
+ * Never wider than the screen, on every device (the owner, the same day):
+ * narrower anywhere, wider only as far as there is room. A phone fills its
+ * screen until Size asks for less, so there the plus has nothing to add until
+ * the minus has been pressed. The room is the window on the web, the screen's
+ * narrow side on a phone -- see prepaint.js -- and in the popup the 800 Chrome
+ * stops it at: the popup's own window follows the app, so it is no measure of
+ * how wide the app may be, and asking it would close the loop CLAUDE.md warns
+ * about.
  *
  * Width and nothing else. Height is the one measurement the app has always
  * been able to work out for itself -- it is as tall as what is in it, and in
- * the popup Chrome caps that at 600 anyway -- so there was nothing for a
- * person to decide, only something for them to get wrong.
- *
- * Nothing here points it out. The corner used to pulse until somebody took
- * hold of it, and what says it now is one of the cards at the top of the catalog
- * -- see onboarding.js, where the reason for gathering all of those into one
- * place is written down. It is still the one thing in the app nobody finds by
- * looking: a 13.7px mark drawn at a third of the ink's strength, in a corner,
- * doing something no other corner in a popup does.
+ * the popup Chrome caps that at 600 anyway.
  *
  * The width outlives the page. The popup is rebuilt from scratch on every
  * navigation, and a width that went with it would last until the first game
@@ -182,293 +184,105 @@ popupHeight();
  * prepaint.js, before <body> is parsed, as the custom property the body takes
  * its width from. Re-applying it from here instead would put a frame of the
  * old width at the top of every navigation, which in a popup is the window
- * itself jumping.
+ * itself jumping. What is done here is keeping it inside the room once the
+ * page is laid out and whenever the window changes.
+ *
+ * It is not a layout: the app is the same 350px drawing at every width, shown
+ * larger or smaller (see --app-scale in app.css).
  */
-function resizeGrip() {
-    /*
-     * As narrow as the handle will pull. There is no other end to it: the app
-     * is as wide as it is dragged, and what stops it growing is the screen.
-     *
-     * A chosen number, and it is worth being clear that it is only that.
-     * Nothing in the app stops working above it and nothing starts working
-     * below it -- the app is not laid out again at a smaller size, it is the
-     * same 350px drawing shown smaller, and a quarter of a drawing is a
-     * perfectly well-formed quarter of a drawing. The two floors before this
-     * one were measurements of something (305, where the catalog's header
-     * stopped fitting, and 260, where the type stopped being comfortable), and
-     * both went when what they measured stopped being true.
-     *
-     * What this one is for is to end the drag a long way before the arithmetic
-     * does. The width is the top of the zoom and the bottom of the handle's
-     * own counter-zoom, so there is nothing good waiting near nought.
-     */
-    const LEAST_WIDTH = 100;
+const appWidth = (() => {
+    // Read back by prepaint.js, which is the only other place that knows it,
+    // and by track.js, which sends it with each visit.
+    const KEY = 'app-width';
 
-    /*
-     * Two presses closer together than this are one gesture, and the gesture
-     * is "put it back".
-     *
-     * Counted here rather than left to a dblclick listener: the pointerdown is
-     * prevented, or the drag takes the page with it, and a prevented
-     * pointerdown does not produce the mouse events a double click is made of.
-     */
-    const DOUBLE_GAP = 400;
-
-    // Read back by prepaint.js, which is the only other place that knows it.
-    const WIDTH_KEY = 'app-width';
+    // The stylesheet's own default (see app.css), for no width kept, and the
+    // narrowest Size goes: 80% of it.
+    const DEFAULT = 380;
+    const LEAST = 304;
 
     const root = document.documentElement;
+    const popup = location.protocol === 'chrome-extension:';
+    const phone = /iPhone|iPod|Android/.test(navigator.userAgent);
 
-    /*
-     * The corner of a window, drawn the way corners of windows are drawn:
-     * short diagonals nested into it, getting shorter as they approach.
-     *
-     * It says "take hold here" and says nothing about which way, which is the
-     * division of labour that works -- the cursor turns into a two-headed
-     * arrow the moment the pointer arrives, and that is the last thing seen
-     * before the hand moves. Drawing that arrow here instead was tried, and so
-     * were two upright bars and three dots up the edge: the first says the
-     * same thing twice, the second reads as a pause button, and the third has
-     * nothing to say about corners.
-     */
-    const handle = $(`<div class="app-grip" title="Drag to set the width, double-click to reset">
-        <svg width="13.7" height="13.7" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-            stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M2 10.5L10.5 2" />
-            <path d="M2 5.5L5.5 2" />
-        </svg></div>`);
-
-    let held = null;
     let saveTimer = null;
-    let lastDown = 0;
 
-    /*
-     * On the app's own corner rather than the window's. In the popup the two
-     * are the same place -- there the column is the window -- and everywhere
-     * else the window's corner is across an empty margin from anything the
-     * handle can resize.
-     *
-     * Nothing about what the page contains comes into it any more. The handle
-     * sat level with the first thing in the header for a while, and halfway
-     * down what was showing before that, and both had to be asked again every
-     * time the app changed height. A corner is where the page begins: the
-     * same place on every screen of the app, from the first frame, before
-     * anything at all has been drawn into it.
-     *
-     * Clamped sideways all the same, because the app can be wider than what is
-     * showing it and the page under it can be scrolled across: a corner past the
-     * left edge is a grip that cannot be reached without first scrolling to it,
-     * and scrolling across is not what a reader of a catalogue is doing.
-     *
-     * Not clamped downwards, which it was. Held at the top of the window it
-     * stayed in the corner of the screen through the whole of a scroll, and a
-     * mark that outlives everything it was next to stops reading as the corner
-     * of the page and starts reading as furniture of the browser. It belongs to
-     * the top of the document, so it leaves with the top of the document and
-     * comes back with it.
-     *
-     * Which of the two is scrolling differs between the popup and the web, and
-     * this has to work in both. On the web the document scrolls and the body's
-     * box moves up with it. In the popup the document is capped at 600 and the
-     * scrolling is moved inside the body -- see .in-popup in app.css -- so the
-     * body's box never moves at all and its content slides under it, which is
-     * exactly how the handle came to sit in the corner of a popup that was being
-     * scrolled. Subtracting the body's own scroll answers both: on the web it is
-     * nought, in the popup it is the whole of the movement.
-     */
-    function place() {
-        const box = document.body.getBoundingClientRect();
+    // The width asked for, or null for none: the screen's width on a phone,
+    // 380 everywhere else.
+    let wanted = null;
 
-        const edge = Math.max(0, box.left);
+    try {
+        const kept = /^\d+$/.exec(localStorage.getItem(KEY) || '');
+        if (kept) wanted = Number(kept[0]);
+    } catch (e) { }
 
-        /*
-         * Everything above is measured on the screen; `left` below is not.
-         *
-         * A fixed element is laid out in the initial containing block, and
-         * strips reserved for a scrollbar are outside it. The two spaces agree
-         * to the pixel while nothing is reserved -- and nothing is since
-         * 26 October 2026, when the scrollbars went (see app.css) -- but the
-         * day both edges were, the handle stood a whole gutter to the right of
-         * the edge it belongs on.
-         *
-         * The root's own box is that block, so its left edge is where `left: 0`
-         * lands. Plus the page's horizontal scroll, which slides the root under
-         * the viewport and leaves anything fixed where it was.
-         *
-         * Only across. There is no such strip at the top, and the root's top
-         * does move with the page.
-         */
-        const origin = document.documentElement.getBoundingClientRect().left + window.scrollX;
+    // As wide as the app may be without leaving the screen.
+    function room() {
+        if (popup) return Math.min(800, screen.availWidth || 800);
 
-        handle.style.left = edge - origin + 'px';
-        handle.style.top = box.top - document.body.scrollTop + 'px';
+        const inside = root.clientWidth || Infinity;
+
+        return phone ? Math.min(screen.width, screen.height, inside) : inside;
     }
 
-    // Written behind a pause, like the popup's own height a few lines up: a
-    // drag is sixty widths a second and only the last of them is a width
-    // anybody chose.
-    function remember() {
+    function current() {
+        const asked = wanted === null ? (phone ? Infinity : DEFAULT) : wanted;
+
+        return Math.floor(Math.min(asked, room()));
+    }
+
+    function apply() {
+        const shown = current();
+
+        if (shown === DEFAULT && !phone) root.style.removeProperty('--app-width');
+        else root.style.setProperty('--app-width', shown);
+    }
+
+    // Written behind a pause: presses come quickly one after another, and only
+    // the last of them is a width anybody chose. Nothing is kept for the
+    // default, so that a phone goes on filling whatever screen it has.
+    function keep() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
             try {
-                if (held) localStorage.setItem(WIDTH_KEY, held);
-                else localStorage.removeItem(WIDTH_KEY);
+                if (wanted === null) localStorage.removeItem(KEY);
+                else localStorage.setItem(KEY, wanted);
             } catch (e) { }
         }, 200);
     }
 
-    /*
-     * Through the root's custom property rather than onto body, because that
-     * is the number the stylesheet already reads and prepaint.js already
-     * writes. One way in for a width, whether it arrives from a drag now or
-     * from storage before the page existed.
-     */
-    // The viewport a phone lays the page out in, kept to the width the app is
-    // shown at -- see the viewport tag in the pages and prepaint.js. 380 is
-    // the stylesheet's own default, for no width held. On iOS the tag says
-    // device-width, which has no number in it to replace, and that is right:
-    // there the body takes its width inside a viewport that stays put.
-    function fitViewport() {
-        const viewport = document.querySelector('meta[name="viewport"]');
-        if (viewport) viewport.setAttribute('content', viewport.getAttribute('content').replace(/width=\d+/, 'width=' + (held || 380)));
+    // A per cent of the default width, up or down from what is shown. Up to
+    // the room and no further, which on a phone is the screen it fills: a
+    // width that reaches the room there is no longer a width asked for, and
+    // nor is the default anywhere else.
+    function step(by) {
+        const next = Math.round(DEFAULT * (Math.round(current() / DEFAULT * 100) + by) / 100);
+        const most = room();
+        const width = Math.min(most, Math.max(LEAST, next));
+
+        wanted = phone ? (next >= most ? null : width) : (width === DEFAULT ? null : width);
+        apply();
+        keep();
     }
 
-    function paint(width) {
-        held = Math.round(width);
-
-        // Bare, with no unit: see app.css, where it is divided by.
-        root.style.setProperty('--app-width', held);
-        fitViewport();
-
-        place();
-        remember();
-    }
-
-    // Back to the width the stylesheet draws, and nothing left behind to bring
-    // the old one back on the next page.
     function reset() {
-        held = null;
-
-        root.style.removeProperty('--app-width');
-        fitViewport();
-
-        place();
-        remember();
-
-        track('resize', 'reset');
+        wanted = null;
+        apply();
+        keep();
     }
 
-    handle.addEventListener('pointerdown', (event) => {
-        // Otherwise the drag begins by selecting the page, and the grip spends
-        // it dragging a selection around instead of a corner.
-        event.preventDefault();
+    const canShrink = () => current() > LEAST;
+    const canGrow = () => current() < Math.floor(room());
 
-        const twice = Date.now() - lastDown < DOUBLE_GAP;
-        lastDown = Date.now();
+    // Laid out at last, and then whenever the window changes: a window made
+    // narrower than the app takes the app in with it. Not in the popup, whose
+    // window is the app's own size and follows it.
+    if (!popup) {
+        document.addEventListener('DOMContentLoaded', apply);
+        window.addEventListener('resize', apply);
+    }
 
-        if (twice) return reset();
-
-        /*
-         * Where the pointer is on the screen, and not where it is in the
-         * window.
-         *
-         * In the popup the window is the thing being resized, and Chrome holds
-         * it by the top right corner: every pixel the app gives up in width
-         * moves the window's left edge a pixel right, and a pointer that has
-         * not moved at all reports a clientX a pixel smaller. Measured against
-         * the window, a drag therefore reads its own last move back as a fresh
-         * one with the sign flipped -- w := 2*w0 - w - moved, which has no
-         * fixed point and flips between two widths -- and the popup shakes for
-         * as long as the button is held. The web never showed it, because
-         * there nothing moves the window.
-         *
-         * screenX is outside all of that: it says where the mouse is, and the
-         * mouse is not resized by anything the page does. What it costs is
-         * being in the screen's pixels rather than the page's, so a popup at
-         * some zoom other than 100% follows the pointer a little fast or a
-         * little slow. Nobody has ever noticed a resize doing that; everybody
-         * notices shaking.
-         */
-        const from = { x: event.screenX, width: document.body.getBoundingClientRect().width };
-
-        // The grip keeps the pointer for the length of the drag, so letting go
-        // outside it -- or outside the window -- still ends the drag, and moving
-        // faster than the corner can follow does not drop it.
-        handle.setPointerCapture(event.pointerId);
-
-        /*
-         * One pixel of pointer is one pixel of width, which is exact in the
-         * popup and half speed anywhere else: the column is centred, so a
-         * hundred pixels off its width moves each edge by fifty. Following the
-         * pointer instead would put the error in the popup -- the one place
-         * that has both a mouse and a window that really resizes.
-         *
-         * Applied once a frame, however many moves arrive in it. A mouse
-         * reports oftener than the screen is drawn, and in the popup every one
-         * of those reports is a window for Chrome to resize around a page it
-         * is still laying out. Nothing is lost by dropping the rest: only the
-         * last width of a frame was ever going to be seen.
-         */
-        let wanted = 0;
-        let frame = 0;
-
-        const apply = () => {
-            frame = 0;
-            paint(wanted);
-        };
-
-        const move = (e) => {
-            wanted = Math.max(LEAST_WIDTH, from.width - (e.screenX - from.x));
-
-            if (!frame) frame = requestAnimationFrame(apply);
-        };
-
-        // The width a drag ended on is the one the analytics hear about, not
-        // the sixty a second it passed through -- see track.js.
-        const stop = () => {
-            handle.removeEventListener('pointermove', move);
-            handle.removeEventListener('pointerup', stop);
-            handle.removeEventListener('pointercancel', stop);
-
-            if (held) track('resize', held);
-        };
-
-        handle.addEventListener('pointermove', move);
-        handle.addEventListener('pointerup', stop);
-        handle.addEventListener('pointercancel', stop);
-    });
-
-    // Capture, because a scroll inside the body does not bubble: in the popup
-    // the body is the thing that scrolls, and the corner moves with it.
-    window.addEventListener('scroll', place, true);
-
-    // The window moving the column without resizing it: the app is centred, so
-    // a wider window puts its left edge somewhere else, and a shorter one moves
-    // the fold the corner is clamped to.
-    window.addEventListener('resize', place);
-
-    /*
-     * And the body's own height, which is what the handle is halfway down.
-     * This runs before anything has been drawn -- the page is built by script
-     * after two async reads -- so there is no first position to take up yet,
-     * and the app goes on changing height long afterwards: a set folded open,
-     * a dialog, a game swapping its board for a victory panel.
-     *
-     * The body is the only box worth watching for as long as nothing pins its
-     * height: it is as tall as whatever is in it, so its own size answers for
-     * all of them. It was not always -- while the grip dragged a height as
-     * well, the body became the one box in the document that could not change
-     * size, and the catalog opened at a stale corner without noticing. Width
-     * only is what makes one observer enough.
-     *
-     * No loop in it: the grip is out of flow, so placing it cannot change the
-     * size that placed it.
-     */
-    new ResizeObserver(place).observe(document.body);
-
-    place();
-}
-resizeGrip();
+    return { current, step, reset, canShrink, canGrow, DEFAULT };
+})();
 
 /**
  * The browser's own right-click menu, off.
