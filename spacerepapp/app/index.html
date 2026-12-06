@@ -17,6 +17,24 @@
          height, so neither is decided after an async read. Not deferred. -->
     <script src="core/prepaint.js"></script>
     <link rel="stylesheet" href="core/app.css">
+    <!-- The catalog's ground runs a little lighter down the screen (the owner,
+         6 December 2026): its own colour at the top, a few per cent towards
+         white at the bottom. Over the window rather than down the page, so
+         that the sticky header, painted in the ground's own colour, always
+         stands on the top of the gradient and never shows as a darker band
+         over a lighter part of it. A fixed layer behind everything rather than
+         a fixed background, which iOS does not draw; and inset rather than
+         sized by the viewport, which in the popup is the content's own size. -->
+    <style>
+        :root::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: linear-gradient(var(--ground), color-mix(in srgb, var(--ground), #ffffff 6%));
+        }
+    </style>
 </head>
 
 <body>

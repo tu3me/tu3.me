@@ -314,12 +314,20 @@ function catalog(container) {
     // A mark smaller than LOGO_SIZE stands in the middle of the room the
     // usual one takes, so that the name beside it stays where it always is
     // (the owner, 3 November 2026: the name moved with the smaller mark).
+    //
+    // The mark of an update carries its word with it: "Updated", drawn in the
+    // card's own turned frame, centred on the middle of its top edge and just
+    // over it, so that it is parallel to that edge and stands over the head
+    // the same on both sides whatever the turn (the owner, 6 December 2026).
+    // Out past the drawing's own box, which is why the box lets it show. Its
+    // size is the 7px it was set in as a note in the header, in the drawing's
+    // units -- see UPDATED_WORD.
     function logoSvg(fill, size, glad) {
         return `<svg class="dict-logo" width="${size}" height="${size}" viewBox="0 0 32 32"
-            aria-hidden="true" style="display: block; flex-shrink: 0; margin: 0 ${(LOGO_SIZE - size) / 2}px;">
+            aria-hidden="true" style="display: block; flex-shrink: 0; margin: 0 ${(LOGO_SIZE - size) / 2}px;${glad ? ' overflow: visible;' : ''}">
             <g transform="rotate(-7 16 16)">
                 <rect x="1.95" y="4.34" width="28.09" height="23.31" rx="5.23" fill="${fill}" />
-                ${glad ? `<g class="dict-logo-glad">${GLAD_EYES}</g>` : `<g class="dict-logo-eyes">${ringsSvg()}</g>`}
+                ${glad ? `<g class="dict-logo-glad">${GLAD_EYES}</g>${updatedWord(size)}` : `<g class="dict-logo-eyes">${ringsSvg()}</g>`}
             </g>
         </svg>`;
     }
@@ -438,21 +446,25 @@ function catalog(container) {
     const GLAD_EYES = `<path d="M6.88 18.24 Q11.37 9.55 15.86 18.24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                 <path d="M20.01 17.5 Q23.02 11.68 26.03 17.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />`;
 
-    // Over the mark and a little out to the left of it, into the header's own
-    // padding (the owner, 6 December 2026, by eye and step by step: past the
-    // edge of the coral card, past the line the column starts on, and then
-    // half of the last step back from 2.5). Until then it stood right of the
-    // corner the width was dragged by, and that corner went.
-    //
-    // Tilted as the card is, by seven degrees (see logoSvg), so that it runs
-    // along the card's top edge, and down close over it, a pixel or so of air
-    // between the word and the edge; it leaned by four and stood 3.5 from the
-    // top of the header until the same day.
-    const NOTE_LEFT = 4.65;
-    const NOTE_TOP = 8.5;
+    /*
+     * "Updated" over the head of the mark of an update -- see logoSvg. At the
+     * middle of the card's top edge (x 1.95 + 28.09 / 2), its baseline 2.6
+     * units over that edge (y 4.34), which leaves the descent of the "p" a
+     * hair of air above it. Seven pixels of type whatever size the mark is
+     * drawn at, so its units are counted from that size. No letter-spacing,
+     * which the note had: a centred line counts the spacing after its last
+     * letter too, and stood half a pixel right of the middle with it.
+     *
+     * A note in the header until 6 December 2026, placed by hand: right of the
+     * corner the width was dragged by, then moved left step by step and tilted
+     * to the card's seven degrees -- and never quite over the middle of the
+     * head, which a word positioned outside the drawing could only guess at.
+     */
+    function updatedWord(size) {
+        const unit = 32 / size;
 
-    function updatedNote() {
-        return `<span class="dict-updated-note" style="position: absolute; top: ${NOTE_TOP}px; left: ${NOTE_LEFT}px; white-space: nowrap; pointer-events: none; transform: rotate(-7deg); transform-origin: left bottom; font: italic 600 7px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.03em; color: ${palette.softColor};">Updated</span>`;
+        return `<text class="dict-updated-note" x="15.995" y="1.74" text-anchor="middle" fill="${palette.softColor}"
+            style="font: italic 600 ${7 * unit}px 'Segoe UI', system-ui, sans-serif; pointer-events: none;">Updated</text>`;
     }
 
     // Chrome icons: the same 24-unit grid and 2-unit stroke as the game icons,
@@ -2870,7 +2882,6 @@ function catalog(container) {
                 ${updated ? logoSvg(palette.logo, UPDATED_LOGO_SIZE, true) : logoSvg(palette.logo, LOGO_SIZE)}
                 ${WORDMARK}
             </h1>
-            ${updated ? updatedNote() : ''}
             <div class="dict-header-actions" style="display: flex; align-items: center;">
                 ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${GEAR_BOX}px; height: ${GEAR_BOX}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" title="${tr('settings')}">${GEAR}</button>` : ''}
             </div>
@@ -2900,16 +2911,11 @@ function catalog(container) {
         const title = header.querySelector('.dict-title');
 
         title.addEventListener('click', () => {
-            const note = header.querySelector('.dict-updated-note');
             const mark = title.querySelector('.dict-logo');
 
-            if (note) {
-                note.remove();
-                mark.outerHTML = logoSvg(palette.logo, LOGO_SIZE);
-            } else {
-                mark.outerHTML = logoSvg(palette.logo, UPDATED_LOGO_SIZE, true);
-                title.insertAdjacentHTML('afterend', updatedNote());
-            }
+            mark.outerHTML = mark.querySelector('.dict-logo-glad')
+                ? logoSvg(palette.logo, LOGO_SIZE)
+                : logoSvg(palette.logo, UPDATED_LOGO_SIZE, true);
         });
 
         // Opens the settings layer and closes it again. A toggle, like the New
