@@ -254,8 +254,12 @@ function catalog(container) {
      * catalogue's header is the only place the app says its own name, and a mark
      * sized to a row of buttons on another screen is a mark sized by something
      * that is not on this one.
+     *
+     * A fifth smaller since 6 December 2026, the name with it (the owner): 34.1
+     * until then, the name at 15.4 and 12.4. The header kept its height, which
+     * the gear holds now -- see GEAR_BOX.
      */
-    const LOGO_SIZE = 34.1;
+    const LOGO_SIZE = 27.3;
 
     /*
      * The two rings of the mark, which are eyes: a dark pupil inside a thin
@@ -322,8 +326,8 @@ function catalog(container) {
 
     // The name beside the mark, in two lines
     const WORDMARK = `<span class="dict-wordmark" style="display: block; line-height: 1.06;">
-            <span class="dict-wordmark-top" style="display: block; font-size: 15.4px; font-weight: 800; letter-spacing: 0.235em;">SPACED</span>
-            <span class="dict-wordmark-bottom" style="display: block; font-size: 12.4px; font-weight: 700; letter-spacing: 0.075em;">REPETITION</span>
+            <span class="dict-wordmark-top" style="display: block; font-size: 12.3px; font-weight: 800; letter-spacing: 0.235em;">SPACED</span>
+            <span class="dict-wordmark-bottom" style="display: block; font-size: 9.9px; font-weight: 700; letter-spacing: 0.075em;">REPETITION</span>
         </span>`;
 
     /*
@@ -427,7 +431,7 @@ function catalog(container) {
 
     // A size under LOGO_SIZE, in a header that keeps its height (see the
     // header in render): the room it leaves over the mark is the note's
-    const UPDATED_LOGO_SIZE = 31;
+    const UPDATED_LOGO_SIZE = 24.8;
 
     // Shut in two arcs, the left the larger, as the left ring is. They do not
     // blink -- see logoSvg.
@@ -505,6 +509,11 @@ function catalog(container) {
      * the header, at the draft's 23 of 390.
      */
     const GEAR_SIZE = 19;
+
+    // The gear's round box, and with it the header's height: the mark set that
+    // height until it went down by a fifth (see LOGO_SIZE), and the header was
+    // to stay as tall as it was.
+    const GEAR_BOX = 34.1;
     const GEAR = chromeIcon(`
         <path d="M21.60 12.00 C21.60 12.69 20.40 13.54 19.73 14.07 C19.05 14.60 17.89 14.60 17.54 15.20 C17.20 15.80 17.78 16.80 17.66 17.66 C17.53 18.51 17.40 19.97 16.80 20.31 C16.20 20.66 14.87 20.05 14.07 19.73 C13.27 19.41 12.69 18.40 12.00 18.40 C11.31 18.40 10.73 19.41 9.93 19.73 C9.13 20.05 7.80 20.66 7.20 20.31 C6.60 19.97 6.47 18.51 6.34 17.66 C6.22 16.80 6.80 15.80 6.46 15.20 C6.11 14.60 4.95 14.60 4.27 14.07 C3.60 13.54 2.40 12.69 2.40 12.00 C2.40 11.31 3.60 10.46 4.27 9.93 C4.95 9.40 6.11 9.40 6.46 8.80 C6.80 8.20 6.22 7.20 6.34 6.34 C6.47 5.49 6.60 4.03 7.20 3.69 C7.80 3.34 9.13 3.95 9.93 4.27 C10.73 4.59 11.31 5.60 12.00 5.60 C12.69 5.60 13.27 4.59 14.07 4.27 C14.87 3.95 16.20 3.34 16.80 3.69 C17.40 4.03 17.53 5.49 17.66 6.34 C17.78 7.20 17.20 8.20 17.54 8.80 C17.89 9.40 19.05 9.40 19.73 9.93 C20.40 10.46 21.60 11.31 21.60 12.00 Z" />
         <circle cx="12" cy="12" r="3" />`, GEAR_SIZE);
@@ -2669,236 +2678,9 @@ function catalog(container) {
     }
 
     // The swell a button makes to be found, twice over, and what it does
-    // instead where motion is turned down -- see pulseMute. The second is
-    // what the gear does in flyToGear too, where motion is turned down.
+    // instead where motion is turned down -- see pulseMute.
     const BECKON = [{ scale: 1 }, { scale: 1.3, offset: 0.3 }, { scale: 0.94, offset: 0.65 }, { scale: 1 }];
     const BECKON_STILL = [{ opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }];
-
-    /*
-     * The help strip sent away by the cross on one of its cards: the card
-     * shrinks into its own question mark, the mark flies onto the gear, and
-     * as it lands the screen is drawn again without the strip and the button
-     * turns over to the mark and back to the gear -- see flipThrough.
-     *
-     * The flight is the point of it. The strip used to end on a card saying it
-     * could be had back in the settings, with an arrow to the gear; that card
-     * went on 26 October 2026, and the way back is now shown by the card itself
-     * going there. A strip that simply vanished would read as gone for good.
-     *
-     * In two steps, because one was not enough to follow. The whole card
-     * flying into the gear, squeezed to its box on the way, was a block of
-     * colour crossing the screen and gone -- seen, but not seen to be anything.
-     * Shrunk first into the mark every heading carries, it becomes the thing
-     * the gear's panel has a switch for (the same round question mark, see
-     * dict-onb-row), and that is what the eye follows into the gear.
-     *
-     * Shrunk beside the cross that was pressed, not into the mark in the
-     * card's own heading, which it did at first. That mark is at the far left
-     * of the card and the press is at the far right: the card collapsed away
-     * from where the reader was looking, and the mark set off from somewhere
-     * they had to find first. Beside the press it comes out where they are
-     * looking already -- to the left of it, by MARK_ASIDE, so that it is not
-     * under the pointer or the finger that pressed.
-     *
-     * Landing, it turns the button over, the owner's call of 29 October 2026:
-     * the mark takes the gear's place on its back, and the button turns back
-     * to the gear. Until then the mark fell into the gear, shrinking and
-     * fading, and the button swelled twice, the same as for a silent bubble
-     * (pulseMute) -- three times for part of 26 October 2026, and back to two
-     * the same day, as the owner asked.
-     *
-     * Copies do the moving, not the card. The card is in the column, under the
-     * sticky header and below the list's layer; the copies are fixed over all
-     * of it, and hung on the body, so a redraw while they are in the air does
-     * not take them away. The arrows drawn off the card stay behind -- in the
-     * copy they would draw themselves again on the way.
-     *
-     * The strip folds out of the column while the mark flies, so the shelf
-     * rises into its place rather than jumping there when the screen is drawn
-     * again -- margin and all, since the list's own margin is what stands under
-     * the header once there is no strip. Not while the card shrinks: the mark
-     * is still standing where the card was, and a shelf sliding under it then
-     * would be two things moving at once.
-     *
-     * The easing sits on the frames rather than on the run, which would bend
-     * the offsets as well -- see sayWhereSoon. Where motion is turned down the
-     * card only fades where it stands, and the gear blinks instead of swelling.
-     */
-    const SHRINK = 300;
-    const SHRINK_BEAT = 120;
-
-    // How far left of the pressed cross the mark comes out, centre to centre.
-    // The mark is twenty wide, so its near edge is thirty from the press:
-    // clear of a fingertip, which covers about forty across, and of an arrow
-    // pointer, which hangs down and to the right of its point.
-    const MARK_ASIDE = 40;
-    const FLY = 420;
-
-    // Half a turn of the button, and how long it shows the mark between its
-    // two turns
-    const FLIP = 160;
-    const FLIP_HOLD = 600;
-
-    /*
-     * The settings button turned over to the onboarding's mark and back: a
-     * quarter turn, the gear swapped for the mark edge-on where neither is
-     * seen, a quarter turn back with the mark on its face; a pause; and the
-     * same again with the gear. Turned about its upright with a little
-     * perspective, so it reads as a tile turning and not as a squeeze.
-     *
-     * Over the gear rather than in its place, in a box of its own inside the
-     * button, the way pulseMute lays the speaker over it: the button and its
-     * gear are the header's, and drawn again by every render.
-     */
-    function flipThrough(btn) {
-        const gear = btn.querySelector('svg');
-        if (!gear) return;
-
-        const mark = $(btn, `<span class="dict-settings-sign" aria-hidden="true" style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none;">${onboarding.sign()}</span>`);
-
-        const total = 4 * FLIP + FLIP_HOLD;
-        const at = (ms) => ms / total;
-        const turn = (deg) => `perspective(90px) rotateY(${deg}deg)`;
-
-        const over = at(FLIP);
-        const back = at(3 * FLIP + FLIP_HOLD);
-
-        btn.animate([
-            { transform: turn(0), easing: 'ease-in' },
-            { transform: turn(90), offset: over },
-            { transform: turn(-90), offset: over + 0.0001, easing: 'ease-out' },
-            { transform: turn(0), offset: at(2 * FLIP) },
-            { transform: turn(0), offset: at(2 * FLIP + FLIP_HOLD), easing: 'ease-in' },
-            { transform: turn(90), offset: back },
-            { transform: turn(-90), offset: back + 0.0001, easing: 'ease-out' },
-            { transform: turn(0) }
-        ], total);
-
-        const shows = (from) => [
-            { opacity: from },
-            { opacity: from, offset: over },
-            { opacity: 1 - from, offset: over + 0.0001 },
-            { opacity: 1 - from, offset: back },
-            { opacity: from, offset: back + 0.0001 },
-            { opacity: from }
-        ];
-
-        gear.animate(shows(1), total);
-        mark.animate(shows(0), total).onfinish = () => mark.remove();
-    }
-
-    // A fixed box at these layout pixels, put right by what it missed by.
-    // Until 26 October 2026 the page outside the popup kept a gutter for its
-    // scrollbar on both edges, and a fixed box was measured from inside the
-    // left one: fifteen screen pixels right of where its numbers said, on
-    // Windows. The gutter went with the scrollbars (see app.css) and the
-    // measuring stayed: one read, and right whatever stands between a fixed
-    // box and the edge of the window.
-    function pinAt(el, left, top) {
-        el.style.left = `${left}px`;
-        el.style.top = `${top}px`;
-
-        const at = appRect(el);
-        el.style.left = `${2 * left - at.left}px`;
-        el.style.top = `${2 * top - at.top}px`;
-    }
-
-    function flyToGear(strip) {
-        const card = strip.querySelector('.onb-card');
-        const gear = container.querySelector('#settings-btn');
-
-        if (!card || !gear || !card.animate) {
-            render();
-            return;
-        }
-
-        const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const from = appRect(card);
-        const to = appRect(gear);
-
-        const ghost = card.cloneNode(true);
-        ghost.querySelectorAll('.onb-point').forEach(el => el.remove());
-
-        Object.assign(ghost.style, {
-            position: 'fixed', width: `${from.width}px`, height: `${from.height}px`,
-            boxSizing: 'border-box', margin: '0', zIndex: '50', pointerEvents: 'none'
-        });
-
-        document.body.appendChild(ghost);
-        pinAt(ghost, from.left, from.top);
-
-        strip.style.visibility = 'hidden';
-
-        const landing = () => {
-            render();
-
-            const settled = container.querySelector('#settings-btn');
-            if (!settled) return;
-
-            if (still) settled.animate(BECKON_STILL, { duration: PULSE, iterations: 2, easing: 'ease-out' });
-            else flipThrough(settled);
-        };
-
-        if (still) {
-            ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => {
-                ghost.remove();
-                landing();
-            };
-            return;
-        }
-
-        const holder = document.createElement('div');
-        holder.innerHTML = onboarding.sign();
-        const mark = holder.firstElementChild;
-
-        Object.assign(mark.style, { position: 'fixed', margin: '0', zIndex: '51', pointerEvents: 'none', opacity: '0' });
-        document.body.appendChild(mark);
-
-        // Level with the cross that was pressed, MARK_ASIDE to the left of it.
-        const cross = appRect(strip.querySelector('.onb-close'));
-        const size = mark.offsetWidth;
-        const sign = {
-            left: cross.left + cross.width / 2 - MARK_ASIDE - size / 2,
-            top: cross.top + cross.height / 2 - size / 2,
-            width: size,
-            height: size
-        };
-
-        pinAt(mark, sign.left, sign.top);
-
-        // The card shrinks round the place the mark comes out and is gone by
-        // the time it is the mark's size; the mark fades in as it goes.
-        ghost.style.transformOrigin = `${sign.left + size / 2 - from.left}px ${sign.top + size / 2 - from.top}px`;
-
-        ghost.animate([
-            { transform: 'none', opacity: 1, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
-            { opacity: 1, offset: 0.55 },
-            { transform: `scale(${size / from.width})`, opacity: 0 }
-        ], { duration: SHRINK, fill: 'forwards' }).onfinish = () => ghost.remove();
-
-        mark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SHRINK / 2, delay: SHRINK / 2, fill: 'forwards' });
-
-        const away = SHRINK + SHRINK_BEAT;
-
-        strip.animate([
-            { height: `${strip.offsetHeight}px`, marginTop: getComputedStyle(strip).marginTop },
-            { height: '0px', marginTop: '0px' }
-        ], { duration: FLY, delay: away, easing: 'ease-in-out', fill: 'forwards' });
-
-        // Onto the middle of the gear, faster as it goes, the way a thing
-        // falls onto something, and still whole when it gets there: the
-        // button turns over to it as it lands -- see flipThrough.
-        const dx = (to.left + to.width / 2) - (sign.left + sign.width / 2);
-        const dy = (to.top + to.height / 2) - (sign.top + sign.height / 2);
-
-        mark.animate([
-            { transform: 'none', easing: 'cubic-bezier(0.5, 0, 0.75, 0)' },
-            { transform: `translate(${dx}px, ${dy}px)` }
-        ], { duration: FLY, delay: away, fill: 'forwards' }).onfinish = () => {
-            mark.remove();
-            landing();
-        };
-    }
 
     /*
      * The screen drawn again where it stands.
@@ -3048,8 +2830,9 @@ function catalog(container) {
 
         /*
          * The top of the screen is the iOS design draft's (drafts/ios/pro-design,
-         * the owner, 5 December 2026): the mark and the gear, a large "Today",
-         * the onboarding under it where the draft has a line of what is due,
+         * the owner, 5 December 2026): the mark and the gear, a large title --
+         * the onboarding card's, where the draft has "Today" -- and the
+         * onboarding's prose under it where the draft has a line of what is due,
          * and "Your sets" with New set across from it over the list. The
          * draft's sizes are for a 390 screen and are taken at 350/390 here --
          * its 34 is 30.5, its 20 is 18, its 22 is 19.7.
@@ -3059,7 +2842,7 @@ function catalog(container) {
          * The header keeps no air of its own above it and the page's own measure
          * under it.
          *
-         * It is the tallest thing on the screen -- the mark is 34.1 -- and air
+         * It is the tallest thing on the screen -- 34.1, the gear's box -- and air
          * on both sides of something that tall is a lot of nothing before the
          * first word of content. So nothing is added above: what stands there is
          * the page's 6.8, the same as on every game screen.
@@ -3077,18 +2860,18 @@ function catalog(container) {
          * the middle of the usual mark's width, see logoSvg.
          */
         const header = $(container, `<div class="dict-header" style="position: sticky; top: 0; z-index: 6; margin: -6.8px -6.8px 0; padding: 6.8px; background: ${palette.pageBg}; box-shadow: 0 -2px 0 ${palette.pageBg}; display: flex; justify-content: space-between; align-items: center;">
-            <h1 class="dict-title" style="margin: 0; min-height: ${LOGO_SIZE}px; display: flex; align-items: center; gap: 7.7px; color: ${palette.heading};">
+            <h1 class="dict-title" style="margin: 0; min-height: ${LOGO_SIZE}px; display: flex; align-items: center; gap: 6.2px; color: ${palette.heading};">
                 ${updated ? logoSvg(palette.logo, UPDATED_LOGO_SIZE, true) : logoSvg(palette.logo, LOGO_SIZE)}
                 ${WORDMARK}
             </h1>
             ${updated ? updatedNote() : ''}
             <div class="dict-header-actions" style="display: flex; align-items: center;">
-                ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${LOGO_SIZE}px; height: ${LOGO_SIZE}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" title="${tr('settings')}">${GEAR}</button>` : ''}
+                ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${GEAR_BOX}px; height: ${GEAR_BOX}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" title="${tr('settings')}">${GEAR}</button>` : ''}
             </div>
         </div>`);
 
-        // The gear wears will-change for its swells -- see pulseMute and
-        // flyToGear. A swell lifts it onto a layer of its own, drawn on whole
+        // The gear wears will-change for its swells -- see pulseMute. A swell
+        // lifts it onto a layer of its own, drawn on whole
         // pixels, while the app's zoom stands it on a fraction of one: the gear
         // moved by that fraction the moment a swell ended and it was drawn into
         // the page again (reported 26 October 2026). Kept on its layer, it is
@@ -3185,10 +2968,6 @@ function catalog(container) {
             return;
         }
 
-        // In 3.6 from the edge the cards stand at, as the draft has it: a
-        // heading that starts where the card does reads as the card's.
-        $(container, `<h2 class="dict-today" style="margin: 3.4px 0 0; padding: 0 3.6px; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${palette.heading};">${tr('today')}</h2>`);
-
         /*
          * The list's heading, with New set across from it: the button stands
          * over the place the form opens in. In the header until 5 December
@@ -3196,14 +2975,14 @@ function catalog(container) {
          * around it, as the draft draws it -- in the coral deep enough to be
          * read as text on the cream (accentInk).
          *
-         * 17 above it rather than the draft's 19.7: the two arrows off the
-         * onboarding's first card hang into this gap and land just over the
-         * heading and the button -- see POINT_DOWN in onboarding.js.
+         * The draft's 19.7 above it. It was 17 while two arrows off the
+         * onboarding's first card hung into this gap and landed just over the
+         * heading and the button; they went on 6 December 2026.
          *
          * Open, the button wears the form's surface, as it did in the header:
          * the press that opened the form is the press that takes it away.
          */
-        const sectionHead = $(container, `<div class="dict-sets-head" style="display: flex; align-items: center; justify-content: space-between; gap: 6.8px; padding: 17px 0 0 3.6px;">
+        const sectionHead = $(container, `<div class="dict-sets-head" style="display: flex; align-items: center; justify-content: space-between; gap: 6.8px; padding: 19.7px 0 0 3.6px;">
                 <h2 style="margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: ${palette.heading};">${tr('yourSets')}</h2>
                 <button class="dict-add-set-btn" id="add-set-btn" style="flex: none; height: 29px; padding: 0 6.8px; background: ${addBg}; color: ${palette.accentInk}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 15.3px; cursor: pointer; transition: background 0.2s;" title="${tr('newSetHint')}">${tr('newSet')}</button>
             </div>`);
@@ -3211,17 +2990,24 @@ function catalog(container) {
         sectionHead.querySelector('#add-set-btn').addEventListener('click', toggleNewSet);
 
         /*
-         * Between "Today" and the list's heading: the cards that say what this
+         * Under the header, over the list's heading: the cards that say what this
          * screen is for, what the colours on it mean and what the corner of the
-         * window does. Which of them stand there, and whether any of them do, is
-         * decided in onboarding.js -- the catalog's whole part in it is this
-         * line, the switch in the settings and the palette it hands over.
+         * window does, each with its title set large where the draft has
+         * "Today". Which of them stand there is decided in onboarding.js -- the
+         * catalog's whole part in it is this line and the palette it hands over.
          *
          * Put in front of the heading drawn just above, rather than drawn
          * before it: the first card aims an arrow at New set, which has to be
          * on the page by then.
          */
         onbStrip = onboarding.at(container, sectionHead);
+
+        // The large title is the onboarding card's own since 6 December 2026
+        // (the owner): it changes as the cards turn -- see paint in
+        // onboarding.js. "Today" stands there only on a screen with no card,
+        // which the strip, no longer closable, should never leave; 3.6 in from
+        // the edge the cards stand at, as the draft has it.
+        if (!onbStrip) sectionHead.insertAdjacentHTML('beforebegin', `<h2 class="dict-today" style="margin: 3.4px 0 0; padding: 0 3.6px; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${palette.heading};">${tr('today')}</h2>`);
 
         /*
          * One list, and the one it is of is yours.
@@ -3460,12 +3246,6 @@ function catalog(container) {
      * the eye sees is the form covering the card rather than the card being
      * squeezed out.
      */
-    // The cross on every card of the strip is this switch worded the other way
-    // round -- see the dict-onb-row press in renderSettings -- and what follows
-    // it is ours to draw: the strip is handed flyToGear rather than left to
-    // reach for our screen.
-    onboarding.setSendAway(flyToGear);
-
     let onbStrip = null;
     let onbCovered = false;
     let onbRise = 0;
@@ -4502,7 +4282,6 @@ function catalog(container) {
                 <div class="dict-settings-head" style="display: flex; justify-content: space-between; align-items: center; gap: 10.2px; margin-bottom: 8.5px;">
                     <div class="dict-settings-title" style="font-size: 14.3px; font-weight: 700; color: ${palette.heading};">${tr('settings')}</div>
                     <div style="display: flex; align-items: center; gap: 5.1px; flex: none;">
-                        <button class="dict-onb-row" aria-pressed="${onboarding.showing()}" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: ${onboarding.showing() ? palette.pageBg : 'transparent'}; border: 1px solid ${palette.softBorder}; border-radius: 50%; font-family: inherit; font-size: 12.3px; font-weight: 700; line-height: 1; color: ${onboarding.showing() ? palette.heading : palette.softColor}; cursor: pointer;" title="${tr(onboarding.showing() ? 'hideHelp' : 'showHelp')}">?</button>
                         <button class="dict-theme-row" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; cursor: pointer; color: ${palette.softColor};" title="${tr(theme.isDark() ? 'themeDark' : 'themeLight')}">${palette.themeIcon}</button>
                         <button class="dict-mute-btn" id="mute-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; cursor: pointer; color: ${palette.softColor};" title="${tr(speech.muted() ? 'soundOff' : 'soundOn')}">${speech.muted() ? SPEAKER_OFF : SPEAKER}</button>
                     </div>
@@ -4562,31 +4341,6 @@ function catalog(container) {
 
             await saved;
             await langsChanged();
-        });
-
-        /*
-         * The cards at the top of the list, off and on.
-         *
-         * A round question mark, because that is the mark every one of those
-         * cards carries -- see onboarding.js -- and it is already the app's word
-         * for "explain this".
-         *
-         * Left of the theme switch because the two are the same kind of thing, a
-         * small switch for how the screen looks rather than for what is on it.
-         * It redraws the catalog behind the panel and leaves the panel open,
-         * which is also how the theme switch works.
-         *
-         * Switched on it wears the page's own colour and the ink of a heading,
-         * which reads as a hole cut in the panel rather than as another chip
-         * lying on it -- the same trick the percentage plate on a set card uses,
-         * and for the same reason: the panel is already the lifted surface, so a
-         * chip one step below it is four units of colour nobody can see. The
-         * neighbours cannot help here either, since both of them mean something
-         * by their picture rather than by being pressed.
-         */
-        overlay.querySelector('.dict-onb-row').addEventListener('click', () => {
-            onboarding.toggle();
-            render();
         });
 
         overlay.querySelector('.dict-theme-row').addEventListener('click', () => {

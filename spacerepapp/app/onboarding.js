@@ -16,9 +16,8 @@
  *     all of them, in order, whenever the strip is up;
  *   every card has a moment — see `moment` on each — which is when the strip
  *     opens on that card by itself, and the earliest it can be marked read;
- *   the strip stands on the screen until the reader sends it away, and where
- *     it opens is decided by what they have read and where they left it — see
- *     decide.
+ *   the strip is always on the screen, and where it opens is decided by what
+ *     the reader has read and where they left it — see decide.
  *
  * Which gives the two behaviours the hand and the corner were written for, for
  * free. The colours card is where the strip goes at the moment there is a
@@ -27,16 +26,13 @@
  * who never presses an arrow the strip advances by itself: the next visit opens
  * on the next card that has something to say.
  *
- * Going away is the one thing it does not do by itself, and it used to. Once
- * every card whose moment had come had been drawn there was nothing left to
- * say, and the strip retired — which is what the hand and the blinking did, and
- * why it was written that way. But those two had no way of being sent away and
- * no way of being brought back; retiring on their own was the only mercy either
- * of them could offer. This has both, the cross on every card and the switch
- * in the settings, and from the moment a reader can say "enough", the
- * app saying it for them is the app taking back a decision it had handed over.
- * So the strip stands until it is sent away, and what the moments decide is
- * only which card it stands on.
+ * Going away is the one thing it does not do at all, since 6 December 2026
+ * (the owner). Until then it stood until the reader sent it away -- a cross on
+ * every card, a switch in the settings, and a round question mark on both tying
+ * the one to the other. The card's title is the catalog's large title now, the
+ * place the iOS design draft has "Today" in, and a screen does not send its
+ * own title away. Before the cross it retired by itself once every card whose
+ * moment had come was drawn, the way the hand and the blinking did.
  *
  * Reading ahead costs nothing, and that is why the moment governs the read-mark
  * as well. Somebody who pages through the whole thing on the first evening has
@@ -45,17 +41,11 @@
  * something. What the moments decide is only where the strip opens — never
  * what the reader is allowed to look at, and never whether it is there at all.
  *
- * The question mark in a circle is on every card and on the button in the
- * settings that switches the strip off and on. It is the only thing tying a
- * block of prose at the top of the catalog to the one control that can take it
- * away — and, the other way round, the only way back to the colours for
- * somebody who wants them explained twice. The hand never came back.
- *
  * Its own file because the catalog is four thousand lines of its own, and the
  * two meet only at the handful of functions at the bottom of this one. The
- * colours are handed in rather than worked out here: the strip stands in the
- * list, between the cards of the sets, and has to be the same card they are —
- * see catalog.setTheme, which owns that palette.
+ * colours are handed in rather than worked out here -- the page's own, since
+ * the strip is the top of the page -- see catalog.setTheme, which owns that
+ * palette.
  *
  * Catalog only: nothing on a game page builds one of these.
  */
@@ -71,25 +61,15 @@ function onboarding() {
     let session = null;
 
     /*
-     * settings.onboarding: true when the button in the settings asked for the
-     * strip, false when it sent it away, absent while nobody has touched it.
-     *
-     * Two of the three mean the same thing on the screen -- the strip stands
-     * unless it was sent away -- and they are kept apart anyway, because asking
-     * for it back is not the same as never having said anything: a reader who
-     * presses the switch gets the booklet from its first card, and one who has
-     * never touched it gets the page they were left on. See toggle and decide.
-     */
-    let want = null;
-
-    /*
      * The module's two settings keys, written one at a time.
      *
      * saveSetting is a read of the whole record, a change and a write back, so
      * two of them in flight at once lose one of the changes -- and these two go
-     * off together: the switch in the settings writes `onboarding`, and the draw
-     * it causes writes the read-mark of whatever card comes up. A queue of our
-     * own is enough for that, since nothing else writes these two keys.
+     * off together: a draw writes the read-mark of the card it shows and the
+     * place it stands on. A queue of our own is enough for that, since nothing
+     * else writes these two keys. (A third, `onboarding`, was the switch in the
+     * settings until 6 December 2026; what older settings hold under it is
+     * read by nobody.)
      */
     let writing = Promise.resolve();
 
@@ -135,9 +115,6 @@ function onboarding() {
      * so "the life of the page" is one visit: the strip retires on the way back
      * from a game, which is a screen the reader is arriving at rather than one
      * they are looking at.
-     *
-     * The settings button is the one thing that reopens the question mid-page;
-     * it answers it itself — see toggle.
      */
     let live = null;
     let place = 0;
@@ -150,20 +127,6 @@ function onboarding() {
      * slid in again on every one of those would be a page turning by itself.
      */
     let turn = 0;
-
-    /*
-     * How to take the strip off the screen, handed in by the catalog -- see
-     * onboarding.setSendAway.
-     *
-     * The cross on every card is the switch in the settings worded the other
-     * way round, and what follows a press on it is the catalog's to do: the
-     * card flies into the gear the switch lives behind, and the screen is drawn
-     * again without the strip. Handed in rather than called for, because the
-     * knowing in this pair goes one way -- the catalog owns the screen and
-     * tells the strip things, and a strip that reached into the catalog would
-     * be the second half of a circle.
-     */
-    let sendAway = null;
 
     /*
      * What the app promises the people who are here now. Said in the "All
@@ -269,74 +232,15 @@ function onboarding() {
     const RUNGS = [0, 2, 8, 14];
 
     /*
-     * The two arrows on the first card, pointing out of it at the two things it
-     * names: the set standing under the strip, and the New set button.
-     *
-     * Both point down since 5 December 2026, when New set left the header for
-     * the list's heading under the strip (the iOS design draft): the one off
-     * "this" lands just over that heading, the one to New set just over the
-     * button. Both stop where the heading begins, rather than one crossing it
-     * to reach the set: under "this" there can be the heading's own words, in
-     * a language that puts "this" early in its sentence.
-     *
-     * Both leave the card, which is the whole of what they have to say, and
-     * neither is set in the line of prose: an arrow inside a sentence points at
-     * the next word.
-     *
-     * They hang off the card itself rather than off its body, and that is not
-     * tidiness. The body carries the page-turn animation, which moves it
-     * sideways -- and an element with a transform of its own becomes the box
-     * that anything absolutely positioned inside it is measured from. A mark put
-     * in the body was therefore in the right place on a card that was drawn and
-     * in the wrong place on the same card reached with an arrow, by exactly the
-     * card's own padding. See paint, which hangs `marks` beside the body.
-     *
-     * Drawn the way the arrow between the colour chips is drawn, and for the
-     * same reason: a bent shaft and a head of two strokes is a gesture, and a
-     * gesture belongs on a card of rounded boxes better than a ruled line with a
-     * filled triangle on it. In the card's own ink, because they are part of
-     * what the card says: an arrow in the accent is a second voice on a card
-     * that has one thing to tell you.
-     *
-     * The downward one hangs off the word "this" rather than off the middle of
-     * the card, because that word is the one the sentence points at the set
-     * with -- which is also why that word is the one set heavier than the line
-     * it stands in: the arrow and the weight say the same thing twice, once to
-     * the eye that is reading and once to the eye that is not. It is on the
-     * last line of the paragraph at the width this app is drawn at, so the
-     * arrow has nothing but air to cross; a line of prose under it would be
-     * crossed out by it.
-     *
-     * It runs twenty pixels under the last line, and ends a few over the
-     * list's heading (17 under the strip, see dict-sets-head in
-     * catalog.js). Until the heading was there it ran on and landed on the set
-     * itself: ending at the strip's own edge left the eye at a gap with the
-     * thing being pointed at on the far side of it.
-     *
-     * Lifted over whatever is drawn after the strip, which used to be the set
-     * it lapped onto. `z-index` on the mark alone, not on the strip, because
-     * the strip standing above the list is the strip becoming a thing in front
-     * of the cards rather than the first of them.
-     *
-     * The one to New set hangs off the bottom of the card, under the middle of
-     * the button whatever the button says and however wide that makes it -- so
-     * where it stands is measured on the page, see aim -- and is as long as the
-     * one off "this", so that the two end level. It came out of a plus drawn in
-     * a circle while it rose to the header (the owner's call, 4 November 2026):
-     * the button has a plus of its own in front of the word, right under the
-     * head of the arrow now.
-     */
-    /*
      * A stroke that draws itself rather than appearing: the path is told its own
      * length is 1, so one dash of 1 covers it whole whatever its real length,
      * and running the offset from 1 to 0 uncovers it from its first point to its
      * last. See onb-draw in app.css, where the trick and the reason are written
      * out.
      *
-     * Every arrow in the strip is drawn this way. Each of them points at
-     * something that is not on the card -- the set below, the New set button,
-     * the corner of the window, the row of names -- and
-     * an arrow that is simply there is a picture of a direction, while one being
+     * Every arrow in the strip is drawn this way -- the one left is the width
+     * card's, pointing at the corner of the window -- and an arrow that is
+     * simply there is a picture of a direction, while one being
      * drawn is a hand showing you something. Following the line while it is made
      * is most of what carries the eye off the card at all.
      *
@@ -348,9 +252,6 @@ function onboarding() {
      * it: a head growing while the shaft grows is a shape swelling, and what is
      * wanted is a line arriving somewhere and then pointing.
      */
-    // Where the head of the arrow to New set is, from its svg's right edge.
-    const NEW_TIP = 9.9;
-
     const DRAW = (ms, delay) => `pathLength="1" stroke-dasharray="1 2" style="animation: onb-draw ${ms}ms ease-out ${delay}ms both;"`;
 
     /*
@@ -365,8 +266,7 @@ function onboarding() {
      *
      * The length the path is told is what lands the last dash on the end of the shaft,
      * right under the head, rather than a gap: `gaps` of them and one dash more than
-     * that. Each shaft is given the count that comes nearest its real length, so the
-     * dashes are one size on all three.
+     * that, the count that comes nearest its real length.
      *
      * The head stays solid. Its two strokes are seven pixels long, and broken up they
      * stop reading as a point.
@@ -407,25 +307,12 @@ function onboarding() {
     const AFTER = (i) => `animation: onb-mark 220ms ease-out ${60 + i * 90}ms both;`;
 
     /*
-     * Every mark drawn by hand on a card -- the arrows and the circle under the
-     * first one -- is an `onb-point`, so that the new-set form can put them
-     * away when it covers the strip. They are what the form cannot cover: each
-     * reaches out of its card, and two stand above the list on purpose. See
-     * onb-point in app.css.
+     * Every mark drawn by hand on a card is an `onb-point`, so that the new-set
+     * form can put it away when it covers the strip -- see onb-point in
+     * app.css. The first card had two until 6 December 2026 (the owner), off
+     * the word "this", which was set heavier for them, and to the New set
+     * button.
      */
-    const POINT_NEW = () => `<svg width="19" height="22" viewBox="0 0 19 22"
-        fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
-        class="onb-point onb-new" aria-hidden="true" style="display: block; position: absolute; right: 40px; top: 100%; z-index: 7;">
-        ${DASHED(300, 900, 2, 'M9.6 1.6c1.7 5.8 1.5 12.6-.5 18.8')}
-        <path ${DRAW(150, 1200)} d="M4.5 14 9.1 20.4 13.9 14.4" />
-    </svg>`;
-
-    const POINT_DOWN = () => `<svg width="19" height="22" viewBox="0 0 19 22"
-        fill="none" stroke="${look.body}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
-        class="onb-point" aria-hidden="true" style="display: block; position: absolute; left: 50%; margin-left: -9.5px; top: 100%; z-index: 7;">
-        ${DASHED(300, 500, 2, 'M9.6 1.6c1.7 5.8 1.5 12.6-.5 18.8')}
-        <path ${DRAW(150, 800)} d="M4.5 14 9.1 20.4 13.9 14.4" />
-    </svg>`;
 
     /* ------------------------------------------------------------------ *
      *  The cards
@@ -464,12 +351,12 @@ function onboarding() {
      * and puts the point nearer the middle of the mark it is about.
      */
     /*
-     * How high it reaches is measured since 5 December 2026, when "Today" came
-     * between the header and the strip (the iOS design draft): the head lands
-     * three pixels under the grip's mark wherever the strip is. It comes out
-     * of the strip beside the round mark at the head of the heading, bends
-     * once, and runs upright 2.1 outside the column's text -- which is what
-     * keeps it off "Today", standing 3.6 inside.
+     * How high it reaches is measured since 5 December 2026, when the large
+     * title came between the header and the prose (the iOS design draft): the
+     * head lands three pixels under the grip's mark wherever the strip is. It
+     * comes out of the strip beside the first letter of the title, bends once,
+     * and runs upright 2.1 outside the column's text -- which is what keeps it
+     * off the title, standing 3.6 inside.
      *
      * 38.5 when there is no grip to measure, which is what the header alone
      * used to leave between the strip and the mark.
@@ -518,8 +405,7 @@ function onboarding() {
             id: 'start',
             moment: () => true,
             title: () => tr('onbStartTitle'),
-            body: () => text(tr('onbStartBody', { this: `<span class="onb-this" style="position: relative; display: inline-block; font-weight: 800;">${tr('onbThis')}${POINT_DOWN()}</span>` })),
-            marks: POINT_NEW
+            body: () => text(tr('onbStartBody', { this: tr('onbThis') }))
         },
         {
             id: 'colours',
@@ -582,42 +468,6 @@ function onboarding() {
      *  Drawing it
      * ------------------------------------------------------------------ */
 
-    /*
-     * The mark the strip and the button in the settings share. Not a button
-     * here: it is the signature of the thing that button switches, and a round
-     * question mark that answers a press with nothing is worse than no mark.
-     *
-     * At the head of the title, which is where the title can make room for it:
-     * the heading is one short line, the mark is the height of it, and the two
-     * read as one row. Tried in both corners of the card and brought back from
-     * both -- hung over the margin that turns the page it was furniture among
-     * furniture, and in the corner of the text it took a bite out of every line
-     * that reached that far.
-     *
-     * Which means a card with no heading has no mark, and that is right: the
-     * strip is signed where it speaks, and a card of three legends does not
-     * speak.
-     *
-     * A ring of two and an upright glyph, on a card that is otherwise a
-     * hairline box full of italics. Both say the same thing: this is a
-     * signature and not a word. Drawn in the same hairline as the card's own
-     * edge it was furniture among furniture, and leaning with the heading it
-     * was the first letter of it.
-     *
-     * Border-box, so the weight goes inwards: the circle keeps the measure the
-     * line of type beside it has, instead of growing by the thickness of its
-     * own edge.
-     *
-     * The ring is the ink the glyph inside it is written in, not the colour the
-     * card's own edge is drawn in. Those are two different jobs: the card's edge
-     * is there to be found when looked for, and this is meant to be recognised
-     * across the screen -- it is the one thing tying the cards to the switch in
-     * the settings that takes them away. In the strip's own two colours there is
-     * nothing brighter to have: the ramp and the accent belong to the bubbles,
-     * and a signature in the accent is a second voice.
-     */
-    const SIGN = () => `<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 20.5px; height: 20.5px; flex: none; box-sizing: border-box; border: 2px solid ${look.softColor}; border-radius: 50%; font-style: normal; font-size: 12.3px; font-weight: 700; line-height: 1; color: ${look.softColor};">?</span>`;
-
     const STEP = (back) => `<svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block;">
         <path d="${back ? 'M6.6 1.6 1.6 7.5 6.6 13.4' : 'M2.4 1.6 7.4 7.5 2.4 13.4'}" />
@@ -629,10 +479,17 @@ function onboarding() {
      * only the one on the left. Hidden rather than taken out, so that the dots
      * stand still as the cards turn.
      *
-     * In the heading's row, at its end, since 5 December 2026 (the iOS design
-     * draft): there is no card any more to have edges, and everything under
-     * the prose is room the arrows off the first card hang into. Until then
-     * the press was the whole side of the card.
+     * In a row of their own under the prose, centred, since 6 December 2026:
+     * the heading they stood beside became the large title, and the title
+     * keeps the whole width of the column -- see paint. Before that, from 5
+     * December, at the end of the heading's row, and until then the press was
+     * the whole side of the card.
+     *
+     * Seen only while the pointer is over that row, the same day (the owner):
+     * a swipe across the strip is the way to turn a card now -- see
+     * swipeable -- and the arrows are for a mouse, which cannot swipe. Where
+     * nothing hovers they are not there at all, pressable or not. See onb-nav
+     * in app.css.
      */
     const step = (back, off) => `<button class="onb-step" data-back="${back ? 1 : 0}" data-press="${back ? 'back' : 'next'}"
         title="${tr(back ? 'onbPrev' : 'onbNext')}" aria-label="${tr(back ? 'onbPrevCard' : 'onbNextCard')}"${off ? ' tabindex="-1" aria-hidden="true"' : ''}
@@ -641,8 +498,8 @@ function onboarding() {
 
     /*
      * How many cards there are and which one this is: a dot for each (the
-     * owner's call, 4 November 2026), the one standing here in the ink of the
-     * heading's furniture, the rest faint. Not pressable: the arrows either
+     * owner's call, 4 November 2026), the one standing here in the muted ink,
+     * the rest faint. Not pressable: the arrows either
      * side are what turns a card, and a target this small would only be
      * something to miss.
      */
@@ -651,32 +508,6 @@ function onboarding() {
     const pips = (count, here) => `<span class="onb-pips" role="img" aria-label="${tr('onbCardOf', { n: here + 1, of: count })}" style="display: inline-flex; align-items: center; gap: 4.3px; padding: 0 1.7px; pointer-events: none;">
             ${Array.from({ length: count }, (_, i) => `<span style="display: block; width: ${PIP}px; height: ${PIP}px; border-radius: 50%; background: ${look.softColor}; opacity: ${i === here ? 1 : 0.3};"></span>`).join('')}
         </span>`;
-
-    /*
-     * The press that sends the strip away, on every card.
-     *
-     * It was a card of its own until 26 October 2026: the last one, saying the
-     * tips could be hidden, with a Hide button under it and an arrow to the
-     * gear. A way out at the end of six cards is a way out for whoever reads to
-     * the end, and the reader who wants the strip gone is the one who stopped
-     * reading -- on the first card as often as anywhere. So every card carries
-     * it, in the corner where every panel this reader has ever closed had one.
-     *
-     * What the old card said in words, the press now shows: the card flies into
-     * the gear and the gear swells, and that is where the strip can be had back.
-     * See sendAway.
-     *
-     * In the strip's corner, over the top of the margin the Next press owns,
-     * and above it: the chevron there stands in the middle of the card's
-     * height, and the corner is the part of that margin nobody is aiming at.
-     * The chevrons' ink and their three quarters, because the three of them
-     * are the strip's furniture and not what it says.
-     */
-    const CLOSE = () => `<button class="onb-close" type="button" title="${tr('hideHelp')}" aria-label="${tr('hideHelp')}"
-        style="display: inline-flex; align-items: center; justify-content: center; width: 20.5px; height: 20.5px; flex: none;
-        margin-left: 3.4px; padding: 0; background: transparent; border: none; color: ${look.softColor}; cursor: pointer;"><svg width="10" height="10" viewBox="0 0 10 10"
-        fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"
-        style="display: block;"><path d="M1.5 1.5 8.5 8.5M8.5 1.5 1.5 8.5" /></svg></button>`;
 
     /*
      * How long the card takes to grow or shrink into the next card's height.
@@ -705,44 +536,10 @@ function onboarding() {
      * Clipped while it moves, and only while it moves. A box that is still
      * growing has the new card's full height of content in it already, and
      * without the clip the last lines of it would stand outside the card on the
-     * page. Nothing is lost to the clip: everything that hangs off this card --
-     * the arrows at the window's corner, at the button, under the word -- is
-     * drawn no earlier than 320ms, by which time the clip has been taken off
-     * again. See DRAW.
+     * page. Nothing is lost to the clip: the arrow that hangs off a card, the
+     * width card's at the window's corner, is drawn no earlier than 320ms, by
+     * which time the clip has been taken off again. See DRAW.
      */
-    /*
-     * The two marks that are aimed at something, aimed once the card is on the page.
-     *
-     * The head of the stroke down to the New set button stands under the middle of the
-     * button. The word on the button is whatever the language calls it, so that middle
-     * is measured.
-     *
-     * The stroke down to the set hangs off the one word that points at it, and was
-     * written knowing that word ends the paragraph at this width. In another language
-     * it can be anywhere in it, and the stroke would cross out the lines below. It
-     * starts under the last line instead, under the word: the eye still goes from
-     * the heavy word down, and nothing is crossed.
-     */
-    function aim(strip) {
-        const card = strip.querySelector('.onb-card');
-        const down = card.querySelector('.onb-new');
-        const button = document.getElementById('add-set-btn');
-
-        if (down && button) {
-            const middle = appRect(button);
-
-            down.style.right = `${appRect(card).right - 1 - (middle.left + middle.width / 2) - NEW_TIP}px`;
-        }
-
-        const word = card.querySelector('.onb-this');
-
-        if (word) {
-            const drop = appRect(card.querySelector('.onb-body')).bottom - appRect(word).bottom;
-
-            if (drop > 2) word.querySelector('.onb-point').style.top = `calc(100% + ${drop}px)`;
-        }
-    }
-
     function settle(card, was) {
         const now = getComputedStyle(card).height;
 
@@ -794,54 +591,90 @@ function onboarding() {
         remember(card);
 
         /*
-         * No card around it since 5 December 2026 (the owner, after the iOS
-         * design draft): it is the line under "Today" -- a heading and the
-         * prose under it, in the page's own colours and upright, and in from
-         * the edge by the 3.6 "Today" is. Until then it was a hairline card
-         * tinted blue and set in italic, the app talking about itself in the
-         * margin; the large title it stands under says that now.
+         * The card's title is the screen's large title, since 6 December 2026
+         * (the owner): set where the iOS design draft has "Today", at its size
+         * -- 34 of 390, 30.5 here -- and turning with the card. The titles were
+         * written short for it: each fits the column on one line at this size
+         * in every language, with some room over for the wider system fonts of
+         * the phones. Under it the prose, in the page's muted grey and upright,
+         * and under that the arrows and the dots -- see step.
          *
-         * `.onb-card` is still the box the arrows hang off and the one the
-         * cross shrinks into the mark (flyToGear in catalog.js), so it keeps
-         * the name. The heading's row carries everything that is furniture --
-         * the arrows, the dots, the cross -- at its end.
+         * No card around any of it since 5 December 2026: until then it was a
+         * hairline card tinted blue and set in italic, the app talking about
+         * itself in the margin. `.onb-card` is still the box the width card's
+         * arrow hangs off, so it keeps the name. In from the edge by the 3.6
+         * the draft keeps its title in from the cards.
          */
+        const enter = from ? ` --onb-from: ${from > 0 ? 10 : -10}px; animation: onb-turn 180ms ease-out;` : '';
+
         strip.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;">
-                <div class="onb-head" style="display: flex; align-items: center; gap: 6.8px; margin-bottom: 3.4px;">
-                    ${SIGN()}
-                    <span style="flex: 1; min-width: 0; font-size: 15.3px; font-weight: 600; line-height: 1.3; color: ${look.heading};">${card.title ? heading(card) : ''}</span>
-                    <span class="onb-nav" style="display: inline-flex; align-items: center; flex: none; margin-right: -2px;">
-                        ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}${CLOSE()}
-                    </span>
+                <h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};${enter}">${heading(card)}</h2>
+                <div class="onb-body" style="margin-top: 5.1px;${enter}">${card.body()}</div>
+                <div class="onb-nav" style="display: flex; align-items: center; justify-content: center; margin-top: 3.4px;">
+                    ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}
                 </div>
-                <div class="onb-body"${from ? ` style="--onb-from: ${from > 0 ? 10 : -10}px; animation: onb-turn 180ms ease-out;"` : ''}>${card.body()}</div>
                 ${card.marks ? card.marks() : ''}
             </div>`;
 
-        aim(strip);
         settle(strip.querySelector('.onb-card'), was);
 
         strip.querySelectorAll('.onb-step').forEach(btn => btn.addEventListener('click', () => {
-            turn = btn.dataset.back === '1' ? -1 : 1;
-            place = Math.min(Math.max(place + turn, 0), cards.length - 1);
-            paint(strip, cards);
+            go(strip, cards, btn.dataset.back === '1' ? -1 : 1);
         }));
+    }
 
-        /*
-         * And the press that sends the whole strip away.
-         *
-         * It goes through the same toggle the switch in the settings goes
-         * through, so there is one place where the strip is sent away and one
-         * answer written down. What is different about this press is only that
-         * the reader is looking at the thing being switched rather than at the
-         * switch -- which is why what follows it shows them where the switch
-         * is. See sendAway.
-         */
-        strip.querySelector('.onb-close').addEventListener('click', () => {
-            onboarding.toggle();
+    // One card on, or one back, and nothing past either end.
+    function go(strip, cards, dir) {
+        const next = Math.min(Math.max(place + dir, 0), cards.length - 1);
 
-            if (sendAway) sendAway(strip);
+        if (next === place) return;
+
+        turn = dir;
+        place = next;
+        paint(strip, cards);
+    }
+
+    /*
+     * A swipe across the strip turns the card, the way the arrows do (the
+     * owner, 6 December 2026): left for the next, right for the one before,
+     * as pages turn under a finger.
+     *
+     * A swipe is forty pixels across and at least twice as far across as
+     * down. Anything more upright is the page being scrolled, and the strip
+     * leaves that to the browser -- touch-action: pan-y on the strip, so that
+     * a finger going up and down scrolls as before and one going sideways is
+     * the strip's to read. A scroll that took the finger over shows up as a
+     * pointercancel, which forgets the start.
+     *
+     * On the strip rather than on a card, because the card is drawn again on
+     * every turn and the strip is not; and on its own events, without
+     * capturing the pointer. A finger is held by the element it went down on
+     * anyway, so its lift comes back here; a mouse is not, and capturing it
+     * would take the clicks away from the arrows it is there to press.
+     */
+    const SWIPE = 40;
+
+    function swipeable(strip, cards) {
+        let from = null;
+
+        strip.addEventListener('pointerdown', (event) => {
+            if (event.button > 0) return;
+            from = { x: event.clientX, y: event.clientY, id: event.pointerId };
         });
+
+        strip.addEventListener('pointerup', (event) => {
+            if (!from || event.pointerId !== from.id) return;
+
+            const dx = event.clientX - from.x;
+            const dy = event.clientY - from.y;
+            from = null;
+
+            if (Math.abs(dx) < SWIPE || Math.abs(dx) < 2 * Math.abs(dy)) return;
+
+            go(strip, cards, dx < 0 ? 1 : -1);
+        });
+
+        strip.addEventListener('pointercancel', () => { from = null; });
     }
 
     /*
@@ -915,22 +748,20 @@ function onboarding() {
      * Having read the card they stopped on, the reader is done with it, and
      * what is left is whatever the strip is up for today.
      *
-     * And failing that, where they were anyway -- a strip standing only because
-     * the switch in the settings asked for it has nothing due, and the last card
-     * read is still better than the first card written. Nought is for a reader
-     * with no page of their own: the first visit, and the press of the switch,
-     * which starts the booklet over on purpose (see toggle).
+     * And failing that, where they were anyway -- a strip with nothing due
+     * still stands, and the last card read is still better than the first card
+     * written. Nought is for a reader with no page of their own: the first
+     * visit.
      */
     function decide(cards) {
         if (live !== null) return;
 
         // The first card with something to say that has not been said: what the
-        // strip is here for today. Nought when there is no such card, which is
-        // either a strip somebody asked to see again or no strip at all.
+        // strip is here for today, if anything.
         const due = cards.findIndex(card => !read.has(card.id) && card.moment());
         const kept = cards.findIndex(card => card.id === at);
 
-        live = want !== false && cards.length > 0;
+        live = cards.length > 0;
 
         place = kept >= 0 && !read.has(cards[kept].id) ? kept
             : due >= 0 ? due
@@ -943,8 +774,8 @@ function onboarding() {
      *  What the catalog uses
      * ------------------------------------------------------------------ */
 
-    // Everything the strip wears, from the catalog's own palette: it is a card
-    // in the list and has to be the same card as the sets are. `ramp` and
+    // Everything the strip wears, from the catalog's own palette: it is the top
+    // of the page and wears the page's colours. `ramp` and
     // `bounce` are the bubbles' own colour scale and the tempo of their hop,
     // which the colours card is a legend for, and `ok` is the app's mint, which
     // one word of one heading is written in.
@@ -962,15 +793,7 @@ function onboarding() {
         live = null;
     };
 
-    // Handed over once, where the catalog wires the strip up: the cross on a
-    // card needs the strip shown into the gear and the screen drawn again
-    // without it, and both are the catalog's own business. Called with the
-    // strip, which is already switched off by then.
-    onboarding.setSendAway = (fn) => { sendAway = fn; };
-
     onboarding.setSaved = (settings) => {
-        want = settings && 'onboarding' in settings ? !!settings.onboarding : null;
-
         at = (settings && settings.onboardingAt) || null;
 
         read.clear();
@@ -979,47 +802,9 @@ function onboarding() {
         live = null;
     };
 
-    // For the button in the settings, which is a switch and has to show which
-    // way it is thrown.
-    onboarding.showing = () => {
-        decide(here());
-        return !!live;
-    };
-
     /*
-     * The switch. It answers the question the strip asks once a page, so the
-     * catalog has only to draw itself again afterwards.
-     *
-     * Switching it on puts the strip at its first card rather than at the first
-     * unread one: asking for it back is asking for the whole of it, and what a
-     * reader most often wants back is the colours, which are early.
-     */
-    onboarding.toggle = () => {
-        want = !onboarding.showing();
-        save('onboarding', want);
-
-        // Off on the card it was sent away from, which is where the funnel ends.
-        track(want ? 'onb_on' : 'onb_off', at);
-
-        live = null;
-        decide(here());
-        place = 0;
-
-        return want;
-    };
-
-    /*
-     * The mark itself, for the catalog to send the strip away as: a card sent
-     * away shrinks into this mark beside the cross that was pressed, and the
-     * mark flies into the gear -- see flyToGear in catalog.js. Asked for here
-     * rather than drawn there, because it has to be the mark every heading
-     * wears and the switch in the settings is drawn as, and not a copy of it.
-     */
-    onboarding.sign = () => SIGN();
-
-    /*
-     * Draw the strip, or draw nothing. Between the header and the list, which
-     * is where it is called from — see render in catalog.js.
+     * Draw the strip, or draw nothing. Between the header and the list's
+     * heading, which is where it is called from — see render in catalog.js.
      *
      * Nothing under it. What stands between the strip and the first set is the
      * list's own 6.8, because adjacent margins down a block column collapse to
@@ -1035,8 +820,8 @@ function onboarding() {
      * See coverStrip in catalog.js.
      *
      * In front of `before`, when given: the catalog draws the list's heading
-     * first, so that New set is on the page by the time the first card aims an
-     * arrow at it.
+     * first. Its top margin is the one "Today" had, the title standing where
+     * that did.
      */
     onboarding.at = (parent, before) => {
         const cards = here();
@@ -1047,11 +832,12 @@ function onboarding() {
 
         place = Math.min(place, cards.length - 1);
 
-        const strip = $(parent, `<div class="onb-strip" style="position: relative; margin: 5.1px 0 0;"></div>`);
+        const strip = $(parent, `<div class="onb-strip" style="position: relative; margin: 3.4px 0 0; touch-action: pan-y;"></div>`);
 
         if (before) parent.insertBefore(strip, before);
 
         paint(strip, cards);
+        swipeable(strip, cards);
 
         return strip;
     };

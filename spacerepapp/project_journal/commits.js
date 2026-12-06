@@ -1,5 +1,53 @@
 window.COMMITS = [
  {
+  "hash": "e98fad56a601be46553d78477b99954698487d33",
+  "short": "e98fad5",
+  "date": "2026-12-06T10:20:06+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Онбординг листается свайпом, стрелки — только при наведении; лого на 20% меньше",
+  "body": "Решение владельца:",
+  "parents": [],
+  "files": 5,
+  "insertions": 117,
+  "deletions": 16
+ },
+ {
+  "hash": "1bda650236566582ba885a1eac7d91e9c2f9f40c",
+  "short": "1bda650",
+  "date": "2026-12-06T10:10:11+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Онбординг: заголовок карточки — крупный заголовок экрана, убрать полосу нельзя",
+  "body": "Решение владельца:",
+  "parents": [],
+  "files": 6,
+  "insertions": 187,
+  "deletions": 731
+ },
+ {
+  "hash": "23207563648fabf2add89c767aa02a6b4e4aa32b",
+  "short": "2320756",
+  "date": "2026-12-06T09:52:59+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Откат «app/ — код последнего зипа, текущая версия — в app2_mobile/» (e39ff55)",
+  "body": "Решение владельца: работа продолжается в app/ как в основной папке,",
+  "parents": [],
+  "files": 124,
+  "insertions": 2420,
+  "deletions": 42852
+ },
+ {
+  "hash": "e39ff558b1e053d7c9661e781a274a38ab7a2a50",
+  "short": "e39ff55",
+  "date": "2026-12-06T09:43:10+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "app/ — код последнего зипа (28.11, 2780de7), текущая версия — в app2_mobile/",
+  "body": "Решение владельца: app/ возвращена к состоянию, из которого собирался",
+  "parents": [],
+  "files": 124,
+  "insertions": 42852,
+  "deletions": 2420
+ },
+ {
   "hash": "0a6b2bd20beea5702cfbfa733211a1389014934a",
   "short": "0a6b2bd",
   "date": "2026-12-05T20:58:21+05:00",

@@ -561,6 +561,34 @@ body {
  * before the form's edge gets there. Visibility after the fade, because a
  * stroke at nought opacity still takes the presses that land on it.
  */
+/*
+ * The arrows either side of the onboarding's dots, seen only while the pointer
+ * is over their row (the owner, 6 December 2026). A card is turned by a swipe
+ * now -- see swipeable in onboarding.js -- and the arrows are for a mouse.
+ *
+ * Not pressable while they are not seen, and on a device where nothing hovers
+ * they are never seen: a tap beside the dots that turned the card by an arrow
+ * nobody could see would be a card turning by itself. A keyboard still gets
+ * them, shown, by tabbing to one.
+ */
+.onb-nav .onb-step {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease-out;
+}
+
+@media (hover: hover) {
+    .onb-nav:hover .onb-step {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+.onb-nav:focus-within .onb-step {
+    opacity: 1;
+    pointer-events: auto;
+}
+
 .onb-strip[data-covered] .onb-point {
     opacity: 0;
     visibility: hidden;
