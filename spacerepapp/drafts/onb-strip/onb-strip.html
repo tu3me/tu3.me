@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог: onb-strip и прогресс игрока</title>
+<style>
+/*
+ * Phones side by side, each a copy of the app (app/ in this folder) at its own
+ * ?v=: 1 is the strip as it is, 2..5 the player's progress in its place, 6..10
+ * motivation, 11..18 the daily goal, series and pixel art. The copy has its own
+ * database and sends nothing.
+ */
+body { margin: 0; background: #07161f; color: #9bb4c1; font: 14px system-ui, sans-serif; padding: 28px 24px; }
+.row + .row { margin-top: 56px; }
+.row { display: flex; gap: 32px; width: max-content; margin: 0 auto; padding: 0 48px; }
+figure { margin: 0; }
+figcaption { margin-top: 14px; text-align: center; white-space: nowrap; }
+figcaption b { color: #eef6f7; margin-right: 6px; }
+.phone { position: relative; width: 390px; padding: 12px; background: #1b1d21; border-radius: 56px; box-shadow: 0 0 0 2px #3a3d44, 0 30px 60px #0008; }
+.screen { height: 820px; overflow: hidden; border-radius: 44px; background: #0f2b3c; }
+iframe { display: block; width: 100%; height: 100%; border: 0; padding-top: 54px; box-sizing: border-box; background: #0f2b3c; }
+.notch { position: absolute; top: 24px; left: 50%; translate: -50% 0; width: 112px; height: 32px; border-radius: 20px; background: #000; z-index: 2; }
+.bar { position: absolute; bottom: 20px; left: 50%; translate: -50% 0; width: 130px; height: 5px; border-radius: 3px; background: #eef6f7; opacity: .8; z-index: 2; }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<div class="row" id="row2"></div>
+<div class="row" id="row3"></div>
+<div class="row" id="row4"></div>
+<script>
+const V = [
+    [1, 'Сейчас: полоса onboarding'],
+    [2, 'Шкала стадий слов'],
+    [3, 'Кольцо «выучено»'],
+    [4, 'Неделя и серия дней'],
+    [5, 'Прогресс листается: карточки 2–4']
+];
+const M = [
+    [6, 'Серия дней без пропуска'],
+    [7, 'Цель на сегодня'],
+    [8, 'Достижения'],
+    [9, 'Уровень и опыт'],
+    [10, 'Челлендж недели']
+];
+const G = [
+    [11, 'Начало дня, первая серия 3 дня'],
+    [12, '6 из 9, второй день'],
+    [13, 'Бонусные слова в своём наборе'],
+    [14, 'Пропущенный день в серии'],
+    [15, 'Коллекция значков из хедера']
+];
+const P = [
+    [16, 'Рисунок растёт по ряду за серию'],
+    [17, 'Готовая картина 9×11'],
+    [18, 'Коллекция: серии как ряды квадратов']
+];
+const draw = (list) => list.map(([n, t]) => `<figure>
+    <div class="phone"><div class="notch"></div><div class="screen"><iframe src="app/index.html?v=${n}"></iframe></div><div class="bar"></div></div>
+    <figcaption><b>${n}</b>${t}</figcaption></figure>`).join('');
+document.getElementById('row').innerHTML = draw(V);
+document.getElementById('row2').innerHTML = draw(M);
+document.getElementById('row3').innerHTML = draw(G);
+document.getElementById('row4').innerHTML = draw(P);
+</script>
+</body>
+</html>

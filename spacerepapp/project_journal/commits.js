@@ -1,5 +1,29 @@
 window.COMMITS = [
  {
+  "hash": "de76663a8e6944be183917ff577c664cbeab20c0",
+  "short": "de76663",
+  "date": "2026-12-07T12:29:18+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик drafts/onb-strip: что поставить на место полосы onboarding",
+  "body": "18 мокапов каталога в рамке смартфона, каждый — копия приложения со своим",
+  "parents": [],
+  "files": 42,
+  "insertions": 40435,
+  "deletions": 0
+ },
+ {
+  "hash": "90fd40dddc04cfd26c6416f72f11151ccbd73db8",
+  "short": "90fd40d",
+  "date": "2026-12-06T11:33:25+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Откат градиента фона каталога",
+  "body": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 3,
+  "insertions": 1,
+  "deletions": 26
+ },
+ {
   "hash": "b3e58d38e481edb6b25d1b9a33e21f7d8162dcd7",
   "short": "b3e58d3",
   "date": "2026-12-06T11:23:03+05:00",
