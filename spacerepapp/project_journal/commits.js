@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "294765cb6f2acda6f6d1b8f0497ebc4cbc6e2467",
+  "short": "294765c",
+  "date": "2026-12-08T15:12:41+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Мокапы onb-strip: копилка в три строки, вариации без прогресс-бара",
+  "body": "В calendar.html: даты календаря только при наведении и прокрутке, доводка по",
+  "parents": [],
+  "files": 4,
+  "insertions": 188,
+  "deletions": 46
+ },
+ {
   "hash": "92c774fb0f5d95a7996c25ab999efc91022b7e15",
   "short": "92c774f",
   "date": "2026-12-08T14:28:28+05:00",

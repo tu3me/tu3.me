@@ -308,7 +308,7 @@ window.TOKENS = {
   "output": 36448
  },
  "2026-12-08": {
-  "input": 40604872,
-  "output": 78664
+  "input": 67586216,
+  "output": 118208
  }
 };

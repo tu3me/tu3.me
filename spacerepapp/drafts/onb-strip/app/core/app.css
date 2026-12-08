@@ -936,3 +936,6 @@ html[data-labels]:not([data-v="5"]) .set-card { padding-bottom: 10px !important;
 .cal-date { opacity: 0; transition: opacity 0.2s; }
 .cal-scroll:hover .cal-date,
 .cal-scroll.is-scrolling .cal-date { opacity: 1; }
+/* Variants 30, 32, 34: the bank three rows tall, the rest a scroll away, with no bar. */
+.bank-scroll::-webkit-scrollbar { display: none; }
+.bank-scroll > * { height: 21px !important; flex: none; scroll-snap-align: start; }

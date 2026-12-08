@@ -480,19 +480,24 @@ const months = (days, look, cell, today) => `<div style="display: flex; justify-
 
 const BANK = [['cloud', 'облако'], ['stone', 'камень'], ['bridge', 'мост'], ['candle', 'свеча'], ['forest', 'лес'], ['key', 'ключ'], ['ladder', 'лестница'], ['honey', 'мёд'], ['island', 'остров'], ['mirror', 'зеркало'], ['anchor', 'якорь']];
 
-// Small bubbles with the word alone; a press turns one to its translation and back
-function bankWords(count, struck, look) {
-    return `<div style="display: flex; flex-wrap: wrap; gap: 4px;">${BANK.slice(0, count).map(([w, tr_], i) => {
+// Small bubbles with the word alone; a press turns one to its translation and
+// back. Both lie in one cell, one of them unseen, so a bubble is the width of the
+// longer from the start and nothing around it moves when it turns
+// Variants 30, 32 and 34: long words and expressions, to see how the bank holds them
+const LONG_BANK = [['responsibility', 'ответственность'], ['to look forward to', 'с нетерпением ждать'], ['environment', 'окружающая среда'], ['to take for granted', 'принимать как должное'], ['accomplishment', 'достижение']];
+
+function bankWords(count, struck, look, list = BANK) {
+    return `<div style="display: flex; flex-wrap: wrap; gap: 4px;">${list.slice(0, count).map(([w, tr_], i) => {
         const off = i >= count - struck;
 
-        return `<button type="button" class="bank-word bubble-uneven" data-a="${w}" data-b="${tr_}" style="--bubble: ${off ? '#2b5062' : '#eef1f3'}; color: ${off ? look.softColor : '#26343c'}; padding: 3px 8px; border: none; background: transparent; font-family: inherit; font-size: 11.5px; font-weight: 800; line-height: 1.2; cursor: pointer; ${off ? 'text-decoration: line-through; text-decoration-color: #ef6f5a; text-decoration-thickness: 2px;' : ''}">${w}</button>`;
+        return `<button type="button" class="bank-word bubble-uneven" style="display: inline-grid; justify-items: center; --bubble: ${off ? '#2b5062' : '#eef1f3'}; color: ${off ? look.softColor : '#26343c'}; padding: 3px 8px; border: none; background: transparent; font-family: inherit; font-size: 11.5px; font-weight: 800; line-height: 1.2; cursor: pointer; ${off ? 'text-decoration: line-through; text-decoration-color: #ef6f5a; text-decoration-thickness: 2px;' : ''}"><span style="grid-area: 1 / 1;">${w}</span><span style="grid-area: 1 / 1; visibility: hidden;">${tr_}</span></button>`;
     }).join('')}</div>`;
 }
 
 document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.bank-word');
 
-    if (b) b.textContent = b.textContent === b.dataset.a ? b.dataset.b : b.dataset.a;
+    if (b) [...b.children].forEach(face => { face.style.visibility = face.style.visibility ? '' : 'hidden'; });
 });
 
 function calendarMock(v, look) {
@@ -581,21 +586,21 @@ function calendarMock(v, look) {
  * names come from Intl. The bank's words are data and are not translated.
  */
 const CAL_TEXT = {
-    en: { more: '5 words to go', total: 'total', record: 'record', streak: 'streak', totalDays: 'days in total', inARow: 'days in a row', gift: 'gift', newWord: 'new word' },
-    ru: { more: 'Ещё 5 слов', total: 'всего', record: 'рекорд', streak: 'серия', totalDays: 'всего дней', inARow: 'дня подряд', gift: 'подарок', newWord: 'новое слово' },
-    uk: { more: 'Ще 5 слів', total: 'усього', record: 'рекорд', streak: 'серія', totalDays: 'усього днів', inARow: 'дні поспіль', gift: 'подарунок', newWord: 'нове слово' },
-    es: { more: 'Faltan 5 palabras', total: 'total', record: 'récord', streak: 'racha', totalDays: 'días en total', inARow: 'días seguidos', gift: 'regalo', newWord: 'palabra nueva' },
-    fr: { more: 'Encore 5 mots', total: 'total', record: 'record', streak: 'série', totalDays: 'jours au total', inARow: 'jours d’affilée', gift: 'cadeau', newWord: 'nouveau mot' },
-    de: { more: 'Noch 5 Wörter', total: 'gesamt', record: 'Rekord', streak: 'Serie', totalDays: 'Tage gesamt', inARow: 'Tage in Folge', gift: 'Geschenk', newWord: 'neues Wort' },
-    it: { more: 'Ancora 5 parole', total: 'totale', record: 'record', streak: 'serie', totalDays: 'giorni in totale', inARow: 'giorni di fila', gift: 'regalo', newWord: 'parola nuova' },
-    pt: { more: 'Faltam 5 palavras', total: 'total', record: 'recorde', streak: 'série', totalDays: 'dias no total', inARow: 'dias seguidos', gift: 'presente', newWord: 'palavra nova' },
-    nl: { more: 'Nog 5 woorden', total: 'totaal', record: 'record', streak: 'reeks', totalDays: 'dagen totaal', inARow: 'dagen op rij', gift: 'cadeau', newWord: 'nieuw woord' },
-    pl: { more: 'Jeszcze 5 słów', total: 'razem', record: 'rekord', streak: 'seria', totalDays: 'dni razem', inARow: 'dni z rzędu', gift: 'prezent', newWord: 'nowe słowo' },
-    tr: { more: '5 kelime kaldı', total: 'toplam', record: 'rekor', streak: 'seri', totalDays: 'toplam gün', inARow: 'gün üst üste', gift: 'hediye', newWord: 'yeni kelime' },
-    ja: { more: 'あと5語', total: '合計', record: '最高', streak: '連続', totalDays: '合計日数', inARow: '日連続', gift: 'プレゼント', newWord: '新しい単語' },
-    ko: { more: '5단어 남음', total: '합계', record: '최고', streak: '연속', totalDays: '총 일수', inARow: '일 연속', gift: '선물', newWord: '새 단어' },
-    zh: { more: '还差 5 个词', total: '总计', record: '纪录', streak: '连续', totalDays: '总天数', inARow: '天连续', gift: '礼物', newWord: '新单词' },
-    vi: { more: 'Còn 5 từ nữa', total: 'tổng', record: 'kỷ lục', streak: 'chuỗi', totalDays: 'tổng số ngày', inARow: 'ngày liên tiếp', gift: 'quà', newWord: 'từ mới' },
+    en: { more: '5 words to go', total: 'total', record: 'record', streak: 'streak', totalDays: 'days in total', inARow: 'days in a row', gift: 'gift', newWord: 'new word', reps: 'reviews' },
+    ru: { more: 'Ещё 5 слов', total: 'всего', record: 'рекорд', streak: 'серия', totalDays: 'всего дней', inARow: 'дня подряд', gift: 'подарок', newWord: 'новое слово', reps: 'повторений' },
+    uk: { more: 'Ще 5 слів', total: 'усього', record: 'рекорд', streak: 'серія', totalDays: 'усього днів', inARow: 'дні поспіль', gift: 'подарунок', newWord: 'нове слово', reps: 'повторень' },
+    es: { more: 'Faltan 5 palabras', total: 'total', record: 'récord', streak: 'racha', totalDays: 'días en total', inARow: 'días seguidos', gift: 'regalo', newWord: 'palabra nueva', reps: 'repasos' },
+    fr: { more: 'Encore 5 mots', total: 'total', record: 'record', streak: 'série', totalDays: 'jours au total', inARow: 'jours d’affilée', gift: 'cadeau', newWord: 'nouveau mot', reps: 'révisions' },
+    de: { more: 'Noch 5 Wörter', total: 'gesamt', record: 'Rekord', streak: 'Serie', totalDays: 'Tage gesamt', inARow: 'Tage in Folge', gift: 'Geschenk', newWord: 'neues Wort', reps: 'Wiederholungen' },
+    it: { more: 'Ancora 5 parole', total: 'totale', record: 'record', streak: 'serie', totalDays: 'giorni in totale', inARow: 'giorni di fila', gift: 'regalo', newWord: 'parola nuova', reps: 'ripassi' },
+    pt: { more: 'Faltam 5 palavras', total: 'total', record: 'recorde', streak: 'série', totalDays: 'dias no total', inARow: 'dias seguidos', gift: 'presente', newWord: 'palavra nova', reps: 'revisões' },
+    nl: { more: 'Nog 5 woorden', total: 'totaal', record: 'record', streak: 'reeks', totalDays: 'dagen totaal', inARow: 'dagen op rij', gift: 'cadeau', newWord: 'nieuw woord', reps: 'herhalingen' },
+    pl: { more: 'Jeszcze 5 słów', total: 'razem', record: 'rekord', streak: 'seria', totalDays: 'dni razem', inARow: 'dni z rzędu', gift: 'prezent', newWord: 'nowe słowo', reps: 'powtórek' },
+    tr: { more: '5 kelime kaldı', total: 'toplam', record: 'rekor', streak: 'seri', totalDays: 'toplam gün', inARow: 'gün üst üste', gift: 'hediye', newWord: 'yeni kelime', reps: 'tekrar' },
+    ja: { more: 'あと5語', total: '合計', record: '最高', streak: '連続', totalDays: '合計日数', inARow: '日連続', gift: 'プレゼント', newWord: '新しい単語', reps: '回の復習' },
+    ko: { more: '5단어 남음', total: '합계', record: '최고', streak: '연속', totalDays: '총 일수', inARow: '일 연속', gift: '선물', newWord: '새 단어', reps: '회 복습' },
+    zh: { more: '还差 5 个词', total: '总计', record: '纪录', streak: '连续', totalDays: '总天数', inARow: '天连续', gift: '礼物', newWord: '新单词', reps: '次复习' },
+    vi: { more: 'Còn 5 từ nữa', total: 'tổng', record: 'kỷ lục', streak: 'chuỗi', totalDays: 'tổng số ngày', inARow: 'ngày liên tiếp', gift: 'quà', newWord: 'từ mới', reps: 'lượt ôn' },
 };
 
 const calText = () => CAL_TEXT[tr.now] || CAL_TEXT.en;
@@ -675,7 +680,7 @@ function compactMock(v, look) {
         // due if every day from today is done. Right: today and the bank.
         // A history of its own, with a gap in December, so that the streak
         // and the record are not the same number
-        // Four months in one grid, eight weeks of it on screen. 1 October 2026 is a Thursday, so the grid starts with 3
+        // Four months in one grid, nine weeks of it on screen. 1 October 2026 is a Thursday, so the grid starts with 3
         // blanks and holds 18 rows
         const october = '...............##x##g##x#g##g##';
         const november = '##g##x####x##g#x###g##x#g#####';
@@ -685,6 +690,10 @@ function compactMock(v, look) {
         const s = stats(history);
         const streak = (history[0] + december.slice(0, december.indexOf('t'))).split(/[x.]/).pop().length;
         const stat = (n, t, colour) => `<span style="text-align: center; line-height: 1;"><b style="display: block; font-size: 13px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 9px; font-weight: 700; line-height: 1; color: ${look.body};">${t}</span></span>`;
+        // 30, 32 and 34: the answers beside the title, a bank three rows tall
+        const rich = v === 30 || v === 32 || v === 34 || v >= 35;
+        // 35..39: variant 30 with today's progress drawn some other way than a bar
+        const like30 = v === 30 || v >= 35;
         const ROW = 13;
         // A month's name keeps to what is on screen of the month's weeks
         const label = (name, row, rows) => `<span style="position: absolute; left: 0; top: ${row * ROW}px; width: 10px; height: ${rows * ROW - 2}px;"><span style="position: sticky; top: 0; display: block; width: 10px; height: ${4 * ROW - 2}px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 9px; font-weight: 700; line-height: 10px; color: ${look.body};">${name}</span></span>`;
@@ -693,31 +702,33 @@ function compactMock(v, look) {
             const date = i < 31 ? i + 1 : i < 61 ? i - 30 : i < 92 ? i - 60 : i - 91;
             const ink = c === '#' || c === 'g' ? '#06281c' : c === 'x' ? '#fff' : look.body;
 
-            if (i === gift) return `<span title="${calText().gift}" style="display: grid; place-items: center; font-size: 10px; line-height: 1;">${v === 30 ? '🎁' : giftMark(v)}</span>`;
+            if (i === gift) return `<span title="${calText().gift}" style="display: grid; place-items: center; font-size: 10px; line-height: 1;">${like30 ? '🎁' : giftMark(v)}</span>`;
 
             return `<span style="border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; ${face(c)}"><span class="cal-date">${date}</span></span>`;
         }).join('');
-        // Rests on a month back, the two current ones, or a month ahead
-        const rests = [0, 5, 10].map(row => `<i style="position: absolute; top: ${row * ROW}px; left: 0; width: 1px; height: 1px; scroll-snap-align: start;"></i>`).join('');
+        // Rests on every week: the 18 of them less the 9 in sight
+        const rests = [...Array(10).keys()].map(row => `<i style="position: absolute; top: ${row * ROW}px; left: 0; width: 1px; height: 1px; scroll-snap-align: start;"></i>`).join('');
         const bubble = (extra, inner, cls) => `<span class="${cls || ''}" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 21px; ${extra}">${inner}</span>`;
         const empty = bubble('width: 44px; border: 1.5px dashed #4a7186; border-radius: 6px;', '');
         const bonus = `<span class="bubble-uneven" title="${calText().newWord}" style="--bubble: #f2b807; flex: none; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 9px; font-size: 13px; font-weight: 900; color: #3a2800; filter: drop-shadow(0 0 5px #f2b80799);">?<span style="font-size: 10px; color: #fff;">✦</span></span>`;
 
         return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
                 <div style="flex: none;">
-                    <div class="cal-scroll" style="height: ${8 * ROW - 2}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
+                    <div class="cal-scroll" style="height: ${9 * ROW - 2}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
                         <div style="position: relative; display: flex; gap: 3px;">
                             ${rests}
                             <div style="position: relative; width: 10px;">${label(monthName(9), 0, 4)}${label(monthName(10), 4, 5)}${label(monthName(11), 9, 5)}${label(monthName(0), 14, 4)}</div>
                             <div style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: 11px; gap: 2px; align-content: start;">${'<span></span>'.repeat(3)}${cells}</div>
                         </div>
                     </div>
-                    ${v === 30 ? `<div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5')}${stat(s.record, calText().record, '#f2b807')}${stat(streak, calText().streak, '#ef6f5a')}</div>` : figures(v, s.done, s.record, streak, look)}
+                    ${like30 ? `<div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5')}${stat(s.record, calText().record, '#f2b807')}${stat(streak, calText().streak, '#ef6f5a')}</div>` : figures(v, s.done, s.record, streak, look)}
                 </div>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
-                    ${title(calText().more, 21)}
+                    ${v >= 35 ? todayHead(v, look, title, note) : `
+                    ${rich ? `<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px;">${title(calText().more, 21)}<span title="6 ${calText().reps}" style="display: inline-flex; gap: 8px; white-space: nowrap;">${note('✓ 4', 'color: #4fd1a5;')}${note('✕ 2', 'color: #ef6f5a;')}</span></div>` : title(calText().more, 21)}
                     <div style="display: flex; align-items: center; gap: 6px; margin-top: 10px;"><div style="flex: 1;">${nineCells(4, look, 10)}</div>${bonus}</div>
-                    <div style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: 18px;">${bankWords(5, 0, look).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, 'font-size: 11px')}${empty.repeat(4)}</div>
+`}
+                    <div class="${rich ? 'bank-scroll' : ''}" style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: ${v >= 35 ? 10 : 18}px;${rich ? ' align-content: flex-start; height: 73px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;' : ''}">${bankWords(5, 0, look, rich ? LONG_BANK : BANK).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, 'font-size: 11px')}${empty.repeat(4)}</div>
                 </div>
             </div>`);
     }
@@ -786,6 +797,14 @@ function figures(v, total, record, streak, look) {
  * for rather than called.
  */
 new MutationObserver(() => {
+    // The bank opens on its end: the words last earned and the places left
+    document.querySelectorAll('.bank-scroll:not([data-ready])').forEach((bank) => {
+        if (!bank.clientHeight) return;
+
+        bank.dataset.ready = '1';
+        bank.scrollTop = bank.scrollHeight;
+    });
+
     document.querySelectorAll('.cal-scroll:not([data-ready])').forEach((box) => {
         if (!box.clientHeight) return;
 
@@ -808,6 +827,8 @@ new MutationObserver(() => {
             resting = setTimeout(() => box.classList.remove('is-scrolling'), 900);
         });
 
+        // A mouse drags the weeks along with it; let go, they come to rest on a
+        // row. The resting is off meanwhile, or it would pull under the hand
         let from = null;
 
         box.addEventListener('pointerdown', (e) => {
@@ -815,18 +836,77 @@ new MutationObserver(() => {
 
             // Or the browser starts selecting the dates and takes the pointer
             e.preventDefault();
-            from = e.clientY;
+            from = { y: e.clientY, top: box.scrollTop };
             box.setPointerCapture(e.pointerId);
+            box.style.scrollSnapType = 'none';
         });
-        box.addEventListener('pointerup', (e) => {
-            if (from === null) return;
+        box.addEventListener('pointermove', (e) => {
+            if (from) box.scrollTop = from.top + from.y - e.clientY;
+        });
 
-            const moved = from - e.clientY;
+        const drop = () => {
+            if (!from) return;
 
             from = null;
+            box.scrollTop = Math.round(box.scrollTop / 13) * 13;
+            box.style.scrollSnapType = 'y mandatory';
+        };
 
-            // To the next of the three rests, five weeks apart
-            if (Math.abs(moved) > 12) box.scrollTo({ top: (Math.round(box.scrollTop / 65) + Math.sign(moved)) * 65, behavior: 'smooth' });
-        });
+        box.addEventListener('pointerup', drop);
+        box.addEventListener('pointercancel', drop);
     });
 }).observe(document.documentElement, { childList: true, subtree: true });
+
+/*
+ * Variants 35..39: today's four words of nine without a bar -- the app has
+ * enough of those. The bonus word is what is being earned, so it takes part.
+ */
+function todayHead(v, look, title, note) {
+    const GOLD = '#f2b807', done = 4, all = 9;
+    const text = calText().more;
+    const stats = `<span style="display: inline-flex; gap: 8px; white-space: nowrap;">${note('✓ 4', 'color: #4fd1a5;')}${note('✕ 2', 'color: #ef6f5a;')}</span>`;
+    const bonus = (w, h, size) => `<span class="bubble-uneven" style="--bubble: ${GOLD}; flex: none; display: inline-flex; align-items: center; justify-content: center; width: ${w}px; height: ${h}px; font-size: ${size}px; font-weight: 900; color: #3a2800;">?</span>`;
+    const top = (big) => `<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px;">${big}${stats}</div>`;
+    const beside = (picture) => `<div style="display: flex; align-items: center; gap: 12px;">${picture}<div style="min-width: 0;">${title(text, 21)}<div style="margin-top: 5px;">${stats}</div></div></div>`;
+
+    if (v === 35) {
+        // A ring of nine arcs closing round the bonus word
+        const R = 27, C = 2 * Math.PI * R, arc = C / all;
+        const arcs = Array.from({ length: all }, (_, i) => `<circle cx="32" cy="32" r="${R}" fill="none" stroke="${i < done ? '#4fd1a5' : '#2f5669'}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(arc - 9).toFixed(1)} ${C.toFixed(1)}" transform="rotate(${-90 + i * 360 / all + 6} 32 32)"/>`).join('');
+
+        return beside(`<span style="position: relative; flex: none; width: 64px; height: 64px; display: grid; place-items: center;"><svg width="64" height="64" viewBox="0 0 64 64" style="position: absolute; inset: 0;">${arcs}</svg><span style="position: relative;">${bonus(34, 27, 17)}</span></span>`);
+    }
+
+    if (v === 36) {
+        // The bonus word fills like a glass; the ninth answer tops it up
+        const level = 100 - done / all * 100;
+
+        return beside(`<span class="bubble-uneven" style="--bubble: #1d4457; flex: none; width: 66px; height: 52px; display: grid; place-items: center;">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); border-radius: 5px;"><path d="M0 ${level}q12.5-8 25 0t25 0 25 0 25 0V100H0z" fill="${GOLD}"/></svg>
+            <span style="position: relative; font-size: 24px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #0008;">?</span>
+        </span>`);
+    }
+
+    if (v === 37) {
+        // The bonus word itself, a letter opened by each word answered
+        const word = 'butterfly', open = [0, 3, 5, 7];
+        const letters = word.split('').map((c, i) => `<span class="bubble-uneven" style="--bubble: ${open.includes(i) ? GOLD : '#2b5062'}; flex: 1; display: grid; place-items: center; height: 27px; font-size: 14px; font-weight: 900; color: ${open.includes(i) ? '#3a2800' : '#7fa0b1'};">${open.includes(i) ? c : '?'}</span>`).join('');
+
+        return `${top(title(text, 21))}<div style="display: flex; gap: 3px; margin-top: 11px;">${letters}</div>`;
+    }
+
+    if (v === 38) {
+        // No picture at all: the heading is coloured in as far as the day is done
+        const fill = `<h2 style="margin: 0; font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -0.025em; white-space: nowrap; background: linear-gradient(90deg, #4fd1a5 ${done / all * 100}%, #3f687c ${done / all * 100}%); -webkit-background-clip: text; background-clip: text; color: transparent;">${text}</h2>`;
+
+        return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px;">${fill}${bonus(34, 30, 17)}</div><div style="margin-top: 4px;">${stats}</div>`;
+    }
+
+    // 39: stones across to the bonus word, the logo's card hopping along them
+    const at = Array.from({ length: all }, (_, i) => [8 + i * 22, i % 2 ? 12 : 27]);
+    const stones = at.map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="7.5" ry="5" fill="${i < done ? '#4fd1a5' : '#2f5669'}"/>`).join('');
+    const [x, y] = at[done - 1];
+    const card = `<g transform="translate(${x} ${y - 11}) rotate(-8)"><rect x="-9" y="-7" width="18" height="14" rx="4" fill="#ef6f5a"/><circle cx="-3.5" cy="0" r="3.2" fill="#fff"/><circle cx="4" cy="0" r="2.6" fill="#fff"/><circle cx="-3" cy="0" r="1.5" fill="#12232e"/><circle cx="4.4" cy="0" r="1.2" fill="#12232e"/></g>`;
+
+    return `${top(title(text, 21))}<div style="display: flex; align-items: center; gap: 4px; margin-top: 6px;"><svg viewBox="-2 -8 196 42" style="flex: 1; min-width: 0; height: auto; overflow: visible;">${stones}${card}</svg>${bonus(28, 25, 15)}</div>`;
+}

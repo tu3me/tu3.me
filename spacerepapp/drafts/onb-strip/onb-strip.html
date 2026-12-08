@@ -15,12 +15,13 @@ body { margin: 0; background: #07161f; color: #9bb4c1; font: 14px system-ui, san
 .row + .row { margin-top: 56px; }
 .row { display: flex; gap: 32px; width: max-content; margin: 0 auto; padding: 0 48px; }
 figure { margin: 0; }
-figcaption { margin-top: 14px; text-align: center; white-space: nowrap; }
+figcaption { margin-bottom: 14px; text-align: center; white-space: nowrap; }
 figcaption b { color: #eef6f7; margin-right: 6px; }
 .phone { position: relative; width: 390px; padding: 12px; background: #1b1d21; border-radius: 56px; box-shadow: 0 0 0 2px #3a3d44, 0 30px 60px #0008; }
 .screen { height: 820px; overflow: hidden; border-radius: 44px; background: #0f2b3c; }
 iframe { display: block; width: 100%; height: 100%; border: 0; padding-top: 54px; box-sizing: border-box; background: #0f2b3c; }
-.notch { position: absolute; top: 24px; left: 50%; translate: -50% 0; width: 112px; height: 32px; border-radius: 20px; background: #000; z-index: 2; }
+/* The camera cut-out zooms the page to this mockup's screen */
+.notch { display: block; cursor: pointer; border: 0; padding: 0; position: absolute; top: 24px; left: 50%; translate: -50% 0; width: 112px; height: 32px; border-radius: 20px; background: #000; z-index: 2; }
 .bar { position: absolute; bottom: 20px; left: 50%; translate: -50% 0; width: 130px; height: 5px; border-radius: 3px; background: #eef6f7; opacity: .8; z-index: 2; }
 </style>
 </head>
@@ -57,13 +58,37 @@ const P = [
     [18, 'Коллекция: серии как ряды квадратов'],
     [19, 'Вариант 12 в квадратах: день 3×3']
 ];
-const draw = (list) => list.map(([n, t]) => `<figure>
-    <div class="phone"><div class="notch"></div><div class="screen"><iframe src="app/index.html?v=${n}"></iframe></div><div class="bar"></div></div>
-    <figcaption><b>${n}</b>${t}</figcaption></figure>`).join('');
+const draw = (list) => list.map(([n, t]) => `<figure><figcaption><b>${n}</b>${t}</figcaption>
+    <div class="phone"><button type="button" class="notch" title="Приблизить под экран и обратно" aria-label="Приблизить мокап ${n} под экран"></button><div class="screen"><iframe src="app/index.html?v=${n}"></iframe></div><div class="bar"></div></div>
+    </figure>`).join('');
 document.getElementById('row').innerHTML = draw(V);
 document.getElementById('row2').innerHTML = draw(M);
 document.getElementById('row3').innerHTML = draw(G);
 document.getElementById('row4').innerHTML = draw(P);
+// One press, one zoom, so that the screen of this phone takes the screen of
+// the device; pressed again, back. Nothing is held: pinch and scroll work on.
+let zoomed = null;
+
+document.addEventListener('click', (event) => {
+    const notch = event.target.closest('.notch');
+
+    if (!notch) return;
+
+    const screen = notch.parentElement.querySelector('.screen');
+    const view = window.visualViewport;
+    const back = zoomed === screen;
+    const now = Number(document.body.style.zoom) || 1;
+    const box = screen.getBoundingClientRect();
+    // A phone fits the width; anything wider would be all enlargement, so there the height
+    const factor = view.width * view.scale < 600 ? view.width / box.width : view.height / box.height;
+
+    document.body.style.zoom = back ? 1 : now * factor;
+    zoomed = back ? null : screen;
+
+    const at = screen.getBoundingClientRect();
+
+    window.scrollBy(at.left - view.offsetLeft - (view.width - at.width) / 2, at.top - view.offsetTop - (back ? 28 : 0));
+});
 </script>
 </body>
 </html>
