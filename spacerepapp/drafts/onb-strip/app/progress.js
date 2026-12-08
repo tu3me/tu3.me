@@ -3,6 +3,9 @@
  * Picked by ?v=N on the page's own address; the numbers are made up.
  */
 function progressMock(v, look) {
+    if (v >= 26) return compactMock(v, look);
+    if (v >= 20) return calendarMock(v, look);
+    if (v === 19) return squareMock(look);
     if (v >= 16) return pixelMock(v, look);
     if (v >= 11) return goalMock(v, look);
     if (v >= 6) return motivationMock(v, look);
@@ -395,4 +398,254 @@ function pixelMock(v, look) {
             <div style="display: flex; justify-content: space-between; align-items: baseline;">${title('Мои серии', 20)}${note('10 рядов')}</div>
             <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; margin-top: 10px;">${rows.map(([name, r]) => `<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">${canvas(r, 11, 2)}${note(name)}</div>`).join('')}</div>
         </div>`;
+}
+
+/*
+ * Variant 19: variant 12 in squares. The day is one pixel of the picture, seen
+ * close: a 3 x 3 square, a cell per word of the nine. Nine fill it white, and
+ * it is the day's square in the series' row; the second nine paints it gold,
+ * cell by cell.
+ */
+function daySquare(white, gold, size, gap) {
+    return `<div style="flex: none; display: grid; grid-template-columns: repeat(3, ${size}px); gap: ${gap}px;">${Array.from({ length: 9 }, (_, i) =>
+        `<span style="height: ${size}px; border-radius: ${Math.max(2, size / 6)}px; background: ${i < gold ? PIXEL.Y : i < white ? PIXEL['#'] : PIXEL['.']};"></span>`).join('')}</div>`;
+}
+
+function squareMock(look) {
+    const note = (t, extra) => `<span style="font-size: 11.3px; font-weight: 600; color: ${look.body}; ${extra || ''}">${t}</span>`;
+    const step = (face, text) => `<div style="display: flex; align-items: center; gap: 6px;">${face}${note(text)}</div>`;
+
+    return `<div style="padding: 0 3.6px;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <div style="padding: 7px; border-radius: 12px; background: #121c31; border: 1px solid #2a3a58;">${daySquare(6, 0, 20, 3)}</div>
+            <div style="flex: 1; min-width: 0;">
+                <h2 style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};">Ещё 3 слова</h2>
+                <div style="margin-top: 4px; font-size: 13.5px; color: ${look.body};">и новое слово ваше</div>
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px;">${squares('#t_', 18, 3)}${note('серия 3 дня, 2-й')}</div>
+            </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 11px;">
+            ${step(daySquare(6, 0, 5, 1), 'идёт')}
+            ${step(squares('#', 17, 0), '9 слов — день')}
+            ${step(daySquare(9, 4, 5, 1), 'красим')}
+            ${step(squares('Y', 17, 0), '18 слов')}
+        </div>
+    </div>`;
+}
+
+/*
+ * Variants 20..24 (calendar.html): the owner's second model, 8 December 2026.
+ * A month calendar, current and previous, a square a day: plan not done, done,
+ * exceeded. The plan is nine words right; it can be done several times a day.
+ * Each time puts a new word in the piggy bank -- or brings back one a missed
+ * day struck out. Nine words and the bank can go to the catalog as a set.
+ * Gifts come for the total of done days; the streak is shown as a record.
+ */
+const DAY_FACE = { '#': '#4fd1a5', g: '#f2b807', x: '#ef6f5a99' };
+
+// A character a day: # done, g exceeded, x missed, . before the first day or ahead, t today
+const HISTORY = {
+    steady: ['........##x##g#x###g##x#g#####', '##g##g#t.......................'],
+    gaps: ['........##x##g#x###g##x#g#####', '##g##xxt.......................'],
+    gift: ['....######x##g#x###g##x#g#####', '##g##g#t.......................'],
+    full: ['........##x##g#x###g##x#g#####', '##g##ggt.......................']
+};
+
+const GIFTS = [3, 7, 14, 30, 50, 100];
+
+function stats(days) {
+    const all = days[0] + days[1].slice(0, days[1].indexOf('t'));
+    const done = all.split('').filter(c => c === '#' || c === 'g').length;
+    const record = Math.max(...all.split(/[x.]/).map(s => s.length));
+
+    return { done, record, next: GIFTS.find(g => g > done) };
+}
+
+function month(name, offset, days, look, cell, today) {
+    const week = ['п', 'в', 'с', 'ч', 'п', 'с', 'в'].map(d => `<span style="font-size: 8.5px; font-weight: 700; text-align: center; color: ${look.softColor}99;">${d}</span>`).join('');
+    const squares = days.split('').map((c, i) => {
+        const face = c === 't' ? `box-sizing: border-box; border: 2px solid #eef6f7; background: ${today || look.softColor + '22'};` : `background: ${DAY_FACE[c] || look.softColor + '22'};`;
+
+        return `<span title="${i + 1}" style="height: ${cell}px; border-radius: ${cell / 4}px; ${face}"></span>`;
+    }).join('');
+
+    return `<div>
+        <div style="margin-bottom: 4px; font-size: 11.3px; font-weight: 700; color: ${look.body};">${name}</div>
+        <div style="display: grid; grid-template-columns: repeat(7, ${cell}px); gap: 3px;">${week}${'<span></span>'.repeat(offset)}${squares}</div>
+    </div>`;
+}
+
+// 1 November 2026 is a Sunday, 1 December a Tuesday
+const months = (days, look, cell, today) => `<div style="display: flex; justify-content: space-between;">${month('Ноябрь', 6, days[0], look, cell, today)}${month('Декабрь', 1, days[1], look, cell, today)}</div>`;
+
+const BANK = [['cloud', 'облако'], ['stone', 'камень'], ['bridge', 'мост'], ['candle', 'свеча'], ['forest', 'лес'], ['key', 'ключ'], ['ladder', 'лестница'], ['honey', 'мёд'], ['island', 'остров'], ['mirror', 'зеркало'], ['anchor', 'якорь']];
+
+// Small bubbles with the word alone; a press turns one to its translation and back
+function bankWords(count, struck, look) {
+    return `<div style="display: flex; flex-wrap: wrap; gap: 4px;">${BANK.slice(0, count).map(([w, tr_], i) => {
+        const off = i >= count - struck;
+
+        return `<button type="button" class="bank-word bubble-uneven" data-a="${w}" data-b="${tr_}" style="--bubble: ${off ? '#2b5062' : '#eef1f3'}; color: ${off ? look.softColor : '#26343c'}; padding: 3px 8px; border: none; background: transparent; font-family: inherit; font-size: 11.5px; font-weight: 800; line-height: 1.2; cursor: pointer; ${off ? 'text-decoration: line-through; text-decoration-color: #ef6f5a; text-decoration-thickness: 2px;' : ''}">${w}</button>`;
+    }).join('')}</div>`;
+}
+
+document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.bank-word');
+
+    if (b) b.textContent = b.textContent === b.dataset.a ? b.dataset.b : b.dataset.a;
+});
+
+function calendarMock(v, look) {
+    const head = (t, right) => `<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><h2 style="margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: ${look.heading};">${t}</h2>${right || ''}</div>`;
+    const note = (t, extra) => `<span style="font-size: 11.3px; font-weight: 600; color: ${look.body}; ${extra || ''}">${t}</span>`;
+    const card = (html) => `<div style="margin-top: 9px; padding: 10px 11px; border-radius: 16px; background: #1a4154; border: 1px solid #2a5568;">${html}</div>`;
+    const task = (n, label) => `<div style="margin-top: 10px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">${note(label, `color: ${look.heading};`)}${note(`${n} из 9 слов`)}</div>
+            ${nineCells(n, look, 9)}
+        </div>`;
+    const legend = `<div style="display: flex; gap: 12px; margin-top: 7px;">${[['x', 'не выполнен'], ['#', 'выполнен'], ['g', 'перевыполнен']].map(([c, t]) => `<span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 9px; height: 9px; border-radius: 2px; background: ${DAY_FACE[c]};"></span>${note(t)}</span>`).join('')}</div>`;
+    const totals = (s) => `<div style="display: flex; justify-content: space-between; margin-top: 8px;">${note(`Всего дней: <b style="color: ${look.heading};">${s.done}</b> · рекорд подряд: <b style="color: ${look.heading};">${s.record}</b>`)}${note(`🎁 через ${s.next - s.done}`, 'color: #f2b807;')}</div>`;
+    const wrap = (html) => `<div style="padding: 0 3.6px;">${html}</div>`;
+
+    if (v === 20) {
+        const s = stats(HISTORY.steady);
+
+        return wrap(`${months(HISTORY.steady, look, 18)}${legend}${totals(s)}${task(4, 'Задание на сегодня')}
+            ${card(`${head('Копилка', note('5 из 9 до набора'))}<div style="margin-top: 8px;">${bankWords(5, 0, look)}</div>`)}`);
+    }
+
+    if (v === 21) {
+        // The task first and large, the calendar small under it
+        const s = stats(HISTORY.steady);
+
+        return wrap(`<h2 style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};">Ещё 5 слов</h2>
+            <div style="margin-top: 4px; font-size: 13.5px; color: ${look.body};">и новое слово упадёт в копилку</div>
+            <div style="margin-top: 10px;">${nineCells(4, look, 14)}</div>
+            <div style="margin-top: 10px;">${bankWords(5, 0, look)}</div>
+            ${card(`${months(HISTORY.steady, look, 15)}${totals(s)}`)}`);
+    }
+
+    if (v === 22) {
+        // Two days missed: two words struck, one task each brings them back
+        const s = stats(HISTORY.gaps);
+
+        return wrap(`${months(HISTORY.gaps, look, 18)}${totals(s)}
+            ${card(`${head('Копилка', note('5 слов · 2 зачёркнуты', 'color: #ff9d8c;'))}<div style="margin-top: 8px;">${bankWords(7, 2, look)}</div>
+                <div style="margin-top: 8px;">${note('Каждое выполненное задание возвращает одно слово. Сегодня можно сделать два и вернуть оба.')}</div>`)}
+            ${task(6, 'Задание 1 из 2: вернуть «key»')}`);
+    }
+
+    if (v === 23) {
+        // The bank is ready: nine words and more
+        const s = stats(HISTORY.full);
+
+        return wrap(`${months(HISTORY.full, look, 18, '#f2b807')}${totals(s)}
+            ${card(`${head('Копилка', note('11 слов', `color: ${look.ok};`))}<div style="margin-top: 8px;">${bankWords(11, 0, look)}</div>
+                <button type="button" style="width: 100%; margin-top: 10px; padding: 9px; border: none; border-radius: 12px; background: #ef6f5a; color: #fff; font-family: inherit; font-size: 14px; font-weight: 800; line-height: 1.2; cursor: pointer;">Добавить набор в каталог</button>`)}
+            ${task(3, 'Третье задание за сегодня')}`);
+    }
+
+    if (v === 25) {
+        // The calendar small at the left, where variant 16 keeps its picture
+        const s = stats(HISTORY.steady);
+        const mini = (name, offset, days) => `<div>
+                <div style="margin-bottom: 3px; font-size: 9.5px; font-weight: 700; line-height: 1; color: ${look.body};">${name}</div>
+                <div style="display: grid; grid-template-columns: repeat(7, 10px); gap: 2px;">${'<span></span>'.repeat(offset)}${days.split('').map(c => `<span style="height: 10px; border-radius: 2.5px; ${c === 't' ? 'box-sizing: border-box; border: 1.5px solid #eef6f7;' : `background: ${DAY_FACE[c] || '#1d2a44'};`}"></span>`).join('')}</div>
+            </div>`;
+
+        return wrap(`<div style="display: flex; gap: 14px; align-items: flex-start;">
+                <div style="flex: none; display: flex; flex-direction: column; gap: 7px; padding: 9px; border-radius: 12px; background: #121c31; border: 1px solid #2a3a58;">${mini('Ноябрь', 6, HISTORY.steady[0])}${mini('Декабрь', 1, HISTORY.steady[1])}</div>
+                <div style="flex: 1; min-width: 0;">
+                    <h2 style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};">Ещё 5 слов</h2>
+                    <div style="margin-top: 4px; font-size: 13.5px; color: ${look.body};">и новое слово в копилке</div>
+                    <div style="margin-top: 10px;">${nineCells(4, look, 11)}</div>
+                    <div style="margin-top: 10px;">${note(`Всего дней: <b style="color: ${look.heading};">${s.done}</b><br>Рекорд подряд: <b style="color: ${look.heading};">${s.record}</b>`, 'display: block; line-height: 1.6;')}</div>
+                    <div style="margin-top: 6px;">${note(`🎁 подарок через ${s.next - s.done} дня`, 'color: #f2b807;')}</div>
+                </div>
+            </div>
+            ${card(`${head('Копилка', note('5 из 9 до набора'))}<div style="margin-top: 8px;">${bankWords(5, 0, look)}</div>`)}`);
+    }
+
+    // v === 24: the gift for the total of done days
+    const s = stats(HISTORY.gift);
+    const gift = (icon, t) => `<button type="button" style="flex: 1; padding: 10px 4px; border: 1px solid #2a5568; border-radius: 12px; background: #123245; color: ${look.heading}; font-family: inherit; font-size: 11.5px; font-weight: 700; line-height: 1.25; cursor: pointer;"><span style="display: block; font-size: 22px; margin-bottom: 4px;">${icon}</span>${t}</button>`;
+
+    return wrap(`${card(`${head('🎁 30 дней выполнено!')}<div style="margin-top: 4px;">${note('Выберите подарок')}</div>
+            <div style="display: flex; gap: 7px; margin-top: 9px;">${gift('🎨', 'Тема<br>оформления')}${gift('🎮', 'Новая<br>игра')}${gift('✨', 'Свой набор<br>от ИИ')}</div>`)}
+        <div style="margin-top: 10px;">${months(HISTORY.gift, look, 18)}</div>
+        ${totals(s)}`);
+}
+
+/*
+ * Variants 26..28: the same, kept low so that the first set stays on screen.
+ */
+function compactMock(v, look) {
+    const s = stats(HISTORY.steady);
+    const days = HISTORY.steady[0] + HISTORY.steady[1];
+    const note = (t, extra) => `<span style="font-size: 11px; font-weight: 600; color: ${look.body}; ${extra || ''}">${t}</span>`;
+    const face = (c) => c === 't' ? 'box-sizing: border-box; border: 1.5px solid #eef6f7;' : `background: ${DAY_FACE[c] || '#1d3f52'};`;
+    const title = (t, size) => `<h2 style="margin: 0; font-size: ${size}px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: ${look.heading}; white-space: nowrap;">${t}</h2>`;
+    const small = (n) => bankWords(n, 0, look).replace(/font-size: 11.5px/g, 'font-size: 10.5px').replace(/padding: 3px 8px/g, 'padding: 2px 6px').replace('flex-wrap: wrap', 'flex-wrap: nowrap');
+    const wrap = (html) => `<div style="padding: 0 3.6px;">${html}</div>`;
+    const bankRow = `<div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 9px;">${small(5)}${note('5/9', 'flex: none;')}</div>`;
+
+    // Weeks as columns, Monday on top, November running into December
+    const heat = (cell) => `<div style="flex: none;">
+            <div style="display: flex; justify-content: space-between; width: ${cell * 10 + 18}px; margin-bottom: 3px; line-height: 1;">${note('Ноябрь', 'font-size: 9.5px;')}${note('Декабрь', 'font-size: 9.5px; margin-right: ' + (cell * 2) + 'px;')}</div>
+            <div style="display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, ${cell}px); grid-auto-columns: ${cell}px; gap: 2px;">${'<span></span>'.repeat(6)}${days.split('').map(c => `<span style="border-radius: 2.5px; ${face(c)}"></span>`).join('')}</div>
+        </div>`;
+
+    if (v === 26) {
+        // Two small months side by side, the task beside them, the bank one line
+        const month_ = (name, offset, d) => `<div><div style="margin-bottom: 3px; line-height: 1;">${note(name, 'font-size: 9.5px;')}</div>
+                <div style="display: grid; grid-template-columns: repeat(7, 8px); gap: 2px;">${'<span></span>'.repeat(offset)}${d.split('').map(c => `<span style="height: 8px; border-radius: 2px; ${face(c)}"></span>`).join('')}</div></div>`;
+
+        return wrap(`<div style="display: flex; gap: 12px; align-items: center;">
+                <div style="flex: none; display: flex; gap: 8px;">${month_('Ноябрь', 6, HISTORY.steady[0])}${month_('Декабрь', 1, HISTORY.steady[1])}</div>
+                <div style="flex: 1; min-width: 0;">${title('Ещё 5 слов', 18)}
+                    <div style="margin-top: 7px;">${nineCells(4, look, 8)}</div>
+                    <div style="margin-top: 6px; display: flex; justify-content: space-between;">${note(`дней ${s.done} · рекорд ${s.record}`)}${note(`🎁 ${s.next - s.done}`, 'color: #f2b807;')}</div>
+                </div>
+            </div>${bankRow}`);
+    }
+
+    if (v === 27) {
+        return wrap(`<div style="display: flex; gap: 14px; align-items: center;">
+                ${heat(10)}
+                <div style="flex: 1; min-width: 0;">${title('Ещё 5 слов', 21)}
+                    <div style="margin-top: 8px;">${nineCells(4, look, 9)}</div>
+                    <div style="margin-top: 8px;">${note(`всего ${s.done} · рекорд ${s.record}`)}</div>
+                    <div style="margin-top: 3px;">${note(`🎁 подарок через ${s.next - s.done} дня`, 'color: #f2b807;')}</div>
+                </div>
+            </div>${bankRow}`);
+    }
+
+    if (v === 29) {
+        // Both months in one grid, 1 December right after 30 November; their
+        // names turned, at the side: five rows of the ten each
+        const label = (name) => `<span style="height: 48px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 9px; font-weight: 700; line-height: 10px; color: ${look.body};">${name}</span>`;
+
+        return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
+                <div style="flex: none; display: flex; gap: 4px;">
+                    <div style="display: flex; flex-direction: column; gap: 2px;">${label('Ноябрь')}${label('Декабрь')}</div>
+                    <div style="display: grid; grid-template-columns: repeat(7, 8px); grid-auto-rows: 8px; gap: 2px; align-content: start;">${'<span></span>'.repeat(6)}${days.split('').map(c => `<span style="border-radius: 2px; ${face(c)}"></span>`).join('')}</div>
+                </div>
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">${title('Ещё 5 слов', 19)}${note(`🎁 через ${s.next - s.done}`, 'color: #f2b807;')}</div>
+                    ${nineCells(4, look, 8)}
+                    <div style="display: flex; justify-content: space-between;">${note(`всего дней ${s.done} · рекорд ${s.record}`)}${note('копилка 5/9')}</div>
+                    ${small(5).replace('flex-wrap: nowrap', 'flex-wrap: wrap')}
+                </div>
+            </div>`);
+    }
+
+    // v === 28: one block, the bank beside the calendar too
+    return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
+            ${heat(10)}
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">${title('4 из 9', 18)}${note(`${s.done} дн. · 🎁 ${s.next - s.done}`)}</div>
+                ${nineCells(4, look, 8)}
+                <div style="display: flex; flex-wrap: wrap; gap: 3px;">${small(5).replace('flex-wrap: nowrap', 'flex-wrap: wrap')}</div>
+            </div>
+        </div>`);
 }

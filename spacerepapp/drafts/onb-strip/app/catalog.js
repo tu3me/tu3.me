@@ -2883,7 +2883,7 @@ function catalog(container) {
                 ${WORDMARK}
             </h1>
             <div class="dict-header-actions" style="display: flex; align-items: center;">
-                ${+new URLSearchParams(location.search).get('v') >= 11 ? badgeButton(+new URLSearchParams(location.search).get('v')) : ''}
+                ${+new URLSearchParams(location.search).get('v') >= 11 && +new URLSearchParams(location.search).get('v') < 20 ? badgeButton(+new URLSearchParams(location.search).get('v')) : ''}
                 ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${GEAR_BOX}px; height: ${GEAR_BOX}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" title="${tr('settings')}">${GEAR}</button>` : ''}
             </div>
         </div>`);

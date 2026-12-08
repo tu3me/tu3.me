@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог: календарь и копилка</title>
+<style>
+/*
+ * The calendar and the piggy bank, in place of the onboarding strip: the copy
+ * of the app in app/ at ?v=20..29. The earlier ideas are in onb-strip.html.
+ */
+body { margin: 0; background: #07161f; color: #9bb4c1; font: 14px system-ui, sans-serif; padding: 28px 24px; }
+.row + .row { margin-top: 56px; }
+.row { display: flex; gap: 32px; width: max-content; margin: 0 auto; padding: 0 48px; }
+figure { margin: 0; }
+figcaption { margin-top: 14px; text-align: center; white-space: nowrap; }
+figcaption b { color: #eef6f7; margin-right: 6px; }
+.phone { position: relative; width: 390px; padding: 12px; background: #1b1d21; border-radius: 56px; box-shadow: 0 0 0 2px #3a3d44, 0 30px 60px #0008; }
+.screen { height: 820px; overflow: hidden; border-radius: 44px; background: #0f2b3c; }
+iframe { display: block; width: 100%; height: 100%; border: 0; padding-top: 54px; box-sizing: border-box; background: #0f2b3c; }
+.notch { position: absolute; top: 24px; left: 50%; translate: -50% 0; width: 112px; height: 32px; border-radius: 20px; background: #000; z-index: 2; }
+.bar { position: absolute; bottom: 20px; left: 50%; translate: -50% 0; width: 130px; height: 5px; border-radius: 3px; background: #eef6f7; opacity: .8; z-index: 2; }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<div class="row" id="row2"></div>
+<script>
+const V = [
+    [20, 'Календарь, задание и копилка'],
+    [21, 'Задание крупно, календарь мелко'],
+    [22, 'Два пропуска: слова зачёркнуты'],
+    [23, 'Копилка готова стать набором'],
+    [24, 'Подарок за 30 дней'],
+    [25, 'Мелкий календарь слева']
+];
+const C = [
+    [26, 'Компактно: два месяца рядом'],
+    [27, 'Компактно: недели столбцами'],
+    [28, 'Самый низкий: всё одним блоком'],
+    [29, 'Месяцы подряд, названия сбоку']
+];
+const draw = (list) => list.map(([n, t]) => `<figure>
+    <div class="phone"><div class="notch"></div><div class="screen"><iframe src="app/index.html?v=${n}"></iframe></div><div class="bar"></div></div>
+    <figcaption><b>${n}</b>${t}</figcaption></figure>`).join('');
+document.getElementById('row').innerHTML = draw(V);
+document.getElementById('row2').innerHTML = draw(C);
+</script>
+</body>
+</html>
