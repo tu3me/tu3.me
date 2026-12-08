@@ -7,7 +7,7 @@
 <style>
 /*
  * The calendar and the piggy bank, in place of the onboarding strip: the copy
- * of the app in app/ at ?v=20..39. The earlier ideas are in onb-strip.html.
+ * of the app in app/ at ?v=20..41. The earlier ideas are in onb-strip.html.
  */
 body { margin: 0; background: #07161f; color: #9bb4c1; font: 14px system-ui, sans-serif; padding: 28px 24px; }
 .row + .row { margin-top: 56px; }
@@ -28,7 +28,15 @@ iframe { display: block; width: 100%; height: 100%; border: 0; padding-top: 54px
 <div class="row" id="row2"></div>
 <div class="row" id="row3"></div>
 <div class="row" id="row4"></div>
+<div class="row" id="best"></div>
 <script>
+// The ones being compared, side by side at the end
+const B = [
+    [30, 'Слева история, справа сегодня'],
+    [35, 'Кольцо из девяти дуг вокруг нового слова'],
+    [40, 'Сегменты по контуру карточки'],
+    [41, 'Как 40, копилка мельче и в рамке']
+];
 const V = [
     [20, 'Календарь, задание и копилка'],
     [21, 'Задание крупно, календарь мелко'],
@@ -41,8 +49,7 @@ const C = [
     [26, 'Компактно: два месяца рядом'],
     [27, 'Компактно: недели столбцами'],
     [28, 'Самый низкий: всё одним блоком'],
-    [29, 'Месяцы подряд, названия сбоку'],
-    [30, 'Слева история, справа сегодня']
+    [29, 'Месяцы подряд, названия сбоку']
 ];
 const S = [
     [31, 'Значки вместо слов, подарок рисованный'],
@@ -51,7 +58,6 @@ const S = [
     [34, 'Серия крупно, цель — кристалл']
 ];
 const N = [
-    [35, 'Кольцо из девяти дуг вокруг нового слова'],
     [36, 'Новое слово наполняется, как стакан'],
     [37, 'Открывается по букве за каждое слово'],
     [38, 'Без картинки: заголовок закрашивается'],
@@ -60,6 +66,7 @@ const N = [
 const draw = (list) => list.map(([n, t]) => `<figure><figcaption><b>${n}</b>${t}</figcaption>
     <div class="phone"><button type="button" class="notch" title="Приблизить под экран и обратно" aria-label="Приблизить мокап ${n} под экран"></button><div class="screen"><iframe src="app/index.html?v=${n}"></iframe></div><div class="bar"></div></div>
     </figure>`).join('');
+document.getElementById('best').innerHTML = draw(B);
 document.getElementById('row').innerHTML = draw(V);
 document.getElementById('row2').innerHTML = draw(C);
 document.getElementById('row3').innerHTML = draw(S);

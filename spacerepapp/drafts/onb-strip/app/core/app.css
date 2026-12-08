@@ -941,3 +941,17 @@ html[data-labels]:not([data-v="5"]) .set-card { padding-bottom: 10px !important;
 .bank-scroll > * { height: 21px !important; flex: none; scroll-snap-align: start; }
 /* Variants 30..39: the figures under the calendar are its pager. */
 [data-cal] { cursor: pointer; user-select: none; -webkit-user-select: none; }
+/* Variants 30..39: triangles over a box that scrolls with no bar, darker than the months' names. */
+.scroll-hint { position: relative; }
+.scroll-arrow {
+    position: absolute; right: 0; z-index: 3; pointer-events: none; fill: #5c7c8f;
+    opacity: 0; transition: opacity 0.2s;
+}
+.scroll-hint.is-left .scroll-arrow { right: auto; left: 0; }
+.scroll-arrow.is-up { top: 0; }
+.scroll-arrow.is-down { bottom: 0; }
+.scroll-arrow.is-on { opacity: 1; }
+/* Variant 41: a smaller bank inside an outline. */
+.bank-scroll.bank-framed > * { height: 18px !important; }
+.scroll-hint:has(> .bank-framed) { padding: 5px 6px; border: 1px solid #2a5568; border-radius: 11px; background: #1a4154; }
+.scroll-hint:has(> .bank-framed) .scroll-arrow { right: 2px; }

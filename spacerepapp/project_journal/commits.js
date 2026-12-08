@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "ae04cc5dca13f6860e3b8e98689ad4ca354e22f9",
+  "short": "ae04cc5",
+  "date": "2026-12-08T22:33:44+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Мокапы onb-strip: варианты 40 и 41, перенос заголовка, правки календаря",
+  "body": "В calendar.html: мокап 40 (девять сегментов по контуру карточки) и 41 (копилка",
+  "parents": [],
+  "files": 4,
+  "insertions": 149,
+  "deletions": 28
+ },
+ {
   "hash": "63043c5c53b0bb7eac0b0745864d6abdf5e70df5",
   "short": "63043c5",
   "date": "2026-12-08T15:32:50+05:00",

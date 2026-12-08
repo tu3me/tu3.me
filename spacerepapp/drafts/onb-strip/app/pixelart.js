@@ -37,12 +37,12 @@ const SPRITES = {
 };
 
 // What the three marks are made of: a missed day, a done one, an exceeded one
-const SCHEMES = [['x', '#', 'g'], ['#', 'g', 'x'], ['x', 'g', '#'], ['#', 'x', 'g']];
+const SCHEMES = [['x', '#', 'g'], ['#', 'g', 'x'], ['x', 'g', '#'], ['#', 'x', 'g'], ['g', '#', 'x'], ['g', 'x', '#']];
 
 /*
  * Twelve pages -- two years -- for one mockup, oldest first, a string of 63 days
- * each. Ten mockups by twelve pages are the 120 pairs of a sprite and a scheme,
- * so no page is drawn twice anywhere.
+ * each. A mockup by its twelve pages walks on through the pairs of a sprite and a
+ * scheme, 180 of them, so no page is drawn twice anywhere.
  */
 function artPages(mockup) {
     const names = Object.keys(SPRITES);

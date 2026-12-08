@@ -697,8 +697,11 @@ function compactMock(v, look) {
         // 35..39: variant 30 with today's progress drawn some other way than a bar
         const like30 = v === 30 || v >= 35;
         const ROW = 13;
+        // The heading breaks into a second line where a language needs it
+        // (Portuguese ran past the edge)
+        const heading = (t, size) => title(t, size).replace('white-space: nowrap;', 'text-wrap: balance; min-width: 0;');
         // A month's name keeps to what is on screen of the month's weeks
-        const label = (name, row, rows) => `<span style="position: absolute; left: 0; top: ${row * ROW}px; width: 10px; height: ${rows * ROW - 2}px;"><span style="position: sticky; top: 0; display: block; width: 10px; height: ${Math.min(4, rows) * ROW - 2}px; overflow: hidden; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 9px; font-weight: 700; line-height: 10px; color: ${look.body};">${name}</span></span>`;
+        const label = (name, row, rows) => `<span style="position: absolute; left: 0; top: calc(var(--pitch, 13px) * ${row}); width: 10px; height: calc(var(--pitch, 13px) * ${rows} - var(--gap, 2px));"><span style="position: sticky; top: 7px; display: block; width: 10px; height: calc(var(--pitch, 13px) * ${Math.min(4, rows)} - var(--gap, 2px)); overflow: hidden; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: ${name.length > 9 ? 7.5 : name.length > 7 ? 8 : 9}px; font-weight: 700; line-height: 10px; color: ${look.body};">${name}</span></span>`;
         const START = Date.UTC(2026, 10, 2) - art.length * 63 * 86400000;
         const day = (i) => new Date(START + i * 86400000);
         const gift = all.indexOf('t') + 4;
@@ -730,20 +733,24 @@ function compactMock(v, look) {
 
         return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
                 <div style="flex: none;">
-                    <div class="cal-scroll" data-open="${art.length * 9}" style="height: ${9 * ROW - 2}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
+                    <div class="cal-scroll" data-open="${art.length * 9}" style="height: calc(var(--pitch, 13px) * 9 - var(--gap, 2px)); overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
                         <div style="position: relative; display: flex; gap: 3px;">
                             <div style="position: relative; width: 10px;">${labels}</div>
-                            <div style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: 11px; gap: 2px; align-content: start;">${cells}</div>
+                            <div style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: var(--week, 11px); gap: var(--gap, 2px) 2px; align-content: start;">${cells}</div>
                         </div>
                     </div>
                     ${like30 ? `<div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5', 'prev')}${stat(s.record, calText().record, '#f2b807', 'play')}${stat(streak, calText().streak, '#ef6f5a', 'next')}</div>` : figures(v, s.done, s.record, streak, look)}
                 </div>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
-                    ${v >= 35 ? todayHead(v, look, title, note) : `
-                    ${rich ? `<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px;">${title(calText().more, 21)}<span title="6 ${calText().reps}" style="display: inline-flex; gap: 8px; white-space: nowrap;">${note('✓ 4', 'color: #4fd1a5;')}${note('✕ 2', 'color: #ef6f5a;')}</span></div>` : title(calText().more, 21)}
-                    <div style="display: flex; align-items: center; gap: 6px; margin-top: 10px;"><div style="flex: 1;">${nineCells(4, look, 10)}</div>${bonus}</div>
+                    ${v >= 35 ? todayHead(v, look, heading, note) : `
+                    <!-- As tall as with a heading of one line: a second line takes up the gap over the bar -->
+                    <div style="display: flex; flex-direction: column; height: ${rich ? 76 : 'auto'}${rich ? 'px' : ''};">
+                    ${rich ? `<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px;">${heading(calText().more, 21)}<span title="6 ${calText().reps}" style="display: inline-flex; gap: 8px; white-space: nowrap;">${note('✓ 4', 'color: #4fd1a5;')}${note('✕ 2', 'color: #ef6f5a;')}</span></div>` : heading(calText().more, 21)}
+                    <div style="flex: 0 1 10px;"></div>
+                    <div style="display: flex; align-items: center; gap: 6px;"><div style="flex: 1;">${nineCells(4, look, 10)}</div>${bonus}</div>
+                    </div>
 `}
-                    <div class="${rich ? 'bank-scroll' : ''}" style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: ${v >= 35 ? 10 : 18}px;${rich ? ' align-content: flex-start; height: 73px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;' : ''}">${bankWords(5, 0, look, rich ? LONG_BANK : BANK).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, 'font-size: 11px')}${empty.repeat(4)}</div>
+                    <div class="${rich ? 'bank-scroll' : ''}${v === 41 ? ' bank-framed' : ''}" style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: ${v >= 35 ? 10 : rich ? 0 : 18}px;${rich ? ` align-content: flex-start; height: ${v === 41 ? 62 : 73}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;` : ''}">${bankWords(5, 0, look, rich ? LONG_BANK : BANK).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, `font-size: ${v === 41 ? 9.5 : 11}px`)}${(v === 41 ? empty.replace('width: 44px', 'width: 36px') : empty).repeat(4)}</div>
                 </div>
             </div>`);
     }
@@ -807,6 +814,49 @@ function figures(v, total, record, streak, look) {
 }
 
 /*
+ * Small grey triangles at the top and the foot of a box that scrolls with no
+ * bar, each shown while there is something that way. Over what the box holds
+ * and taking no room from it; a press goes through them. At the right edge,
+ * and in the calendar in the column of the months' names, on a patch of the
+ * ground so that a name passes under. The box is wrapped, so call before its
+ * scroll is set.
+ */
+function scrollHint(box) {
+    const wrap = document.createElement('div');
+
+    wrap.className = 'scroll-hint';
+    // The box's own margin would stand inside the wrapper, and an arrow in it
+    wrap.style.marginTop = box.style.marginTop;
+    box.style.marginTop = '0';
+    box.before(wrap);
+    wrap.append(box);
+
+    const left = box.classList.contains('cal-scroll');
+    const arrow = (cls, path) => {
+        wrap.insertAdjacentHTML('beforeend', `<svg class="scroll-arrow ${cls}" width="10" height="7" viewBox="0 0 10 7" aria-hidden="true"><path d="${path}"/></svg>`);
+
+        const at = wrap.lastElementChild;
+
+        if (left) at.style.background = getComputedStyle(document.documentElement).backgroundColor;
+
+        return at;
+    };
+
+    if (left) wrap.classList.add('is-left');
+
+    const up = arrow('is-up', 'M5 1.5 8.5 5.5h-7z');
+    const down = arrow('is-down', 'M1.5 1.5h7L5 5.5z');
+    const update = () => {
+        up.classList.toggle('is-on', box.scrollTop > 1);
+        down.classList.toggle('is-on', box.scrollTop < box.scrollHeight - box.clientHeight - 1);
+    };
+
+    box.addEventListener('scroll', update);
+
+    return update;
+}
+
+/*
  * The scrolling calendar opens on the two current months, and is dragged by a
  * mouse as it is by a finger. The strip is put in as markup, so it is watched
  * for rather than called.
@@ -817,7 +867,11 @@ new MutationObserver(() => {
         if (!bank.clientHeight) return;
 
         bank.dataset.ready = '1';
+
+        const update = scrollHint(bank);
+
         bank.scrollTop = bank.scrollHeight;
+        update();
     });
 
     document.querySelectorAll('.cal-scroll:not([data-ready])').forEach((box) => {
@@ -826,7 +880,25 @@ new MutationObserver(() => {
         box.dataset.ready = '1';
         box.style.cursor = 'grab';
         box.style.userSelect = 'none';
-        box.scrollTop = box.dataset.open * 13;
+
+        const update = scrollHint(box);
+
+        // A week and the gap under it in whole pixels of the screen. The app is
+        // zoomed, and 13 of its pixels are some 22.3 of the screen's: each page
+        // then started at another fraction of one, and was drawn a pixel or two
+        // lower than its neighbours as the record played them
+        const zoom = box.currentCSSZoom || 1;
+        const dpr = window.devicePixelRatio || 1;
+        const whole = (px) => Math.max(1, Math.round(px * zoom * dpr)) / dpr / zoom + 0.001;
+        const week = whole(11);
+        const gap = whole(2);
+
+        box.style.setProperty('--week', `${week}px`);
+        box.style.setProperty('--gap', `${gap}px`);
+        box.style.setProperty('--pitch', `${week + gap}px`);
+
+        box.scrollTop = box.firstElementChild.lastElementChild.children[box.dataset.open * 7].offsetTop;
+        update();
 
         // The dates show while the calendar moves (and under the pointer, see
         // app.css). Not for the move that has just set it where it opens
@@ -834,10 +906,11 @@ new MutationObserver(() => {
         let last = box.scrollTop;
 
         // A jump by the pager shows no dates: the picture is what is looked at
-        box.jump = (page) => {
-            box.scrollTop = box.firstElementChild.lastElementChild.children[page * 63].offsetTop;
+        box.jumpRow = (row) => {
+            box.scrollTop = box.firstElementChild.lastElementChild.children[row * 7].offsetTop;
             last = box.scrollTop;
         };
+        box.jump = (page) => box.jumpRow(page * 9);
 
         box.addEventListener('scroll', () => {
             if (Math.abs(box.scrollTop - last) < 1) return;
@@ -869,7 +942,7 @@ new MutationObserver(() => {
             if (!from) return;
 
             from = null;
-            box.scrollTop = Math.round(box.scrollTop / 13) * 13;
+            box.scrollTop = Math.round(box.scrollTop / (week + gap)) * (week + gap);
             box.style.scrollSnapType = 'y mandatory';
         };
 
@@ -888,7 +961,7 @@ function todayHead(v, look, title, note) {
     const stats = `<span style="display: inline-flex; gap: 8px; white-space: nowrap;">${note('✓ 4', 'color: #4fd1a5;')}${note('✕ 2', 'color: #ef6f5a;')}</span>`;
     const bonus = (w, h, size) => `<span class="bubble-uneven" style="--bubble: ${GOLD}; flex: none; display: inline-flex; align-items: center; justify-content: center; width: ${w}px; height: ${h}px; font-size: ${size}px; font-weight: 900; color: #3a2800;">?</span>`;
     const top = (big) => `<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px;">${big}${stats}</div>`;
-    const beside = (picture) => `<div style="display: flex; align-items: center; gap: 12px;">${picture}<div style="min-width: 0;">${title(text, 21)}<div style="margin-top: 5px;">${stats}</div></div></div>`;
+    const beside = (picture) => `<div style="display: flex; align-items: center; gap: 12px; height: 64px;">${picture}<div style="min-width: 0;">${title(text, 21)}<div style="margin-top: 3px; line-height: 1;">${stats}</div></div></div>`;
 
     if (v === 35) {
         // A ring of nine arcs closing round the bonus word
@@ -896,6 +969,30 @@ function todayHead(v, look, title, note) {
         const arcs = Array.from({ length: all }, (_, i) => `<circle cx="32" cy="32" r="${R}" fill="none" stroke="${i < done ? '#4fd1a5' : '#2f5669'}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(arc - 9).toFixed(1)} ${C.toFixed(1)}" transform="rotate(${-90 + i * 360 / all + 6} 32 32)"/>`).join('');
 
         return beside(`<span style="position: relative; flex: none; width: 64px; height: 64px; display: grid; place-items: center;"><svg width="64" height="64" viewBox="0 0 64 64" style="position: absolute; inset: 0;">${arcs}</svg><span style="position: relative;">${bonus(34, 27, 17)}</span></span>`);
+    }
+
+    if (v >= 40) {
+        // 35's nine segments laid along the outline of the card itself, the
+        // card at the right and the words at its left. A path of 90 units from
+        // the top's middle: a segment and its gap are ten of them. Each is a
+        // stroke of its own, lit whole or not at all -- one dashed stroke for
+        // the lit ones left a dot of colour at the start of the next
+        const outline = 'M25 3.5H38.5a8 8 0 0 1 8 8v17a8 8 0 0 1-8 8H11.5a8 8 0 0 1-8-8v-17a8 8 0 0 1 8-8Z';
+        const segments = Array.from({ length: all }, (_, i) => `<path d="${outline}" pathLength="90" fill="none" stroke="${i < done ? '#4fd1a5' : '#2f5669'}" stroke-width="6" stroke-dasharray="8 82" stroke-dashoffset="${-(1 + i * 10)}"/>`).join('');
+
+        // The answers under the card, not under the words: the words may take two
+        // lines, and the whole is as tall as 35's ring either way, so that the
+        // bank stands where it does there and in 30
+        return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 64px;">
+            <div style="min-width: 0;">${title(text, 21)}</div>
+            <div style="flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+                <span title="${calText().newWord}" style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">
+                    <svg width="50" height="40" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments}</svg>
+                    ${bonus(25, 19, 13)}
+                </span>
+                <span style="line-height: 1;">${stats}</span>
+            </div>
+        </div>`;
     }
 
     if (v === 36) {
@@ -918,7 +1015,7 @@ function todayHead(v, look, title, note) {
 
     if (v === 38) {
         // No picture at all: the heading is coloured in as far as the day is done
-        const fill = `<h2 style="margin: 0; font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -0.025em; white-space: nowrap; background: linear-gradient(90deg, #4fd1a5 ${done / all * 100}%, #3f687c ${done / all * 100}%); -webkit-background-clip: text; background-clip: text; color: transparent;">${text}</h2>`;
+        const fill = `<h2 style="margin: 0; font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -0.025em; text-wrap: balance; background: linear-gradient(90deg, #4fd1a5 ${done / all * 100}%, #3f687c ${done / all * 100}%); -webkit-background-clip: text; background-clip: text; color: transparent;">${text}</h2>`;
 
         return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px;">${fill}${bonus(34, 30, 17)}</div><div style="margin-top: 4px;">${stats}</div>`;
     }
@@ -933,8 +1030,8 @@ function todayHead(v, look, title, note) {
 }
 
 /*
- * The figures under the calendar turn its pages, nine weeks at once and with no
- * scrolling: the total back, the streak ahead. The record plays every page from
+ * The figures under the calendar move it nine weeks at once and with no
+ * scrolling, from where it stands: the total back, the streak ahead. The record plays every page from
  * the first to the current one, 200 ms each; any of the three stops it.
  */
 document.addEventListener('click', (e) => {
@@ -943,7 +1040,6 @@ document.addEventListener('click', (e) => {
     if (!key) return;
 
     const box = key.closest('.onb-strip').querySelector('.cal-scroll');
-    const SPAN = 9 * 13;
     const playing = box.playing;
 
     clearInterval(box.playing);
@@ -968,10 +1064,14 @@ document.addEventListener('click', (e) => {
         return;
     }
 
-    // From between two pages, the nearer edge of the one asked for
-    const at = box.scrollTop / SPAN;
-    const last = (box.scrollHeight - box.clientHeight) / SPAN;
-    const page = key.dataset.cal === 'prev' ? Math.ceil(at - 0.1) - 1 : Math.floor(at + 0.1) + 1;
+    // Nine weeks from wherever the calendar stands, whatever page that is
+    const cells = box.firstElementChild.lastElementChild.children;
+    const weeks = cells.length / 7;
+    let row = 0;
 
-    box.jump(Math.max(0, Math.min(Math.round(last), page)));
+    for (let r = 1; r <= weeks - 9; r++) {
+        if (Math.abs(cells[r * 7].offsetTop - box.scrollTop) < Math.abs(cells[row * 7].offsetTop - box.scrollTop)) row = r;
+    }
+
+    box.jumpRow(Math.max(0, Math.min(weeks - 9, row + (key.dataset.cal === 'prev' ? -9 : 9))));
 });
