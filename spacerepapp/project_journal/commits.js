@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "d2cf21b80c6278c00383f5d90ae5b5ced3b6b351",
+  "short": "d2cf21b",
+  "date": "2026-12-09T00:01:45+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Мокапы onb-strip: варианты 42 и 43 с копилкой в пунктире",
+  "body": "42 — из 40: копилка без фона в пунктирной рамке, пустые места залиты, её низ на",
+  "parents": [],
+  "files": 3,
+  "insertions": 17,
+  "deletions": 3
+ },
+ {
   "hash": "ae04cc5dca13f6860e3b8e98689ad4ca354e22f9",
   "short": "ae04cc5",
   "date": "2026-12-08T22:33:44+05:00",

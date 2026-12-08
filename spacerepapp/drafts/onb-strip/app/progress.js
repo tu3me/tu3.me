@@ -750,7 +750,7 @@ function compactMock(v, look) {
                     <div style="display: flex; align-items: center; gap: 6px;"><div style="flex: 1;">${nineCells(4, look, 10)}</div>${bonus}</div>
                     </div>
 `}
-                    <div class="${rich ? 'bank-scroll' : ''}${v === 41 ? ' bank-framed' : ''}" style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: ${v >= 35 ? 10 : rich ? 0 : 18}px;${rich ? ` align-content: flex-start; height: ${v === 41 ? 62 : 73}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;` : ''}">${bankWords(5, 0, look, rich ? LONG_BANK : BANK).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, `font-size: ${v === 41 ? 9.5 : 11}px`)}${(v === 41 ? empty.replace('width: 44px', 'width: 36px') : empty).repeat(4)}</div>
+                    <div class="${rich ? 'bank-scroll' : ''}${v === 41 ? ' bank-framed' : ''}${v === 42 ? ' bank-dashed' : ''}${v === 43 ? ' bank-outset' : ''}" style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: ${v >= 35 ? 10 : rich ? 0 : 18}px;${rich ? ` align-content: flex-start; height: ${v === 41 ? 62 : v === 42 ? 64 : 73}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;` : ''}">${bankWords(5, 0, look, rich ? LONG_BANK : BANK).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, `font-size: ${v === 41 ? 9.5 : v === 42 ? 10.3 : 11}px`)}${(v === 41 ? empty.replace('width: 44px', 'width: 36px') : empty).repeat(4)}</div>
                 </div>
             </div>`);
     }
