@@ -7,7 +7,7 @@
 <style>
 /*
  * The calendar and the piggy bank, in place of the onboarding strip: the copy
- * of the app in app/ at ?v=20..29. The earlier ideas are in onb-strip.html.
+ * of the app in app/ at ?v=20..34. The earlier ideas are in onb-strip.html.
  */
 body { margin: 0; background: #07161f; color: #9bb4c1; font: 14px system-ui, sans-serif; padding: 28px 24px; }
 .row + .row { margin-top: 56px; }
@@ -25,6 +25,7 @@ iframe { display: block; width: 100%; height: 100%; border: 0; padding-top: 54px
 <body>
 <div class="row" id="row"></div>
 <div class="row" id="row2"></div>
+<div class="row" id="row3"></div>
 <script>
 const V = [
     [20, 'Календарь, задание и копилка'],
@@ -38,13 +39,21 @@ const C = [
     [26, 'Компактно: два месяца рядом'],
     [27, 'Компактно: недели столбцами'],
     [28, 'Самый низкий: всё одним блоком'],
-    [29, 'Месяцы подряд, названия сбоку']
+    [29, 'Месяцы подряд, названия сбоку'],
+    [30, 'Слева история, справа сегодня']
+];
+const S = [
+    [31, 'Значки вместо слов, подарок рисованный'],
+    [32, 'Три плашки, цель — звезда'],
+    [33, 'Табличка, цель — флажок'],
+    [34, 'Серия крупно, цель — кристалл']
 ];
 const draw = (list) => list.map(([n, t]) => `<figure>
     <div class="phone"><div class="notch"></div><div class="screen"><iframe src="app/index.html?v=${n}"></iframe></div><div class="bar"></div></div>
     <figcaption><b>${n}</b>${t}</figcaption></figure>`).join('');
 document.getElementById('row').innerHTML = draw(V);
 document.getElementById('row2').innerHTML = draw(C);
+document.getElementById('row3').innerHTML = draw(S);
 </script>
 </body>
 </html>

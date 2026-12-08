@@ -6498,7 +6498,7 @@ function catalog(container) {
     catalog.setLangs = (value) => {
         // Mock: the two answers are given, whatever this browser holds, so a
         // page opened from disk (an empty database of its own) is not the first screen.
-        if (new URLSearchParams(location.search).has('v')) value = { myLang: 'ru', learnLangs: ['be'], langsAsked: true, uiLang: 'ru' };
+        if (new URLSearchParams(location.search).has('v')) value = { myLang: 'ru', learnLangs: ['be'], langsAsked: true, uiLang: (value && value.uiLang) || 'ru' };
 
         myLang = chosen(value && value.myLang);
         learnLangs = ((value && value.learnLangs) || []).filter(lang => chosen(lang));

@@ -577,6 +577,36 @@ function calendarMock(v, look) {
 }
 
 /*
+ * The words of variants 30..34 in the app's interface languages. The months'
+ * names come from Intl. The bank's words are data and are not translated.
+ */
+const CAL_TEXT = {
+    en: { more: '5 words to go', total: 'total', record: 'record', streak: 'streak', totalDays: 'days in total', inARow: 'days in a row', gift: 'gift', newWord: 'new word' },
+    ru: { more: 'Ещё 5 слов', total: 'всего', record: 'рекорд', streak: 'серия', totalDays: 'всего дней', inARow: 'дня подряд', gift: 'подарок', newWord: 'новое слово' },
+    uk: { more: 'Ще 5 слів', total: 'усього', record: 'рекорд', streak: 'серія', totalDays: 'усього днів', inARow: 'дні поспіль', gift: 'подарунок', newWord: 'нове слово' },
+    es: { more: 'Faltan 5 palabras', total: 'total', record: 'récord', streak: 'racha', totalDays: 'días en total', inARow: 'días seguidos', gift: 'regalo', newWord: 'palabra nueva' },
+    fr: { more: 'Encore 5 mots', total: 'total', record: 'record', streak: 'série', totalDays: 'jours au total', inARow: 'jours d’affilée', gift: 'cadeau', newWord: 'nouveau mot' },
+    de: { more: 'Noch 5 Wörter', total: 'gesamt', record: 'Rekord', streak: 'Serie', totalDays: 'Tage gesamt', inARow: 'Tage in Folge', gift: 'Geschenk', newWord: 'neues Wort' },
+    it: { more: 'Ancora 5 parole', total: 'totale', record: 'record', streak: 'serie', totalDays: 'giorni in totale', inARow: 'giorni di fila', gift: 'regalo', newWord: 'parola nuova' },
+    pt: { more: 'Faltam 5 palavras', total: 'total', record: 'recorde', streak: 'série', totalDays: 'dias no total', inARow: 'dias seguidos', gift: 'presente', newWord: 'palavra nova' },
+    nl: { more: 'Nog 5 woorden', total: 'totaal', record: 'record', streak: 'reeks', totalDays: 'dagen totaal', inARow: 'dagen op rij', gift: 'cadeau', newWord: 'nieuw woord' },
+    pl: { more: 'Jeszcze 5 słów', total: 'razem', record: 'rekord', streak: 'seria', totalDays: 'dni razem', inARow: 'dni z rzędu', gift: 'prezent', newWord: 'nowe słowo' },
+    tr: { more: '5 kelime kaldı', total: 'toplam', record: 'rekor', streak: 'seri', totalDays: 'toplam gün', inARow: 'gün üst üste', gift: 'hediye', newWord: 'yeni kelime' },
+    ja: { more: 'あと5語', total: '合計', record: '最高', streak: '連続', totalDays: '合計日数', inARow: '日連続', gift: 'プレゼント', newWord: '新しい単語' },
+    ko: { more: '5단어 남음', total: '합계', record: '최고', streak: '연속', totalDays: '총 일수', inARow: '일 연속', gift: '선물', newWord: '새 단어' },
+    zh: { more: '还差 5 个词', total: '总计', record: '纪录', streak: '连续', totalDays: '总天数', inARow: '天连续', gift: '礼物', newWord: '新单词' },
+    vi: { more: 'Còn 5 từ nữa', total: 'tổng', record: 'kỷ lục', streak: 'chuỗi', totalDays: 'tổng số ngày', inARow: 'ngày liên tiếp', gift: 'quà', newWord: 'từ mới' },
+};
+
+const calText = () => CAL_TEXT[tr.now] || CAL_TEXT.en;
+
+function monthName(month) {
+    const name = new Intl.DateTimeFormat(tr.now, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2026, month, 15));
+
+    return name.charAt(0).toLocaleUpperCase(tr.now) + name.slice(1);
+}
+
+/*
  * Variants 26..28: the same, kept low so that the first set stays on screen.
  */
 function compactMock(v, look) {
@@ -639,6 +669,59 @@ function compactMock(v, look) {
             </div>`);
     }
 
+    if (v >= 30) {
+        // 31..34: variant 30 with the figures and the gift's mark redrawn
+        // Left: the long run -- dates, the record, the gift on the day it is
+        // due if every day from today is done. Right: today and the bank.
+        // A history of its own, with a gap in December, so that the streak
+        // and the record are not the same number
+        // Four months in one grid, eight weeks of it on screen. 1 October 2026 is a Thursday, so the grid starts with 3
+        // blanks and holds 18 rows
+        const october = '...............##x##g##x#g##g##';
+        const november = '##g##x####x##g#x###g##x#g#####';
+        const december = '##x##g#t.......................';
+        const january = '.'.repeat(31);
+        const history = [october + november, december];
+        const s = stats(history);
+        const streak = (history[0] + december.slice(0, december.indexOf('t'))).split(/[x.]/).pop().length;
+        const stat = (n, t, colour) => `<span style="text-align: center; line-height: 1;"><b style="display: block; font-size: 13px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 9px; font-weight: 700; line-height: 1; color: ${look.body};">${t}</span></span>`;
+        const ROW = 13;
+        // A month's name keeps to what is on screen of the month's weeks
+        const label = (name, row, rows) => `<span style="position: absolute; left: 0; top: ${row * ROW}px; width: 10px; height: ${rows * ROW - 2}px;"><span style="position: sticky; top: 0; display: block; width: 10px; height: ${4 * ROW - 2}px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 9px; font-weight: 700; line-height: 10px; color: ${look.body};">${name}</span></span>`;
+        const gift = history[0].length + december.indexOf('t') + (s.next - s.done) - 1;
+        const cells = (october + november + december + january).split('').map((c, i) => {
+            const date = i < 31 ? i + 1 : i < 61 ? i - 30 : i < 92 ? i - 60 : i - 91;
+            const ink = c === '#' || c === 'g' ? '#06281c' : c === 'x' ? '#fff' : look.body;
+
+            if (i === gift) return `<span title="${calText().gift}" style="display: grid; place-items: center; font-size: 10px; line-height: 1;">${v === 30 ? '🎁' : giftMark(v)}</span>`;
+
+            return `<span style="border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; ${face(c)}"><span class="cal-date">${date}</span></span>`;
+        }).join('');
+        // Rests on a month back, the two current ones, or a month ahead
+        const rests = [0, 5, 10].map(row => `<i style="position: absolute; top: ${row * ROW}px; left: 0; width: 1px; height: 1px; scroll-snap-align: start;"></i>`).join('');
+        const bubble = (extra, inner, cls) => `<span class="${cls || ''}" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 21px; ${extra}">${inner}</span>`;
+        const empty = bubble('width: 44px; border: 1.5px dashed #4a7186; border-radius: 6px;', '');
+        const bonus = `<span class="bubble-uneven" title="${calText().newWord}" style="--bubble: #f2b807; flex: none; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 9px; font-size: 13px; font-weight: 900; color: #3a2800; filter: drop-shadow(0 0 5px #f2b80799);">?<span style="font-size: 10px; color: #fff;">✦</span></span>`;
+
+        return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
+                <div style="flex: none;">
+                    <div class="cal-scroll" style="height: ${8 * ROW - 2}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
+                        <div style="position: relative; display: flex; gap: 3px;">
+                            ${rests}
+                            <div style="position: relative; width: 10px;">${label(monthName(9), 0, 4)}${label(monthName(10), 4, 5)}${label(monthName(11), 9, 5)}${label(monthName(0), 14, 4)}</div>
+                            <div style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: 11px; gap: 2px; align-content: start;">${'<span></span>'.repeat(3)}${cells}</div>
+                        </div>
+                    </div>
+                    ${v === 30 ? `<div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5')}${stat(s.record, calText().record, '#f2b807')}${stat(streak, calText().streak, '#ef6f5a')}</div>` : figures(v, s.done, s.record, streak, look)}
+                </div>
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                    ${title(calText().more, 21)}
+                    <div style="display: flex; align-items: center; gap: 6px; margin-top: 10px;"><div style="flex: 1;">${nineCells(4, look, 10)}</div>${bonus}</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: 18px;">${bankWords(5, 0, look).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, 'font-size: 11px')}${empty.repeat(4)}</div>
+                </div>
+            </div>`);
+    }
+
     // v === 28: one block, the bank beside the calendar too
     return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
             ${heat(10)}
@@ -649,3 +732,101 @@ function compactMock(v, look) {
             </div>
         </div>`);
 }
+
+// Small drawn marks, all in a 12 x 12 box
+function mark12(name, fill, size) {
+    const path = {
+        gift: `<path d="M1.5 5h9v5.500a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1z" fill="${fill}"/><rect x=".8" y="3" width="10.400" height="2.600" rx=".7" fill="${fill}"/><path d="M6 3v8.500" stroke="#0f2b3c" stroke-width="1.300"/><path d="M6 3C4 3 2.800 2.200 3.200 1.200 3.800 0 5.600 1 6 3c.4-2 2.200-3 2.800-1.800C9.200 2.200 8 3 6 3z" fill="none" stroke="${fill}" stroke-width="1.100"/>`,
+        star: `<path d="M6 .6 7.600 4.100l3.800.4-2.900 2.500.8 3.800L6 8.900 2.700 10.800l.8-3.800L.6 4.500l3.800-.4z" fill="${fill}"/>`,
+        flag: `<path d="M2.200 11.500V1" stroke="${fill}" stroke-width="1.500" stroke-linecap="round"/><path d="M2.900 1.300h7.600L8.600 3.900l1.900 2.600H2.900z" fill="${fill}"/>`,
+        gem: `<path d="M3 1.500h6L11.300 4.600 6 11 .7 4.600z" fill="${fill}"/><path d="M.7 4.600h10.600M3.800 4.600 6 11l2.200-6.400L6.900 1.500M3.800 4.600 5.100 1.500" stroke="#0f2b3c" stroke-width=".7" fill="none"/>`,
+        flame: `<path d="M6.300.8c.3 1.600-.5 2.400-1.400 3.300C4 5 3 6 3 7.700 3 9.700 4.400 11.300 6.100 11.300s3-1.300 3-3.200c0-1.100-.5-1.900-1-2.600-.2.700-.6 1.100-1.100 1.200.4-2.200-.1-4.500-.7-5.900z" fill="${fill}"/>`,
+        cup: `<path d="M3 1h6v3.500a3 3 0 0 1-6 0zM5.300 7.300h1.400V9H8.500v2h-5V9h1.8z" fill="${fill}"/><path d="M3 2H1.200c0 2 .8 3 2.200 3.200M9 2h1.800c0 2-.8 3-2.2 3.200" stroke="${fill}" stroke-width="1" fill="none"/>`
+    }[name];
+
+    return `<svg width="${size}" height="${size}" viewBox="0 0 12 12" style="display: inline-block; flex: none; vertical-align: -1px;" aria-hidden="true">${path}</svg>`;
+}
+
+const giftMark = (v) => mark12({ 31: 'gift', 32: 'star', 33: 'flag', 34: 'gem' }[v], v === 34 ? '#b79cf0' : '#f2b807', 11);
+
+// The three figures under the calendar, a way each
+function figures(v, total, record, streak, look) {
+    const ink = look.heading, soft = look.body;
+    const box = (html, extra) => `<div style="margin: 7px 0 0 13px; ${extra}">${html}</div>`;
+
+    if (v === 31) {
+        // One line, a mark instead of a word
+        const item = (icon, n, t) => `<span title="${t}" style="display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: ${ink};">${icon}${n}</span>`;
+
+        return box(`${item(mark12('flame', '#ef6f5a', 12), streak, calText().streak)}${item(mark12('cup', '#f2b807', 12), record, calText().record)}${item('<span style="width: 9px; height: 9px; border-radius: 2px; background: #4fd1a5;"></span>', total, calText().totalDays)}`, 'display: flex; justify-content: space-between;');
+    }
+
+    if (v === 32) {
+        // Three chips
+        const chip = (n, t, colour) => `<span style="flex: 1; padding: 3px 0 4px; border-radius: 7px; background: #1a4154; text-align: center; line-height: 1.1;"><b style="display: block; font-size: 12.5px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 8px; font-weight: 700; line-height: 1; color: ${soft};">${t}</span></span>`;
+
+        return box(`${chip(streak, calText().streak, '#ef6f5a')}${chip(record, calText().record, '#f2b807')}${chip(total, calText().total, '#4fd1a5')}`, 'display: flex; gap: 3px;');
+    }
+
+    if (v === 33) {
+        // A short table: word on the left, number on the right
+        const row = (t, n) => `<div style="display: flex; align-items: baseline; gap: 4px; font-size: 10.5px; font-weight: 600; line-height: 1.45; color: ${soft};"><span>${t}</span><span style="flex: 1; border-bottom: 1px dotted #3d6175;"></span><b style="color: ${ink};">${n}</b></div>`;
+
+        return box(`${row(calText().streak, streak)}${row(calText().record, record)}${row(calText().totalDays, total)}`, '');
+    }
+
+    // 34: the streak large, the other two small under it
+    return box(`<div style="display: flex; align-items: center; gap: 4px; line-height: 1.1;">${mark12('flame', '#ef6f5a', 17)}<b style="font-size: 18px; color: ${ink};">${streak}</b><span style="font-size: 10.5px; font-weight: 600; color: ${soft};">${calText().inARow}</span></div>
+        <div style="margin-top: 2px; font-size: 9.5px; font-weight: 600; color: ${soft};">${calText().record} ${record} · ${calText().total} ${total}</div>`, '');
+}
+
+/*
+ * The scrolling calendar opens on the two current months, and is dragged by a
+ * mouse as it is by a finger. The strip is put in as markup, so it is watched
+ * for rather than called.
+ */
+new MutationObserver(() => {
+    document.querySelectorAll('.cal-scroll:not([data-ready])').forEach((box) => {
+        if (!box.clientHeight) return;
+
+        box.dataset.ready = '1';
+        box.style.cursor = 'grab';
+        box.style.userSelect = 'none';
+        box.scrollTop = 5 * 13;
+
+        // The dates show while the calendar moves (and under the pointer, see
+        // app.css). Not for the move that has just set it where it opens
+        let resting = 0;
+        let last = box.scrollTop;
+
+        box.addEventListener('scroll', () => {
+            if (Math.abs(box.scrollTop - last) < 1) return;
+
+            last = box.scrollTop;
+            box.classList.add('is-scrolling');
+            clearTimeout(resting);
+            resting = setTimeout(() => box.classList.remove('is-scrolling'), 900);
+        });
+
+        let from = null;
+
+        box.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse') return;
+
+            // Or the browser starts selecting the dates and takes the pointer
+            e.preventDefault();
+            from = e.clientY;
+            box.setPointerCapture(e.pointerId);
+        });
+        box.addEventListener('pointerup', (e) => {
+            if (from === null) return;
+
+            const moved = from - e.clientY;
+
+            from = null;
+
+            // To the next of the three rests, five weeks apart
+            if (Math.abs(moved) > 12) box.scrollTo({ top: (Math.round(box.scrollTop / 65) + Math.sign(moved)) * 65, behavior: 'smooth' });
+        });
+    });
+}).observe(document.documentElement, { childList: true, subtree: true });

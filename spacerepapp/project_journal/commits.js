@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "92c774fb0f5d95a7996c25ab999efc91022b7e15",
+  "short": "92c774f",
+  "date": "2026-12-08T14:28:28+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик onb-strip: календарь и копилка (calendar.html)",
+  "body": "Мокапы 19–34: квадрат дня 3×3 и новая модель мотивации владельца —",
+  "parents": [],
+  "files": 7,
+  "insertions": 533,
+  "deletions": 189
+ },
+ {
   "hash": "de76663a8e6944be183917ff577c664cbeab20c0",
   "short": "de76663",
   "date": "2026-12-07T12:29:18+05:00",

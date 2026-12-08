@@ -930,3 +930,9 @@ html[data-labels] .set-tile-label { grid-template-rows: 1fr; }
 html[data-v="5"] .set-tile-label { margin-top: -2px; }
 /* Variant 4: less air under the names, down to the card edge. */
 html[data-labels]:not([data-v="5"]) .set-card { padding-bottom: 10px !important; }
+/* Variants 30..34: the calendar scrolls with no bar. */
+.cal-scroll::-webkit-scrollbar { display: none; }
+/* Variants 30..34: the dates only under the pointer or while the calendar moves. */
+.cal-date { opacity: 0; transition: opacity 0.2s; }
+.cal-scroll:hover .cal-date,
+.cal-scroll.is-scrolling .cal-date { opacity: 1; }

@@ -15,6 +15,25 @@
     <title>Spaced Repetition</title>
     <!-- Runs before <body> is parsed: paints the ground and reserves the popup
          height, so neither is decided after an async read. Not deferred. -->
+    <script>
+        // Mock copy: localStorage and sessionStorage in memory too. They are
+        // the app's own on a shared origin: theme and width changed here
+        // would change them there. Before anything reads them.
+        ['localStorage', 'sessionStorage'].forEach((name) => {
+            const held = new Map();
+
+            Object.defineProperty(window, name, {
+                value: {
+                    getItem: (key) => (held.has(key) ? held.get(key) : null),
+                    setItem: (key, value) => { held.set(key, String(value)); },
+                    removeItem: (key) => { held.delete(key); },
+                    clear: () => held.clear(),
+                    key: (i) => [...held.keys()][i] ?? null,
+                    get length() { return held.size; }
+                }
+            });
+        });
+    </script>
     <script>document.documentElement.dataset.v = new URLSearchParams(location.search).get('v'); if (+document.documentElement.dataset.v >= 4) document.documentElement.dataset.labels = '1';</script>
     <script src="core/prepaint.js"></script>
     <link rel="stylesheet" href="core/app.css">
