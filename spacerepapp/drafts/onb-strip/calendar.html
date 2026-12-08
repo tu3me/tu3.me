@@ -66,7 +66,25 @@ document.getElementById('row3').innerHTML = draw(S);
 document.getElementById('row4').innerHTML = draw(N);
 // One press, one zoom, so that the screen of this phone takes the screen of
 // the device; pressed again, back. Nothing is held: pinch and scroll work on.
+//
+// On a touch device it is the browser's own pinch scale that is set. Enlarging
+// the page by CSS, as it was until 8 December 2026, left a reader who had
+// pinched out at the browser's smallest scale with a page several times larger
+// and no way back out of it. A mouse has no pinch, so there CSS zoom stays.
 let zoomed = null;
+let before = 1;
+
+function pinchTo(scale, done) {
+    const meta = document.querySelector('meta[name="viewport"]');
+
+    // Held at the scale for a moment, which is what makes the browser take it,
+    // and then let go
+    meta.content = `width=device-width, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=${scale}`;
+    setTimeout(() => {
+        meta.content = `width=device-width, initial-scale=${scale}, minimum-scale=0.1, maximum-scale=10`;
+        setTimeout(done, 50);
+    }, 120);
+}
 
 document.addEventListener('click', (event) => {
     const notch = event.target.closest('.notch');
@@ -76,17 +94,22 @@ document.addEventListener('click', (event) => {
     const screen = notch.parentElement.querySelector('.screen');
     const view = window.visualViewport;
     const back = zoomed === screen;
-    const now = Number(document.body.style.zoom) || 1;
-    const box = screen.getBoundingClientRect();
-    // A phone fits the width; anything wider would be all enlargement, so there the height
-    const factor = view.width * view.scale < 600 ? view.width / box.width : view.height / box.height;
+    const show = () => screen.scrollIntoView({ block: back ? 'center' : 'start', inline: 'center' });
 
-    document.body.style.zoom = back ? 1 : now * factor;
     zoomed = back ? null : screen;
 
-    const at = screen.getBoundingClientRect();
+    if (matchMedia('(pointer: coarse)').matches) {
+        if (!back) before = view.scale;
 
-    window.scrollBy(at.left - view.offsetLeft - (view.width - at.width) / 2, at.top - view.offsetTop - (back ? 28 : 0));
+        pinchTo(back ? before : view.width * view.scale / screen.offsetWidth, show);
+
+        return;
+    }
+
+    const now = Number(document.body.style.zoom) || 1;
+
+    document.body.style.zoom = back ? 1 : now * view.height / screen.getBoundingClientRect().height;
+    show();
 });
 </script>
 </body>

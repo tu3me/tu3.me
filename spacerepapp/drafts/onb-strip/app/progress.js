@@ -680,48 +680,63 @@ function compactMock(v, look) {
         // due if every day from today is done. Right: today and the bank.
         // A history of its own, with a gap in December, so that the streak
         // and the record are not the same number
-        // Four months in one grid, nine weeks of it on screen. 1 October 2026 is a Thursday, so the grid starts with 3
-        // blanks and holds 18 rows
-        const october = '...............##x##g##x#g##g##';
-        const november = '##g##x####x##g#x###g##x#g#####';
+        // Pages of nine weeks: two years of them drawn as pictures, then the
+        // two current months, then a page ahead. The current page starts on
+        // Monday 2 November 2026
+        const november = '#g##x####x##g#x###g##x#g#####';
         const december = '##x##g#t.......................';
-        const january = '.'.repeat(31);
-        const history = [october + november, december];
-        const s = stats(history);
-        const streak = (history[0] + december.slice(0, december.indexOf('t'))).split(/[x.]/).pop().length;
-        const stat = (n, t, colour) => `<span style="text-align: center; line-height: 1;"><b style="display: block; font-size: 13px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 9px; font-weight: 700; line-height: 1; color: ${look.body};">${t}</span></span>`;
+        const art = artPages(v - 30);
+        const current = november + december + '...';
+        const all = art.join('') + current + '.'.repeat(63);
+        const past = art.join('') + current.slice(0, current.indexOf('t'));
+        const s = { done: past.replace(/[^#g]/g, '').length, record: Math.max(...past.split(/[x.]/).map(run => run.length)) };
+        const streak = past.split(/[x.]/).pop().length;
+        const stat = (n, t, colour, go) => `<span data-cal="${go}" style="text-align: center; line-height: 1;"><b style="display: block; font-size: 13px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 9px; font-weight: 700; line-height: 1; color: ${look.body};">${t}</span></span>`;
         // 30, 32 and 34: the answers beside the title, a bank three rows tall
         const rich = v === 30 || v === 32 || v === 34 || v >= 35;
         // 35..39: variant 30 with today's progress drawn some other way than a bar
         const like30 = v === 30 || v >= 35;
         const ROW = 13;
         // A month's name keeps to what is on screen of the month's weeks
-        const label = (name, row, rows) => `<span style="position: absolute; left: 0; top: ${row * ROW}px; width: 10px; height: ${rows * ROW - 2}px;"><span style="position: sticky; top: 0; display: block; width: 10px; height: ${4 * ROW - 2}px; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 9px; font-weight: 700; line-height: 10px; color: ${look.body};">${name}</span></span>`;
-        const gift = history[0].length + december.indexOf('t') + (s.next - s.done) - 1;
-        const cells = (october + november + december + january).split('').map((c, i) => {
-            const date = i < 31 ? i + 1 : i < 61 ? i - 30 : i < 92 ? i - 60 : i - 91;
+        const label = (name, row, rows) => `<span style="position: absolute; left: 0; top: ${row * ROW}px; width: 10px; height: ${rows * ROW - 2}px;"><span style="position: sticky; top: 0; display: block; width: 10px; height: ${Math.min(4, rows) * ROW - 2}px; overflow: hidden; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 9px; font-weight: 700; line-height: 10px; color: ${look.body};">${name}</span></span>`;
+        const START = Date.UTC(2026, 10, 2) - art.length * 63 * 86400000;
+        const day = (i) => new Date(START + i * 86400000);
+        const gift = all.indexOf('t') + 4;
+        const cells = all.split('').map((c, i) => {
             const ink = c === '#' || c === 'g' ? '#06281c' : c === 'x' ? '#fff' : look.body;
 
             if (i === gift) return `<span title="${calText().gift}" style="display: grid; place-items: center; font-size: 10px; line-height: 1;">${like30 ? '🎁' : giftMark(v)}</span>`;
 
-            return `<span style="border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; ${face(c)}"><span class="cal-date">${date}</span></span>`;
+            return `<span style="${i % 7 ? '' : 'scroll-snap-align: start; '}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; ${face(c)}"><span class="cal-date">${day(i).getUTCDate()}</span></span>`;
         }).join('');
-        // Rests on every week: the 18 of them less the 9 in sight
-        const rests = [...Array(10).keys()].map(row => `<i style="position: absolute; top: ${row * ROW}px; left: 0; width: 1px; height: 1px; scroll-snap-align: start;"></i>`).join('');
+        // A month has the weeks from the one with its first day to the next's
+        const weeks = all.length / 7;
+        const months = [];
+
+        for (let row = 0; row < weeks; row++) {
+            const at = day(row * 7 + 6);
+            const key = at.getUTCFullYear() * 12 + at.getUTCMonth();
+
+            if (!months.length || months[months.length - 1].key !== key) months.push({ key, at, row, rows: 0 });
+            months[months.length - 1].rows++;
+        }
+
+        const named = ({ at }) => (at.getUTCFullYear() === 2026 ? monthName(at.getUTCMonth())
+            : `${new Intl.DateTimeFormat(tr.now, { month: 'short', timeZone: 'UTC' }).format(at).replace('.', '')} ’${String(at.getUTCFullYear()).slice(2)}`);
+        const labels = months.map(m => label(named(m), m.row, m.rows)).join('');
         const bubble = (extra, inner, cls) => `<span class="${cls || ''}" style="box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 21px; ${extra}">${inner}</span>`;
         const empty = bubble('width: 44px; border: 1.5px dashed #4a7186; border-radius: 6px;', '');
         const bonus = `<span class="bubble-uneven" title="${calText().newWord}" style="--bubble: #f2b807; flex: none; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 9px; font-size: 13px; font-weight: 900; color: #3a2800; filter: drop-shadow(0 0 5px #f2b80799);">?<span style="font-size: 10px; color: #fff;">✦</span></span>`;
 
         return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
                 <div style="flex: none;">
-                    <div class="cal-scroll" style="height: ${9 * ROW - 2}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
+                    <div class="cal-scroll" data-open="${art.length * 9}" style="height: ${9 * ROW - 2}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
                         <div style="position: relative; display: flex; gap: 3px;">
-                            ${rests}
-                            <div style="position: relative; width: 10px;">${label(monthName(9), 0, 4)}${label(monthName(10), 4, 5)}${label(monthName(11), 9, 5)}${label(monthName(0), 14, 4)}</div>
-                            <div style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: 11px; gap: 2px; align-content: start;">${'<span></span>'.repeat(3)}${cells}</div>
+                            <div style="position: relative; width: 10px;">${labels}</div>
+                            <div style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: 11px; gap: 2px; align-content: start;">${cells}</div>
                         </div>
                     </div>
-                    ${like30 ? `<div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5')}${stat(s.record, calText().record, '#f2b807')}${stat(streak, calText().streak, '#ef6f5a')}</div>` : figures(v, s.done, s.record, streak, look)}
+                    ${like30 ? `<div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5', 'prev')}${stat(s.record, calText().record, '#f2b807', 'play')}${stat(streak, calText().streak, '#ef6f5a', 'next')}</div>` : figures(v, s.done, s.record, streak, look)}
                 </div>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
                     ${v >= 35 ? todayHead(v, look, title, note) : `
@@ -767,28 +782,28 @@ function figures(v, total, record, streak, look) {
 
     if (v === 31) {
         // One line, a mark instead of a word
-        const item = (icon, n, t) => `<span title="${t}" style="display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: ${ink};">${icon}${n}</span>`;
+        const item = (icon, n, t, go) => `<span data-cal="${go}" title="${t}" style="display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: ${ink};">${icon}${n}</span>`;
 
-        return box(`${item(mark12('flame', '#ef6f5a', 12), streak, calText().streak)}${item(mark12('cup', '#f2b807', 12), record, calText().record)}${item('<span style="width: 9px; height: 9px; border-radius: 2px; background: #4fd1a5;"></span>', total, calText().totalDays)}`, 'display: flex; justify-content: space-between;');
+        return box(`${item(mark12('flame', '#ef6f5a', 12), streak, calText().streak, 'next')}${item(mark12('cup', '#f2b807', 12), record, calText().record, 'play')}${item('<span style="width: 9px; height: 9px; border-radius: 2px; background: #4fd1a5;"></span>', total, calText().totalDays, 'prev')}`, 'display: flex; justify-content: space-between;');
     }
 
     if (v === 32) {
         // Three chips
-        const chip = (n, t, colour) => `<span style="flex: 1; padding: 3px 0 4px; border-radius: 7px; background: #1a4154; text-align: center; line-height: 1.1;"><b style="display: block; font-size: 12.5px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 8px; font-weight: 700; line-height: 1; color: ${soft};">${t}</span></span>`;
+        const chip = (n, t, colour, go) => `<span data-cal="${go}" style="flex: 1; padding: 3px 0 4px; border-radius: 7px; background: #1a4154; text-align: center; line-height: 1.1;"><b style="display: block; font-size: 12.5px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 8px; font-weight: 700; line-height: 1; color: ${soft};">${t}</span></span>`;
 
-        return box(`${chip(streak, calText().streak, '#ef6f5a')}${chip(record, calText().record, '#f2b807')}${chip(total, calText().total, '#4fd1a5')}`, 'display: flex; gap: 3px;');
+        return box(`${chip(streak, calText().streak, '#ef6f5a', 'next')}${chip(record, calText().record, '#f2b807', 'play')}${chip(total, calText().total, '#4fd1a5', 'prev')}`, 'display: flex; gap: 3px;');
     }
 
     if (v === 33) {
         // A short table: word on the left, number on the right
-        const row = (t, n) => `<div style="display: flex; align-items: baseline; gap: 4px; font-size: 10.5px; font-weight: 600; line-height: 1.45; color: ${soft};"><span>${t}</span><span style="flex: 1; border-bottom: 1px dotted #3d6175;"></span><b style="color: ${ink};">${n}</b></div>`;
+        const row = (t, n, go) => `<div data-cal="${go}" style="display: flex; align-items: baseline; gap: 4px; font-size: 10.5px; font-weight: 600; line-height: 1.45; color: ${soft};"><span>${t}</span><span style="flex: 1; border-bottom: 1px dotted #3d6175;"></span><b style="color: ${ink};">${n}</b></div>`;
 
-        return box(`${row(calText().streak, streak)}${row(calText().record, record)}${row(calText().totalDays, total)}`, '');
+        return box(`${row(calText().streak, streak, 'next')}${row(calText().record, record, 'play')}${row(calText().totalDays, total, 'prev')}`, '');
     }
 
     // 34: the streak large, the other two small under it
-    return box(`<div style="display: flex; align-items: center; gap: 4px; line-height: 1.1;">${mark12('flame', '#ef6f5a', 17)}<b style="font-size: 18px; color: ${ink};">${streak}</b><span style="font-size: 10.5px; font-weight: 600; color: ${soft};">${calText().inARow}</span></div>
-        <div style="margin-top: 2px; font-size: 9.5px; font-weight: 600; color: ${soft};">${calText().record} ${record} · ${calText().total} ${total}</div>`, '');
+    return box(`<div data-cal="next" style="display: flex; align-items: center; gap: 4px; line-height: 1.1;">${mark12('flame', '#ef6f5a', 17)}<b style="font-size: 18px; color: ${ink};">${streak}</b><span style="font-size: 10.5px; font-weight: 600; color: ${soft};">${calText().inARow}</span></div>
+        <div style="margin-top: 2px; font-size: 9.5px; font-weight: 600; color: ${soft};"><span data-cal="play">${calText().record} ${record}</span> · <span data-cal="prev">${calText().total} ${total}</span></div>`, '');
 }
 
 /*
@@ -811,12 +826,18 @@ new MutationObserver(() => {
         box.dataset.ready = '1';
         box.style.cursor = 'grab';
         box.style.userSelect = 'none';
-        box.scrollTop = 5 * 13;
+        box.scrollTop = box.dataset.open * 13;
 
         // The dates show while the calendar moves (and under the pointer, see
         // app.css). Not for the move that has just set it where it opens
         let resting = 0;
         let last = box.scrollTop;
+
+        // A jump by the pager shows no dates: the picture is what is looked at
+        box.jump = (page) => {
+            box.scrollTop = box.firstElementChild.lastElementChild.children[page * 63].offsetTop;
+            last = box.scrollTop;
+        };
 
         box.addEventListener('scroll', () => {
             if (Math.abs(box.scrollTop - last) < 1) return;
@@ -910,3 +931,47 @@ function todayHead(v, look, title, note) {
 
     return `${top(title(text, 21))}<div style="display: flex; align-items: center; gap: 4px; margin-top: 6px;"><svg viewBox="-2 -8 196 42" style="flex: 1; min-width: 0; height: auto; overflow: visible;">${stones}${card}</svg>${bonus(28, 25, 15)}</div>`;
 }
+
+/*
+ * The figures under the calendar turn its pages, nine weeks at once and with no
+ * scrolling: the total back, the streak ahead. The record plays every page from
+ * the first to the current one, 200 ms each; any of the three stops it.
+ */
+document.addEventListener('click', (e) => {
+    const key = e.target.closest && e.target.closest('[data-cal]');
+
+    if (!key) return;
+
+    const box = key.closest('.onb-strip').querySelector('.cal-scroll');
+    const SPAN = 9 * 13;
+    const playing = box.playing;
+
+    clearInterval(box.playing);
+    box.playing = 0;
+
+    if (key.dataset.cal === 'play') {
+        if (playing) return;
+
+        const end = box.dataset.open / 9;
+        let page = 0;
+
+        box.jump(page);
+        box.playing = setInterval(() => {
+            box.jump(++page);
+
+            if (page >= end) {
+                clearInterval(box.playing);
+                box.playing = 0;
+            }
+        }, 200);
+
+        return;
+    }
+
+    // From between two pages, the nearer edge of the one asked for
+    const at = box.scrollTop / SPAN;
+    const last = (box.scrollHeight - box.clientHeight) / SPAN;
+    const page = key.dataset.cal === 'prev' ? Math.ceil(at - 0.1) - 1 : Math.floor(at + 0.1) + 1;
+
+    box.jump(Math.max(0, Math.min(Math.round(last), page)));
+});

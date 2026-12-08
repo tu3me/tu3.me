@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "63043c5c53b0bb7eac0b0745864d6abdf5e70df5",
+  "short": "63043c5",
+  "date": "2026-12-08T15:32:50+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Мокапы onb-strip: календарь с пиксель-артом, приближение щипком",
+  "body": "В мокапах 30–39 цифры под календарём листают его по 9 недель, «Рекорд»",
+  "parents": [],
+  "files": 6,
+  "insertions": 215,
+  "deletions": 44
+ },
+ {
   "hash": "294765cb6f2acda6f6d1b8f0497ebc4cbc6e2467",
   "short": "294765c",
   "date": "2026-12-08T15:12:41+05:00",
