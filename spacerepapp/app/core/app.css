@@ -939,3 +939,30 @@ body {
     opacity: 0; transition: opacity 0.2s;
 }
 .cal-arrow.is-on { opacity: 1; }
+
+/*
+ * The card with the question mark, once a word is earned: it jumps, crouching
+ * before and squashing after, with a rest between -- see calendar.js. And the
+ * three words of the window it opens into, which hop one after another, which
+ * is how the window says one is to be taken without a word written in it.
+ */
+@keyframes cal-jump {
+    0%, 56%, 100% { transform: translateY(0) scale(1, 1); }
+    10% { transform: translateY(0) scale(1.14, 0.84); }
+    26% { transform: translateY(-9px) scale(0.92, 1.1); }
+    42% { transform: translateY(0) scale(1.12, 0.88); }
+    49% { transform: translateY(-2px) scale(1, 1); }
+}
+@keyframes cal-pick-nudge {
+    0%, 22%, 100% { transform: translateY(0) rotate(0deg); }
+    7% { transform: translateY(-6px) rotate(-2.5deg); }
+    14% { transform: translateY(0) rotate(1.5deg); }
+}
+.cal-pick-word { transition: filter 0.15s; }
+.cal-pick-word:hover, .cal-pick-word:focus-visible { filter: brightness(1.06) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.25)); outline: none; }
+
+/* The +1 a gift held, waiting in the middle of the screen to be pressed -- see collectGift in calendar.js. */
+@keyframes cal-prize-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+}

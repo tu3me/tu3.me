@@ -1566,9 +1566,10 @@ function catalog(container) {
      *
      * No display of its own in the style, so that `hidden` hides it.
      */
-    // Curved in at the sides, and a small one beside it: four straight
-    // points at this size read as a plus.
-    const SPARK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align: -2px;"><path d="M10 3c.5 4.2 2.3 6.3 7 7-4.7.7-6.5 2.8-7 7-.5-4.2-2.3-6.3-7-7 4.7-.7 6.5-2.8 7-7z"></path><path d="M18.5 14c.3 2 1.2 3 3.5 3.5-2.3.4-3.2 1.5-3.5 3.5-.3-2-1.2-3.1-3.5-3.5 2.3-.5 3.2-1.5 3.5-3.5z"></path></svg>';
+    // Curved in at the sides: four straight points at this size read as a
+    // plus. One star, centred in its box (the owner, 9 December 2026: a small
+    // second one beside it went).
+    const SPARK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align: -2px;"><path d="M12 2c.7 5.4 3.1 8.2 10 10-6.9 1.8-9.3 4.6-10 10-.7-5.4-3.1-8.2-10-10 6.9-1.8 9.3-4.6 10-10z"></path></svg>';
 
     function gensBadge(hidden) {
         const left = calendar.gensLeft();
@@ -1586,12 +1587,14 @@ function catalog(container) {
         });
     }
 
-    // A set the piggy bank made goes on like one written in the form: sent to
-    // the other devices, and the list drawn again with it -- see calendar.js.
-    calendar.onSaved(() => {
+    // A word taken into the piggy bank, or a set it made, goes on like a set
+    // written in the form: sent to the other devices, and the list drawn
+    // again with it -- see calendar.js.
+    calendar.onChanged(() => {
         syncCatalog();
         catalog.render();
     });
+    calendar.onRedraw(() => catalog.render());
 
     function genHtml(id) {
         const gen = aiGen(id);
@@ -4198,6 +4201,35 @@ function catalog(container) {
     }
 
     /*
+     * The first day of the week in the calendar (the owner, 9 December 2026):
+     * Saturday, Sunday or Monday, named by the browser in the language of the
+     * interface. Set on the first screen from the reader's language, and where
+     * it was never set -- everybody who came before it -- read from that
+     * language each time; see calendar.weekStartFor. A setting of this
+     * device's, like the theme: it goes nowhere.
+     */
+    let weekStart = null;
+
+    const weekStartNow = () => (weekStart !== null ? weekStart : calendar.weekStartFor(myLang || systemLang()));
+
+    function weekRow() {
+        const field = `width: 100%; box-sizing: border-box; background: ${palette.softBg}; color: ${palette.softColor};`
+            + ` border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 5.1px 8.5px;`
+            + ` font-family: inherit; font-size: 12.8px; font-weight: 600; cursor: pointer; outline: none;`;
+        const name = (day) => {
+            // 7, 8 and 9 November 2026: a Saturday, a Sunday and a Monday.
+            const text = new Intl.DateTimeFormat(tr.now, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2026, 10, day === 6 ? 7 : day === 0 ? 8 : 9));
+            return text.charAt(0).toLocaleUpperCase(tr.now) + text.slice(1);
+        };
+        const now = weekStartNow();
+
+        return `<div style="margin-top: 8.5px;">
+                    ${settingsCaption(tr('weekStart'))}
+                    <select class="dict-week-start" style="${field}">${[6, 0, 1].map(day => `<option value="${day}"${day === now ? ' selected' : ''}>${name(day)}</option>`).join('')}</select>
+                </div>`;
+    }
+
+    /*
      * The profile's code, and the way to take on another device's.
      *
      * Typed by hand on the second device -- copied here, pasted or typed
@@ -4388,6 +4420,7 @@ function catalog(container) {
                 ${platformStrip()}
                 ${languageRows()}
                 ${sizeRow()}
+                ${weekRow()}
                 ${syncRows()}
                 <button class="dict-advanced-line" aria-expanded="${advancedOpen}" style="display: flex; align-items: center; gap: 5.1px; width: 100%; box-sizing: border-box; margin-top: 3.4px; padding: 5.1px 2px; background: transparent; border: none; font-family: inherit; font-size: 10.2px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: ${palette.hint}; cursor: pointer;">
                     <span class="dict-advanced-chevron" style="display: block; flex: none; transform: rotate(${advancedOpen ? 90 : 0}deg); transition: transform 0.18s ease-out;">${CHEVRON_SMALL}</span>
@@ -4463,6 +4496,13 @@ function catalog(container) {
         // a catalog that is already wearing it.
         // The screen first and the writing after, so that the press is answered at
         // once: nothing in the redraw waits on the record, or writes to it.
+        overlay.querySelector('.dict-week-start').addEventListener('change', (e) => {
+            weekStart = Number(e.target.value);
+            calendar.setWeekStart(weekStart);
+            saveSetting('weekStart', weekStart);
+            render();
+        });
+
         overlay.querySelector('.dict-ui-lang').addEventListener('change', async (e) => {
             const saved = setUiLang(e.target.value, 'pick');
 
@@ -6560,6 +6600,9 @@ function catalog(container) {
 
         uiChosen = value && tr.has(value.uiLang) ? value.uiLang : null;
         tr.use(uiNow());
+
+        weekStart = value && [0, 1, 6].includes(value.weekStart) ? value.weekStart : null;
+        calendar.setWeekStart(weekStartNow());
     };
 
     /*
@@ -7120,6 +7163,12 @@ function catalog(container) {
                 await saveSetting('myLang', myLang);
                 await saveSetting('learnLangs', learnLangs);
                 await saveSetting('langsAsked', true);
+
+                // The first day of the week, from the language just named --
+                // see weekRow.
+                weekStart = calendar.weekStartFor(myLang);
+                calendar.setWeekStart(weekStart);
+                await saveSetting('weekStart', weekStart);
 
                 track('langs', 'start', myLang, learnLangs, mineChosen ? 1 : 0);
             };

@@ -18,17 +18,33 @@
  * ones included; should it ever change, the days before need the plan they
  * had written down somewhere (the owner: not yet).
  *
- * The bank is read off the days in the same way, and off the bonus set the
- * owner puts on the server for each player (server/bonus.py): a day the plan
- * is kept gives its next word, a day missed strikes the last word out, and a
- * kept day after that brings the struck word back instead of giving a new
- * one. Nine words not struck can go to the catalog as a set (Add), and the
- * set made remembers how many it took (`fromBank`), which is how the bank
- * knows where it stands afterwards: nothing in the bank is written down.
+ * The bank is filled from the bonus set the owner puts on the server for each
+ * player (server/bonus.py). A day the plan is kept earns a word: the card with
+ * the question mark starts to jump, and pressed, flies out into a window of
+ * three words of the bonus set, of which the player takes one (the owner, 9
+ * December 2026). A day missed strikes the last word out, and a kept day after
+ * that brings the struck word back instead of earning a new one. Nine words
+ * not struck can go to the catalog as a set (Add), and the set made remembers
+ * how many it took (`fromBank`).
  *
- * The gifts are counted by days kept in all, not in a row, so a missed day
- * delays none of them; for now each is one free generation of a set by the
- * model, on top of three everybody starts with -- see gensLeft.
+ * The words taken are the one thing here that is written down -- a choice
+ * cannot be read off anything -- and they go into the profile's journal
+ * (store.pick), which every device only adds to. Everything else about the
+ * bank is played out from the days, the journal and the sets made from it.
+ *
+ * The gifts come with the streak (the owner, 9 December 2026; by days kept in
+ * all for the few hours before): on the 3rd day of a run of kept days, then
+ * the 7th, the 14th, the 30th and so on. On a gift's day the plan is not
+ * needed: opening the app and taking the gift keeps the day. A gift's day
+ * left without either breaks the run, and the next gift is three days on,
+ * the counting begun again. For now each gift is one free generation of a
+ * set by the model, on top of three everybody starts with -- see gensLeft.
+ *
+ * On its day the gift grows in the calendar and stands there jumping, over
+ * the days and moving none of them; pressed, it bursts, and the generation
+ * it holds flies out to the middle of the screen with a +1, and pressed
+ * again, into the New set button -- see collectGift. Taken, it goes into the
+ * journal, which is how its day is known to be kept.
  *
  * Catalog only, like onboarding.js.
  */
@@ -39,14 +55,15 @@ function calendar() {
     // Free generations everybody starts with (the owner).
     const FREE_GENS = 3;
 
-    // Days kept in all at which a gift comes, then every fifty after the last.
+    // The days of a run on which a gift comes, then every fifty after the last.
     const GIFTS = [3, 7, 14, 30, 50, 100];
 
     const DAY = 86400000;
 
-    // A page of the calendar is nine weeks, Monday on top. It opens with the
-    // week of today on its sixth row, so that five weeks behind and three
-    // ahead show, the gift among them as a rule.
+    // A page of the calendar is nine weeks, the first day of the week on top
+    // -- Saturday, Sunday or Monday, a setting (see setWeekStart). It opens
+    // with the week of today on its sixth row, so that five weeks behind and
+    // three ahead show, the gift among them as a rule.
     const PAGE = 9;
     const BEHIND = 5;
     const AHEAD = 3;
@@ -84,16 +101,46 @@ function calendar() {
     const dayOf = (ts) => Math.floor((ts - new Date(ts).getTimezoneOffset() * 60000) / DAY);
     const dateOf = (day) => new Date(day * DAY);
 
-    // 1 January 1970 was a Thursday.
-    const mondayOf = (day) => day - (((day + 3) % 7) + 7) % 7;
+    // The day a week starts on, as Date counts them: 0 Sunday, 1 Monday, 6
+    // Saturday. Handed in by the catalog, from the settings or, where nobody
+    // has chosen, from the reader's language -- see weekStartFor.
+    let weekStart = 1;
+
+    // The first day of the week a day is in. 1 January 1970 was a Thursday.
+    const weekOf = (day) => day - ((((day + 4) % 7) - weekStart + 14) % 7);
+
+    /*
+     * The first day of the week where a language is spoken, for the reader
+     * who has not chosen one: the region of the browser's own locale when it
+     * is in that language (en-GB starts on Monday, en-US on Sunday), and the
+     * region the language is likeliest to mean otherwise. The browser knows
+     * the answer (Intl.Locale, getWeekInfo -- weekInfo before Chrome 130);
+     * a short list of regions stands in where it does not. A week that starts
+     * on Friday, the Maldives', starts on Saturday here: the three days are
+     * what the setting offers.
+     */
+    const SUNDAY = 'AG AS BD BR BS BT BW BZ CA CN CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW'.split(' ');
+    const SATURDAY = 'AF BH DJ DZ EG IQ IR JO KW LY MV OM QA SD SY'.split(' ');
+
+    function weekStartFor(lang) {
+        const tag = (navigator.languages || []).find(t => t.split('-')[0] === lang) || lang || 'en';
+        let first = null;
+
+        try {
+            const locale = new Intl.Locale(tag).maximize();
+            const info = typeof locale.getWeekInfo === 'function' ? locale.getWeekInfo() : locale.weekInfo;
+
+            if (info && info.firstDay) first = info.firstDay;
+            else if (SUNDAY.includes(locale.region)) first = 7;
+            else if (SATURDAY.includes(locale.region)) first = 6;
+        } catch (e) {
+            // A tag Intl does not take: Monday, the commonest
+        }
+
+        return first === 7 ? 0 : first === 6 || first === 5 ? 6 : 1;
+    }
 
     const threshold = (i) => (i < GIFTS.length ? GIFTS[i] : GIFTS[GIFTS.length - 1] + 50 * (i - GIFTS.length + 1));
-
-    function giftsBy(total) {
-        let i = 0;
-        while (threshold(i) <= total) i++;
-        return i;
-    }
 
     const esc = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -143,41 +190,81 @@ function calendar() {
 
         const count = (day) => (words.has(day) ? words.get(day).size : 0);
 
-        // Today counts once it is kept, and is not missed until it is over:
-        // a streak lives on through a today not yet played.
+        // The gifts taken, by the day they were the gift of.
+        const taken = new Set(store.inventory()
+            .filter(entry => entry.kind === 'gift' && Number.isInteger(entry.day))
+            .map(entry => entry.day));
+
+        /*
+         * The runs, day by day. A day is kept by its plan, or, on a gift's
+         * day, by the gift taken. Today counts once it is kept and is not
+         * missed until it is over: a run lives on through a today not yet
+         * played. `step` is which gift of the run comes next, and starts over
+         * with the run.
+         *
+         * A gift is taken on its day (the owner): today's waits to be taken
+         * (`ready`), and so it does when the plan has kept the day already.
+         * A gift's day gone by untaken but kept by its plan keeps the run, and
+         * its gift is gone with the day. Were those to wait, a history from
+         * before the gifts came with the streak would hand a long-time player
+         * a gift for every run in it at once.
+         */
+        const plan = (day) => count(day) >= PLAN;
+        const byGift = new Set();
+        const earned = [];
+        let due = null;
         let total = 0;
         let run = 0;
         let record = 0;
+        let step = 0;
 
         for (let day = first; day <= today; day++) {
-            if (count(day) >= PLAN) {
+            const gift = run + 1 === threshold(step);
+            const kept = plan(day) || (gift && taken.has(day));
+
+            if (kept) {
                 total++;
                 run++;
                 record = Math.max(record, run);
+
+                if (!plan(day)) byGift.add(day);
+
+                if (gift) {
+                    earned.push(day);
+                    step++;
+                }
             } else if (day < today) {
                 run = 0;
+                step = 0;
+            } else if (gift) {
+                due = day;
             }
         }
 
-        const gifts = giftsBy(total);
-        const next = threshold(gifts);
-        const kept = count(today) >= PLAN;
+        const ready = due !== null || (earned.includes(today) && !taken.has(today)) ? [today] : [];
+        const keptToday = plan(today) || byGift.has(today);
 
         return {
             today: today,
             first: first,
             count: count,
+            kept: (day) => plan(day) || byGift.has(day),
             wrong: wrong,
             total: total,
             streak: run,
             record: record,
-            gifts: gifts,
+
+            // Gifts taken, which is what the generations count -- see gensLeft.
+            gifts: earned.filter(day => taken.has(day)).length,
+
+            // Today, when today's gift is there to take.
+            ready: ready,
 
             // The day the next gift comes if every day from today is kept:
-            // today is the first of them while it is not kept yet.
-            giftDay: today + (next - total) - (kept ? 0 : 1),
+            // today is a day of the run once it is kept, or the next one.
+            giftDay: ready.length ? ready[0] : today + threshold(step) - run - (keptToday ? 0 : 1),
 
-            bank: bankOf(first, today, count)
+            bank: bankOf(first, today, count, byGift)
         };
     }
 
@@ -185,60 +272,113 @@ function calendar() {
      * The bank, played out day by day from the day the bonus set came (its
      * `createdAt`, which server/bonus.py keeps when the set is topped up).
      *
-     * The struck words are always the last ones: a missed day strikes the
-     * last word still standing, and a kept day brings back the first of the
-     * struck. A set made from the bank takes the words standing at that
-     * moment, from the front; it is played on the day it was made, after
-     * that day itself, which is the order they happened in whichever way
-     * round they did. No more is taken than stands, so a set made on
-     * another device's idea of the bank cannot take the struck words with
-     * it.
+     * A kept day earns a word to pick, or brings back the first struck one
+     * if there is one; a missed day strikes the last word still standing. A
+     * gift's day kept by the gift alone does neither: the plan is what the
+     * bank is for.
+     * The struck words are therefore always the last ones. Each day's own
+     * events are played before the day itself is: the words picked and the
+     * sets made from the bank that day, in the order they happened. A set
+     * takes the words standing at that moment, from the front, and never
+     * more than stand.
      *
-     * When the bonus set runs out, a kept day gives nothing new; it still
-     * brings a struck word back.
+     * A word picked twice -- two devices offline the same day -- counts once.
+     * A pick of a word the bonus set no longer has is left out.
+     *
+     * The three words offered are the first three of a queue: the bonus set
+     * in its order, less the words taken, and with the two passed over each
+     * time moved to its end, so the next offer is three new words while the
+     * set lasts. Played out from the picks, so every device offers the same.
      */
-    function bankOf(first, today, count) {
+    const OFFER = 3;
+
+    function bankOf(first, today, count, byGift) {
         const bonus = store.allSets().find(set => set.bonus && !set.archived) || null;
         const pool = (bonus && bonus.words) || [];
-        const takes = store.allSets()
-            .filter(set => set.fromBank > 0 && set.createdAt)
-            .map(set => ({ day: dayOf(set.createdAt), count: set.fromBank }))
-            .sort((a, b) => a.day - b.day);
+        const byWord = new Map(pool.map(w => [w.original, w]));
 
-        let earned = 0;
-        let taken = 0;
+        const seen = new Set();
+        const picked = store.inventory()
+            .filter(entry => entry.kind === 'pick' && byWord.has(entry.word))
+            .sort((a, b) => (a.at || 0) - (b.at || 0))
+            .filter(entry => !seen.has(entry.word) && seen.add(entry.word));
+
+        const events = picked.map(entry => ({ at: entry.at || 0, word: entry.word }))
+            .concat(store.allSets()
+                .filter(set => set.fromBank > 0 && set.createdAt)
+                .map(set => ({ at: set.createdAt, count: set.fromBank })))
+            .sort((a, b) => a.at - b.at);
+
+        const bank = [];
         let struck = 0;
+        let earned = 0;
         let next = 0;
+
+        const play = (until) => {
+            while (next < events.length && dayOf(events[next].at) <= until) {
+                const event = events[next++];
+
+                if (event.word) bank.push(byWord.get(event.word));
+                else bank.splice(0, Math.min(event.count, bank.length - struck));
+            }
+        };
 
         if (pool.length) {
             const start = Math.max(first, bonus.createdAt ? dayOf(bonus.createdAt) : first);
 
             for (let day = start; day <= today; day++) {
+                play(day);
+
                 if (count(day) >= PLAN) {
                     if (struck) struck--;
-                    else if (earned < pool.length) earned++;
-                } else if (day < today && earned - taken - struck > 0) {
+                    else earned++;
+                } else if (day < today && !byGift.has(day) && bank.length - struck > 0) {
                     struck++;
                 }
-
-                while (next < takes.length && takes[next].day <= day) {
-                    taken += Math.min(takes[next].count, earned - taken - struck);
-                    next++;
-                }
             }
+
+            play(Infinity);
         }
 
-        const words = pool.slice(taken, earned);
+        const queue = pool.map(w => w.original);
 
-        return { bonus: bonus, words: words, struck: struck, ready: words.length - struck };
+        picked.forEach(entry => {
+            const shown = queue.slice(0, OFFER);
+            const at = queue.indexOf(entry.word);
+
+            if (at === -1) return;
+
+            queue.splice(at, 1);
+
+            if (shown.includes(entry.word)) {
+                shown.filter(w => w !== entry.word).forEach(w => {
+                    queue.splice(queue.indexOf(w), 1);
+                    queue.push(w);
+                });
+            }
+        });
+
+        const pending = Math.max(0, earned - picked.length);
+
+        return {
+            bonus: bonus,
+            words: bank,
+            struck: struck,
+            ready: bank.length - struck,
+            pending: pending,
+            offer: pending ? queue.slice(0, OFFER).map(w => byWord.get(w)) : [],
+
+            // The three that would be offered, earned or not -- see rehearsal.
+            next: queue.slice(0, OFFER).map(w => byWord.get(w))
+        };
     }
 
     /*
      * Free generations of a set by the model left: three to start with and
-     * one a gift, less every one spent -- each the person asked for, a
+     * one a gift taken, less every one spent -- each the person asked for, a
      * Regenerate included, and none of the attempts the form makes by itself
      * when a reply fails its check (the owner). The spending is the
-     * profile's journal (store.inventory); the gifts are read off the days.
+     * profile's journal (store.inventory), and so are the gifts taken.
      *
      * Kept on the device only, for now: the server does not count them yet
      * (the owner, 9 December 2026).
@@ -262,8 +402,47 @@ function calendar() {
     // paged there -- so that a redraw of the catalog does not take it back.
     let stood = null;
 
-    // What the catalog does after the bank made a set: save it on, draw again.
-    let saved = () => {};
+    // What the catalog does after the bank changed -- a word picked, a set
+    // made, a gift taken: send it on, draw again. And a redraw alone, for a
+    // rehearsal, which changes nothing to send.
+    let changed = () => {};
+    let redraw = () => {};
+
+    // The gifts already grown into sight in this page's life, by day.
+    const grown = new Set();
+
+    /*
+     * A rehearsal of the two moments, for trying the screens out (the owner,
+     * 9 December 2026: for testing, nothing written). A press on the card of
+     * the word today earns fills its nine segments and sets it jumping; a
+     * press on the small gift ahead grows it there. From then on each goes as
+     * it would -- the window of three words, the burst of the gift and its
+     * flight -- with nothing put in the journal: no word picked, no gift
+     * taken, no generation added. A word taken in a rehearsal stands at the
+     * end of the bank until the page is loaded again.
+     */
+    const rehearsal = { word: false, gift: null, words: [] };
+
+    // The three words a rehearsal offers: those the bank would offer next,
+    // less the ones a rehearsal took already, and where there is no bonus set
+    // three words of the sets on the list.
+    function rehearsedOffer() {
+        const taken = new Set(rehearsal.words.map(w => w.original));
+        const next = read().bank.next.filter(w => !taken.has(w.original));
+
+        if (next.length) return next;
+
+        return store.sets().flatMap(set => set.words || []).filter(w => !taken.has(w.original)).slice(0, OFFER);
+    }
+
+    // A line round the grown gift, in the ink of the headings -- light on the
+    // navy, navy on the cream -- so that it does not run into the coloured
+    // days under it (the owner, 9 December 2026). An emoji has no edge to
+    // draw, so it is four shadows of itself, one to each side.
+    const OUTLINE_OF = (ink) => [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]]
+        .map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${ink})`).join(' ');
+
+    const SPARK = (size, fill) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" aria-hidden="true" style="display: block;"><path d="M12 2c.7 5.4 3.1 8.2 10 10-6.9 1.8-9.3 4.6-10 10-.7-5.4-3.1-8.2-10-10 6.9-1.8 9.3-4.6 10-10z"></path></svg>`;
 
     /*
      * The card, as markup: the calendar and its three figures on the left,
@@ -277,12 +456,12 @@ function calendar() {
         // answer, so that a new player opens on today with a little of the
         // month before it. Pages are counted from there, and stay where they
         // are: they are what a picture drawn in the calendar is drawn on.
-        const anchor = mondayOf(s.first) - BEHIND * 7;
-        const todayRow = (mondayOf(s.today) - anchor) / 7;
+        const anchor = weekOf(s.first) - BEHIND * 7;
+        const todayRow = (weekOf(s.today) - anchor) / 7;
         const rows = Math.ceil((todayRow + AHEAD + 1) / PAGE) * PAGE;
         const open = Math.max(0, Math.min(rows - PAGE, todayRow - BEHIND));
 
-        drawn = { s: s, c: c, look: look, open: open };
+        drawn = { s: s, c: c, look: look, open: open, anchor: anchor };
 
         const cells = [];
 
@@ -292,8 +471,10 @@ function calendar() {
             const snap = i % 7 ? '' : 'scroll-snap-align: start; ';
             const ring = day === s.today ? ` box-sizing: border-box; border: 1.5px solid ${look.heading};` : '';
 
-            if (day === s.giftDay && day >= s.today) {
-                cells.push(`<span title="${esc(tr('calGift'))}" style="${snap}display: grid; place-items: center; border-radius: 2.5px; font-size: 10px; line-height: 1;${ring}">🎁</span>`);
+            // The next gift, small, on its day ahead. A gift to take is drawn
+            // over the days instead, large -- see the button below.
+            if (!s.ready.length && rehearsal.gift === null && day === s.giftDay) {
+                cells.push(`<span class="cal-gift-try" data-day="${day}" title="${esc(tr('calGift'))}" style="${snap}display: grid; place-items: center; border-radius: 2.5px; font-size: 10px; line-height: 1; cursor: pointer;${ring}">🎁</span>`);
                 continue;
             }
 
@@ -304,7 +485,7 @@ function calendar() {
                 if (n >= GOLD) {
                     fill = FACE.gold;
                     ink = '#06281c';
-                } else if (n >= PLAN) {
+                } else if (s.kept(day)) {
                     fill = FACE.done;
                     ink = '#06281c';
                 } else if (day < s.today) {
@@ -316,18 +497,18 @@ function calendar() {
             cells.push(`<span style="${snap}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; background: ${fill};${ring}"><span class="cal-date">${dateOf(day).getUTCDate()}</span></span>`);
         }
 
-        // A month has the weeks whose Sunday is in it. Its name, turned, keeps
+        // A month has the weeks whose last day is in it. Its name, turned, keeps
         // to what is on screen of those weeks; a month of another year says
         // which.
         const blocks = [];
 
         for (let row = 0; row < rows; row++) {
-            const sunday = dateOf(anchor + row * 7 + 6);
-            const key = sunday.getUTCFullYear() * 12 + sunday.getUTCMonth();
+            const end = dateOf(anchor + row * 7 + 6);
+            const key = end.getUTCFullYear() * 12 + end.getUTCMonth();
             const last = blocks[blocks.length - 1];
 
             if (last && last.key === key) last.rows++;
-            else blocks.push({ key: key, at: sunday, row: row, rows: 1 });
+            else blocks.push({ key: key, at: end, row: row, rows: 1 });
         }
 
         // A month with a single week here -- only ever the first or the last
@@ -352,12 +533,19 @@ function calendar() {
         // earn; past nine, what is left to gold, the segments turning gold.
         const n = s.count(s.today);
         const heading = n < PLAN ? tr('calMore', { n: PLAN - n }) : n < GOLD ? tr('calGold', { n: GOLD - n }) : tr('calGolden');
+        // A rehearsal shows the nine segments full -- see rehearsal.
+        const trial = rehearsal.word && !(s.bank.pending > 0 && s.bank.offer.length > 0);
         const segments = Array.from({ length: PLAN }, (_, i) => {
-            const lit = n >= PLAN ? (i < n - PLAN ? FACE.gold : FACE.done) : (i < n ? FACE.done : c.unlit);
+            const lit = trial ? FACE.done : n >= PLAN ? (i < n - PLAN ? FACE.gold : FACE.done) : (i < n ? FACE.done : c.unlit);
 
             return `<path d="${OUTLINE}" pathLength="90" fill="none" stroke="${lit}" stroke-width="6" stroke-dasharray="8 82" stroke-dashoffset="${-(1 + i * 10)}" />`;
         }).join('');
         const earned = n >= PLAN;
+
+        // A word to pick and words to pick it from: the card jumps, and is
+        // pressed -- see openPick. Otherwise it is the word today earns, or
+        // the tick once it is earned.
+        const ready = (s.bank.pending > 0 && s.bank.offer.length > 0) || trial;
         const note = (text, colour) => `<span style="font-size: 11px; font-weight: 600; color: ${colour};">${text}</span>`;
 
         // The bank: the word alone on each bubble and its translation under a
@@ -365,12 +553,15 @@ function calendar() {
         // from the start; the struck ones crossed out; places for the rest of
         // the nine; and Add, which says what is missing when there is.
         const b = s.bank;
+
+        // The rehearsal's words after the bank's own, never struck.
+        const shown = b.words.concat(rehearsal.words);
         const word = (w, i) => {
-            const off = i >= b.words.length - b.struck;
+            const off = i < b.words.length && i >= b.words.length - b.struck;
 
             return `<button type="button" class="cal-word bubble-uneven" style="box-sizing: border-box; flex: none; height: 21px; display: inline-grid; justify-items: center; align-items: center; --bubble: ${off ? c.off : c.word}; color: ${off ? look.body : '#26343c'}; padding: 3px 8px; border: none; background: transparent; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2; cursor: pointer; scroll-snap-align: start;${off ? ` text-decoration: line-through; text-decoration-color: ${c.coral}; text-decoration-thickness: 2px;` : ''}"><span style="grid-area: 1 / 1;">${esc(w.original)}</span><span style="grid-area: 1 / 1; visibility: hidden;">${esc(w.translation)}</span></button>`;
         };
-        const place = `<span style="box-sizing: border-box; flex: none; width: 44px; height: 21px; border-radius: 6px; background: ${c.slot}; scroll-snap-align: start;"></span>`;
+        const place = `<span class="cal-place" style="box-sizing: border-box; flex: none; width: 44px; height: 21px; border-radius: 6px; background: ${c.slot}; scroll-snap-align: start;"></span>`;
         const can = b.ready >= PLAN;
         const add = `<button type="button" class="cal-bank-add" aria-disabled="${!can}" style="flex: none; height: 21px; padding: 0 9px; border: none; border-radius: 6px; background: ${ACCENT}; color: #fff; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1; opacity: ${can ? 1 : 0.45}; cursor: pointer; scroll-snap-align: start;">${esc(tr('bankAdd'))}</button>`;
 
@@ -384,6 +575,7 @@ function calendar() {
                             </div>
                         </div>
                         ${arrow(true, 'left')}${arrow(false, 'left')}
+                        ${s.ready.length || rehearsal.gift !== null ? `<button type="button" class="cal-gift" data-day="${s.ready.length ? s.ready[0] : rehearsal.gift}"${s.ready.length ? '' : ' data-trial="1"'} title="${esc(tr('calGift'))}" aria-label="${esc(tr('calGift'))}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">🎁</button>` : ''}
                     </div>
                     <div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">
                         ${stat('cal-total', 'prev', s.total, tr('calTotal'), tr('calTotalHint'), c.mint)}${stat('cal-record', 'play', s.record, tr('calRecord'), tr('calRecordHint'), c.gold)}${stat('cal-streak', 'next', s.streak, tr('calStreak'), tr('calStreakHint'), c.coral)}
@@ -393,16 +585,18 @@ function calendar() {
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 64px;">
                         <div style="min-width: 0;"><h2 style="margin: 0; font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2></div>
                         <div style="flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; align-self: flex-start;">
-                            <span title="${esc(tr('calNewWord'))}" style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">
+                            <span title="${esc(tr(ready ? 'bankPick' : 'calNewWord'))}" style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">
                                 <svg width="50" height="40" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments}</svg>
-                                <span class="bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'};">${earned ? '✓' : '?'}</span>
+                                ${ready
+                                    ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: #3a2800; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;">?</button>`
+                                    : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'}; cursor: pointer;">${earned ? '✓' : '?'}</button>`}
                             </span>
                             <span style="display: inline-flex; gap: 8px; white-space: nowrap; line-height: 1;">${note('✓ ' + Math.min(n, 999), c.mint)}${note('✕ ' + s.wrong, c.coral)}</span>
                         </div>
                     </div>
                     <div class="cal-bank" title="${esc(tr('bankTitle'))}" style="position: relative; margin-top: 10px;">
                         <span style="position: absolute; inset: -5px -6px; border: 1.5px dashed ${c.dash}; border-radius: 11px; pointer-events: none;"></span>
-                        <div class="bank-scroll" style="display: flex; flex-wrap: wrap; gap: 5px 4px; align-content: flex-start; height: 73px; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">${b.words.map(word).join('')}${place.repeat(Math.max(0, PLAN - b.words.length))}${add}</div>
+                        <div class="bank-scroll" style="display: flex; flex-wrap: wrap; gap: 5px 4px; align-content: flex-start; height: 73px; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">${shown.map(word).join('')}${place.repeat(Math.max(0, PLAN - shown.length))}${add}</div>
                         ${arrow(true, 'right')}${arrow(false, 'right')}
                         <div class="cal-bank-hint" hidden style="position: absolute; right: -6px; top: calc(100% + 9px); z-index: 6; max-width: 210px; padding: 6px 9px; border-radius: 9px; background: ${c.pop}; border: 1px solid ${c.dash}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font-size: 11.5px; font-weight: 600; line-height: 1.3; color: ${look.heading};">${esc(tr('bankNeed', { n: Math.max(1, PLAN - b.ready) }))}</div>
                     </div>
@@ -458,7 +652,49 @@ function calendar() {
 
         jump(stood !== null ? stood : drawn.open);
 
+        // The gift to take, over its day: its foot on the day's foot, kept
+        // there as the weeks scroll, and gone while its day is out of sight.
+        // Grown out of the day the first time it is drawn in a page's life.
+        const gift = box.parentElement.querySelector('.cal-gift');
+
+        if (gift) {
+            const cell = cells[Number(gift.dataset.day) - drawn.anchor];
+            const place = () => {
+                if (!cell) return;
+
+                const scale = appScale();
+                const wrap = box.parentElement.getBoundingClientRect();
+                const at = cell.getBoundingClientRect();
+                const view = box.getBoundingClientRect();
+
+                gift.style.left = `${(at.left - wrap.left + at.width / 2) / scale}px`;
+                gift.style.top = `${(at.bottom - wrap.top) / scale}px`;
+                gift.style.visibility = at.bottom > view.top + 2 && at.top < view.bottom - 2 ? '' : 'hidden';
+            };
+
+            place();
+            box.addEventListener('scroll', place);
+            gift.addEventListener('click', () => collectGift(gift));
+
+            if (!grown.has(gift.dataset.day)) {
+                grown.add(gift.dataset.day);
+                gift.animate([{ scale: 0.3 }, { scale: 1.15, offset: 0.7 }, { scale: 1 }], { duration: 650, delay: 250, easing: 'ease-out', fill: 'backwards' });
+            }
+        }
+
+        /*
+         * Only a scroll somebody made moves where the calendar stands. A box
+         * that is hidden for a moment and shown again -- the catalog does that
+         * to the strip around its forms -- comes back scrolled to the top, with
+         * a scroll event, and that was being kept as the row the reader had
+         * gone to: the calendar opened on its first page from then on. So a
+         * scroll counts within a moment of a wheel, a touch, a press or a key
+         * on the box, and a box shown again goes back to its row.
+         */
+        let handled = 0;
         let resting = 0;
+
+        ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(type => box.addEventListener(type, () => { handled = Date.now(); }, { passive: true }));
 
         box.addEventListener('scroll', () => {
             update();
@@ -466,11 +702,23 @@ function calendar() {
             if (Math.abs(box.scrollTop - last) < 1) return;
 
             last = box.scrollTop;
+
+            if (Date.now() - handled > 1500) return;
+
             stood = standing();
             box.classList.add('is-scrolling');
             clearTimeout(resting);
             resting = setTimeout(() => box.classList.remove('is-scrolling'), 900);
         });
+
+        let shown = box.clientHeight > 0;
+
+        new ResizeObserver(() => {
+            const now = box.clientHeight > 0;
+
+            if (now && !shown) jump(stood !== null ? stood : drawn.open);
+            shown = now;
+        }).observe(box);
 
         let playing = 0;
 
@@ -565,7 +813,252 @@ function calendar() {
         }, true);
 
         await store.save();
-        saved();
+        changed();
+    }
+
+    /*
+     * The gift taken. Written down at the first press -- into the journal,
+     * with the day it was the gift of, which is what keeps that day -- so a
+     * page closed in the middle of what follows has lost nothing.
+     *
+     * It bursts where it stood, into bits of the app's colours, and what it
+     * held comes out of it to the middle of the screen: the spark of a
+     * generation and +1. A press anywhere then and that shrinks away into
+     * the New set button, where generations are spent, and the button gives
+     * a little jump to take it. Over the whole page and inside the body's
+     * zoom, as the window of words is -- see openPick.
+     */
+    async function collectGift(gift) {
+        if (gift.dataset.taken || document.querySelector('.cal-prize-veil')) return;
+
+        gift.dataset.taken = '1';
+
+        const trial = !!gift.dataset.trial;
+        if (!trial) await store.takeGift(Number(gift.dataset.day));
+
+        const c = COLOURS[drawn.look.dark ? 'dark' : 'light'];
+        const scale = appScale();
+        const from = gift.getBoundingClientRect();
+        const x = (from.left + from.width / 2) / scale;
+        const y = (from.top + from.height / 2) / scale;
+
+        const veil = document.createElement('div');
+        veil.className = 'cal-prize-veil';
+        veil.style.cssText = `position: fixed; inset: 0; z-index: 60; background: ${drawn.look.dark ? 'rgba(3, 14, 21, 0.45)' : 'rgba(21, 48, 64, 0.22)'};`;
+        document.body.append(veil);
+        veil.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, {}], { duration: 350 });
+
+        const colours = [FACE.gold, ACCENT, FACE.done, '#ffffff', '#b79cf0'];
+
+        for (let i = 0; i < 18; i++) {
+            const bit = document.createElement('span');
+            const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.35;
+            const reach = 30 + Math.random() * 40;
+            const size = 4 + Math.random() * 4;
+
+            bit.style.cssText = `position: absolute; left: ${x - size / 2}px; top: ${y - size / 2}px; width: ${size}px; height: ${size}px; border-radius: ${i % 3 ? '50%' : '1.5px'}; background: ${colours[i % colours.length]}; pointer-events: none;`;
+            veil.append(bit);
+            bit.animate([
+                { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+                { transform: `translate(${Math.cos(angle) * reach}px, ${Math.sin(angle) * reach}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }
+            ], { duration: 650 + Math.random() * 250, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' });
+        }
+
+        gift.style.animation = 'none';
+        gift.animate([{ scale: 1, opacity: 1 }, { scale: 1.9, opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+
+        const prize = document.createElement('button');
+        prize.type = 'button';
+        prize.className = 'cal-prize';
+        prize.setAttribute('aria-label', tr('calGift'));
+        prize.innerHTML = `${SPARK(34, FACE.gold)}<span>+1</span>`;
+        prize.style.cssText = `position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px 12px 16px; border: 2px solid ${FACE.gold}; border-radius: 99px; background: ${c.pop}; color: ${drawn.look.heading}; font-family: inherit; font-size: 30px; font-weight: 900; line-height: 1; cursor: pointer; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);`;
+        veil.append(prize);
+
+        const to = prize.getBoundingClientRect();
+        prize.animate([
+            { transform: `translate(${x - (to.left + to.width / 2) / scale}px, ${y - (to.top + to.height / 2) / scale}px) scale(0.2)`, opacity: 0 },
+            { opacity: 1, offset: 0.3 },
+            { transform: 'none', opacity: 1 }
+        ], { duration: 560, delay: 120, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards' });
+        prize.style.animation = 'cal-prize-breathe 1.6s ease-in-out 0.8s infinite';
+        prize.focus({ preventScroll: true });
+
+        let flying = false;
+
+        veil.addEventListener('click', async () => {
+            if (flying) return;
+            flying = true;
+
+            prize.style.animation = 'none';
+
+            const button = document.querySelector('#add-set-btn');
+            const at = prize.getBoundingClientRect();
+
+            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 450, fill: 'forwards' });
+
+            if (button && button.getBoundingClientRect().width) {
+                const end = button.getBoundingClientRect();
+
+                await prize.animate([{ transform: 'none', opacity: 1 }, {
+                    transform: `translate(${(end.left + end.width / 2 - at.left - at.width / 2) / scale}px, ${(end.top + end.height / 2 - at.top - at.height / 2) / scale}px) scale(0.12)`,
+                    opacity: 0.7
+                }], { duration: 560, easing: 'cubic-bezier(0.55, 0, 0.35, 1)', fill: 'forwards' }).finished;
+
+                veil.remove();
+                await button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }).finished;
+            } else {
+                veil.remove();
+            }
+
+            if (trial) {
+                rehearsal.gift = null;
+                redraw();
+            } else {
+                changed();
+            }
+        });
+    }
+
+    /*
+     * The three words to pick from. The card flies out of its place and opens
+     * into a window over the page, the three words in it as bubbles of a set
+     * -- the word and under it its translation, in the colours of a word
+     * nothing has happened to yet. Nothing is written in it (the owner): that
+     * one is to be taken is said by the bubbles themselves, which hop one
+     * after another, over and over, until one is pressed. The one pressed
+     * flies down into the bank and the window goes; pressed outside, or Esc,
+     * and the window folds back into the card, which goes on jumping.
+     *
+     * Over the whole page, in the body, so the catalog redrawing under it
+     * cannot take it away; inside the body's zoom, so rectangles read off the
+     * page are divided by it before they move anything (appScale in base.js).
+     */
+    function openPick(card) {
+        const trial = !!card.dataset.trial;
+        const bank = { offer: trial ? rehearsedOffer() : read().bank.offer };
+
+        if (!bank.offer.length || document.querySelector('.cal-pick-veil')) return;
+
+        const c = COLOURS[drawn.look.dark ? 'dark' : 'light'];
+        const stone = (drawn.look.ramp || tokens.stages())[0];
+        const veil = document.createElement('div');
+
+        veil.className = 'cal-pick-veil';
+        veil.style.cssText = `position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: ${drawn.look.dark ? 'rgba(3, 14, 21, 0.55)' : 'rgba(21, 48, 64, 0.28)'};`;
+        veil.innerHTML = `<div class="cal-pick" role="dialog" aria-modal="true" aria-label="${esc(tr('bankPick'))}" style="display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 190px; max-width: 270px; padding: 22px 22px; border-radius: 19.7px; background: ${c.pop}; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);">
+                ${bank.offer.map((w, i) => `<button type="button" class="cal-pick-word bubble-uneven" data-word="${esc(w.original)}" style="--bubble: ${stone.fill}; display: inline-flex; flex-direction: column; align-items: center; gap: 2.6px; max-width: 100%; padding: 6.8px 13px; border: none; background: transparent; font-family: inherit; text-align: center; cursor: pointer; animation: cal-pick-nudge 2.4s ease-in-out ${0.6 + i * 0.4}s infinite;"><span style="font-size: 14.5px; font-weight: 800; line-height: 1.15; color: ${stone.ink}; overflow-wrap: anywhere;">${esc(w.original)}</span><span style="font-size: 12.3px; font-weight: 600; line-height: 1.1; color: ${stone.sub}; overflow-wrap: anywhere;">${esc(w.translation)}</span></button>`).join('')}
+            </div>`;
+
+        document.body.append(veil);
+
+        const panel = veil.firstElementChild;
+        const words = [...panel.querySelectorAll('.cal-pick-word')];
+        const scale = appScale();
+
+        // The card's rectangle as a transform of the window's: the window
+        // starts as the card, in its gold, and grows into itself.
+        const as = (from) => {
+            const to = panel.getBoundingClientRect();
+
+            return `translate(${(from.left + from.width / 2 - to.left - to.width / 2) / scale}px, ${(from.top + from.height / 2 - to.top - to.height / 2) / scale}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+        };
+
+        const cardNow = () => {
+            const live = card.isConnected ? card : document.querySelector('.cal-bonus');
+            return live && live.getBoundingClientRect().width ? live : null;
+        };
+
+        const start = cardNow();
+        if (start) {
+            panel.animate([
+                { transform: as(start.getBoundingClientRect()), backgroundColor: FACE.gold, borderRadius: '40px', boxShadow: 'none' },
+                { transform: 'none', backgroundColor: c.pop, borderRadius: '19.7px' }
+            ], { duration: 380, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
+            start.style.visibility = 'hidden';
+        }
+
+        veil.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, {}], { duration: 300 });
+        words.forEach((word, i) => word.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }],
+            { duration: 240, delay: 230 + i * 70, easing: 'ease-out', fill: 'backwards' }));
+
+        words[0].focus({ preventScroll: true });
+
+        let done = false;
+
+        const finish = () => {
+            document.removeEventListener('keydown', onKey);
+            veil.remove();
+        };
+
+        // Folded back into the card, nothing picked.
+        const fold = async () => {
+            if (done) return;
+            done = true;
+
+            const back = cardNow();
+            words.forEach(word => word.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }));
+            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 260, fill: 'forwards' });
+            await panel.animate([{}, back
+                ? { transform: as(back.getBoundingClientRect()), backgroundColor: FACE.gold, borderRadius: '40px', boxShadow: 'none' }
+                : { opacity: 0, transform: 'scale(0.8)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' }).finished;
+
+            if (back) back.style.visibility = '';
+            finish();
+        };
+
+        // One taken: into the journal, and flown into the bank's first place,
+        // or into the bank where none shows.
+        const take = async (word) => {
+            if (done) return;
+            done = true;
+
+            if (trial) {
+                rehearsal.word = false;
+                rehearsal.words.push(bank.offer.find(w => w.original === word.dataset.word));
+            } else {
+                await store.pick(word.dataset.word);
+            }
+
+            const box = document.querySelector('.bank-scroll');
+            const slot = box && [...box.querySelectorAll('.cal-place')].find(el => {
+                const r = el.getBoundingClientRect();
+                const b = box.getBoundingClientRect();
+                return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+            });
+            const target = (slot || box);
+            const from = word.getBoundingClientRect();
+
+            word.style.animation = 'none';
+            words.filter(w => w !== word).forEach(w => w.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.8)' }], { duration: 200, fill: 'forwards' }));
+            panel.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)', boxShadow: 'none' }], { duration: 260, fill: 'forwards' });
+            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 420, fill: 'forwards' });
+
+            if (target) {
+                const to = target.getBoundingClientRect();
+                await word.animate([{ transform: 'none' }, {
+                    transform: `translate(${(to.left + to.width / 2 - from.left - from.width / 2) / scale}px, ${(to.top + to.height / 2 - from.top - from.height / 2) / scale}px) scale(${Math.max(0.35, to.height / from.height)})`,
+                    opacity: 0.85
+                }], { duration: 480, easing: 'cubic-bezier(0.5, 0, 0.3, 1)', fill: 'forwards' }).finished;
+            }
+
+            finish();
+
+            if (trial) redraw();
+            else changed();
+        };
+
+        const onKey = (event) => {
+            if (event.key === 'Escape') fold();
+        };
+
+        document.addEventListener('keydown', onKey);
+        veil.addEventListener('click', (event) => {
+            const word = event.target.closest('.cal-pick-word');
+
+            if (word) take(word);
+            else if (!event.target.closest('.cal-pick')) fold();
+        });
     }
 
     function mount(root) {
@@ -576,12 +1069,32 @@ function calendar() {
 
         const bank = root.querySelector('.bank-scroll');
         if (bank) mountBank(bank);
+
+        const bonus = root.querySelector('.cal-bonus');
+        if (bonus) bonus.addEventListener('click', () => openPick(bonus));
+
+        const tryWord = root.querySelector('.cal-bonus-try');
+        if (tryWord) tryWord.addEventListener('click', () => {
+            rehearsal.word = true;
+            redraw();
+        });
+
+        const tryGift = root.querySelector('.cal-gift-try');
+        if (tryGift) tryGift.addEventListener('click', () => {
+            rehearsal.gift = Number(tryGift.dataset.day);
+            grown.delete(tryGift.dataset.day);
+            redraw();
+        });
     }
 
     calendar.read = read;
+    calendar.giftReady = () => read().ready.length > 0;
     calendar.gensLeft = gensLeft;
     calendar.html = html;
     calendar.mount = mount;
-    calendar.onSaved = (then) => { saved = then; };
+    calendar.onChanged = (then) => { changed = then; };
+    calendar.onRedraw = (then) => { redraw = then; };
+    calendar.weekStartFor = weekStartFor;
+    calendar.setWeekStart = (day) => { weekStart = [0, 1, 6].includes(day) ? day : 1; };
 }
 calendar();

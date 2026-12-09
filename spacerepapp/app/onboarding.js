@@ -328,7 +328,8 @@ function onboarding() {
             moment: answered,
             title: null,
             body: () => calendar.html(look),
-            mount: (root) => calendar.mount(root)
+            mount: (root) => calendar.mount(root),
+            urgent: () => calendar.giftReady()
         }
     ];
 
@@ -647,9 +648,14 @@ function onboarding() {
 
         live = cards.length > 0;
 
-        place = kept >= 0 && !read.has(cards[kept].id) ? kept
-            : due >= 0 ? due
-                : Math.max(0, kept);
+        // A card that has to be seen today comes first: the calendar on the
+        // day of a gift, which is taken by opening the app -- see calendar.js.
+        const urgent = cards.findIndex(card => card.urgent && card.urgent());
+
+        place = urgent >= 0 ? urgent
+            : kept >= 0 && !read.has(cards[kept].id) ? kept
+                : due >= 0 ? due
+                    : Math.max(0, kept);
 
         turn = 0;
     }

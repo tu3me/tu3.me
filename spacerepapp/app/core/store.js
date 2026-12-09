@@ -575,10 +575,13 @@ function store() {
     }
 
     /*
-     * What the player has spent of what the app gives (9 December 2026): for
-     * now a free generation of a set by the model, one entry each -- see
-     * calendar.gensLeft for the allowance it is taken from. Later the coins,
-     * themes, badges and skins of the owner's plan go here too.
+     * What the player has spent and gathered of what the app gives (9
+     * December 2026): a free generation of a set by the model, one entry each
+     * (`gen`, see calendar.gensLeft), a word taken into the piggy bank
+     * (`pick`, with the word) and a gift of the calendar taken (`gift`, with
+     * the day it was the gift of, as calendar.js counts days) -- see
+     * calendar.js. Later the coins, themes,
+     * badges and skins of the owner's plan go here too.
      *
      * A journal that is only added to, and not a counter. Two devices of a
      * profile spending between two syncs each add an entry, and the union
@@ -595,11 +598,19 @@ function store() {
 
     const saveInventory = () => storage.set('inventory', inventory);
 
-    function spend(kind) {
-        inventory.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now(), kind: kind });
+    function add(entry) {
+        inventory.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now() }, entry));
 
         return saveInventory();
     }
+
+    const spend = (kind) => add({ kind: kind });
+
+    // A word of the bonus set taken into the bank, named by its original.
+    const pick = (word) => add({ kind: 'pick', word: String(word) });
+
+    // A gift of the calendar taken, named by its day.
+    const takeGift = (day) => add({ kind: 'gift', day: day });
 
     // The entries another device has, put beside ours. Answers whether any
     // were new here.
@@ -617,6 +628,8 @@ function store() {
 
     store.inventory = () => inventory;
     store.spend = spend;
+    store.pick = pick;
+    store.takeGift = takeGift;
     store.mergeInventory = mergeInventory;
     store.replaceInventory = (list) => {
         inventory = Array.isArray(list) ? list.slice() : [];

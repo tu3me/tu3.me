@@ -217,7 +217,9 @@ const UI_STRINGS = {
         bankNeed: { one: '{n} more word to make a set', other: '{n} more words to make a set' },
         bankSetName: 'Bonus words',
         aiGens: 'Free generations left: {n}. More come as gifts in the calendar.',
-        aiNoGens: 'No free generations left. More come as gifts in the calendar: keep to the daily plan.'
+        aiNoGens: 'No free generations left. More come as gifts in the calendar: keep to the daily plan.',
+        bankPick: 'Pick a word for the piggy bank',
+        weekStart: 'First day of the week'
     },
 
     ru: {
@@ -415,7 +417,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'До набора не хватает {n} слова', few: 'До набора не хватает {n} слов', many: 'До набора не хватает {n} слов', other: 'До набора не хватает {n} слова' },
         bankSetName: 'Слова из копилки',
         aiGens: 'Бесплатных генераций: {n}. Новые приходят подарками в календаре.',
-        aiNoGens: 'Бесплатные генерации закончились. Новые приходят подарками в календаре — выполняйте план на день.'
+        aiNoGens: 'Бесплатные генерации закончились. Новые приходят подарками в календаре — выполняйте план на день.',
+        bankPick: 'Выберите слово в копилку',
+        weekStart: 'Первый день недели'
     },
 
     uk: {
@@ -613,7 +617,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'До набору бракує {n} слова', few: 'До набору бракує {n} слів', many: 'До набору бракує {n} слів', other: 'До набору бракує {n} слова' },
         bankSetName: 'Слова зі скарбнички',
         aiGens: 'Безкоштовних генерацій: {n}. Нові приходять подарунками в календарі.',
-        aiNoGens: 'Безкоштовні генерації закінчилися. Нові приходять подарунками в календарі — виконуйте план на день.'
+        aiNoGens: 'Безкоштовні генерації закінчилися. Нові приходять подарунками в календарі — виконуйте план на день.',
+        bankPick: 'Виберіть слово до скарбнички',
+        weekStart: 'Перший день тижня'
     },
 
     es: {
@@ -811,7 +817,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'Falta {n} palabra para un set', other: 'Faltan {n} palabras para un set' },
         bankSetName: 'Palabras de la hucha',
         aiGens: 'Generaciones gratis: {n}. Llegan más como regalos en el calendario.',
-        aiNoGens: 'No te quedan generaciones gratis. Llegan más como regalos en el calendario: cumple el plan del día.'
+        aiNoGens: 'No te quedan generaciones gratis. Llegan más como regalos en el calendario: cumple el plan del día.',
+        bankPick: 'Elige una palabra para la hucha',
+        weekStart: 'Primer día de la semana'
     },
 
     fr: {
@@ -1009,7 +1017,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'Encore {n} mot pour faire une série', other: 'Encore {n} mots pour faire une série' },
         bankSetName: 'Mots de la tirelire',
         aiGens: 'Générations gratuites : {n}. D’autres arrivent en cadeau dans le calendrier.',
-        aiNoGens: 'Plus de générations gratuites. D’autres arrivent en cadeau dans le calendrier : tenez le plan du jour.'
+        aiNoGens: 'Plus de générations gratuites. D’autres arrivent en cadeau dans le calendrier : tenez le plan du jour.',
+        bankPick: 'Choisissez un mot pour la tirelire',
+        weekStart: 'Premier jour de la semaine'
     },
 
     de: {
@@ -1207,7 +1217,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'Noch {n} Wort bis zum Set', other: 'Noch {n} Wörter bis zum Set' },
         bankSetName: 'Wörter aus dem Sparschwein',
         aiGens: 'Kostenlose Generierungen: {n}. Neue kommen als Geschenke im Kalender.',
-        aiNoGens: 'Keine kostenlosen Generierungen mehr. Neue kommen als Geschenke im Kalender: Halte den Tagesplan ein.'
+        aiNoGens: 'Keine kostenlosen Generierungen mehr. Neue kommen als Geschenke im Kalender: Halte den Tagesplan ein.',
+        bankPick: 'Wähle ein Wort fürs Sparschwein',
+        weekStart: 'Erster Tag der Woche'
     },
 
     it: {
@@ -1405,7 +1417,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'Manca {n} parola per un set', other: 'Mancano {n} parole per un set' },
         bankSetName: 'Parole dal salvadanaio',
         aiGens: 'Generazioni gratuite: {n}. Altre arrivano in regalo nel calendario.',
-        aiNoGens: 'Generazioni gratuite finite. Altre arrivano in regalo nel calendario: rispetta il piano del giorno.'
+        aiNoGens: 'Generazioni gratuite finite. Altre arrivano in regalo nel calendario: rispetta il piano del giorno.',
+        bankPick: 'Scegli una parola per il salvadanaio',
+        weekStart: 'Primo giorno della settimana'
     },
 
     pt: {
@@ -1603,7 +1617,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'Falta {n} palavra para um conjunto', other: 'Faltam {n} palavras para um conjunto' },
         bankSetName: 'Palavras do cofrinho',
         aiGens: 'Gerações grátis: {n}. Outras chegam como presentes no calendário.',
-        aiNoGens: 'Acabaram as gerações grátis. Outras chegam como presentes no calendário: cumpra o plano do dia.'
+        aiNoGens: 'Acabaram as gerações grátis. Outras chegam como presentes no calendário: cumpra o plano do dia.',
+        bankPick: 'Escolha uma palavra para o cofrinho',
+        weekStart: 'Primeiro dia da semana'
     },
 
     nl: {
@@ -1801,7 +1817,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'Nog {n} woord tot een set', other: 'Nog {n} woorden tot een set' },
         bankSetName: 'Woorden uit het spaarvarken',
         aiGens: 'Gratis generaties: {n}. Nieuwe komen als cadeaus in de kalender.',
-        aiNoGens: 'Geen gratis generaties meer. Nieuwe komen als cadeaus in de kalender: haal het dagplan.'
+        aiNoGens: 'Geen gratis generaties meer. Nieuwe komen als cadeaus in de kalender: haal het dagplan.',
+        bankPick: 'Kies een woord voor het spaarvarken',
+        weekStart: 'Eerste dag van de week'
     },
 
     pl: {
@@ -1999,7 +2017,9 @@ const UI_STRINGS = {
         bankNeed: { one: 'Do zestawu brakuje {n} słowa', few: 'Do zestawu brakuje {n} słów', many: 'Do zestawu brakuje {n} słów', other: 'Do zestawu brakuje {n} słowa' },
         bankSetName: 'Słowa ze skarbonki',
         aiGens: 'Darmowe generowania: {n}. Kolejne przychodzą jako prezenty w kalendarzu.',
-        aiNoGens: 'Darmowe generowania się skończyły. Kolejne przychodzą jako prezenty w kalendarzu: wykonuj plan dnia.'
+        aiNoGens: 'Darmowe generowania się skończyły. Kolejne przychodzą jako prezenty w kalendarzu: wykonuj plan dnia.',
+        bankPick: 'Wybierz słowo do skarbonki',
+        weekStart: 'Pierwszy dzień tygodnia'
     },
 
     tr: {
@@ -2197,7 +2217,9 @@ const UI_STRINGS = {
         bankNeed: 'Set için {n} kelime daha gerekiyor',
         bankSetName: 'Kumbaradaki kelimeler',
         aiGens: 'Ücretsiz oluşturma hakkı: {n}. Yenileri takvimde hediye olarak gelir.',
-        aiNoGens: 'Ücretsiz oluşturma hakkın bitti. Yenileri takvimde hediye olarak gelir: günlük planı tamamla.'
+        aiNoGens: 'Ücretsiz oluşturma hakkın bitti. Yenileri takvimde hediye olarak gelir: günlük planı tamamla.',
+        bankPick: 'Kumbara için bir kelime seç',
+        weekStart: 'Haftanın ilk günü'
     },
 
     ja: {
@@ -2395,7 +2417,9 @@ const UI_STRINGS = {
         bankNeed: 'セットまであと{n}語',
         bankSetName: '貯金箱の単語',
         aiGens: '無料生成の残り：{n}。カレンダーのプレゼントで増えます。',
-        aiNoGens: '無料生成がなくなりました。カレンダーのプレゼントで増えます：毎日のプランを達成しましょう。'
+        aiNoGens: '無料生成がなくなりました。カレンダーのプレゼントで増えます：毎日のプランを達成しましょう。',
+        bankPick: '貯金箱に入れる単語を選ぶ',
+        weekStart: '週の始まり'
     },
 
     ko: {
@@ -2593,7 +2617,9 @@ const UI_STRINGS = {
         bankNeed: '세트까지 {n}단어 남음',
         bankSetName: '저금통 단어',
         aiGens: '무료 생성 남음: {n}. 캘린더 선물로 더 받을 수 있어요.',
-        aiNoGens: '무료 생성을 모두 썼어요. 캘린더 선물로 더 받을 수 있어요: 하루 계획을 지켜 보세요.'
+        aiNoGens: '무료 생성을 모두 썼어요. 캘린더 선물로 더 받을 수 있어요: 하루 계획을 지켜 보세요.',
+        bankPick: '저금통에 넣을 단어 고르기',
+        weekStart: '한 주의 시작'
     },
 
     zh: {
@@ -2791,7 +2817,9 @@ const UI_STRINGS = {
         bankNeed: '还差 {n} 个词才能组成卡组',
         bankSetName: '存钱罐里的词',
         aiGens: '免费生成剩余：{n}。更多会作为日历里的礼物送出。',
-        aiNoGens: '免费生成已用完。更多会作为日历里的礼物送出：完成每天的计划吧。'
+        aiNoGens: '免费生成已用完。更多会作为日历里的礼物送出：完成每天的计划吧。',
+        bankPick: '选一个词放进存钱罐',
+        weekStart: '每周的第一天'
     },
 
     vi: {
@@ -2989,7 +3017,9 @@ const UI_STRINGS = {
         bankNeed: 'Còn thiếu {n} từ để thành bộ thẻ',
         bankSetName: 'Từ trong heo đất',
         aiGens: 'Lượt tạo miễn phí còn lại: {n}. Thêm lượt sẽ đến dưới dạng quà trong lịch.',
-        aiNoGens: 'Đã hết lượt tạo miễn phí. Thêm lượt sẽ đến dưới dạng quà trong lịch: hãy hoàn thành kế hoạch mỗi ngày.'
+        aiNoGens: 'Đã hết lượt tạo miễn phí. Thêm lượt sẽ đến dưới dạng quà trong lịch: hãy hoàn thành kế hoạch mỗi ngày.',
+        bankPick: 'Chọn một từ cho heo đất',
+        weekStart: 'Ngày đầu tuần'
     }
 };
 

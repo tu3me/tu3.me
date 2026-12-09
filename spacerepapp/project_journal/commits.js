@@ -1,5 +1,77 @@
 window.COMMITS = [
  {
+  "hash": "e0f11113cfde6bd6d414e573da248e6bfa27eb3a",
+  "short": "e0f1111",
+  "date": "2026-12-09T17:22:22+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Календарь: репетиция выбора слова и подарка для проверки интерфейса",
+  "body": "Нажатие на карточку нового слова заливает сегменты и запускает прыжок,",
+  "parents": [],
+  "files": 4,
+  "insertions": 88,
+  "deletions": 17
+ },
+ {
+  "hash": "735dafb3d1b3fc0226c8b46aab3895e1f1df14c7",
+  "short": "735dafb",
+  "date": "2026-12-09T17:17:04+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Календарь: обводка у выросшего подарка",
+  "body": "Контур в цвет заголовков (светлый на тёмной теме, тёмно-синий на",
+  "parents": [],
+  "files": 2,
+  "insertions": 9,
+  "deletions": 2
+ },
+ {
+  "hash": "2bfdf8a135ed89e893792f9fe37696ff42856c11",
+  "short": "2bfdf8a",
+  "date": "2026-12-09T17:16:09+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Подарки: берутся только в свой день; документация",
+  "body": "Прошедший день подарка без сбора серию не рвёт, но подарок сгорает:",
+  "parents": [],
+  "files": 4,
+  "insertions": 35,
+  "deletions": 17
+ },
+ {
+  "hash": "c5708fe7d7d8c74386185939560dcfe6edd7e268",
+  "short": "c5708fe",
+  "date": "2026-12-09T14:44:31+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Календарь: подарки за серию, сбор подарка с анимацией",
+  "body": "Подарок — на 3-й, 7-й, 14-й… день серии; в его день план не нужен, хватит",
+  "parents": [],
+  "files": 7,
+  "insertions": 246,
+  "deletions": 44
+ },
+ {
+  "hash": "4f520d1ccff174cf41785d4944a00635733f1ac5",
+  "short": "4f520d1",
+  "date": "2026-12-09T14:24:07+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Плашка генераций: одна звезда вместо двух",
+  "body": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 2,
+  "insertions": 5,
+  "deletions": 4
+ },
+ {
+  "hash": "22d92f51673b75278948c6086877d077d8309cf8",
+  "short": "22d92f5",
+  "date": "2026-12-09T14:23:04+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Копилка: выбор слова из трёх; первый день недели в настройках",
+  "body": "Выполненный план даёт право выбрать слово: карточка с «?» прыгает, по",
+  "parents": [],
+  "files": 10,
+  "insertions": 489,
+  "deletions": 102
+ },
+ {
   "hash": "11a6ff7b1646c109290e6d9f0c54f103859817e4",
   "short": "11a6ff7",
   "date": "2026-12-09T14:00:39+05:00",
