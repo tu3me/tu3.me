@@ -697,6 +697,10 @@ function compactMock(v, look) {
         // 35..39: variant 30 with today's progress drawn some other way than a bar
         const like30 = v === 30 || v >= 35;
         const ROW = 13;
+        // 42 and 44: smaller squares, and the figures right under them across the
+        // whole width -- raised from the foot of the block, where they stood a
+        // while in 44 and left a gap under the calendar
+        const small = v === 42 || v === 44;
         // The heading breaks into a second line where a language needs it
         // (Portuguese ran past the edge)
         const heading = (t, size) => title(t, size).replace('white-space: nowrap;', 'text-wrap: balance; min-width: 0;');
@@ -710,7 +714,7 @@ function compactMock(v, look) {
 
             if (i === gift) return `<span title="${calText().gift}" style="display: grid; place-items: center; font-size: 10px; line-height: 1;">${like30 ? '🎁' : giftMark(v)}</span>`;
 
-            return `<span style="${i % 7 ? '' : 'scroll-snap-align: start; '}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; ${face(c)}"><span class="cal-date">${day(i).getUTCDate()}</span></span>`;
+            return `<span style="${i % 7 ? '' : 'scroll-snap-align: start; '}border-radius: 2.5px; display: grid; place-items: center; font-size: ${small ? 6.3 : 7.5}px; font-weight: 700; line-height: 1; color: ${ink}; ${face(c)}"><span class="cal-date">${day(i).getUTCDate()}</span></span>`;
         }).join('');
         // A month has the weeks from the one with its first day to the next's
         const weeks = all.length / 7;
@@ -731,17 +735,17 @@ function compactMock(v, look) {
         const empty = bubble('width: 44px; border: 1.5px dashed #4a7186; border-radius: 6px;', '');
         const bonus = `<span class="bubble-uneven" title="${calText().newWord}" style="--bubble: #f2b807; flex: none; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 9px; font-size: 13px; font-weight: 900; color: #3a2800; filter: drop-shadow(0 0 5px #f2b80799);">?<span style="font-size: 10px; color: #fff;">✦</span></span>`;
 
-        return wrap(`<div style="display: flex; gap: 12px; align-items: stretch;">
-                <div style="flex: none;">
-                    <div class="cal-scroll" data-open="${art.length * 9}" style="height: calc(var(--pitch, 13px) * 9 - var(--gap, 2px)); overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
+        return wrap(`<div style="display: flex; gap: ${v === 42 ? 8 : 12}px; align-items: stretch;">
+                <div style="flex: none; ${v === 42 ? 'margin-left: -3.6px;' : 'position: relative; left: -3.6px;'}">
+                    <div class="cal-scroll" data-week="${small ? 9 : 11}" data-open="${art.length * 9}" style="height: calc(var(--pitch, 13px) * 9 - var(--gap, 2px)); overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
                         <div style="position: relative; display: flex; gap: 3px;">
                             <div style="position: relative; width: 10px;">${labels}</div>
-                            <div style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: var(--week, 11px); gap: var(--gap, 2px) 2px; align-content: start;">${cells}</div>
+                            <div style="display: grid; grid-template-columns: repeat(7, ${small ? 10 : 12}px); grid-auto-rows: var(--week, 11px); gap: var(--gap, 2px) 2px; align-content: start;">${cells}</div>
                         </div>
                     </div>
-                    ${like30 ? `<div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5', 'prev')}${stat(s.record, calText().record, '#f2b807', 'play')}${stat(streak, calText().streak, '#ef6f5a', 'next')}</div>` : figures(v, s.done, s.record, streak, look)}
+                    ${like30 ? `<div style="margin: ${small ? '6px 0 0 0' : '6px 0 0 13px'}; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5', 'prev')}${stat(s.record, calText().record, '#f2b807', 'play')}${stat(streak, calText().streak, '#ef6f5a', 'next')}</div>` : figures(v, s.done, s.record, streak, look)}
                 </div>
-                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;${v === 42 ? ' position: relative; left: 3.5px;' : ''}">
                     ${v >= 35 ? todayHead(v, look, heading, note) : `
                     <!-- As tall as with a heading of one line: a second line takes up the gap over the bar -->
                     <div style="display: flex; flex-direction: column; height: ${rich ? 76 : 'auto'}${rich ? 'px' : ''};">
@@ -750,7 +754,7 @@ function compactMock(v, look) {
                     <div style="display: flex; align-items: center; gap: 6px;"><div style="flex: 1;">${nineCells(4, look, 10)}</div>${bonus}</div>
                     </div>
 `}
-                    <div class="${rich ? 'bank-scroll' : ''}${v === 41 ? ' bank-framed' : ''}${v === 42 ? ' bank-dashed' : ''}${v === 43 ? ' bank-outset' : ''}" style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: ${v >= 35 ? 10 : rich ? 0 : 18}px;${rich ? ` align-content: flex-start; height: ${v === 41 ? 62 : v === 42 ? 64 : 73}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;` : ''}">${bankWords(5, 0, look, rich ? LONG_BANK : BANK).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, `font-size: ${v === 41 ? 9.5 : v === 42 ? 10.3 : 11}px`)}${(v === 41 ? empty.replace('width: 44px', 'width: 36px') : empty).repeat(4)}</div>
+                    <div class="${rich ? 'bank-scroll' : ''}${v === 41 ? ' bank-framed' : ''}${v === 42 ? ' bank-dashed' : ''}${v === 43 || v === 44 ? ' bank-outset' : ''}${v === 44 ? ' bank-raised' : ''}" style="display: flex; flex-wrap: wrap; gap: 5px 4px; margin-top: ${v >= 35 ? 10 : rich ? 0 : 18}px;${rich ? ` align-content: flex-start; height: ${v === 41 ? 62 : v === 42 ? 64 : 73}px; overflow-y: scroll; scrollbar-width: none; overscroll-behavior: contain; scroll-snap-type: y mandatory;` : ''}">${bankWords(5, 0, look, rich ? LONG_BANK : BANK).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/font-size: 11.5px/g, `font-size: ${v === 41 ? 9.5 : v === 42 ? 10.3 : 11}px`)}${(v === 41 ? empty.replace('width: 44px', 'width: 36px') : empty).repeat(4)}</div>
                 </div>
             </div>`);
     }
@@ -890,7 +894,7 @@ new MutationObserver(() => {
         const zoom = box.currentCSSZoom || 1;
         const dpr = window.devicePixelRatio || 1;
         const whole = (px) => Math.max(1, Math.round(px * zoom * dpr)) / dpr / zoom + 0.001;
-        const week = whole(11);
+        const week = whole(Number(box.dataset.week) || 11);
         const gap = whole(2);
 
         box.style.setProperty('--week', `${week}px`);
@@ -983,7 +987,7 @@ function todayHead(v, look, title, note) {
         // The answers under the card, not under the words: the words may take two
         // lines, and the whole is as tall as 35's ring either way, so that the
         // bank stands where it does there and in 30
-        return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 64px;">
+        return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; ${v === 42 ? '' : 'height: 64px;'}">
             <div style="min-width: 0;">${title(text, 21)}</div>
             <div style="flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;">
                 <span title="${calText().newWord}" style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">

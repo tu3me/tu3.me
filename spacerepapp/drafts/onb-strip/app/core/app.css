@@ -962,8 +962,12 @@ html[data-labels]:not([data-v="5"]) .set-card { padding-bottom: 10px !important;
 .bank-scroll.bank-dashed > * { height: 19px !important; }
 .scroll-hint:has(> .bank-dashed) .scroll-arrow { right: 2px; }
 .bank-dashed > span { border: none !important; background: #1a4154; }
-/* Variant 43: 40 with 42's colours, the bank its own size and the dashes drawn outside it, past all four sides. */
+/* Variants 43, 44: 40 with 42's colours, the bank its own size and the dashes drawn outside it, past all four sides. */
 .scroll-hint:has(> .bank-outset)::before { content: ''; position: absolute; inset: -5px -6px; border: 1.5px dashed #4a7186; border-radius: 11px; pointer-events: none; }
 .bank-outset > span { border: none !important; background: #1a4154; }
 /* Variant 42: the foot of the bank on the line of the figures under the calendar. */
 .scroll-hint:has(> .bank-dashed) { margin-top: 6px !important; }
+/* Variant 44: 43 with the bank raised, the foot of its bubbles on the line of the figures under the calendar. */
+.scroll-hint:has(> .bank-raised) { margin-top: 6px !important; }
+/* Variant 42: the bubbles of the bank on the left edge of the title, the dashes outside it: the frame steps out by its own padding and line. */
+.scroll-hint:has(> .bank-dashed) { margin-left: -6.5px; }
