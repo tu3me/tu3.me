@@ -745,7 +745,7 @@ function compactMock(v, look) {
                     </div>
                     ${like30 ? `<div style="margin: ${small ? '6px 0 0 0' : '6px 0 0 13px'}; display: flex; justify-content: space-between; gap: 6px;">${stat(s.done, calText().total, '#4fd1a5', 'prev')}${stat(s.record, calText().record, '#f2b807', 'play')}${stat(streak, calText().streak, '#ef6f5a', 'next')}</div>` : figures(v, s.done, s.record, streak, look)}
                 </div>
-                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;${v === 42 ? ' position: relative; left: 3.5px;' : ''}">
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;${v === 42 ? ' position: relative; left: 3.5px;' : ''}${v === 43 ? ' margin-left: -3.6px;' : ''}">
                     ${v >= 35 ? todayHead(v, look, heading, note) : `
                     <!-- As tall as with a heading of one line: a second line takes up the gap over the bar -->
                     <div style="display: flex; flex-direction: column; height: ${rich ? 76 : 'auto'}${rich ? 'px' : ''};">
@@ -989,7 +989,7 @@ function todayHead(v, look, title, note) {
         // bank stands where it does there and in 30
         return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; ${v === 42 ? '' : 'height: 64px;'}">
             <div style="min-width: 0;">${title(text, 21)}</div>
-            <div style="flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+            <div style="flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;${v === 43 ? ' align-self: flex-start;' : ''}">
                 <span title="${calText().newWord}" style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">
                     <svg width="50" height="40" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments}</svg>
                     ${bonus(25, 19, 13)}

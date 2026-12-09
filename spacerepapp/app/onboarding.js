@@ -310,6 +310,25 @@ function onboarding() {
             moment: () => true,
             title: () => tr('onbFreeTitle', { free: `<span style="color: ${look.ok};">${tr('onbFreeWord')}</span>` }),
             body: () => text(tr('onbPromise'))
+        },
+        {
+            /*
+             * The calendar, the piggy bank and the gifts -- see calendar.js
+             * (the owner, 9 December 2026; a picture of it from the day
+             * before). No large title: it has its own heading inside, beside
+             * the word today earns. Due once something has been answered,
+             * since its days are read off the answers; and wired up after it
+             * is drawn (`mount`), since it scrolls and is pressed.
+             *
+             * Not a card of the onboarding's funnel -- see remember: it is no
+             * help card, and the analytics are a stage of their own.
+             */
+            id: 'calendar',
+            untracked: true,
+            moment: answered,
+            title: null,
+            body: () => calendar.html(look),
+            mount: (root) => calendar.mount(root)
         }
     ];
 
@@ -339,7 +358,21 @@ function onboarding() {
      * swipeable -- and the arrows are for a mouse, which cannot swipe. Where
      * nothing hovers they are not there at all, pressable or not. See onb-nav
      * in app.css.
+     *
+     * Hung under the strip since 9 December 2026 (the owner), taking no room
+     * of the column: the list's heading stands its own 19.7 under the card,
+     * as it does under the strip of the calendar draft (variant 43), and the
+     * row hangs down into that gap. In the row it was, 3.4 under the card, the
+     * dots all but touched the dashed line round the calendar's bank, and the
+     * heading stood 24 lower than in the draft. The dots' middle is NAV_DROP
+     * under the card, which moves the dots and nothing else: 17 at first,
+     * half way between the foot of that line, 5 under it, and the capitals of
+     * the heading, 29 under it; 21 the same day (the owner), a little nearer
+     * the heading than the line. Only as wide as the arrows and the dots, so
+     * that it lies over as little of the heading's row as it can.
      */
+    const NAV_DROP = 21;
+
     const step = (back, off) => `<button class="onb-step" data-back="${back ? 1 : 0}" data-press="${back ? 'back' : 'next'}"
         title="${tr(back ? 'onbPrev' : 'onbNext')}" aria-label="${tr(back ? 'onbPrevCard' : 'onbNextCard')}"${off ? ' tabindex="-1" aria-hidden="true"' : ''}
         style="display: inline-flex; align-items: center; justify-content: center; width: 20.5px; height: 20.5px; flex: none;
@@ -443,7 +476,9 @@ function onboarding() {
          * written short for it: each fits the column on one line at this size
          * in every language, with some room over for the wider system fonts of
          * the phones. Under it the prose, in the page's muted grey and upright,
-         * and under that the arrows and the dots -- see step.
+         * and under the card the arrows and the dots, out of the flow -- see
+         * NAV_DROP. Beside the card rather than in it, so that the clip the
+         * card wears while it grows (settle) does not take them away.
          *
          * No card around any of it since 5 December 2026: until then it was a
          * hairline card tinted blue and set in italic, the app talking about
@@ -452,15 +487,20 @@ function onboarding() {
          */
         const enter = from ? ` --onb-from: ${from > 0 ? 10 : -10}px; animation: onb-turn 180ms ease-out;` : '';
 
+        // A card with no title of its own -- the calendar -- is its body alone
+        const title = heading(card);
+
         strip.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;">
-                <h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};${enter}">${heading(card)}</h2>
-                <div class="onb-body" style="margin-top: 5.1px;${enter}">${card.body()}</div>
-                <div class="onb-nav" style="display: flex; align-items: center; justify-content: center; margin-top: 3.4px;">
-                    ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}
-                </div>
+                ${title ? `<h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};${enter}">${title}</h2>` : ''}
+                <div class="onb-body" style="${title ? 'margin-top: 5.1px;' : ''}${enter}">${card.body()}</div>
+            </div>
+            <div class="onb-nav" style="position: absolute; top: 100%; left: 3.6px; right: 0; width: fit-content; margin: ${NAV_DROP - 20.5 / 2}px auto 0; display: flex; align-items: center;">
+                ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}
             </div>`;
 
         settle(strip.querySelector('.onb-card'), was);
+
+        if (card.mount) card.mount(strip.querySelector('.onb-body'));
 
         strip.querySelectorAll('.onb-step').forEach(btn => btn.addEventListener('click', () => {
             go(strip, cards, btn.dataset.back === '1' ? -1 : 1);
@@ -557,8 +597,8 @@ function onboarding() {
         save('onboardingAt', at);
 
         // Which cards are reached, and in what order, is the onboarding's
-        // funnel -- see docs/BACKEND.md.
-        track('onb_show', card.id);
+        // funnel -- see docs/BACKEND.md. The calendar is no card of it.
+        if (!card.untracked) track('onb_show', card.id);
     }
 
     // Every card, and not "every card that is due": the strip is a booklet and

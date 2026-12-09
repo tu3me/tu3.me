@@ -921,3 +921,21 @@ body {
 .ai-dot-live {
     animation: ai-dot 1s ease-in-out infinite;
 }
+
+/*
+ * The calendar card of the onboarding strip -- see calendar.js. Its two
+ * boxes scroll with no bar; the dates on the days show under the pointer and
+ * while the calendar moves, and are hidden the rest of the time, when the
+ * colours are what is read; and the small triangles say there is more up or
+ * down, each while there is.
+ */
+.cal-scroll, .bank-scroll { scrollbar-width: none; }
+.cal-scroll::-webkit-scrollbar, .bank-scroll::-webkit-scrollbar { display: none; }
+.cal-date { opacity: 0; transition: opacity 0.2s; }
+.cal-scroll:hover .cal-date,
+.cal-scroll.is-scrolling .cal-date { opacity: 1; }
+.cal-arrow {
+    position: absolute; z-index: 3; pointer-events: none;
+    opacity: 0; transition: opacity 0.2s;
+}
+.cal-arrow.is-on { opacity: 1; }

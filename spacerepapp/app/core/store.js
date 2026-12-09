@@ -67,6 +67,9 @@ function store() {
         if (savedSets) sets = savedSets;
 
         views = (await storage.get('set_views')) || {};
+
+        const kept = await storage.get('inventory');
+        inventory = Array.isArray(kept) ? kept : [];
     }
 
     function save() {
@@ -110,8 +113,14 @@ function store() {
      * of sets goes through here, the games' pools included, and an archived
      * set that slipped past one of them would be deleted words turning up in
      * a game.
+     *
+     * The bonus set is left out the same way (9 December 2026): the words the
+     * piggy bank is filled from, one a day the plan is kept, put on the
+     * server by the owner for each player -- see calendar.js. Nobody is shown
+     * it and nothing plays it; it reaches the screen only a word at a time,
+     * through the bank. It travels with the sets, which is why it is one.
      */
-    const live = () => sets.filter(s => !s.archived);
+    const live = () => sets.filter(s => !s.archived && !s.bonus);
 
     // Live references into `sets` — the games build their own session pools from these
     function wordsOf(setId) {
@@ -564,6 +573,55 @@ function store() {
         touch(set);
         return at;
     }
+
+    /*
+     * What the player has spent of what the app gives (9 December 2026): for
+     * now a free generation of a set by the model, one entry each -- see
+     * calendar.gensLeft for the allowance it is taken from. Later the coins,
+     * themes, badges and skins of the owner's plan go here too.
+     *
+     * A journal that is only added to, and not a counter. Two devices of a
+     * profile spending between two syncs each add an entry, and the union
+     * has both; two counters would have one of them win and the other's
+     * spending vanish. Every entry carries an id of its own, by which the
+     * union is made -- here and on the server alike, see server/api/sync.php.
+     * Nothing is dated as a whole: the union needs no date to be right.
+     *
+     * Kept under a key of its own beside the sets, and of the profile, not of
+     * the device: "Clear data" takes it, and joining a profile takes that
+     * profile's -- see sync.join.
+     */
+    let inventory = [];
+
+    const saveInventory = () => storage.set('inventory', inventory);
+
+    function spend(kind) {
+        inventory.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now(), kind: kind });
+
+        return saveInventory();
+    }
+
+    // The entries another device has, put beside ours. Answers whether any
+    // were new here.
+    function mergeInventory(list) {
+        const have = new Set(inventory.map(e => e.id));
+        const fresh = (Array.isArray(list) ? list : []).filter(e => e && typeof e.id === 'string' && !have.has(e.id));
+
+        if (!fresh.length) return false;
+
+        inventory = inventory.concat(fresh).sort((a, b) => (a.at || 0) - (b.at || 0));
+        saveInventory();
+
+        return true;
+    }
+
+    store.inventory = () => inventory;
+    store.spend = spend;
+    store.mergeInventory = mergeInventory;
+    store.replaceInventory = (list) => {
+        inventory = Array.isArray(list) ? list.slice() : [];
+        return saveInventory();
+    };
 
     store.load = load;
     store.save = save;

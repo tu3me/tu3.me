@@ -149,12 +149,19 @@ function spacedRepetitions() {
         let nextRepetition = null; // null — stage 0, no timer set yet
         const marks = [];
 
+        // Each answer as this replay saw it, one per repetition (marks are not:
+        // they have the missed windows between). The calendar counts a day's
+        // words by these, the early ones left out -- see calendar.js.
+        const answers = [];
+
         for (const rep of reps) {
             // Only the whole word counts. A result can be a fraction — snake
             // records how much of the word was recalled before the answer was
             // asked for — and most of a word is still not the word.
             const success = rep.result === 1;
             const isEarly = nextRepetition !== null && rep.timestamp < nextRepetition;
+
+            answers.push({ timestamp: rep.timestamp, success: success, early: isEarly });
 
             // Set for every repetition, early ones included: an early success
             // changes nothing else about the word, but it is still the last
@@ -217,7 +224,7 @@ function spacedRepetitions() {
             for (let i = 0; i < pending - 1; i++) marks.push(MARKS.MISSED);
         }
 
-        return { stage, errors, nextRepetition, marks, lastFailed };
+        return { stage, errors, nextRepetition, marks, lastFailed, answers };
     }
 
     // Thin wrapper used by the quiz screen and the set progress bar

@@ -198,7 +198,26 @@ const UI_STRINGS = {
         onbNext: 'Next',
         onbPrevCard: 'Previous card',
         onbNextCard: 'Next card',
-        onbCardOf: 'Card {n} of {of}'
+        onbCardOf: 'Card {n} of {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: '{n} word to go', other: '{n} words to go' },
+        calGold: '{n} more for gold',
+        calGolden: 'A golden day!',
+        calTotal: 'total',
+        calRecord: 'record',
+        calStreak: 'streak',
+        calTotalHint: 'Days with the plan done',
+        calRecordHint: 'Longest streak',
+        calStreakHint: 'Current streak',
+        calGift: 'Gift: a free set generation',
+        calNewWord: 'A new word for the piggy bank: 9 words right today',
+        bankTitle: 'Piggy bank: a new word for each day with the plan done',
+        bankAdd: 'Add',
+        bankNeed: { one: '{n} more word to make a set', other: '{n} more words to make a set' },
+        bankSetName: 'Bonus words',
+        aiGens: 'Free generations left: {n}. More come as gifts in the calendar.',
+        aiNoGens: 'No free generations left. More come as gifts in the calendar: keep to the daily plan.'
     },
 
     ru: {
@@ -377,7 +396,26 @@ const UI_STRINGS = {
         onbNext: 'Далее',
         onbPrevCard: 'Предыдущая карточка',
         onbNextCard: 'Следующая карточка',
-        onbCardOf: 'Карточка {n} из {of}'
+        onbCardOf: 'Карточка {n} из {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Ещё {n} слово', few: 'Ещё {n} слова', many: 'Ещё {n} слов', other: 'Ещё {n} слова' },
+        calGold: 'Ещё {n} до золота',
+        calGolden: 'Золотой день!',
+        calTotal: 'всего',
+        calRecord: 'рекорд',
+        calStreak: 'серия',
+        calTotalHint: 'Дней с выполненным планом',
+        calRecordHint: 'Самая длинная серия',
+        calStreakHint: 'Текущая серия',
+        calGift: 'Подарок: бесплатная генерация набора',
+        calNewWord: 'Новое слово в копилку: 9 верных слов сегодня',
+        bankTitle: 'Копилка: новое слово за каждый день с выполненным планом',
+        bankAdd: 'Добавить',
+        bankNeed: { one: 'До набора не хватает {n} слова', few: 'До набора не хватает {n} слов', many: 'До набора не хватает {n} слов', other: 'До набора не хватает {n} слова' },
+        bankSetName: 'Слова из копилки',
+        aiGens: 'Бесплатных генераций: {n}. Новые приходят подарками в календаре.',
+        aiNoGens: 'Бесплатные генерации закончились. Новые приходят подарками в календаре — выполняйте план на день.'
     },
 
     uk: {
@@ -556,7 +594,26 @@ const UI_STRINGS = {
         onbNext: 'Далі',
         onbPrevCard: 'Попередня картка',
         onbNextCard: 'Наступна картка',
-        onbCardOf: 'Картка {n} із {of}'
+        onbCardOf: 'Картка {n} із {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Ще {n} слово', few: 'Ще {n} слова', many: 'Ще {n} слів', other: 'Ще {n} слова' },
+        calGold: 'Ще {n} до золота',
+        calGolden: 'Золотий день!',
+        calTotal: 'усього',
+        calRecord: 'рекорд',
+        calStreak: 'серія',
+        calTotalHint: 'Днів із виконаним планом',
+        calRecordHint: 'Найдовша серія',
+        calStreakHint: 'Поточна серія',
+        calGift: 'Подарунок: безкоштовна генерація набору',
+        calNewWord: 'Нове слово до скарбнички: 9 правильних слів сьогодні',
+        bankTitle: 'Скарбничка: нове слово за кожен день із виконаним планом',
+        bankAdd: 'Додати',
+        bankNeed: { one: 'До набору бракує {n} слова', few: 'До набору бракує {n} слів', many: 'До набору бракує {n} слів', other: 'До набору бракує {n} слова' },
+        bankSetName: 'Слова зі скарбнички',
+        aiGens: 'Безкоштовних генерацій: {n}. Нові приходять подарунками в календарі.',
+        aiNoGens: 'Безкоштовні генерації закінчилися. Нові приходять подарунками в календарі — виконуйте план на день.'
     },
 
     es: {
@@ -735,7 +792,26 @@ const UI_STRINGS = {
         onbNext: 'Siguiente',
         onbPrevCard: 'Tarjeta anterior',
         onbNextCard: 'Tarjeta siguiente',
-        onbCardOf: 'Tarjeta {n} de {of}'
+        onbCardOf: 'Tarjeta {n} de {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Falta {n} palabra', other: 'Faltan {n} palabras' },
+        calGold: '{n} más para el oro',
+        calGolden: '¡Un día de oro!',
+        calTotal: 'total',
+        calRecord: 'récord',
+        calStreak: 'racha',
+        calTotalHint: 'Días con el plan cumplido',
+        calRecordHint: 'Racha más larga',
+        calStreakHint: 'Racha actual',
+        calGift: 'Regalo: una generación de set gratis',
+        calNewWord: 'Una palabra nueva para la hucha: 9 palabras bien hoy',
+        bankTitle: 'Hucha: una palabra nueva por cada día con el plan cumplido',
+        bankAdd: 'Añadir',
+        bankNeed: { one: 'Falta {n} palabra para un set', other: 'Faltan {n} palabras para un set' },
+        bankSetName: 'Palabras de la hucha',
+        aiGens: 'Generaciones gratis: {n}. Llegan más como regalos en el calendario.',
+        aiNoGens: 'No te quedan generaciones gratis. Llegan más como regalos en el calendario: cumple el plan del día.'
     },
 
     fr: {
@@ -914,7 +990,26 @@ const UI_STRINGS = {
         onbNext: 'Suivant',
         onbPrevCard: 'Carte précédente',
         onbNextCard: 'Carte suivante',
-        onbCardOf: 'Carte {n} sur {of}'
+        onbCardOf: 'Carte {n} sur {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Encore {n} mot', other: 'Encore {n} mots' },
+        calGold: 'Encore {n} pour l’or',
+        calGolden: 'Une journée en or !',
+        calTotal: 'total',
+        calRecord: 'record',
+        calStreak: 'd’affilée',
+        calTotalHint: 'Jours avec le plan accompli',
+        calRecordHint: 'Plus longue suite de jours',
+        calStreakHint: 'Jours d’affilée en ce moment',
+        calGift: 'Cadeau : une génération de série gratuite',
+        calNewWord: 'Un nouveau mot pour la tirelire : 9 mots justes aujourd’hui',
+        bankTitle: 'Tirelire : un nouveau mot pour chaque jour où le plan est accompli',
+        bankAdd: 'Ajouter',
+        bankNeed: { one: 'Encore {n} mot pour faire une série', other: 'Encore {n} mots pour faire une série' },
+        bankSetName: 'Mots de la tirelire',
+        aiGens: 'Générations gratuites : {n}. D’autres arrivent en cadeau dans le calendrier.',
+        aiNoGens: 'Plus de générations gratuites. D’autres arrivent en cadeau dans le calendrier : tenez le plan du jour.'
     },
 
     de: {
@@ -1093,7 +1188,26 @@ const UI_STRINGS = {
         onbNext: 'Weiter',
         onbPrevCard: 'Vorherige Karte',
         onbNextCard: 'Nächste Karte',
-        onbCardOf: 'Karte {n} von {of}'
+        onbCardOf: 'Karte {n} von {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Noch {n} Wort', other: 'Noch {n} Wörter' },
+        calGold: 'Noch {n} bis Gold',
+        calGolden: 'Ein goldener Tag!',
+        calTotal: 'gesamt',
+        calRecord: 'Rekord',
+        calStreak: 'Serie',
+        calTotalHint: 'Tage mit erfülltem Plan',
+        calRecordHint: 'Längste Serie',
+        calStreakHint: 'Aktuelle Serie',
+        calGift: 'Geschenk: eine kostenlose Set-Generierung',
+        calNewWord: 'Ein neues Wort fürs Sparschwein: heute 9 Wörter richtig',
+        bankTitle: 'Sparschwein: ein neues Wort für jeden Tag mit erfülltem Plan',
+        bankAdd: 'Hinzufügen',
+        bankNeed: { one: 'Noch {n} Wort bis zum Set', other: 'Noch {n} Wörter bis zum Set' },
+        bankSetName: 'Wörter aus dem Sparschwein',
+        aiGens: 'Kostenlose Generierungen: {n}. Neue kommen als Geschenke im Kalender.',
+        aiNoGens: 'Keine kostenlosen Generierungen mehr. Neue kommen als Geschenke im Kalender: Halte den Tagesplan ein.'
     },
 
     it: {
@@ -1272,7 +1386,26 @@ const UI_STRINGS = {
         onbNext: 'Avanti',
         onbPrevCard: 'Scheda precedente',
         onbNextCard: 'Scheda successiva',
-        onbCardOf: 'Scheda {n} di {of}'
+        onbCardOf: 'Scheda {n} di {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Ancora {n} parola', other: 'Ancora {n} parole' },
+        calGold: 'Ancora {n} per l’oro',
+        calGolden: 'Una giornata d’oro!',
+        calTotal: 'totale',
+        calRecord: 'record',
+        calStreak: 'serie',
+        calTotalHint: 'Giorni con il piano completato',
+        calRecordHint: 'Serie più lunga',
+        calStreakHint: 'Serie attuale',
+        calGift: 'Regalo: una generazione di set gratuita',
+        calNewWord: 'Una parola nuova per il salvadanaio: 9 parole giuste oggi',
+        bankTitle: 'Salvadanaio: una parola nuova per ogni giorno con il piano completato',
+        bankAdd: 'Aggiungi',
+        bankNeed: { one: 'Manca {n} parola per un set', other: 'Mancano {n} parole per un set' },
+        bankSetName: 'Parole dal salvadanaio',
+        aiGens: 'Generazioni gratuite: {n}. Altre arrivano in regalo nel calendario.',
+        aiNoGens: 'Generazioni gratuite finite. Altre arrivano in regalo nel calendario: rispetta il piano del giorno.'
     },
 
     pt: {
@@ -1451,7 +1584,26 @@ const UI_STRINGS = {
         onbNext: 'Próximo',
         onbPrevCard: 'Cartão anterior',
         onbNextCard: 'Próximo cartão',
-        onbCardOf: 'Cartão {n} de {of}'
+        onbCardOf: 'Cartão {n} de {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Falta {n} palavra', other: 'Faltam {n} palavras' },
+        calGold: 'Mais {n} para o ouro',
+        calGolden: 'Um dia de ouro!',
+        calTotal: 'total',
+        calRecord: 'recorde',
+        calStreak: 'série',
+        calTotalHint: 'Dias com o plano cumprido',
+        calRecordHint: 'Maior série',
+        calStreakHint: 'Série atual',
+        calGift: 'Presente: uma geração de conjunto grátis',
+        calNewWord: 'Uma palavra nova para o cofrinho: 9 palavras certas hoje',
+        bankTitle: 'Cofrinho: uma palavra nova por cada dia com o plano cumprido',
+        bankAdd: 'Adicionar',
+        bankNeed: { one: 'Falta {n} palavra para um conjunto', other: 'Faltam {n} palavras para um conjunto' },
+        bankSetName: 'Palavras do cofrinho',
+        aiGens: 'Gerações grátis: {n}. Outras chegam como presentes no calendário.',
+        aiNoGens: 'Acabaram as gerações grátis. Outras chegam como presentes no calendário: cumpra o plano do dia.'
     },
 
     nl: {
@@ -1630,7 +1782,26 @@ const UI_STRINGS = {
         onbNext: 'Volgende',
         onbPrevCard: 'Vorige kaart',
         onbNextCard: 'Volgende kaart',
-        onbCardOf: 'Kaart {n} van {of}'
+        onbCardOf: 'Kaart {n} van {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Nog {n} woord', other: 'Nog {n} woorden' },
+        calGold: 'Nog {n} tot goud',
+        calGolden: 'Een gouden dag!',
+        calTotal: 'totaal',
+        calRecord: 'record',
+        calStreak: 'reeks',
+        calTotalHint: 'Dagen met het plan gehaald',
+        calRecordHint: 'Langste reeks',
+        calStreakHint: 'Huidige reeks',
+        calGift: 'Cadeau: een gratis generatie van een set',
+        calNewWord: 'Een nieuw woord voor het spaarvarken: vandaag 9 woorden goed',
+        bankTitle: 'Spaarvarken: een nieuw woord voor elke dag met het plan gehaald',
+        bankAdd: 'Toevoegen',
+        bankNeed: { one: 'Nog {n} woord tot een set', other: 'Nog {n} woorden tot een set' },
+        bankSetName: 'Woorden uit het spaarvarken',
+        aiGens: 'Gratis generaties: {n}. Nieuwe komen als cadeaus in de kalender.',
+        aiNoGens: 'Geen gratis generaties meer. Nieuwe komen als cadeaus in de kalender: haal het dagplan.'
     },
 
     pl: {
@@ -1809,7 +1980,26 @@ const UI_STRINGS = {
         onbNext: 'Dalej',
         onbPrevCard: 'Poprzednia karta',
         onbNextCard: 'Następna karta',
-        onbCardOf: 'Karta {n} z {of}'
+        onbCardOf: 'Karta {n} z {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: { one: 'Jeszcze {n} słowo', few: 'Jeszcze {n} słowa', many: 'Jeszcze {n} słów', other: 'Jeszcze {n} słowa' },
+        calGold: 'Jeszcze {n} do złota',
+        calGolden: 'Złoty dzień!',
+        calTotal: 'razem',
+        calRecord: 'rekord',
+        calStreak: 'seria',
+        calTotalHint: 'Dni z wykonanym planem',
+        calRecordHint: 'Najdłuższa seria',
+        calStreakHint: 'Obecna seria',
+        calGift: 'Prezent: darmowe wygenerowanie zestawu',
+        calNewWord: 'Nowe słowo do skarbonki: 9 dobrych słów dziś',
+        bankTitle: 'Skarbonka: nowe słowo za każdy dzień z wykonanym planem',
+        bankAdd: 'Dodaj',
+        bankNeed: { one: 'Do zestawu brakuje {n} słowa', few: 'Do zestawu brakuje {n} słów', many: 'Do zestawu brakuje {n} słów', other: 'Do zestawu brakuje {n} słowa' },
+        bankSetName: 'Słowa ze skarbonki',
+        aiGens: 'Darmowe generowania: {n}. Kolejne przychodzą jako prezenty w kalendarzu.',
+        aiNoGens: 'Darmowe generowania się skończyły. Kolejne przychodzą jako prezenty w kalendarzu: wykonuj plan dnia.'
     },
 
     tr: {
@@ -1988,7 +2178,26 @@ const UI_STRINGS = {
         onbNext: 'Sonraki',
         onbPrevCard: 'Önceki kart',
         onbNextCard: 'Sonraki kart',
-        onbCardOf: 'Kart {n} / {of}'
+        onbCardOf: 'Kart {n} / {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: '{n} kelime kaldı',
+        calGold: 'Altına {n} kaldı',
+        calGolden: 'Altın bir gün!',
+        calTotal: 'toplam',
+        calRecord: 'rekor',
+        calStreak: 'seri',
+        calTotalHint: 'Planın tamamlandığı günler',
+        calRecordHint: 'En uzun seri',
+        calStreakHint: 'Şu anki seri',
+        calGift: 'Hediye: ücretsiz bir set oluşturma',
+        calNewWord: 'Kumbara için yeni bir kelime: bugün 9 doğru kelime',
+        bankTitle: 'Kumbara: planın tamamlandığı her gün için yeni bir kelime',
+        bankAdd: 'Ekle',
+        bankNeed: 'Set için {n} kelime daha gerekiyor',
+        bankSetName: 'Kumbaradaki kelimeler',
+        aiGens: 'Ücretsiz oluşturma hakkı: {n}. Yenileri takvimde hediye olarak gelir.',
+        aiNoGens: 'Ücretsiz oluşturma hakkın bitti. Yenileri takvimde hediye olarak gelir: günlük planı tamamla.'
     },
 
     ja: {
@@ -2167,7 +2376,26 @@ const UI_STRINGS = {
         onbNext: '次へ',
         onbPrevCard: '前のカード',
         onbNextCard: '次のカード',
-        onbCardOf: 'カード {n} / {of}'
+        onbCardOf: 'カード {n} / {of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: 'あと{n}語',
+        calGold: 'ゴールドまであと{n}',
+        calGolden: 'ゴールドの日！',
+        calTotal: '合計',
+        calRecord: '最高',
+        calStreak: '連続',
+        calTotalHint: 'プランを達成した日数',
+        calRecordHint: '最長の連続日数',
+        calStreakHint: '現在の連続日数',
+        calGift: 'プレゼント：セットの無料生成',
+        calNewWord: '貯金箱に新しい単語：今日9語正解',
+        bankTitle: '貯金箱：プランを達成した日ごとに新しい単語',
+        bankAdd: '追加',
+        bankNeed: 'セットまであと{n}語',
+        bankSetName: '貯金箱の単語',
+        aiGens: '無料生成の残り：{n}。カレンダーのプレゼントで増えます。',
+        aiNoGens: '無料生成がなくなりました。カレンダーのプレゼントで増えます：毎日のプランを達成しましょう。'
     },
 
     ko: {
@@ -2346,7 +2574,26 @@ const UI_STRINGS = {
         onbNext: '다음',
         onbPrevCard: '이전 카드',
         onbNextCard: '다음 카드',
-        onbCardOf: '카드 {n}/{of}'
+        onbCardOf: '카드 {n}/{of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: '{n}단어 남음',
+        calGold: '골드까지 {n}',
+        calGolden: '골드 데이!',
+        calTotal: '합계',
+        calRecord: '최고',
+        calStreak: '연속',
+        calTotalHint: '계획을 달성한 날',
+        calRecordHint: '최장 연속 기록',
+        calStreakHint: '현재 연속 기록',
+        calGift: '선물: 세트 무료 생성',
+        calNewWord: '저금통에 새 단어: 오늘 9단어 정답',
+        bankTitle: '저금통: 계획을 달성한 날마다 새 단어',
+        bankAdd: '추가',
+        bankNeed: '세트까지 {n}단어 남음',
+        bankSetName: '저금통 단어',
+        aiGens: '무료 생성 남음: {n}. 캘린더 선물로 더 받을 수 있어요.',
+        aiNoGens: '무료 생성을 모두 썼어요. 캘린더 선물로 더 받을 수 있어요: 하루 계획을 지켜 보세요.'
     },
 
     zh: {
@@ -2525,7 +2772,26 @@ const UI_STRINGS = {
         onbNext: '下一张',
         onbPrevCard: '上一张卡片',
         onbNextCard: '下一张卡片',
-        onbCardOf: '第 {n} 张，共 {of} 张'
+        onbCardOf: '第 {n} 张，共 {of} 张',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: '还差 {n} 个词',
+        calGold: '再 {n} 个得金',
+        calGolden: '金色的一天！',
+        calTotal: '总计',
+        calRecord: '纪录',
+        calStreak: '连续',
+        calTotalHint: '完成计划的天数',
+        calRecordHint: '最长连续天数',
+        calStreakHint: '当前连续天数',
+        calGift: '礼物：免费生成一个卡组',
+        calNewWord: '存钱罐里的新词：今天答对 9 个词',
+        bankTitle: '存钱罐：每完成一天计划得一个新词',
+        bankAdd: '添加',
+        bankNeed: '还差 {n} 个词才能组成卡组',
+        bankSetName: '存钱罐里的词',
+        aiGens: '免费生成剩余：{n}。更多会作为日历里的礼物送出。',
+        aiNoGens: '免费生成已用完。更多会作为日历里的礼物送出：完成每天的计划吧。'
     },
 
     vi: {
@@ -2704,7 +2970,26 @@ const UI_STRINGS = {
         onbNext: 'Tiếp',
         onbPrevCard: 'Thẻ trước',
         onbNextCard: 'Thẻ tiếp theo',
-        onbCardOf: 'Thẻ {n}/{of}'
+        onbCardOf: 'Thẻ {n}/{of}',
+
+        // The calendar, the piggy bank and the gifts -- see calendar.js.
+        calMore: 'Còn {n} từ nữa',
+        calGold: 'Còn {n} để đạt vàng',
+        calGolden: 'Một ngày vàng!',
+        calTotal: 'tổng',
+        calRecord: 'kỷ lục',
+        calStreak: 'chuỗi',
+        calTotalHint: 'Số ngày hoàn thành kế hoạch',
+        calRecordHint: 'Chuỗi dài nhất',
+        calStreakHint: 'Chuỗi hiện tại',
+        calGift: 'Quà: một lần tạo bộ thẻ miễn phí',
+        calNewWord: 'Một từ mới cho heo đất: hôm nay đúng 9 từ',
+        bankTitle: 'Heo đất: một từ mới cho mỗi ngày hoàn thành kế hoạch',
+        bankAdd: 'Thêm',
+        bankNeed: 'Còn thiếu {n} từ để thành bộ thẻ',
+        bankSetName: 'Từ trong heo đất',
+        aiGens: 'Lượt tạo miễn phí còn lại: {n}. Thêm lượt sẽ đến dưới dạng quà trong lịch.',
+        aiNoGens: 'Đã hết lượt tạo miễn phí. Thêm lượt sẽ đến dưới dạng quà trong lịch: hãy hoàn thành kế hoạch mỗi ngày.'
     }
 };
 

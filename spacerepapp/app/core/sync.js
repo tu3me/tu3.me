@@ -150,7 +150,11 @@ function sync() {
 
         if (replaced.length) await store.save();
 
-        return { replaced: replaced, langs: langs };
+        // What the profile has spent, as the union of every device's journal:
+        // answered only when the server has entries this device did not send.
+        const inventory = Array.isArray(answer.inventory) && store.mergeInventory(answer.inventory);
+
+        return { replaced: replaced, langs: langs, inventory: inventory };
     }
 
     // One read of the settings record and one write, the way saveSetting does
@@ -227,7 +231,12 @@ function sync() {
             device: meta.device,
             new: !!meta.fresh,
             langs: await langsOf(),
-            sets: listOf(sentBefore, null)
+            sets: listOf(sentBefore, null),
+
+            // The whole journal every time, and not what is new since the last
+            // send: it is a few entries, and the server's union of it is right
+            // however many times one of them arrives -- see store.inventory.
+            inventory: store.inventory()
         };
 
         let answer = await remote.post('sync.php', body);
@@ -266,6 +275,7 @@ function sync() {
         const first = await apply(answer, sentBefore);
         const replaced = first.replaced;
         let langs = first.langs;
+        const inventory = first.inventory;
 
         // What the server still lacks: sets this device holds that it has
         // never seen, or holds an older copy of. The common case is a set
@@ -289,7 +299,7 @@ function sync() {
             }
         }
 
-        return { replaced: replaced, langs: langs };
+        return { replaced: replaced, langs: langs, inventory: inventory };
     }
 
     /*
@@ -377,6 +387,10 @@ function sync() {
 
         store.replaceAll(sets);
         await store.save();
+
+        // What the profile has spent goes with it, as its sets do: this
+        // device's own journal belonged to the profile being left.
+        await store.replaceInventory(answer.inventory);
 
         if (answer.langs && answer.langs.myLang) await takeLangs(answer.langs);
 

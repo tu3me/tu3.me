@@ -31,6 +31,7 @@ const SHELL = [
     'site.webmanifest',
     'registry.js',
     'i18n.js',
+    'calendar.js',
     'onboarding.js',
     'catalog.js',
     'web.js',

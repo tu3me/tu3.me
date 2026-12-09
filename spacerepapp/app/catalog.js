@@ -1552,6 +1552,47 @@ function catalog(container) {
             });
     }
 
+    /*
+     * The free generations left, on a small plate beside the AI switch while
+     * the form is in the model's mode (the owner, 9 December 2026; at the
+     * right end of the header, where Save stands in the other mode, for the
+     * first few hours). A spark and the number; what they are is in the
+     * title, and in words when none is left -- see runGen. See
+     * calendar.gensLeft.
+     *
+     * Only in the model's mode, where Save is hidden and the header has the
+     * room: with Save beside it the title row has a few pixels to spare in
+     * Russian -- see the switch.
+     *
+     * No display of its own in the style, so that `hidden` hides it.
+     */
+    // Curved in at the sides, and a small one beside it: four straight
+    // points at this size read as a plus.
+    const SPARK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align: -2px;"><path d="M10 3c.5 4.2 2.3 6.3 7 7-4.7.7-6.5 2.8-7 7-.5-4.2-2.3-6.3-7-7 4.7-.7 6.5-2.8 7-7z"></path><path d="M18.5 14c.3 2 1.2 3 3.5 3.5-2.3.4-3.2 1.5-3.5 3.5-.3-2-1.2-3.1-3.5-3.5 2.3-.5 3.2-1.5 3.5-3.5z"></path></svg>';
+
+    function gensBadge(hidden) {
+        const left = calendar.gensLeft();
+
+        return `<span class="set-gens" title="${escapeText(tr('aiGens', { n: left }))}"${hidden ? ' hidden' : ''} style="padding: 1.7px 6.8px 1.7px 5.1px; border: 1px solid ${palette.softBorder}; border-radius: 99px; background: ${palette.softBg}; font-size: 11.3px; font-weight: 700; line-height: 1.3; white-space: nowrap; color: ${left ? palette.softColor : palette.accentInk};">${SPARK} <span class="set-gens-n">${left}</span></span>`;
+    }
+
+    function drawGens() {
+        const left = calendar.gensLeft();
+
+        container.querySelectorAll('.set-gens').forEach(badge => {
+            badge.title = tr('aiGens', { n: left });
+            badge.querySelector('.set-gens-n').textContent = left;
+            badge.style.color = left ? palette.softColor : palette.accentInk;
+        });
+    }
+
+    // A set the piggy bank made goes on like one written in the form: sent to
+    // the other devices, and the list drawn again with it -- see calendar.js.
+    calendar.onSaved(() => {
+        syncCatalog();
+        catalog.render();
+    });
+
     function genHtml(id) {
         const gen = aiGen(id);
 
@@ -1774,6 +1815,14 @@ function catalog(container) {
                 .then(() => langsChanged());
         }
 
+        // None left: said where a failure is said, and nothing is asked.
+        if (calendar.gensLeft() <= 0) {
+            gen.failed = tr('aiNoGens');
+            drawGens();
+            drawGen(id);
+            return;
+        }
+
         gen.stage = 'wait';
         gen.menu = false;
         gen.failed = null;
@@ -1786,6 +1835,12 @@ function catalog(container) {
         gen.attempt = 0;
 
         if (made.set) {
+            // One generation spent: each one the person asks for, and only
+            // when a set came of it -- see calendar.gensLeft.
+            await store.spend('gen');
+            drawGens();
+            syncCatalog();
+
             gen.result = made.set;
             gen.spaces = null;
 
@@ -5344,7 +5399,7 @@ function catalog(container) {
             // the presses under it.
             const editForm = $(card, `<div class="set-edit-form" style="user-select: text; -webkit-user-select: text;">
                 <div class="set-edit-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 13.7px;">
-                    <div style="display: flex; align-items: center; gap: 30.6px; min-width: 0;"><span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; white-space: nowrap; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>${modeSwitch}</div>
+                    <div style="display: flex; align-items: center; gap: 30.6px; min-width: 0;"><span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; white-space: nowrap; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>${guided ? `<span style="display: inline-flex; align-items: center; gap: 8.5px;">${modeSwitch}${gensBadge(mode !== 'ai')}</span>` : ''}</div>
                     <div class="set-edit-actions" style="display: flex; align-items: center; gap: 5.1px;">
                         <button class="set-save-btn"${saveHidden ? ' hidden' : ''} style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
                         <button class="set-cancel-btn" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="display: inline-flex; align-items: center; justify-content: center; width: 23.9px; height: 23.9px; margin-right: -5.1px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">
@@ -5391,6 +5446,8 @@ function catalog(container) {
                 }
                 editForm.querySelectorAll('.set-mode-panel').forEach(p => { p.hidden = p.dataset.mode !== name; });
                 editForm.querySelector('.set-save-btn').hidden = name === 'ai';
+                const gens = editForm.querySelector('.set-gens');
+                if (gens) gens.hidden = name !== 'ai';
 
                 if (name === 'ai') drawGen(set.id, editForm.querySelector('.ai-gen'));
                 checkLangs();
@@ -6468,7 +6525,12 @@ function catalog(container) {
              */
             ok: isDark ? t.ok : t.progressFill,
 
-            ramp: stageRamp
+            ramp: stageRamp,
+
+            // For the calendar, which picks its colours by theme and lays a
+            // patch of the page under its arrows -- see calendar.js
+            dark: isDark,
+            ground: t.ground
         });
     };
 
@@ -6763,10 +6825,11 @@ function catalog(container) {
      * sets rather than kept as a mark on the language, so that it reaches another
      * device with them and there is nothing new in the record of the languages.
      *
-     * The old sample is nobody's writing.
+     * The old sample is nobody's writing, and nor is the bonus set the owner
+     * puts on the server for the piggy bank -- see calendar.js.
      */
     function writtenOnly(tag) {
-        const sets = store.allSets().filter(set => set.originalLang === tag && !isOldSample(set));
+        const sets = store.allSets().filter(set => set.originalLang === tag && !isOldSample(set) && !set.bonus);
 
         return sets.length > 0 && sets.every(set => !String(set.id).startsWith(CATALOG_ID));
     }
@@ -7378,7 +7441,7 @@ async function refreshCatalog(afterSync) {
  */
 async function syncCatalog() {
     const done = await sync.run();
-    if (!done || (!done.replaced.length && !done.langs)) return;
+    if (!done || (!done.replaced.length && !done.langs && !done.inventory)) return;
 
     /*
      * The languages another device chose last, taken on as this device's
