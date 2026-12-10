@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тест раскладки областей и бабблов</title>
+<style>
+    body { margin: 0; padding: 16px; background: #e5e7eb; color: #27272a; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    p.note { margin: 0 0 12px; color: #52525b; max-width: 760px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin-bottom: 12px; }
+    .controls label { display: inline-flex; align-items: center; gap: 6px; }
+    .controls input[type=range] { width: 120px; }
+    .controls output { min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+    .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+    .card { background: #1a4154; border-radius: 14px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+    .card h2 { margin: 0 0 8px; font-size: 13px; color: #cbd5e1; font-weight: 600; }
+    svg { display: block; overflow: visible; }
+    .stats { background: #fff; border-radius: 10px; padding: 10px 12px; min-width: 340px; max-width: 520px; font-variant-numeric: tabular-nums; }
+    .stats h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #52525b; }
+    .stats .ok { color: #15803d; font-weight: 700; }
+    .stats .bad { color: #b91c1c; font-weight: 700; }
+    .stats table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+    .stats td, .stats th { padding: 2px 6px; text-align: right; border-bottom: 1px solid #e4e4e7; }
+    .stats th:first-child, .stats td:first-child { text-align: left; }
+    .legend { margin-top: 8px; color: #52525b; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Раскладка областей и бабблов: тестовый образец</h1>
+<p class="note">
+    Каждая область — цельный кусок, области идут по порядку номеров. Все элементы стоят по явным координатам.
+    Внутри области между бабблами зазор <b>g</b> и по горизонтали, и по вертикали; между областями чистый зазор
+    <b>G</b> и по горизонтали, и по вертикали; от баббла до границы области отступ <b>p</b>.
+    Ниже каждого набора — проверка этих условий по готовым координатам.
+</p>
+
+<div class="controls">
+    <label>Ширина набора <input id="w" type="range" min="240" max="440" step="1" value="340"><output id="wo"></output></label>
+    <label>p (отступ в области) <input id="p" type="range" min="2" max="14" step="1" value="6"><output id="po"></output></label>
+    <label>g (между бабблами) <input id="g" type="range" min="2" max="14" step="1" value="6"><output id="go"></output></label>
+    <label>G (между областями) <input id="G" type="range" min="2" max="24" step="1" value="8"><output id="Go"></output></label>
+    <label>Длительность анимации, мс <input id="dur" type="number" min="50" max="20000" step="50" value="450" style="width:72px"></label>
+    <label><input id="show" type="checkbox"> показать ячейки и зазоры</label>
+    <button id="sweep">Прогнать все ширины</button>
+</div>
+
+<div class="row" id="out"></div>
+<div class="stats" id="sweepOut" style="margin-top:16px;display:none"></div>
+
+<script>
+/*
+ * The algorithm.
+ *
+ * ATOMS. A level becomes a run of atoms in the order of the levels. The first atom of a level is its number
+ * and its first bubble together (the number always stands to the left of the bubble, inside the area); the
+ * others are single bubbles. A level with no words is one atom, its number alone.
+ *
+ * ROWS, ALONG A SNAKE. Atoms are poured into rows: the first row left to right from the left wall, the next
+ * right to left from where the first one ended, the next left to right from where that one ended, and so on.
+ * A row is filled as far as the walls allow. So a level that runs off the end of a row carries on under
+ * itself, at the same end, and is never torn in two. Between two atoms in a row the gap is g (same level) or
+ * GH = 2p + G (a new level begins): the margin p of the old area, the margin p of the new one, and G clear.
+ *
+ * HEIGHT, BY CLEARANCE. Atoms are then dropped, in order, each as high as it may go: below every earlier cell
+ * that stands within the required distance of it sideways, by g if the two are of one level and by GH if not.
+ * (The distances are the same in both directions, which is what makes the gaps equal across and down.)
+ *
+ * AREAS. The area of a level is its cells (bubbles and number) each grown by p, with the strips between cells
+ * of the level that are not further apart than the margins can span filled in. Nothing is measured from the
+ * page: every element is put where this says.
+ */
+const LEVELS = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const labelOf = (l) => l === 2 ? '1–2' : String(l);
+const levelOf = (s) => s === 1 ? 2 : s;
+const STAGES = [
+    ['#ebedef', '#4a4f55', '#6d737a'], ['#fbedc3', '#605024', '#857447'], ['#f8eabf', '#605124', '#857647'],
+    ['#ebf1bb', '#596024', '#7d8547'], ['#d4efb9', '#426024', '#668547'], ['#c0edb9', '#2c6024', '#508547'],
+    ['#bdefc8', '#246032', '#478556'], ['#bff0dc', '#246048', '#47856c'], ['#bcf0f0', '#246060', '#478585'],
+    ['#b8dff0', '#244e60', '#477285'], ['#b4ccf0', '#243c60', '#476085'], ['#b1b1f0', '#242460', '#474785'],
+    ['#c6adf1', '#3a2460', '#5e4785'], ['#c7a2f1', '#402460', '#644785'], ['#cb91f2', '#482460', '#6c4785']
+];
+const GROUND = '#1a4154';
+
+const WORDS = [
+    ['la manzana', 'apple'], ['el pan', 'bread'], ['el queso', 'cheese'], ['la leche', 'milk'], ['el agua', 'water'],
+    ['el pescado', 'fish'], ['la carne', 'meat'], ['el arroz', 'rice'], ['la sopa', 'soup'], ['el huevo', 'egg'],
+    ['la fresa', 'strawberry'], ['el pollo', 'chicken'], ['el aeropuerto', 'airport'], ['la maleta', 'suitcase'],
+    ['el billete', 'ticket'], ['la estación', 'station'], ['el hotel', 'hotel'], ['el mapa', 'map'],
+    ['la frontera', 'border'], ['el equipaje', 'luggage'], ['gehen', 'to go'], ['machen', 'to do'],
+    ['sehen', 'to see'], ['kommen', 'to come'], ['wissen', 'to know'], ['geben', 'to give'], ['nehmen', 'to take'],
+    ['lesen', 'to read'], ['schreiben', 'to write'], ['laufen', 'to run'], ['le chat', 'cat'], ['le chien', 'dog'],
+    ['le cheval', 'horse'], ['l’oiseau', 'bird'], ['la vache', 'cow'], ['le lapin', 'rabbit']
+];
+
+// Stages of the words of each sample set: the beginning, a little way on, the middle, near the end
+const SETS = [
+    { title: 'Начало: все слова в области 0', stages: Array(12).fill(0) },
+    { title: 'Немного изучен: области 0–3', stages: [3, 2, 1, 0, 2, 1, 3, 0, 0, 2, 3, 1, 0, 2] },
+    { title: 'Середина пути', stages: [3, 5, 6, 7, 8, 9, 10, 11, 7, 6, 5, 8, 9, 4, 7, 6, 8, 10, 7, 9] },
+    { title: 'Ближе к концу', stages: [10, 12, 13, 14, 14, 11, 12, 13, 14, 11, 10, 14] }
+];
+
+const ctx = document.createElement('canvas').getContext('2d');
+const textW = (t, font) => { ctx.font = font; return ctx.measureText(t).width; };
+const WORD_FONT = '800 13px system-ui, -apple-system, "Segoe UI", sans-serif';
+const TRANS_FONT = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+const BH = 40;
+
+/* ---------- the layout ---------- */
+
+function makeAtoms(set, P) {
+    const { g } = P;
+    const byLevel = new Map(LEVELS.map(l => [l, []]));
+    set.stages.forEach((s, i) => byLevel.get(levelOf(s)).push(i));
+    const atoms = [];
+    LEVELS.forEach(level => {
+        const label = labelOf(level);
+        const tagW = Math.ceil(textW(label, '800 11px system-ui') + 8);
+        const words = byLevel.get(level);
+        if (!words.length) {
+            atoms.push({ level, start: true, w: tagW, cells: [{ dx: 0, w: tagW, kind: 'tag', label }] });
+            return;
+        }
+        words.forEach((wi, k) => {
+            const [word, trans] = WORDS[wi % WORDS.length];
+            const bw = Math.ceil(Math.max(textW(word, WORD_FONT), textW(trans, TRANS_FONT)) + 18);
+            const bubble = { w: bw, kind: 'bubble', word, trans, stage: set.stages[wi], wi };
+            if (k === 0) atoms.push({ level, start: true, w: tagW + g + bw, cells: [{ dx: 0, w: tagW, kind: 'tag', label }, { dx: tagW + g, ...bubble }] });
+            else atoms.push({ level, start: false, w: bw, cells: [{ dx: 0, ...bubble }] });
+        });
+    });
+    return atoms;
+}
+
+// Heights: each atom as high as it may go (see above), and a row never higher than the one before it
+function drop(atoms, P) {
+    const { g, p, G } = P;
+    const GH = 2 * p + G;
+    const placed = [];
+    const rowTop = [];
+    atoms.forEach(a => {
+        const cells = a.cells.map(c => ({ ...c, level: a.level, x: a.x + c.dx, h: BH }));
+        let y = a.row > 0 ? rowTop[a.row - 1] + BH + g : 0;
+        cells.forEach(c => placed.forEach(d => {
+            const need = d.level === c.level ? g : GH;
+            if (c.x < d.x + d.w + need - 0.01 && c.x + c.w + need > d.x + 0.01) y = Math.max(y, d.y + d.h + need);
+        }));
+        cells.forEach(c => { c.y = y; placed.push(c); });
+        a.y = y;
+        rowTop[a.row] = Math.max(rowTop[a.row] === undefined ? 0 : rowTop[a.row], y);
+    });
+    return placed;
+}
+
+// Rows poured along a snake from the wall, each filled as far as the walls allow; the next starts where the last ended
+function placeSnake(atoms, P) {
+    const { W, g, p, G } = P;
+    const GH = 2 * p + G;
+    let dir = 1, cursor = 0, count = 0, rowNo = 0;
+    atoms.forEach(a => {
+        const gap = count ? (a.start ? GH : g) : 0;
+        const fits = dir === 1 ? cursor + gap + a.w <= W + 0.01 : cursor - gap - a.w >= -0.01;
+        if (count && !fits) { dir = -dir; count = 0; rowNo++; }
+        const g2 = count ? (a.start ? GH : g) : 0;
+        if (dir === 1) {
+            if (!count) cursor = Math.min(cursor, Math.max(0, W - a.w));
+            a.x = cursor + g2;
+            cursor = a.x + a.w;
+        } else {
+            if (!count) cursor = Math.max(cursor, a.w);
+            a.x = cursor - g2 - a.w;
+            cursor = a.x;
+        }
+        a.row = rowNo;
+        count++;
+    });
+    return { rows: rowNo + 1 };
+}
+
+/*
+ * Symmetry, as part of the algorithm. Rows are poured in the same order, along the same snake, but to a width T
+ * that is not the wall: each row is filled up to T, and then centred on its own, so every row is symmetrical about
+ * the middle of the set and the picture is too, as nearly as the sizes of the bubbles allow. T is chosen from all
+ * the widths there are: of the pictures that stay in one piece (every level whole, which asks that the end of
+ * a row and the start of the next one overlap) the one with the fewest rows is taken, and, of those, the one whose
+ * rows are the most alike in width.
+ */
+function rowsFor(atoms, P, T) {
+    const GH = 2 * P.p + P.G;
+    const rows = [[]];
+    let used = 0;
+    atoms.forEach(a => {
+        const cur = rows[rows.length - 1];
+        const gap = cur.length ? (a.start ? GH : P.g) : 0;
+        if (cur.length && used + gap + a.w > T + 0.01) { rows.push([a]); used = a.w; }
+        else { cur.push(a); used += gap + a.w; }
+    });
+    return rows;
+}
+const rowWidth = (row, P) => row.reduce((w, a, k) => w + a.w + (k ? (a.start ? 2 * P.p + P.G : P.g) : 0), 0);
+
+function placeCentred(atoms, P, T) {
+    const GH = 2 * P.p + P.G;
+    const rows = rowsFor(atoms, P, T);
+    const widths = rows.map(r => rowWidth(r, P));
+    rows.forEach((row, ri) => {
+        const w = widths[ri];
+        if (ri % 2 === 0) {
+            let x = (P.W - w) / 2;
+            row.forEach((a, k) => { if (k) x += a.start ? GH : P.g; a.x = x; x += a.w; a.row = ri; });
+        } else {
+            // A row that runs from right to left puts the first bubble of a level at the right end of that level's
+            // part of the row; the number, which belongs at the left of the area, goes to the leftmost one instead
+            // (the widths change by the same amount on both, so the row is as wide as it was)
+            row.forEach(a => {
+                if (!(a.start && a.cells.length === 2 && a.cells[0].kind === 'tag')) return;
+                const mine = row.filter(b => b.level === a.level);
+                const left = mine[mine.length - 1];
+                if (left === a) return;
+                const [tag, bubble] = a.cells;
+                const room = tag.w + P.g;
+                a.cells = [{ ...bubble, dx: 0 }];
+                a.w -= room;
+                left.cells = [{ ...tag, dx: 0 }, { ...left.cells[0], dx: room }];
+                left.w += room;
+            });
+            let x = (P.W + w) / 2;
+            row.forEach((a, k) => { if (k) x -= a.start ? GH : P.g; x -= a.w; a.x = x; a.row = ri; });
+        }
+    });
+    return { rows: rows.length, widths };
+}
+
+const clone = (atoms) => atoms.map(a => ({ ...a, cells: a.cells.map(c => ({ ...c })) }));
+
+function layout(set, P) {
+    const base = makeAtoms(set, P);
+    const GH = 2 * P.p + P.G;
+
+    if (!P.center) {
+        const atoms = clone(base);
+        placeSnake(atoms, P);
+        return { cells: drop(atoms, P), GH, rows: null };
+    }
+
+    let best = null;
+    const widest = Math.max(...base.map(a => a.w));
+    for (let T = Math.ceil(widest); T <= P.W + 0.01; T += 2) {
+        const atoms = clone(base);
+        const info = placeCentred(atoms, P, T);
+        const cells = drop(atoms, P);
+        if (countFragments(cells, P) > 0) continue;
+        const body = info.widths.slice(0, -1);
+        const top = body.length ? Math.max(...body) : 0;
+        const ragged = body.reduce((s, w) => s + (top - w) * (top - w), 0);
+        const score = info.rows * 1e7 + ragged;
+        if (!best || score < best.score) best = { score, cells, T, rows: info.rows, widths: info.widths };
+    }
+    if (!best) {      // no width keeps every level whole: fall back to the plain snake
+        const atoms = clone(base);
+        placeSnake(atoms, P);
+        return { cells: drop(atoms, P), GH, rows: null };
+    }
+    return { cells: best.cells, GH, rows: best.rows, T: best.T, widths: best.widths };
+}
+
+/* ---------- the areas, as rectangles whose union is the area ---------- */
+
+function regionRects(cells, level, P) {
+    const { p, g, G } = P;
+    const mine = cells.filter(c => c.level === level);
+    const rects = mine.map(c => ({ x: c.x - p, y: c.y - p, w: c.w + 2 * p, h: c.h + 2 * p }));
+
+    // between two cells of the level that stand one above the other with a gap that p cannot close by itself
+    mine.forEach(c => mine.forEach(d => {
+        if (d === c) return;
+        const overlap = Math.min(c.x + c.w, d.x + d.w) - Math.max(c.x, d.x);
+        const gap = d.y - (c.y + c.h);
+        if (overlap > 0 && gap > 0 && gap <= 3 * (2 * p + G)) {
+            rects.push({ x: Math.max(c.x, d.x) - p, y: c.y + c.h, w: overlap + 2 * p, h: gap });
+        }
+    }));
+    // ... and side by side
+    mine.forEach(c => mine.forEach(d => {
+        if (d === c) return;
+        const overlap = Math.min(c.y + c.h, d.y + d.h) - Math.max(c.y, d.y);
+        const gap = d.x - (c.x + c.w);
+        if (overlap > 0 && gap > 0 && gap <= 3 * (2 * p + G)) {
+            rects.push({ x: c.x + c.w, y: Math.max(c.y, d.y) - p, w: gap, h: overlap + 2 * p });
+        }
+    }));
+    return rects;
+}
+
+function countFragments(cells, P) {
+    let n = 0;
+    LEVELS.forEach(level => {
+        const rects = regionRects(cells, level, P);
+        if (!rects.length) return;
+        const parent = rects.map((_, i) => i);
+        const find = (i) => parent[i] === i ? i : (parent[i] = find(parent[i]));
+        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i], b = rects[j];
+            if (a.x <= b.x + b.w + 0.01 && b.x <= a.x + a.w + 0.01 && a.y <= b.y + b.h + 0.01 && b.y <= a.y + a.h + 0.01) parent[find(i)] = find(j);
+        }
+        n += new Set(rects.map((_, i) => find(i))).size - 1;
+    });
+    return n;
+}
+
+/* ---------- drawing ---------- */
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (name, attrs, parent) => {
+    const e = document.createElementNS(NS, name);
+    Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k]));
+    if (parent) parent.appendChild(e);
+    return e;
+};
+const mix = (hex, t) => {
+    const a = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const b = [1, 3, 5].map(i => parseInt(GROUND.slice(i, i + 2), 16));
+    return 'rgb(' + a.map((c, i) => Math.round(b[i] + (c - b[i]) * t)).join(',') + ')';
+};
+
+function drawCells(cells, P, debug) {
+    const H = Math.max(...cells.map(c => c.y + c.h)) + P.p;
+    // room for the margin of the areas at the walls
+    const svg = el('svg', { width: P.W + 2 * P.p, height: H + P.p, viewBox: -P.p + ' ' + -P.p + ' ' + (P.W + 2 * P.p) + ' ' + (H + P.p) });
+
+    const areas = el('g', {}, svg);
+    LEVELS.forEach(level => {
+        const rects = regionRects(cells, level, P);
+        if (!rects.length) return;
+        const fill = mix(STAGES[level][0], 0.32);
+        const edge = mix(STAGES[level][0], 0.75);
+        // strokes first, fills over them: what is left of the strokes is the outline of the union
+        const g1 = el('g', { stroke: edge, 'stroke-width': 2, fill }, areas);
+        const g2 = el('g', { fill }, areas);
+        rects.forEach(r => {
+            const a = { x: r.x, y: r.y, width: r.w, height: r.h, rx: 9, ry: 9 };
+            el('rect', a, g1);
+            el('rect', a, g2);
+        });
+    });
+
+    cells.forEach(c => {
+        if (c.kind === 'tag') {
+            const t = el('text', { x: c.x + c.w / 2, y: c.y + c.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 11, 'font-weight': 800, fill: STAGES[LEVELS.includes(c.level) ? c.level : 0][0] }, svg);
+            t.textContent = c.label;
+        } else {
+            const st = STAGES[Math.min(c.stage, 14)];
+            const grp = el('g', { 'data-wi': c.wi, style: 'cursor:pointer' }, svg);
+            el('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 7, fill: st[0] }, grp);
+            el('text', { x: c.x + c.w / 2, y: c.y + 16, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 800, fill: st[1], 'pointer-events': 'none' }, grp).textContent = c.word;
+            el('text', { x: c.x + c.w / 2, y: c.y + 31, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: st[2], 'pointer-events': 'none' }, grp).textContent = c.trans;
+        }
+        if (debug) el('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 7, fill: 'none', stroke: '#f43f5e', 'stroke-width': 0.8 }, svg);
+    });
+
+    return svg;
+}
+
+/* ---------- the checks ---------- */
+
+const cheb = (a, b) => Math.max(
+    Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)),
+    Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h))
+);
+
+function check(set, P, cells) {
+    const { p, g, G } = P;
+    const out = { fragments: 0, holes: 0, areaGap: new Map(), innerH: new Map(), innerV: new Map(), minArea: Infinity, areaPairs: 0 };
+    const r1 = (v) => Math.round(v * 10) / 10;
+
+    // 1. one piece per level: cells joined when their grown rectangles (or the strips between) meet
+    const joined = [];
+    LEVELS.forEach(level => {
+        const mine = cells.filter(c => c.level === level);
+        if (!mine.length) return;
+        const rects = regionRects(cells, level, P);
+        const parent = rects.map((_, i) => i);
+        const find = (i) => parent[i] === i ? i : (parent[i] = find(parent[i]));
+        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i], b = rects[j];
+            if (a.x <= b.x + b.w + 0.01 && b.x <= a.x + a.w + 0.01 && a.y <= b.y + b.h + 0.01 && b.y <= a.y + a.h + 0.01) parent[find(i)] = find(j);
+        }
+        const roots = new Set(rects.map((_, i) => find(i)));
+        out.fragments += roots.size - 1;
+        joined.push([level, roots.size]);
+    });
+
+    // 2. no holes: the grown rectangles of a level painted on a grid; what is empty inside and cannot be reached from outside is a hole
+    const Wp = Math.ceil(P.W + 2 * p + 4), Hp = Math.ceil(Math.max(...cells.map(c => c.y + c.h)) + 2 * p + 4);
+    LEVELS.forEach(level => {
+        const rects = regionRects(cells, level, P);
+        if (!rects.length) return;
+        const grid = new Uint8Array(Wp * Hp);
+        const ox = p + 2, oy = p + 2;
+        rects.forEach(r => {
+            for (let y = Math.max(0, Math.floor(r.y + oy)); y < Math.min(Hp, Math.ceil(r.y + oy + r.h)); y++)
+                for (let x = Math.max(0, Math.floor(r.x + ox)); x < Math.min(Wp, Math.ceil(r.x + ox + r.w)); x++) grid[y * Wp + x] = 1;
+        });
+        const seen = new Uint8Array(Wp * Hp);
+        const stack = [0];
+        seen[0] = 1;
+        while (stack.length) {
+            const i = stack.pop(), x = i % Wp, y = (i - x) / Wp;
+            [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+                const nx = x + dx, ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= Wp || ny >= Hp) return;
+                const j = ny * Wp + nx;
+                if (!seen[j] && !grid[j]) { seen[j] = 1; stack.push(j); }
+            });
+        }
+        for (let i = 0; i < grid.length; i++) if (!grid[i] && !seen[i]) out.holes++;
+    });
+
+    // 3. the gaps: between the grown cells of two levels that stand near each other, and between neighbouring cells of one level
+    cells.forEach((c, i) => cells.forEach((d, j) => {
+        if (j <= i) return;
+        if (c.level !== d.level) {
+            const gap = cheb(c, d) - 2 * p;
+            if (gap < G + 6) {
+                out.areaPairs++;
+                out.minArea = Math.min(out.minArea, gap);
+                const k = r1(gap);
+                out.areaGap.set(k, (out.areaGap.get(k) || 0) + 1);
+            }
+        }
+    }));
+    // inside a level: for each cell, its nearest neighbour to the right (among cells it shares a stretch of height with) and
+    // below (among cells it shares a stretch of width with)
+    cells.forEach(c => {
+        let right = Infinity, below = Infinity;
+        cells.forEach(d => {
+            if (d === c || d.level !== c.level) return;
+            const oy = Math.min(c.y + c.h, d.y + d.h) - Math.max(c.y, d.y);
+            const ox = Math.min(c.x + c.w, d.x + d.w) - Math.max(c.x, d.x);
+            const gx = d.x - (c.x + c.w), gy = d.y - (c.y + c.h);
+            if (oy > 0 && gx > 0) right = Math.min(right, gx);
+            if (ox > 0 && gy > 0) below = Math.min(below, gy);
+        });
+        if (right < Infinity) { const k = r1(right); out.innerH.set(k, (out.innerH.get(k) || 0) + 1); }
+        if (below < Infinity) { const k = r1(below); out.innerV.set(k, (out.innerV.get(k) || 0) + 1); }
+    });
+    out.joined = joined;
+    return out;
+}
+
+const fmtMap = (m, want) => {
+    const items = [...m.entries()].sort((a, b) => a[0] - b[0]);
+    return items.map(([k, n]) => '<span class="' + (Math.abs(k - want) < 0.15 ? 'ok' : 'bad') + '">' + k + '</span>×' + n).join(', ') || '—';
+};
+
+function statsHtml(res, P) {
+    const ok = (b) => '<span class="' + (b ? 'ok' : 'bad') + '">' + (b ? 'да' : 'НЕТ') + '</span>';
+    const areaOk = [...res.areaGap.keys()].every(k => Math.abs(k - P.G) < 0.15);
+    const hOk = [...res.innerH.keys()].every(k => Math.abs(k - P.g) < 0.15);
+    const vOk = [...res.innerV.keys()].every(k => Math.abs(k - P.g) < 0.15);
+    return '<h3>Проверка</h3>' +
+        '<div>Области цельные (фрагментов сверх одного): ' + ok(res.fragments === 0) + ' (' + res.fragments + ')</div>' +
+        '<div>Пустых мест внутри областей: ' + ok(res.holes === 0) + ' (' + res.holes + ' px)</div>' +
+        '<div>Зазоры между областями, px, равны G=' + P.G + ': ' + ok(areaOk) + '<br><small>' + fmtMap(res.areaGap, P.G) + '</small></div>' +
+        '<div>Зазоры между бабблами внутри области по горизонтали, равны g=' + P.g + ': ' + ok(hOk) + '<br><small>' + fmtMap(res.innerH, P.g) + '</small></div>' +
+        '<div>… по вертикали, равны g=' + P.g + ': ' + ok(vOk) + '<br><small>' + fmtMap(res.innerV, P.g) + '</small></div>';
+}
+
+/* ---------- the page ---------- */
+
+const $ = (id) => document.getElementById(id);
+const read = () => ({ W: +$('w').value, p: +$('p').value, g: +$('g').value, G: +$('G').value, center: true });
+
+const cardsState = [];
+
+// A cell has a key that stays the same from one layout to the next: a bubble is its word, a number is its level
+const keyOf = (c) => c.kind === 'bubble' ? 'b' + c.wi : 't' + c.level;
+
+function show(st, cells) {
+    st.host.replaceChildren(drawCells(cells, st.P, $('show').checked));
+}
+
+function update(st, animate) {
+    const P = st.P;
+    const next = layout(st.set, P).cells;
+    const old = st.cells;
+    st.cells = next;
+
+    let done = false;
+    const finish = () => {
+        if (done) return;
+        done = true;
+        show(st, next);
+        st.stats.innerHTML = statsHtml(check(st.set, P, next), P);
+        st.busy = false;
+    };
+    if (!animate || !old) { finish(); return; }
+
+    // the cells glide from where they were to where they are; the areas are drawn from the cells at every moment
+    const from = new Map(old.map(c => [keyOf(c), c]));
+    const t0 = performance.now(), MS = +$('dur').value;
+    st.busy = true;
+    const step = (now) => {
+        const k = Math.min(1, (now - t0) / MS), e = 1 - Math.pow(1 - k, 3);
+        if (k >= 1) { finish(); return; }
+        show(st, next.map(c => {
+            const o = from.get(keyOf(c)) || c;
+            return { ...c, x: o.x + (c.x - o.x) * e, y: o.y + (c.y - o.y) * e };
+        }));
+        requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    setTimeout(finish, MS + 100);      // a page in the background gets no frames: it still has to end
+}
+
+// A press is a right answer, and takes the word one area on (from 0 to the area 1-2); a press with the other
+// button takes it one area back
+function answer(st, wi, right) {
+    const s = st.set.stages[wi];
+    const at = LEVELS.indexOf(levelOf(s));
+    const next = right ? (s >= 14 ? s : s + (s === 0 ? 2 : 1)) : (at > 0 ? LEVELS[at - 1] : s);
+    if (next === s) return;
+    st.set.stages[wi] = next;
+    update(st, true);
+}
+
+function render() {
+    const P = read();
+    ['w', 'p', 'g', 'G'].forEach(k => { $(k === 'w' ? 'wo' : k + 'o').textContent = $(k).value; });
+    const out = $('out');
+    out.innerHTML = '';
+    cardsState.length = 0;
+    SETS.forEach(set => {
+        const wrap = document.createElement('div');
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = '<h2>' + set.title + '</h2>';
+        const host = document.createElement('div');
+        card.appendChild(host);
+        const stats = document.createElement('div');
+        stats.className = 'stats';
+        stats.style.marginTop = '8px';
+        wrap.appendChild(card);
+        wrap.appendChild(stats);
+        out.appendChild(wrap);
+
+        const st = { set, P, host, stats, cells: null, busy: false };
+        cardsState.push(st);
+        host.addEventListener('click', (e) => { const g = e.target.closest('g[data-wi]'); if (g && !st.busy) answer(st, +g.dataset.wi, true); });
+        host.addEventListener('contextmenu', (e) => { const g = e.target.closest('g[data-wi]'); if (!g) return; e.preventDefault(); if (!st.busy) answer(st, +g.dataset.wi, false); });
+        update(st, false);
+    });
+}
+
+$('sweep').addEventListener('click', () => {
+    const base = read();
+    let rows = '';
+    let bad = 0;
+    for (let W = 240; W <= 440; W += 10) {
+        const cells = SETS.map(set => {
+            const P = { ...base, W };
+            const { cells: c } = layout(set, P);
+            const r = check(set, P, c);
+            const good = r.fragments === 0 && r.holes === 0 &&
+                [...r.areaGap.keys()].every(k => Math.abs(k - P.G) < 0.15) &&
+                [...r.innerH.keys()].every(k => Math.abs(k - P.g) < 0.15) &&
+                [...r.innerV.keys()].every(k => Math.abs(k - P.g) < 0.15);
+            if (!good) bad++;
+            return '<td class="' + (good ? 'ok' : 'bad') + '">' + (good ? 'ok' : 'frag ' + r.fragments + ' / дыр ' + r.holes) + '</td>';
+        });
+        rows += '<tr><td>' + W + '</td>' + cells.join('') + '</tr>';
+    }
+    const box = $('sweepOut');
+    box.style.display = 'block';
+    box.innerHTML = '<h3>Все ширины от 240 до 440 с шагом 10 при p=' + base.p + ', g=' + base.g + ', G=' + base.G + ': ' + (bad ? '<span class="bad">отклонений: ' + bad + '</span>' : '<span class="ok">отклонений нет</span>') + '</h3>' +
+        '<table><tr><th>Ширина</th>' + SETS.map(s => '<th>' + s.title.split(':')[0] + '</th>').join('') + '</tr>' + rows + '</table>';
+});
+
+['w', 'p', 'g', 'G', 'show'].forEach(id => $(id).addEventListener('input', render));
+// The duration is read when a move starts, so changing it redraws nothing
+render();
+</script>
+</body>
+</html>
