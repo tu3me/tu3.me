@@ -21,10 +21,10 @@
     #scaler { position: relative; margin: auto; flex: none; overflow: hidden; }
     .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; gap: 64px; padding: 24px; }
     .col { display: flex; flex-direction: column; align-items: center; gap: 22px; }
-    .cap { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: #52525b; }
+    .cap { flex: none; white-space: nowrap; display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: #52525b; }
     .cap b { font-weight: 700; color: #27272a; }
     .capbox { display: flex; align-items: baseline; justify-content: center; gap: 10px; width: 408px; }
-    .opts { display: flex; gap: 14px; font-size: 12px; color: #52525b; min-height: 16px; }
+    .opts { display: flex; gap: 7px; font-size: 11px; white-space: nowrap; color: #52525b; min-height: 16px; }
     .opt { display: inline-flex; align-items: center; gap: 5px; }
     .sw {
         width: 18px; height: 18px; padding: 0; box-sizing: border-box; cursor: pointer;
@@ -76,12 +76,12 @@
             <iframe id="app2" title="Catalog, ladder"></iframe><div class="home"></div></div></div>
     </div>
     <div class="col">
-        <div class="capbox"><div class="cap"><b>3</b></div><div class="opts"><span class="opt">Контур <button type="button" class="sw" data-for="app3" data-k="outline" data-n="4" title="Переключить вид">4</button></span><span class="opt">Фон <button type="button" class="sw" data-for="app3" data-k="fill" data-n="4" title="Переключить вид">3</button></span><span class="opt">Анимация <button type="button" class="sw" data-for="app3" data-k="anim" data-n="5" title="Переключить вид">1</button></span><span class="opt">Лейаут <button type="button" class="sw" data-for="app3" data-k="layout" data-n="5" title="Переключить вид">5</button></span><span class="opt">Бабблы <button type="button" class="sw" data-for="app3" data-k="bubbles" data-n="3" title="Переключить вид">2</button></span></div></div>
+        <div class="capbox"><div class="cap"><b>3</b></div><div class="opts"><span class="opt">Контур <button type="button" class="sw" data-for="app3" data-k="outline" data-n="4" title="Переключить вид">4</button></span><span class="opt">Фон <button type="button" class="sw" data-for="app3" data-k="fill" data-n="4" title="Переключить вид">3</button></span><span class="opt">Анимация <button type="button" class="sw" data-for="app3" data-k="anim" data-n="7" title="Переключить вид">6</button></span><span class="opt">Лейаут <button type="button" class="sw" data-for="app3" data-k="layout" data-n="6" title="Переключить вид">6</button></span><span class="opt">Бабблы <button type="button" class="sw" data-for="app3" data-k="bubbles" data-n="3" title="Переключить вид">2</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app3" data-k="set" data-n="2" title="Переключить вид">1</button></span></div></div>
         <div class="phone"><div class="screen"><div class="island"></div>
             <iframe id="app3" title="Catalog, outlines"></iframe><div class="home"></div></div></div>
     </div>
     <div class="col">
-        <div class="capbox"><div class="cap"><b>4</b></div><div class="opts"><span class="opt">Лейаут <button type="button" class="sw" data-for="app4" data-k="layout" data-n="2" title="Переключить вид">1</button></span></div></div>
+        <div class="capbox"><div class="cap"><b>4</b></div><div class="opts"><span class="opt">Лейаут <button type="button" class="sw" data-for="app4" data-k="layout" data-n="2" title="Переключить вид">1</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app4" data-k="set" data-n="2" title="Переключить вид">1</button></span></div></div>
         <div class="phone"><div class="screen"><div class="island"></div>
             <iframe id="app4" title="Catalog, blocks"></iframe><div class="home"></div></div></div>
     </div>
@@ -100,13 +100,20 @@
         const bubbles = Array.from(row.querySelectorAll('.word-bubble-card'));
         const levels = [];
 
+        // A first right answer takes a word from stage 0 to stage 2, and stage 1 is only what a wrong
+        // answer leaves behind: the two share an area, which is numbered 1-2, so that a card does not
+        // seem to skip one.
+        const levelOf = (stage) => stage === 1 ? 2 : stage;
+        const labelOf = (level) => Number(level) === 2 ? '1–2' : String(level);
+
         for (let stage = 14; stage >= 0; stage--) {
+            if (stage === 1) continue;
             const fill = getStageColors(stage).fill;
             const level = document.createElement('div');
             level.className = 'ladder-level';
             level.dataset.stage = stage;
             level.style.cssText = 'position:relative;isolation:isolate;display:flex;flex-wrap:wrap;align-items:center;gap:5.1px;min-height:31px;margin-top:3px;padding:4px 6px 4px 28px;border-radius:9px;box-sizing:border-box;background:' + fill + '1f;box-shadow:inset 0 0 0 1px ' + fill + '40;';
-            level.innerHTML = '<span aria-hidden="true" style="position:absolute;left:0;top:0;bottom:0;width:22px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:' + fill + ';">' + stage + '</span>';
+            level.innerHTML = '<span aria-hidden="true" style="position:absolute;left:0;top:0;bottom:0;width:22px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:' + fill + ';">' + labelOf(stage) + '</span>';
             levels[stage] = level;
             row.appendChild(level);
         }
@@ -114,7 +121,7 @@
         bubbles.forEach((bubble, i) => {
             const stage = spacedRepetitions.getWordProgress(set.words[i]).stage;
             bubble.dataset.order = i;
-            levels[Math.min(Math.max(stage, 0), 14)].appendChild(bubble);
+            levels[levelOf(Math.min(Math.max(stage, 0), 14))].appendChild(bubble);
         });
     }
 
@@ -132,11 +139,19 @@
 
         const bubbles = Array.from(row.querySelectorAll('.word-bubble-card'));
         const byStage = Array.from({ length: 15 }, () => []);
+        document.documentElement.style.setProperty('--set-bg', palette.cardBg);
+
+        // A first right answer takes a word from stage 0 to stage 2, and stage 1 is only what a wrong
+        // answer leaves behind: the two share an area, which is numbered 1-2, so that a card does not
+        // seem to skip one.
+        const levelOf = (stage) => stage === 1 ? 2 : stage;
+        const labelOf = (level) => Number(level) === 2 ? '1–2' : String(level);
+        const LEVELS = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
         bubbles.forEach((bubble, i) => {
             bubble.dataset.order = i;
             const stage = spacedRepetitions.getWordProgress(set.words[i]).stage;
-            byStage[Math.min(Math.max(stage, 0), 14)].push(bubble);
+            byStage[levelOf(Math.min(Math.max(stage, 0), 14))].push(bubble);
         });
 
         const SVG = 'http://www.w3.org/2000/svg';
@@ -166,6 +181,7 @@
         }
 
         for (let stage = 0; stage <= 14; stage++) {
+            if (stage === 1) continue;
             const fill = getStageColors(stage).fill;
 
             const path = document.createElementNS(SVG, 'path');
@@ -184,13 +200,13 @@
             plate.setAttribute('rx', '4');
             plate.setAttribute('height', '12');
             const label = document.createElementNS(SVG, 'text');
-            label.textContent = stage;
+            label.textContent = labelOf(stage);
             label.setAttribute('fill', fill);
             label.setAttribute('font-size', '9.5');
             label.setAttribute('font-weight', '800');
             label.setAttribute('dominant-baseline', 'central');
             label.setAttribute('text-anchor', 'middle');
-            const w = String(stage).length * 6 + 8;
+            const w = labelOf(stage).length * 6 + 8;
             plate.setAttribute('width', w);
             svg.appendChild(plate);
             top.appendChild(label);
@@ -235,9 +251,9 @@
          * of one.
          */
         let GAP = 5.1, GAP_GROUP = 13, ROW_GAP = 14, ROW_GAP_IN = 14, PAD = 5, PAD_TOP = 5, BLANK_PAD = 2, STACK_GAP = 8;
-        const layoutMode = () => document.documentElement.getAttribute('data-layout') || '5';
+        const layoutMode = () => document.documentElement.getAttribute('data-layout') || '6';
         // the room for an area's number: its digits and a little air each side
-        const tagRoom = (stage) => String(stage).length * 6 + 10;
+        const tagRoom = (stage) => labelOf(stage).length * 6 + 10;
         const tune = () => {
             const mode = layoutMode();
             const tight = mode === '3';
@@ -273,7 +289,7 @@
 
             // Layout 5: every row runs left to right, and the first card of an area has, at its
             // left and inside the area, the room for the area's number (the card's own margin).
-            const lone = layoutMode() === '5';
+            const lone = ['5', '6'].includes(layoutMode());
             const before = (el, k) => lone && el.dataset.gs && el.classList.contains('word-bubble-card')
                 ? tagRoom(el.dataset.lv) + (k ? 8 : 0)
                 : k ? (el.dataset.gs ? GAP_GROUP : GAP) : 0;
@@ -329,13 +345,28 @@
 
         // One closed, rounded outline for a run of rows that overlap one another.
         const outline = (rows) => {
+            // A torn edge: points zigzagging along a vertical edge from y0 to y1
+            const tear = (x, y0, y1, bulge) => {
+                const n = Math.max(2, Math.round(Math.abs(y1 - y0) / 7));
+                const out = [];
+                for (let k = 1; k < n; k++) out.push([x + (k % 2 ? bulge : -bulge), y0 + (y1 - y0) * k / n, 1]);
+                return out;
+            };
             let pts = [];
-            rows.forEach(r => { pts.push([r.L, r.top], [r.L, r.bot]); });
-            rows.slice().reverse().forEach(r => { pts.push([r.R, r.bot], [r.R, r.top]); });
+            rows.forEach(r => {
+                pts.push([r.L, r.top, r.breakL ? 1 : 0]);
+                if (r.breakL) pts.push(...tear(r.L, r.top, r.bot, 3));
+                pts.push([r.L, r.bot, r.breakL ? 1 : 0]);
+            });
+            rows.slice().reverse().forEach(r => {
+                pts.push([r.R, r.bot, r.breakR ? 1 : 0]);
+                if (r.breakR) pts.push(...tear(r.R, r.bot, r.top, -3));
+                pts.push([r.R, r.top, r.breakR ? 1 : 0]);
+            });
             pts = pts.filter((p, i) => { const q = pts[(i + pts.length - 1) % pts.length]; return p[0] !== q[0] || p[1] !== q[1]; });
             pts = pts.filter((p, i) => {
                 const a = pts[(i + pts.length - 1) % pts.length], c = pts[(i + 1) % pts.length];
-                return !((a[0] === p[0] && p[0] === c[0]) || (a[1] === p[1] && p[1] === c[1]));
+                return p[2] || !((a[0] === p[0] && p[0] === c[0]) || (a[1] === p[1] && p[1] === c[1]));
             });
             return pts;
         };
@@ -346,12 +377,40 @@
             let d = '';
             for (let i = 0; i < n; i++) {
                 const prev = pts[(i + n - 1) % n], p = pts[i], next = pts[(i + 1) % n];
+                if (p[2]) { d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); continue; }     // a torn edge keeps its points sharp
                 const r = Math.min(R, len(prev, p) / 2, len(p, next) / 2);
                 const a = toward(p, prev, r), b = toward(p, next, r);
                 d += (i ? 'L' : 'M') + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + 'Q' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1);
             }
             return d + 'Z';
         };
+
+        /*
+         * Changing shape, without ever leaving the shapes an outline has. An area is kept as the
+         * rectangles of its rows (left, right, top, bottom); two states of an area are blended
+         * rectangle by rectangle (a row that exists in one state only grows out of, or shrinks into,
+         * the foot of the last row of the other, and a piece that exists in one only, out of or into
+         * its own centre), and the outline is drawn from the blended rectangles afresh, with the
+         * same radius, at every moment. So the corners stay round, and what is seen is a widening
+         * and a narrowing, not a turn. (The earlier way blended a sampled outline point by point,
+         * which cut every corner short and let the radius vary.)
+         */
+        const lerp = (a, b, e) => a + (b - a) * e;
+        const collapsed = (r) => { const x = (r.L + r.R) / 2, y = (r.top + r.bot) / 2; return { L: x, R: x, top: y, bot: y }; };
+        const blendRows = (from, to, e) => {
+            const parts = [];
+            for (let i = 0; i < Math.max(from.length, to.length); i++) {
+                let a = from[i] || to[i].map(collapsed);
+                let b = to[i] || from[i].map(collapsed);
+                const n = Math.max(a.length, b.length);
+                const pad = (rows) => { const out = rows.slice(); while (out.length < n) { const l = out[out.length - 1]; out.push({ L: l.L, R: l.R, top: l.bot, bot: l.bot }); } return out; };
+                a = pad(a);
+                b = pad(b);
+                parts.push(a.map((r, k) => ({ L: lerp(r.L, b[k].L, e), R: lerp(r.R, b[k].R, e), top: lerp(r.top, b[k].top, e), bot: lerp(r.bot, b[k].bot, e), breakL: e < 0.5 ? r.breakL : b[k].breakL, breakR: e < 0.5 ? r.breakR : b[k].breakR })));
+            }
+            return parts;
+        };
+        const shapePath = (parts) => parts.map(rows => rounded(outline(rows))).join('');
 
         /*
          * Changing shape. An outline is resampled to the same number of points along its
@@ -450,9 +509,17 @@
                 }));
 
                 // Layout 5: the outline of the first row reaches left to hold the area's number
-                if (layoutMode() === '5' && !g.blank) parts[0][0].L = parts[0][0].l - tagRoom(g.stage);
+                if (['5', '6'].includes(layoutMode()) && !g.blank) parts[0][0].L = parts[0][0].l - tagRoom(g.stage);
+
+                // Layout 6: where an area runs off the end of a row and on at the start of the next, and
+                // the two pieces do not touch, the edges they have there are torn, not straight
+                if (layoutMode() === '6' && !g.blank) parts.forEach((part, k) => {
+                    if (k < parts.length - 1) part[part.length - 1].breakR = true;
+                    if (k > 0) part[0].breakL = true;
+                });
 
                 g.shape = parts.map(outline);
+                g.rows = parts.map(part => part.map(r => ({ L: r.L, R: r.R, top: r.top, bot: r.bot, breakL: r.breakL, breakR: r.breakR })));
                 g.d = g.shape.map(rounded).join('');
                 // The number of a blank area sits in the middle of it (there is no room for a corner
                 // plate); the number of an area with cards sits on its top-left corner.
@@ -461,13 +528,13 @@
                 const first = parts[0][0];
                 // Layout 5: the number stands inside the area, to the left of its first card,
                 // halfway down the first row
-                const lead = layoutMode() === '5' && !g.blank ? first : null;
+                const lead = ['5', '6'].includes(layoutMode()) && !g.blank ? first : null;
                 g.at = g.blank
                     ? [(first.L + first.R) / 2, (first.top + first.bot) / 2]
                     : lead
                         ? [lead.l - tagRoom(g.stage) / 2, (lead.t + lead.b) / 2 + 0.5]
                         : roomy
-                            ? [first.L + 6 + String(g.stage).length * 3, first.top + (first.t - first.top) / 2 + 0.5]
+                            ? [first.L + 6 + labelOf(g.stage).length * 3, first.top + (first.t - first.top) / 2 + 0.5]
                             : [first.L + 4, first.top + 1];
                 // over its own card the number takes the card's ink, elsewhere the level's colour
                 g.label.setAttribute('fill', g.fill);
@@ -544,9 +611,295 @@
         };
         const compact = () => ['2', '3', '4'].includes(layoutMode());
 
+        /*
+         * Animation 6, which works as a short story told by one bubble.
+         *
+         * A press lifts a copy of the bubble over the page and stands it in the middle of the
+         * screen, with a shadow all round it so that it does not merge with the bubbles behind;
+         * the bubble itself waits, unseen, in its place, and the areas do not change. A second press
+         * on the copy sends it to the next area: it flies there, small, and when it arrives the area
+         * it left shrinks as the area it came to stretches, and it grows back to its size in its new
+         * place. A press with the other button is a wrong answer, and the bubble hops back over
+         * every area between where it is and where the algorithm puts it, three stages down, the
+         * two areas changing at every landing. Areas change only as rectangles do, widened and
+         * narrowed, their corners kept round (see blendRows). Several presses wait their turn:
+         * one story is told at a time.
+         */
+        // 6 and 7 tell the same story; 7 sends the bubble through the area it came from, on the way out and on the way back
+        const sixOn = () => ['6', '7'].includes(document.documentElement.getAttribute('data-anim') || '6');
+        const sevenOn = () => document.documentElement.getAttribute('data-anim') === '7';
+        const zoomOf = () => parseFloat(getComputedStyle(document.body).zoom) || 1;
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+        const easeOut = (k) => 1 - Math.pow(1 - k, 3);
+        const SHADOW = 'drop-shadow(0 0 16px rgba(0,0,0,.75)) drop-shadow(0 0 5px rgba(0,0,0,.65))';
+        let layer = null, held = null, queue = Promise.resolve();
+
+        const enqueue = (job) => { queue = queue.then(job).catch(e => console.error(e)); return queue; };
+
+        const regroup = () => {
+            let previous = null;
+            row.querySelectorAll('[data-lv]').forEach(el => {
+                if (el.dataset.lv !== previous) el.dataset.gs = '1';
+                else delete el.dataset.gs;
+                previous = el.dataset.lv;
+            });
+            if (compact()) stackBlanks();
+        };
+
+        // The layer over the page that a bubble in flight, or waiting, is in
+        const heldLayer = () => {
+            if (layer) return layer;
+            layer = document.createElement('div');
+            layer.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:2000;';
+            layer.addEventListener('click', (e) => { if (held && e.target.closest('.word-bubble-card') === held.flyer) sixConfirm(); });
+            layer.addEventListener('contextmenu', (e) => {
+                const b = e.target.closest('.word-bubble-card');
+                if (!b || !held || b !== held.flyer) return;
+                e.preventDefault();
+                sixWrong(b);
+            });
+            document.body.appendChild(layer);
+            return layer;
+        };
+
+        // The transform that stands a bubble with its centre at (cx, cy) of the window, at scale s
+        const stand = (el, cx, cy, s) => {
+            const z = zoomOf();
+            return 'translate(' + (cx / z - el.offsetWidth / 2) + 'px,' + (cy / z - el.offsetHeight / 2) + 'px) scale(' + s + ')';
+        };
+        const centreOf = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+
+        // Where the cards and the areas are now, as seen (a motion still running counts)
+        const snap6 = () => {
+            const rects = new Map();
+            row.querySelectorAll('.word-bubble-card').forEach(b => rects.set(b.dataset.order, b.getBoundingClientRect()));
+            return { rects, areas: groups.map(g => g.shown || { parts: g.rows, at: g.at }) };
+        };
+        // ... and where they stand in the layout just made, with no motion
+        const natural = () => {
+            row.querySelectorAll('.word-bubble-card').forEach(b => b.getAnimations().forEach(a => a.cancel()));
+            const rects = new Map();
+            row.querySelectorAll('.word-bubble-card').forEach(b => rects.set(b.dataset.order, b.getBoundingClientRect()));
+            return { rects, areas: groups.map(g => ({ parts: g.rows, at: g.at })) };
+        };
+
+        // A copy of a bubble, in the layer, standing where the bubble stands; the bubble itself is hidden
+        const makeFlyer = (b, rect) => {
+            const f = b.cloneNode(true);
+            delete f.dataset.lv;
+            delete f.dataset.gs;
+            Object.assign(f.style, { position: 'absolute', left: '0px', top: '0px', margin: '0px', flex: 'none', zIndex: '1', visibility: '', pointerEvents: 'auto' });
+            f.getAnimations().forEach(a => a.cancel());
+            heldLayer().appendChild(f);
+            f.style.transform = stand(f, ...centreOf(rect), 1);
+            b.style.visibility = 'hidden';
+            return f;
+        };
+
+        const makeBubble = (i) => {
+            const b = createBubble(buildBubbleData(set.words[i], set.originalLang, store.viewOf(set)), document.createElement('div'), i);
+            b.dataset.order = i;
+            return b;
+        };
+
+        // A bubble out of the row for good; a level left empty gets its blank
+        const removeFromRow = (el) => {
+            const level = el.dataset.lv;
+            flatten();
+            const stays = Array.from(row.querySelectorAll('[data-lv="' + level + '"]')).filter(x => x !== el).length;
+            if (!stays) {
+                const blank = document.createElement('span');
+                blank.style.cssText = 'display:block;width:12px;height:46px;';
+                blank.dataset.lv = level;
+                ghosts.push(blank);
+                el.before(blank);
+            }
+            el.remove();
+        };
+
+        // A bubble at the head of an area; a blank there has no more use
+        const insertAt = (level, el) => {
+            flatten();
+            const head = Array.from(row.querySelectorAll('[data-lv="' + level + '"]'))[0];
+            el.dataset.lv = level;
+            head.before(el);
+            if (!isCard(head)) { head.remove(); ghosts.splice(ghosts.indexOf(head), 1); }
+            regroup();
+        };
+
+        const pushAnswer = (word, progress, right) => {
+            const last = word.repetitions && word.repetitions.length ? word.repetitions[word.repetitions.length - 1].timestamp : 0;
+            word.repetitions = word.repetitions || [];
+            word.repetitions.push({ timestamp: Math.max(progress.nextRepetition || 0, Date.now(), last + 1), result: right ? 1 : 0, run: 'flashcards:1' });
+        };
+
+        // The keyframes of a flight through points [[cx, cy, scale], ...] of the window. With `arc` it is a
+        // run of leaps: every leap goes at one steady pace along the way and rises and falls in a parabola
+        // (as high as a third of its length, within 22..60 px), so each is the same motion as the last and
+        // the bubble, which reaches each point coming down and leaves it going up, never turns aside.
+        const flight = (el, pts, arc) => {
+            const keys = [];
+            const legs = pts.length - 1;
+            const N = arc ? 12 : 1;
+            for (let i = 0; i < legs; i++) {
+                const p = pts[i], q = pts[i + 1];
+                const hgt = arc ? Math.min(60, Math.max(22, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.3)) : 0;
+                for (let j = i ? 1 : 0; j <= N; j++) {
+                    const u = j / N;
+                    keys.push({
+                        transform: stand(el, p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u - 4 * hgt * u * (1 - u), p[2] + (q[2] - p[2]) * u),
+                        offset: (i + u) / legs,
+                        easing: arc ? 'linear' : 'cubic-bezier(.45,0,.2,1)'
+                    });
+                }
+            }
+            return keys;
+        };
+
+        // Plays a timeline: the flyer flies, and as it flies (over morphMs) the cards and the areas go from
+        // state I to state B, so that it lands in the area as it will be; then, over bMs, it grows in its place
+        const play = async (o) => {
+            const f = zoomOf();
+            const total = o.morphMs;
+            cancelAnimationFrame(morphFrame);
+            groups.forEach(g => { g.moving = true; g.shown = null; g.path.style.opacity = ''; });
+
+            // the cards: held where they were, then to where they are
+            row.querySelectorAll('.word-bubble-card').forEach(b => {
+                if (b === o.placed) return;
+                const key = b.dataset.order, rI = o.I.rects.get(key), rB = o.B.rects.get(key);
+                if (!rI || !rB || !total) return;
+                const d = 'translate(' + (rI.left - rB.left) / f + 'px,' + (rI.top - rB.top) / f + 'px)';
+                b.animate([{ transform: d }, { transform: 'none' }], { duration: total, delay: o.morphAt || 0, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
+            });
+
+            // the areas: as they were, then to what they are
+            const started = performance.now();
+            let finished = false;
+            const finish = () => {
+                if (finished) return;
+                finished = true;
+                groups.forEach(g => { g.shown = null; g.moving = false; g.path.setAttribute('d', g.d); placeLabel(g, g.at); });
+            };
+            const step = (now) => {
+                if (finished) return;
+                const t = now - started - (o.morphAt || 0);
+                if (t >= total) { finish(); return; }
+                const e = t <= 0 ? 0 : easeOut(t / total);
+                groups.forEach((g, n) => {
+                    const a = o.I.areas[n], b = o.B.areas[n];
+                    const parts = blendRows(a.parts, b.parts, e);
+                    const at = [a.at[0] + (b.at[0] - a.at[0]) * e, a.at[1] + (b.at[1] - a.at[1]) * e];
+                    g.shown = { parts, at };
+                    g.path.setAttribute('d', shapePath(parts));
+                    placeLabel(g, at);
+                });
+                morphFrame = requestAnimationFrame(step);
+            };
+            step(started);
+            morphFrame = requestAnimationFrame(step);
+
+            // the flyer
+            const { el, keys, ms } = o.fly;
+            el.animate(keys, { duration: ms, fill: 'forwards' });
+            el.style.transform = keys[keys.length - 1].transform;
+
+            await sleep(ms);
+            el.remove();
+            o.placed.style.visibility = '';
+            o.placed.animate([{ transform: 'scale(0.3)' }, { transform: 'scale(1)' }], { duration: o.bMs, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
+            await sleep(o.bMs + 60);
+            finish();
+        };
+
+        // A copy of the bubble to the middle of the screen; nothing else changes
+        const lift = async (b) => {
+            if (!groups.every(g => g.shape)) run();
+            const r0 = b.getBoundingClientRect();
+            const flyer = makeFlyer(b, r0);
+            held = { orig: b, flyer };
+            const to = [innerWidth / 2, innerHeight / 2, 1.3];
+            flyer.animate([{ transform: stand(flyer, ...centreOf(r0), 1), filter: 'none' }, { transform: stand(flyer, ...to), filter: SHADOW }], { duration: 600, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+            flyer.style.transform = stand(flyer, ...to);
+            flyer.style.filter = SHADOW;
+            await sleep(600);
+        };
+
+        // The bubble from where it is -- its place in an area, or the middle of the screen, where its
+        // copy waits -- to an area; `before` runs as it leaves, and says what it is to look like on landing
+        const hop = async (cur, level, before, waiting, over) => {
+            const i = Number(cur.dataset.order);
+            const I = snap6();
+            const r0 = (waiting || cur).getBoundingClientRect();
+            const flyer = waiting || makeFlyer(cur, r0);
+            if (!waiting) { flyer.style.filter = SHADOW; }
+
+            // the layout the areas will take on landing
+            removeFromRow(cur);
+            if (before) before();
+            const placed = makeBubble(i);
+            placed.style.visibility = 'hidden';
+            insertAt(level, placed);
+            groups.forEach(g => { g.moving = true; });
+            run();
+            const B = natural();
+
+            // The flight: straight to the area, or, over areas it is not to enter, leaping from one to the
+            // next. The areas and the cards change only on the last leg, as it comes to the area.
+            const stops = (over || []).map(c => [c[0], c[1], 0.55]);
+            const pts = [[...centreOf(r0), waiting ? 1.3 : 1], ...stops, [...centreOf(B.rects.get(String(i))), 0.3]];
+            const LEG = stops.length ? 500 : 520, GROW = 460;
+            const flyMs = LEG * (pts.length - 1);
+            await play({
+                I, B, morphAt: flyMs - LEG, morphMs: LEG, bMs: GROW, placed,
+                fly: { el: flyer, keys: flight(flyer, pts, stops.length ? 1 : 0), ms: flyMs }
+            });
+            return placed;
+        };
+
+        const sixLift = (b) => enqueue(async () => { if (!held) await lift(b); });
+
+        const sixConfirm = () => enqueue(async () => {
+            if (!held) return;
+            const { orig, flyer } = held;
+            held = null;
+            const word = set.words[Number(orig.dataset.order)];
+            const progress = spacedRepetitions.getWordProgress(word);
+            if (progress.stage < 14) pushAnswer(word, progress, true);
+            // (7: first back to the area it came from, which its place, kept empty, still marks)
+            const over = sevenOn() ? [centreOf(orig.getBoundingClientRect())] : [];
+            await hop(orig, levelOf(spacedRepetitions.getWordProgress(word).stage), null, flyer, over);
+        });
+
+        const sixWrong = (b) => enqueue(async () => {
+            let cur = b, waiting = null;
+            if (held && held.flyer === b) { cur = held.orig; waiting = held.flyer; held = null; }
+            else if (held) return;
+
+            const word = set.words[Number(cur.dataset.order)];
+            const progress = spacedRepetitions.getWordProgress(word);
+            const from = LEVELS.indexOf(levelOf(progress.stage));
+            const to = LEVELS.indexOf(levelOf(Math.max(1, progress.stage - 3)));
+            const path = LEVELS.slice(to, from).reverse();      // every area on the way down, nearest first
+            if (!path.length) path.push(LEVELS[from]);
+
+            // The areas it passes over are only passed over: their centres, taken before anything moves
+            const over = path.slice(0, -1).map(level => {
+                const head = row.querySelector('[data-lv="' + level + '"]');
+                return head ? centreOf(head.getBoundingClientRect()) : null;
+            }).filter(Boolean);
+            // 7: and first through the area it is leaving
+            if (sevenOn()) over.unshift(centreOf(cur.getBoundingClientRect()));
+
+            await hop(cur, path[path.length - 1], () => pushAnswer(word, progress, false), waiting, over);
+        });
+
         const answer = (old, right) => {
             // A press before the first frame was drawn (the areas not worked out yet)
             if (!groups.every(g => g.shape)) run();
+
+            // Animation 6 tells its own story, see above
+            if (sixOn()) { if (right) sixLift(old); else sixWrong(old); return; }
 
             const i = Number(old.dataset.order);
             const word = set.words[i];
@@ -558,7 +911,7 @@
             row.querySelectorAll('.word-bubble-card').forEach(b => before.set(b.dataset.order, offsetOf(b)));
 
             // What each area looks like now (or looks like at this moment, if one is changing)
-            const was = groups.map(g => g.shown || { parts: g.shape.map(sample), at: g.at });
+            const was = groups.map(g => g.shown || { parts: g.rows, at: g.at });
             flatten();
 
             // The answer, given when the word's turn comes (an early one would not count)
@@ -571,16 +924,16 @@
             const fresh = row.querySelector('.word-bubble-card[data-order="' + i + '"]');
             // Where the word is now, by the algorithm: one up for a right answer, three down for
             // a wrong one, and never below stage 1
-            const next = spacedRepetitions.getWordProgress(word).stage;
-            if (next !== stage) {
+            const next = levelOf(spacedRepetitions.getWordProgress(word).stage);
+            if (next !== levelOf(stage)) {
             const head = Array.from(row.querySelectorAll('[data-lv="' + next + '"]'))[0];
-            const stays = Array.from(row.querySelectorAll('[data-lv="' + stage + '"]')).filter(x => x !== fresh).length;
+            const stays = Array.from(row.querySelectorAll('[data-lv="' + levelOf(stage) + '"]')).filter(x => x !== fresh).length;
 
             // A level left without words gets its blank where the card stood
             if (!stays) {
                 const blank = document.createElement('span');
                 blank.style.cssText = 'display:block;width:12px;height:46px;';
-                blank.dataset.lv = stage;
+                blank.dataset.lv = levelOf(stage);
                 ghosts.push(blank);
                 fresh.before(blank);
             }
@@ -624,7 +977,7 @@
 
             // The areas change shape in step with the cards
             if (!still) {
-                const to = groups.map(g => ({ parts: g.shape.map(sample), at: g.at }));
+                const to = groups.map(g => ({ parts: g.rows, at: g.at }));
                 const started = performance.now();
                 const step = (now) => {
                     const k = Math.min(1, (now - started) / how.ms);
@@ -642,12 +995,12 @@
                             const old = k < 0.5;
                             g.shown = null;
                             g.path.style.opacity = old ? 1 - 2 * k : 2 * k - 1;
-                            g.path.setAttribute('d', old ? polyline(was[n].parts) : g.d);
+                            g.path.setAttribute('d', old ? shapePath(was[n].parts) : g.d);
                             placeLabel(g, old ? was[n].at : g.at);
                         } else {
                             const at = [was[n].at[0] + (to[n].at[0] - was[n].at[0]) * e, was[n].at[1] + (to[n].at[1] - was[n].at[1]) * e];
-                            g.shown = { parts: blend(was[n].parts, to[n].parts, e), at };
-                            g.path.setAttribute('d', polyline(g.shown.parts));
+                            g.shown = { parts: blendRows(was[n].parts, to[n].parts, e), at };
+                            g.path.setAttribute('d', shapePath(g.shown.parts));
                             placeLabel(g, at);
                         }
                     });
@@ -724,7 +1077,15 @@
         };
 
         // The view of variant 3 that this one shows, fixed
+        // A first right answer takes a word from stage 0 to stage 2, and stage 1 is only what a wrong
+        // answer leaves behind: the two share an area, which is numbered 1-2, so that a card does not
+        // seem to skip one.
+        const levelOf = (stage) => stage === 1 ? 2 : stage;
+        const labelOf = (level) => Number(level) === 2 ? '1–2' : String(level);
+        const LEVELS = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
         const root = document.documentElement;
+        root.style.setProperty('--set-bg', palette.cardBg);
         root.setAttribute('data-outline', '4');
         root.setAttribute('data-fill', '3');
         root.setAttribute('data-bubbles', '2');
@@ -783,8 +1144,8 @@
             const H = Math.max(46, ...cards.map(c => c.h));
 
             const seq = [];
-            for (let s = 0; s <= 14; s++) {
-                const list = cards.filter(c => c.stage === s).sort((a, b) => a.rank - b.rank || a.i - b.i);
+            for (const s of LEVELS) {
+                const list = cards.filter(c => levelOf(c.stage) === s).sort((a, b) => a.rank - b.rank || a.i - b.i);
                 if (list.length) list.forEach((c, k) => seq.push({ type: 'card', card: c, w: c.w, h: c.h, start: k === 0, first: s, last: s }));
                 else seq.push({ type: 'blank', stages: [s], w: 12, h: H, start: true, first: s, last: s });
             }
@@ -891,8 +1252,8 @@
             // in every shape that fits (all in one row, two to a row, ... one to a row), and the
             // shape that leaves the least height behind it is kept, the narrower one if equal.
             const blocks = [];
-            for (let s = 0; s <= 14; s++) {
-                const list = cards.filter(c => c.stage === s).sort((a, b) => a.rank - b.rank || a.i - b.i);
+            for (const s of LEVELS) {
+                const list = cards.filter(c => levelOf(c.stage) === s).sort((a, b) => a.rank - b.rank || a.i - b.i);
 
                 let chosen = null;
                 const tries = list.length ? Array.from({ length: list.length }, (_, k) => arrange(s, list, k + 1)) : [{ stage: s, blank: true, w: T_EMPTY, h: T_EMPTY, cards: [], rows: [] }];
@@ -949,21 +1310,50 @@
             return d + 'Z';
         };
 
+        /*
+         * Changing shape, without ever leaving the shapes an outline has. An area is kept as the
+         * rectangles of its rows (left, right, top, bottom); two states of an area are blended
+         * rectangle by rectangle (a row that exists in one state only grows out of, or shrinks into,
+         * the foot of the last row of the other, and a piece that exists in one only, out of or into
+         * its own centre), and the outline is drawn from the blended rectangles afresh, with the
+         * same radius, at every moment. So the corners stay round, and what is seen is a widening
+         * and a narrowing, not a turn. (The earlier way blended a sampled outline point by point,
+         * which cut every corner short and let the radius vary.)
+         */
+        const lerp = (a, b, e) => a + (b - a) * e;
+        const collapsed = (r) => { const x = (r.L + r.R) / 2, y = (r.top + r.bot) / 2; return { L: x, R: x, top: y, bot: y }; };
+        const blendRows = (from, to, e) => {
+            const parts = [];
+            for (let i = 0; i < Math.max(from.length, to.length); i++) {
+                let a = from[i] || to[i].map(collapsed);
+                let b = to[i] || from[i].map(collapsed);
+                const n = Math.max(a.length, b.length);
+                const pad = (rows) => { const out = rows.slice(); while (out.length < n) { const l = out[out.length - 1]; out.push({ L: l.L, R: l.R, top: l.bot, bot: l.bot }); } return out; };
+                a = pad(a);
+                b = pad(b);
+                parts.push(a.map((r, k) => ({ L: lerp(r.L, b[k].L, e), R: lerp(r.R, b[k].R, e), top: lerp(r.top, b[k].top, e), bot: lerp(r.bot, b[k].bot, e), breakL: e < 0.5 ? r.breakL : b[k].breakL, breakR: e < 0.5 ? r.breakR : b[k].breakR })));
+            }
+            return parts;
+        };
+        const shapePath = (parts) => parts.map(rows => rounded(outline(rows))).join('');
+
         const rectsOf = (pl) => {
-            const out = Array.from({ length: 15 }, () => []);
+            const out = LEVELS.map(() => []);
+            const at = (level) => LEVELS.indexOf(level);
             pl.items.forEach(it => {
-                if (it.type === 'card') out[it.card.stage].push({ x: it.x, y: it.y, w: it.w, h: it.h, row: it.row });
-                else if (it.type === 'blank') out[it.stages[0]].push({ x: it.x, y: it.y, w: it.w, h: it.h, row: it.row, blank: true });
+                if (it.type === 'card') out[at(levelOf(it.card.stage))].push({ x: it.x, y: it.y, w: it.w, h: it.h, row: it.row });
+                else if (it.type === 'blank') out[at(it.stages[0])].push({ x: it.x, y: it.y, w: it.w, h: it.h, row: it.row, blank: true });
                 else {
                     const n = it.blanks.length;
                     const bh = Math.max(6, (it.h - STACK * (n - 1)) / n);
-                    it.blanks.forEach((b, j) => out[b.stages[0]].push({ x: it.x, y: it.y + j * (bh + STACK), w: it.w, h: bh, row: it.row, blank: true }));
+                    it.blanks.forEach((b, j) => out[at(b.stages[0])].push({ x: it.x, y: it.y + j * (bh + STACK), w: it.w, h: bh, row: it.row, blank: true }));
                 }
             });
             return out;
         };
 
-        const shapesRows = (pl) => rectsOf(pl).map((list, stage) => {
+        const shapesRows = (pl) => rectsOf(pl).map((list, k) => {
+            const stage = LEVELS[k];
             const blank = list.every(r => r.blank);
             const pad = blank ? BLANK : PAD;
 
@@ -1002,14 +1392,14 @@
                 : [first.L + 4, first.top + 1];
 
             const shape = parts.map(outline);
-            return { stage, blank, shape, d: shape.map(rounded).join(''), at, size: blank ? 8 : 9.5 };
+            return { stage, blank, shape, rows: parts, d: shape.map(rounded).join(''), at, size: blank ? 8 : 9.5 };
         });
 
         // The outline of each block: its rows widened by T_PAD, joined across the gaps between them
         const shapesTiles = (pl) => pl.blocks.map((b) => {
             if (b.blank) {
                 const pts = [[b.x, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h], [b.x + b.w, b.y]];
-                return { stage: b.stage, blank: true, shape: [pts], d: rounded(pts), at: [b.x + b.w / 2, b.y + b.h / 2], size: 8 };
+                return { stage: b.stage, blank: true, shape: [pts], rows: [[{ L: b.x, R: b.x + b.w, top: b.y, bot: b.y + b.h }]], d: rounded(pts), at: [b.x + b.w / 2, b.y + b.h / 2], size: 8 };
             }
 
             const rows = b.rows.map(r => ({ L: b.x + r.x - T_PAD, R: b.x + r.x + r.w + T_PAD, t: b.y + r.y, b: b.y + r.y + r.h }));
@@ -1020,9 +1410,9 @@
 
             const pts = outline(rows);
             return {
-                stage: b.stage, blank: false, shape: [pts], d: rounded(pts), size: 9.5,
+                stage: b.stage, blank: false, shape: [pts], rows: [rows], d: rounded(pts), size: 9.5,
                 // the number sits in the margin along the top, which is as tall as every other margin
-                at: [rows[0].L + 8 + String(b.stage).length * 3, rows[0].top + T_PAD / 2 + 0.5]
+                at: [rows[0].L + 8 + labelOf(b.stage).length * 3, rows[0].top + T_PAD / 2 + 0.5]
             };
         });
 
@@ -1063,12 +1453,12 @@
         // one path and one number for each level
         const gAreas = el('g', null, svg);
         const paths = [], labels = [];
-        for (let level = 0; level <= 14; level++) {
+        for (const level of LEVELS) {
             const fill = getStageColors(level).fill;
             const path = el('path', { class: 'area', fill, stroke: fill, 'stroke-width': 1.4, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round' }, gAreas);
             const label = el('text', { fill, 'font-weight': 800, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, gAreas);
             label.style.fontFamily = 'inherit';
-            label.textContent = level;
+            label.textContent = labelOf(level);
             paths.push(path);
             labels.push(label);
         }
@@ -1127,7 +1517,7 @@
             if (right && progress.stage >= 14) return;
 
             const fromPos = cards.map(c => [c.x, c.y]);
-            const fromAreas = shown || state.areas.map(a => ({ parts: a.shape.map(sample), at: a.at }));
+            const fromAreas = shown || state.areas.map(a => ({ parts: a.rows, at: a.at }));
 
             // The answer, given when the word's turn comes (an early one would not count)
             const lastAt = word.repetitions && word.repetitions.length ? word.repetitions[word.repetitions.length - 1].timestamp : 0;
@@ -1150,7 +1540,7 @@
                 return;
             }
 
-            const toAreas = L.areas.map(a => ({ parts: a.shape.map(sample), at: a.at }));
+            const toAreas = L.areas.map(a => ({ parts: a.rows, at: a.at }));
             const started = performance.now();
             card.el.style.zIndex = '50';        // it flies over the others
 
@@ -1175,11 +1565,11 @@
                     card.el.style.zIndex = '';
                 } else {
                     shown = toAreas.map((to, s) => ({
-                        parts: blend(fromAreas[s].parts, to.parts, e),
+                        parts: blendRows(fromAreas[s].parts, to.parts, e),
                         at: [fromAreas[s].at[0] + (to.at[0] - fromAreas[s].at[0]) * e, fromAreas[s].at[1] + (to.at[1] - fromAreas[s].at[1]) * e]
                     }));
                     shown.forEach((a, s) => {
-                        paths[s].setAttribute('d', polyline(a.parts));
+                        paths[s].setAttribute('d', shapePath(a.parts));
                         labels[s].setAttribute('x', a.at[0]);
                         labels[s].setAttribute('y', a.at[1]);
                         labels[s].setAttribute('font-size', L.areas[s].size);
@@ -1240,7 +1630,7 @@
         ['const old = bubbles[order];',
             'const old = row.dataset.ladder ? bubbles.find(b => b.dataset.order == order) : bubbles[order];'],
         ["old.replaceWith(createBubble(data, document.createElement('div'), order));",
-            "const fresh = createBubble(data, document.createElement('div'), order); old.replaceWith(fresh); if (row.dataset.ladder) { ['gs', 'lv', 'n'].forEach(k => { if (old.dataset[k] !== undefined) fresh.dataset[k] = old.dataset[k]; }); fresh.style.gridColumn = old.style.gridColumn; fresh.style.gridRow = old.style.gridRow; fresh.dataset.order = order; const lv = row.querySelector('.ladder-level[data-stage=\"' + data.stage + '\"]'); if (lv && lv !== fresh.parentNode) lv.appendChild(fresh); }"],
+            "const fresh = createBubble(data, document.createElement('div'), order); old.replaceWith(fresh); if (row.dataset.ladder) { ['gs', 'lv', 'n'].forEach(k => { if (old.dataset[k] !== undefined) fresh.dataset[k] = old.dataset[k]; }); fresh.style.gridColumn = old.style.gridColumn; fresh.style.gridRow = old.style.gridRow; fresh.dataset.order = order; const lv = row.querySelector('.ladder-level[data-stage=\"' + (data.stage === 1 ? 2 : data.stage) + '\"]'); if (lv && lv !== fresh.parentNode) lv.appendChild(fresh); }"],
         ["const row = card.querySelector('.set-words-bubbles');",
             "const row = card.querySelector('.set-words-bubbles'); if (row && row.__svgRedraw) { row.__svgRedraw(now); return; }"],
         ['    function redrawBubbles(card, set, now) {',
@@ -1262,6 +1652,11 @@
         // Бабблы: 1 hand-cut wavy edges (the app's own), 2 straight edges, 3 straight and rounder
         'html[data-bubbles="2"] .bubble-uneven::before { clip-path: none !important; border-radius: 6px !important; }' +
         'html[data-bubbles="3"] .bubble-uneven::before { clip-path: none !important; border-radius: 13px !important; }' +
+        // Набор: 2 -- no rounded plate under a set: a square ground of the same colour, sets parted by a line (the
+        // first set has one above it too), and the areas have the room the plate's margin took
+        'html[data-set="2"] .set-card { background: var(--set-bg) !important; border: none !important; border-radius: 0 !important; border-bottom: 1px solid rgba(148,163,184,.3) !important; padding-left: 0 !important; padding-right: 0 !important; }' +
+        'html[data-set="2"] .dict-sets-list > .set-card:first-child { border-top: 1px solid rgba(148,163,184,.3) !important; }' +
+        'html[data-set="2"] .set-card-header { padding-left: 14px !important; padding-right: 10px !important; }' +
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
         // document cannot be reached; a message gets through either way.
