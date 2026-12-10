@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "ffffbf6aaa797205d552b5d15b4fdb780e4133c4",
+  "short": "ffffbf6",
+  "date": "2026-12-10T12:28:21+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: лейаут 5, бабблы без переноса, телефон и приближение по вырезу",
+  "body": "Макет 3: лейаут 5 (дефолт) — ряды слева направо, цифра уровня внутри области",
+  "parents": [],
+  "files": 1,
+  "insertions": 110,
+  "deletions": 31
+ },
+ {
   "hash": "d2e7de2d2c2741ed7135aab71b25795b0da4cab9",
   "short": "d2e7de2",
   "date": "2026-12-10T07:08:20+05:00",
