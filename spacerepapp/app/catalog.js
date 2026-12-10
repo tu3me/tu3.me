@@ -1840,7 +1840,7 @@ function catalog(container) {
         if (made.set) {
             // One generation spent: each one the person asks for, and only
             // when a set came of it -- see calendar.gensLeft.
-            await store.spend('gen');
+            await store.spend();
             drawGens();
             syncCatalog();
 
@@ -6868,11 +6868,11 @@ function catalog(container) {
      * sets rather than kept as a mark on the language, so that it reaches another
      * device with them and there is nothing new in the record of the languages.
      *
-     * The old sample is nobody's writing, and nor is the bonus set the owner
-     * puts on the server for the piggy bank -- see calendar.js.
+     * The old sample is nobody's writing, and nor are the two sets of the
+     * piggy bank -- see calendar.js.
      */
     function writtenOnly(tag) {
-        const sets = store.allSets().filter(set => set.originalLang === tag && !isOldSample(set) && !set.bonus);
+        const sets = store.allSets().filter(set => set.originalLang === tag && !isOldSample(set) && !set.traybank && !set.tray);
 
         return sets.length > 0 && sets.every(set => !String(set.id).startsWith(CATALOG_ID));
     }

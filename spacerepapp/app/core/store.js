@@ -114,13 +114,14 @@ function store() {
      * set that slipped past one of them would be deleted words turning up in
      * a game.
      *
-     * The bonus set is left out the same way (9 December 2026): the words the
-     * piggy bank is filled from, one a day the plan is kept, put on the
-     * server by the owner for each player -- see calendar.js. Nobody is shown
-     * it and nothing plays it; it reaches the screen only a word at a time,
-     * through the bank. It travels with the sets, which is why it is one.
+     * The two sets of the piggy bank are left out the same way (9 December
+     * 2026): the tray bank the words come from (`traybank`), put on the server by
+     * the owner for each player, and the tray they are moved into (`tray`) -- see
+     * calendar.js. Nobody is shown either as a set and nothing plays them;
+     * the calendar card draws them. They travel with the sets, which is why
+     * they are sets.
      */
-    const live = () => sets.filter(s => !s.archived && !s.bonus);
+    const live = () => sets.filter(s => !s.archived && !s.traybank && !s.tray);
 
     // Live references into `sets` — the games build their own session pools from these
     function wordsOf(setId) {
@@ -575,19 +576,21 @@ function store() {
     }
 
     /*
-     * What the player has spent and gathered of what the app gives (9
-     * December 2026): a free generation of a set by the model, one entry each
-     * (`gen`, see calendar.gensLeft), a word taken into the piggy bank
-     * (`pick`, with the word) and a gift of the calendar taken (`gift`, with
-     * the day it was the gift of, as calendar.js counts days) -- see
-     * calendar.js. Later the coins, themes,
-     * badges and skins of the owner's plan go here too.
+     * What the player has been given and has spent of what the app gives (9
+     * December 2026), an entry `{ at, type }` each: a free generation of a set
+     * by the model got with a gift of the calendar (`genGift`, with `day`, the
+     * day it was the gift of, as calendar.js counts days), and one spent
+     * (`genSpent`) -- see calendar.gensLeft. The piggy bank is not here: it
+     * is a set -- see calendar.js. Later the coins, themes, badges and skins
+     * of the owner's plan go here too.
      *
      * A journal that is only added to, and not a counter. Two devices of a
      * profile spending between two syncs each add an entry, and the union
      * has both; two counters would have one of them win and the other's
-     * spending vanish. Every entry carries an id of its own, by which the
-     * union is made -- here and on the server alike, see server/api/sync.php.
+     * spending vanish. An entry is known by its type and its moment, as an
+     * answer is by its timestamp and a record by its `at`: two of one type in
+     * one millisecond are not something a person does. The union is made by
+     * those two, here and on the server alike -- see server/api/sync.php.
      * Nothing is dated as a whole: the union needs no date to be right.
      *
      * Kept under a key of its own beside the sets, and of the profile, not of
@@ -599,24 +602,24 @@ function store() {
     const saveInventory = () => storage.set('inventory', inventory);
 
     function add(entry) {
-        inventory.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now() }, entry));
+        inventory.push(Object.assign({ at: Date.now() }, entry));
 
         return saveInventory();
     }
 
-    const spend = (kind) => add({ kind: kind });
+    // A generation spent.
+    const spend = () => add({ type: 'genSpent' });
 
-    // A word of the bonus set taken into the bank, named by its original.
-    const pick = (word) => add({ kind: 'pick', word: String(word) });
+    // A generation given by a gift of the calendar, named by the gift's day.
+    const takeGift = (day) => add({ type: 'genGift', day: day });
 
-    // A gift of the calendar taken, named by its day.
-    const takeGift = (day) => add({ kind: 'gift', day: day });
+    const entryKey = (entry) => `${entry.type}|${entry.at}`;
 
     // The entries another device has, put beside ours. Answers whether any
     // were new here.
     function mergeInventory(list) {
-        const have = new Set(inventory.map(e => e.id));
-        const fresh = (Array.isArray(list) ? list : []).filter(e => e && typeof e.id === 'string' && !have.has(e.id));
+        const have = new Set(inventory.map(entryKey));
+        const fresh = (Array.isArray(list) ? list : []).filter(e => e && typeof e.type === 'string' && Number.isInteger(e.at) && !have.has(entryKey(e)));
 
         if (!fresh.length) return false;
 
@@ -628,7 +631,6 @@ function store() {
 
     store.inventory = () => inventory;
     store.spend = spend;
-    store.pick = pick;
     store.takeGift = takeGift;
     store.mergeInventory = mergeInventory;
     store.replaceInventory = (list) => {

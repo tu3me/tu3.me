@@ -18,19 +18,21 @@
  * ones included; should it ever change, the days before need the plan they
  * had written down somewhere (the owner: not yet).
  *
- * The bank is filled from the bonus set the owner puts on the server for each
- * player (server/bonus.py). A day the plan is kept earns a word: the card with
+ * The bank is filled from the tray bank the owner puts on the server for
+ * each player (server/traybank.py). A day the plan is kept earns a word: the card with
  * the question mark starts to jump, and pressed, flies out into a window of
- * three words of the bonus set, of which the player takes one (the owner, 9
+ * three words of the tray bank, of which the player takes one (the owner, 9
  * December 2026). A day missed strikes the last word out, and a kept day after
  * that brings the struck word back instead of earning a new one. Nine words
- * not struck can go to the catalog as a set (Add), and the set made remembers
- * how many it took (`fromBank`).
+ * not struck can go to the catalog as a set (Add).
  *
- * The words taken are the one thing here that is written down -- a choice
- * cannot be read off anything -- and they go into the profile's journal
- * (store.pick), which every device only adds to. Everything else about the
- * bank is played out from the days, the journal and the sets made from it.
+ * Two hidden sets hold it (the owner, 9 December 2026), travelling with the
+ * other sets and shown by nothing (see store.sets): the tray bank
+ * (`traybank`), which the words come from, and the tray (`tray`), which
+ * they go into. A word taken is moved
+ * whole, the word and its translation, from the one to the other, so nothing
+ * done to the tray bank afterwards touches the bank. What is struck out, and
+ * how many words wait to be taken, is played out from the days.
  *
  * The gifts come with the streak (the owner, 9 December 2026; by days kept in
  * all for the few hours before): on the 3rd day of a run of kept days, then
@@ -148,7 +150,7 @@ function calendar() {
      * Everything the card shows, worked out from the sets as they are now.
      *
      * Every set is read, the deleted ones too: they were played, and the
-     * days they were played on happened. The bonus set has no answers. In a
+     * days they were played on happened. The tray bank has no answers. In a
      * set whose timers are switched off (the eye's menu, see store.viewOf)
      * nothing is early: every word of it is offered as due.
      */
@@ -159,7 +161,7 @@ function calendar() {
         let wrong = 0;
 
         store.allSets().forEach(set => {
-            if (set.bonus) return;
+            if (set.traybank) return;
 
             const timed = store.viewOf(set).srs;
 
@@ -192,7 +194,7 @@ function calendar() {
 
         // The gifts taken, by the day they were the gift of.
         const taken = new Set(store.inventory()
-            .filter(entry => entry.kind === 'gift' && Number.isInteger(entry.day))
+            .filter(entry => entry.type === 'genGift' && Number.isInteger(entry.day))
             .map(entry => entry.day));
 
         /*
@@ -269,47 +271,46 @@ function calendar() {
     }
 
     /*
-     * The bank, played out day by day from the day the bonus set came (its
-     * `createdAt`, which server/bonus.py keeps when the set is topped up).
+     * The bank, played out day by day from the day the tray bank came (its
+     * `createdAt`, which server/traybank.py keeps when the set is topped up).
      *
-     * A kept day earns a word to pick, or brings back the first struck one
+     * The tray keeps every word ever taken into it, in the order taken,
+     * each with the moment it was (`at`); a word that has gone on to the
+     * catalog with Add stays, marked with the moment it went (`taken`). The
+     * words standing in the bank are the ones not gone; keeping the gone ones
+     * is what lets the past be played out as it was.
+     *
+     * A kept day earns a word to take, or brings back the first struck one
      * if there is one; a missed day strikes the last word still standing. A
      * gift's day kept by the gift alone does neither: the plan is what the
-     * bank is for.
-     * The struck words are therefore always the last ones. Each day's own
-     * events are played before the day itself is: the words picked and the
-     * sets made from the bank that day, in the order they happened. A set
-     * takes the words standing at that moment, from the front, and never
-     * more than stand.
+     * bank is for. The struck words are therefore always the last ones. Each
+     * day's own events are played before the day itself is: the words taken
+     * in and the words gone out that day, in the order they happened.
      *
-     * A word picked twice -- two devices offline the same day -- counts once.
-     * A pick of a word the bonus set no longer has is left out.
-     *
-     * The three words offered are the first three of a queue: the bonus set
-     * in its order, less the words taken, and with the two passed over each
-     * time moved to its end, so the next offer is three new words while the
-     * set lasts. Played out from the picks, so every device offers the same.
+     * The three words offered are the first three of the tray bank, less any
+     * the bank has already -- the set is the server's too, and a copy of it
+     * topped up there may come back with a word this device moved. The two
+     * passed over are moved to the set's end when one is taken (takeWord), so
+     * the next offer is three new words while the set lasts.
      */
     const OFFER = 3;
 
+    const sourceSet = () => store.allSets().find(set => set.traybank && !set.archived) || null;
+    const traySet = () => store.allSets().find(set => set.tray && !set.archived) || null;
+
     function bankOf(first, today, count, byGift) {
-        const bonus = store.allSets().find(set => set.bonus && !set.archived) || null;
-        const pool = (bonus && bonus.words) || [];
-        const byWord = new Map(pool.map(w => [w.original, w]));
+        const source = sourceSet();
+        const kept = traySet();
+        const all = ((kept && kept.words) || []).slice().sort((a, b) => (a.at || 0) - (b.at || 0));
 
-        const seen = new Set();
-        const picked = store.inventory()
-            .filter(entry => entry.kind === 'pick' && byWord.has(entry.word))
-            .sort((a, b) => (a.at || 0) - (b.at || 0))
-            .filter(entry => !seen.has(entry.word) && seen.add(entry.word));
+        const gone = new Map();
+        all.forEach(w => { if (w.taken) gone.set(w.taken, (gone.get(w.taken) || 0) + 1); });
 
-        const events = picked.map(entry => ({ at: entry.at || 0, word: entry.word }))
-            .concat(store.allSets()
-                .filter(set => set.fromBank > 0 && set.createdAt)
-                .map(set => ({ at: set.createdAt, count: set.fromBank })))
+        const events = all.map(w => ({ at: w.at || 0, word: w }))
+            .concat([...gone].map(([at, n]) => ({ at: at, count: n })))
             .sort((a, b) => a.at - b.at);
 
-        const bank = [];
+        let standing = 0;
         let struck = 0;
         let earned = 0;
         let next = 0;
@@ -318,21 +319,21 @@ function calendar() {
             while (next < events.length && dayOf(events[next].at) <= until) {
                 const event = events[next++];
 
-                if (event.word) bank.push(byWord.get(event.word));
-                else bank.splice(0, Math.min(event.count, bank.length - struck));
+                if (event.word) standing++;
+                else standing -= Math.min(event.count, standing - struck);
             }
         };
 
-        if (pool.length) {
-            const start = Math.max(first, bonus.createdAt ? dayOf(bonus.createdAt) : first);
+        const since = source && source.createdAt ? dayOf(source.createdAt) : all.length ? dayOf(all[0].at || 0) : null;
 
-            for (let day = start; day <= today; day++) {
+        if (since !== null) {
+            for (let day = Math.max(first, since); day <= today; day++) {
                 play(day);
 
                 if (count(day) >= PLAN) {
                     if (struck) struck--;
                     else earned++;
-                } else if (day < today && !byGift.has(day) && bank.length - struck > 0) {
+                } else if (day < today && !byGift.has(day) && standing - struck > 0) {
                     struck++;
                 }
             }
@@ -340,37 +341,53 @@ function calendar() {
             play(Infinity);
         }
 
-        const queue = pool.map(w => w.original);
+        const words = all.filter(w => !w.taken);
+        const have = new Set(all.map(w => w.original));
+        const queue = ((source && source.words) || []).filter(w => !have.has(w.original));
+        const pending = Math.max(0, earned - all.length);
 
-        picked.forEach(entry => {
-            const shown = queue.slice(0, OFFER);
-            const at = queue.indexOf(entry.word);
-
-            if (at === -1) return;
-
-            queue.splice(at, 1);
-
-            if (shown.includes(entry.word)) {
-                shown.filter(w => w !== entry.word).forEach(w => {
-                    queue.splice(queue.indexOf(w), 1);
-                    queue.push(w);
-                });
-            }
-        });
-
-        const pending = Math.max(0, earned - picked.length);
+        struck = Math.min(struck, words.length);
 
         return {
-            bonus: bonus,
-            words: bank,
+            source: source,
+            words: words,
             struck: struck,
-            ready: bank.length - struck,
+            ready: words.length - struck,
             pending: pending,
-            offer: pending ? queue.slice(0, OFFER).map(w => byWord.get(w)) : [],
+            offer: pending ? queue.slice(0, OFFER) : [],
 
             // The three that would be offered, earned or not -- see rehearsal.
-            next: queue.slice(0, OFFER).map(w => byWord.get(w))
+            next: queue.slice(0, OFFER)
         };
+    }
+
+    /*
+     * A word taken: moved whole from the tray bank into the bank, with
+     * the moment, and the two words offered beside it moved to the source's
+     * end. Both sets are dated, as any change a person makes to a set is, and
+     * go to the server and the other devices like one. The bank is made the
+     * first time, in the source's two languages.
+     */
+    async function takeWord(chosen, shown) {
+        const source = sourceSet();
+        if (!source) return;
+
+        let bank = traySet();
+
+        if (!bank) {
+            bank = { id: 'tray', tray: true, title: 'Tray', originalLang: source.originalLang, translationLang: source.translationLang, words: [] };
+            store.addSet(bank, true);
+        }
+
+        const passed = shown.map(w => w.original).filter(w => w !== chosen.original);
+        const rest = source.words.filter(w => w.original !== chosen.original);
+
+        source.words = rest.filter(w => !passed.includes(w.original)).concat(rest.filter(w => passed.includes(w.original)));
+        bank.words.push({ original: chosen.original, translation: chosen.translation, at: Date.now() });
+
+        store.touch(source);
+        store.touch(bank);
+        await store.save();
     }
 
     /*
@@ -384,7 +401,7 @@ function calendar() {
      * (the owner, 9 December 2026).
      */
     function gensLeft() {
-        const spent = store.inventory().filter(entry => entry.kind === 'gen').length;
+        const spent = store.inventory().filter(entry => entry.type === 'genSpent').length;
 
         return Math.max(0, FREE_GENS + read().gifts - spent);
     }
@@ -424,7 +441,7 @@ function calendar() {
     const rehearsal = { word: false, gift: null, words: [] };
 
     // The three words a rehearsal offers: those the bank would offer next,
-    // less the ones a rehearsal took already, and where there is no bonus set
+    // less the ones a rehearsal took already, and where there is no tray bank
     // three words of the sets on the list.
     function rehearsedOffer() {
         const taken = new Set(rehearsal.words.map(w => w.original));
@@ -796,21 +813,26 @@ function calendar() {
      */
     async function addSet() {
         const bank = read().bank;
+        const kept = traySet();
 
-        if (bank.ready < PLAN || !bank.bonus) return;
+        if (bank.ready < PLAN || !kept) return;
 
-        const own = bank.bonus.translationLang;
-        const words = bank.words.slice(0, bank.ready).map(w => ({ original: w.original, translation: w.translation }));
+        const own = kept.translationLang;
+        const going = bank.words.slice(0, bank.ready);
         const day = new Intl.DateTimeFormat(tr.forLang(own), { day: 'numeric', month: 'short' }).format(new Date());
+        const now = Date.now();
 
         store.addSet({
-            id: Date.now().toString(),
+            id: now.toString(),
             title: `${tr.of(own, 'bankSetName')} · ${day}`,
-            words: words,
-            originalLang: bank.bonus.originalLang,
-            translationLang: own,
-            fromBank: words.length
+            words: going.map(w => ({ original: w.original, translation: w.translation })),
+            originalLang: kept.originalLang,
+            translationLang: own
         }, true);
+
+        // The words gone stay in the bank, marked: see bankOf.
+        going.forEach(w => { w.taken = now; });
+        store.touch(kept);
 
         await store.save();
         changed();
@@ -1013,11 +1035,13 @@ function calendar() {
             if (done) return;
             done = true;
 
+            const chosen = bank.offer.find(w => w.original === word.dataset.word);
+
             if (trial) {
                 rehearsal.word = false;
-                rehearsal.words.push(bank.offer.find(w => w.original === word.dataset.word));
+                rehearsal.words.push(chosen);
             } else {
-                await store.pick(word.dataset.word);
+                await takeWord(chosen, bank.offer);
             }
 
             const box = document.querySelector('.bank-scroll');
@@ -1088,6 +1112,7 @@ function calendar() {
     }
 
     calendar.read = read;
+    calendar.takeWord = takeWord;
     calendar.giftReady = () => read().ready.length > 0;
     calendar.gensLeft = gensLeft;
     calendar.html = html;
