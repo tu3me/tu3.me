@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "1530a985b38334d5a3a7801bd28001f8c515e40b",
+  "short": "1530a98",
+  "date": "2026-12-11T11:23:03+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: подсказки к переключателям, приближение по вырезу браузерным щипком, плашка скорости в потоке",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 127,
+  "deletions": 6
+ },
+ {
   "hash": "80441660971b7868c3bbae01b4a167a0560763be",
   "short": "8044166",
   "date": "2026-12-11T10:44:54+05:00",

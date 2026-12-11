@@ -15,19 +15,34 @@
     /* The mock-ups scroll inside #view and not in the page: a page wider than a phone makes the phone
        widen its window to fit it, and the whole sheet is then drawn at the wrong size. The page itself
        is exactly the window, and it can still be pinched and moved by the browser as any page can. */
-    #speedbar { position: fixed; left: 8px; top: 6px; z-index: 5; font-size: 12px; color: #27272a; background: rgba(255,255,255,.85); padding: 3px 8px; border-radius: 8px; }
+    #speedbar { position: absolute; left: 8px; top: 6px; z-index: 5; font-size: 12px; color: #27272a; background: rgba(255,255,255,.85); padding: 3px 8px; border-radius: 8px; }
     #speedbar input { width: 56px; font: inherit; }
     #view { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: auto; display: flex; }
     /* #scaler takes the room the scaled stage takes (a transform does not), and its auto margins centre
        it while it is smaller than the window. */
     #scaler { position: relative; margin: auto; flex: none; overflow: hidden; }
-    .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; gap: 64px; padding: 24px; }
+    .stage { position: absolute; left: 0; top: 34px; transform-origin: 0 0; display: flex; gap: 64px; padding: 24px; }
     .col { display: flex; flex-direction: column; align-items: center; gap: 22px; }
     .cap { flex: none; white-space: nowrap; display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: #52525b; }
     .cap b { font-weight: 700; color: #27272a; }
     .capbox { display: flex; align-items: baseline; justify-content: center; gap: 10px; width: 408px; }
     .opts { display: flex; gap: 7px; font-size: 11px; white-space: nowrap; color: #52525b; min-height: 16px; }
     .opt { display: inline-flex; align-items: center; gap: 5px; }
+    .opt-label { cursor: pointer; border-bottom: 1px dotted #a1a1aa; }
+    .opt-label:hover { color: #27272a; }
+    /* the list of a switch's values, under its label */
+    .opt-tip {
+        position: fixed; left: 0; top: 0; transform-origin: 0 0; z-index: 100; min-width: 150px; white-space: nowrap;
+        padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font-size: 12px; text-align: left;
+    }
+    .opt-tip button {
+        display: flex; gap: 8px; width: 100%; padding: 3px 8px; border: 0; border-radius: 5px;
+        background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer;
+    }
+    .opt-tip button:hover { background: #f4f4f5; }
+    .opt-tip button.on { font-weight: 700; background: #e4e4e7; }
+    .opt-tip b { flex: none; width: 16px; color: #71717a; font-weight: 700; }
     .sw {
         width: 18px; height: 18px; padding: 0; box-sizing: border-box; cursor: pointer;
         border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a;
@@ -58,6 +73,12 @@
     }
     /* a larger target than the cut-out itself */
     .island::before { content: ""; position: absolute; inset: -10px -14px; }
+    /* On a touch device the page scrolls as any page does, and the notch sets the browser's own pinch scale (see the script) */
+    @media (pointer: coarse) {
+        html, body { height: auto; overflow: auto; }
+        #view { position: static; display: block; overflow: visible; }
+        #scaler { margin: 0 auto; }
+    }
     .home {
         position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
         width: 128px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .55);
@@ -1941,7 +1962,75 @@
             send();
         });
         frame.addEventListener('load', send);
+        btn.addEventListener('setval', send);
     });
+
+    /*
+     * A press on the label of a switch opens the list of its values, one to two words each; a press on a value
+     * sets it, a second press on the label (or one anywhere else) closes the list.
+     */
+    const NAMES = {
+        outline: ['Пунктирный контур', 'Сплошной тонкий контур', 'Сплошной толстый контур', 'Без контура'],
+        fill: ['Слабая заливка', 'Средняя заливка', 'Насыщенная заливка', 'Без заливки'],
+        anim: ['Области плавно перестраиваются', 'Пружинят и успокаиваются', 'Быстро и ровно', 'Без анимации, сразу', 'Контур тает, новый проявляется', 'Баббл летит в центр, затем в область', 'Как 6, но через свою область'],
+        layout: ['Змейка: ряды туда и обратно', 'Змейка, пустые области стопкой', 'Плотная, пустые стопкой', 'Просторная, номер сверху', 'Ряды слева направо, номер слева', 'Как 5, рваные края на переносе', 'Каждая область — прямоугольник', 'Свободная, по алгоритму', 'Как 6, зазоры равны', 'Ленты: своя на каждую строку', 'Как 10, пустые гармошкой'],
+        bubbles: ['Неровные края, как в приложении', 'Скруглённые углы', 'Сильно скруглённые, почти овалы', 'Как 2, пустая карточка той же высоты'],
+        set: ['Карточки с рамкой и отступами', 'На всю ширину, линия между наборами', 'Как 2, без зазоров, скруглены края']
+    };
+    const NAMES_4 = { layout: ['Бабблы в строку', 'Бабблы плиткой'] };
+    // The list stands under its label, at one size on the screen whatever the page is zoomed to, and inside what is
+    // seen of the page (the visual viewport): moved aside if it would run out of it, above the label if there is no room below
+    const placeTip = (box, label) => {
+        const vv = window.visualViewport || { scale: 1, offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight };
+        const k = 1 / vv.scale, pad = 6 * k;
+        box.style.transform = 'scale(' + k + ')';
+        const w = box.offsetWidth * k, h = box.offsetHeight * k;
+        const at = label.getBoundingClientRect();
+        let x = at.left, y = at.bottom + 4 * k;
+        if (y + h > vv.offsetTop + vv.height - pad) y = at.top - h - 4 * k;
+        x = Math.max(vv.offsetLeft + pad, Math.min(x, vv.offsetLeft + vv.width - w - pad));
+        y = Math.max(vv.offsetTop + pad, Math.min(y, vv.offsetTop + vv.height - h - pad));
+        box.style.left = x + 'px';
+        box.style.top = y + 'px';
+    };
+    let tip = null;
+    const closeTip = () => { if (tip) { tip.remove(); tip = null; } };
+    document.querySelectorAll('.opt').forEach(opt => {
+        const btn = opt.querySelector('button.sw');
+        const text = opt.firstChild;
+        if (!btn || !text || text.nodeType !== 3) return;
+        const label = document.createElement('span');
+        label.className = 'opt-label';
+        label.textContent = text.textContent.trim();
+        text.replaceWith(label, document.createTextNode(' '));
+        const names = (btn.dataset.for === 'app4' && NAMES_4[btn.dataset.k]) || NAMES[btn.dataset.k];
+        label.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const mine = tip && tip.owner === opt;
+            closeTip();
+            if (mine || !names) return;
+            tip = document.createElement('div');
+            tip.className = 'opt-tip';
+            names.forEach((name, i) => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = Number(btn.textContent) === i + 1 ? 'on' : '';
+                item.innerHTML = '<b>' + (i + 1) + '</b><span></span>';
+                item.lastChild.textContent = name;
+                item.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    btn.textContent = i + 1;
+                    btn.dispatchEvent(new Event('setval'));
+                    closeTip();
+                });
+                tip.appendChild(item);
+            });
+            tip.owner = opt;
+            document.body.appendChild(tip);
+            placeTip(tip, label);
+        });
+    });
+    document.addEventListener('click', closeTip);
 
     /*
      * The stage is drawn at one scale for all four phones (everything in view), and the page
@@ -1949,20 +2038,25 @@
      * screen fills the window exactly, its top edge at the top of the window, so that the cut-out
      * itself is out of view. It locks nothing; pressing it again goes back to the overview.
      */
+    // The bar is part of the scrolled page, not pinned over it: pinned, it hid what was under it
+    document.getElementById('scaler').appendChild(document.getElementById('speedbar'));
+    const BAR = 34;     // the strip above the stage that the speed bar stands in (the stage's top in the CSS)
     const stageEl = document.getElementById('stage');
     const scaler = document.getElementById('scaler');
     const view = document.getElementById('view');
-    const viewW = () => view.clientWidth;
-    const viewH = () => view.clientHeight;
+    // On a touch device #view is not a window of its own but the page (it has the height of what is in it), so the window is measured
+    const touch = matchMedia('(pointer: coarse)');
+    const viewW = () => touch.matches ? document.documentElement.clientWidth : view.clientWidth;
+    const viewH = () => touch.matches ? innerHeight : view.clientHeight;
     let zoomedTo = null;
 
     const apply = (s) => {
         stageEl.style.transform = 'scale(' + s + ')';
         scaler.style.width = stageEl.offsetWidth * s + 'px';
         // zoomed in, a screenful of room below, so that a phone near the bottom can still be brought to the top
-        scaler.style.height = stageEl.offsetHeight * s + (zoomedTo ? viewH() : 0) + 'px';
+        scaler.style.height = stageEl.offsetHeight * s + BAR + (zoomedTo ? viewH() : 0) + 'px';
     };
-    const overview = () => Math.min(1, viewW() / stageEl.offsetWidth, viewH() / stageEl.offsetHeight);
+    const overview = () => Math.min(1, viewW() / stageEl.offsetWidth, (viewH() - BAR) / stageEl.offsetHeight);
 
     function fit() { if (!zoomedTo) apply(overview()); }
 
@@ -1972,8 +2066,35 @@
     ['app1', 'app2', 'app3', 'app4'].forEach(id => document.getElementById(id).addEventListener('load', () => sendSpeed(document.getElementById(id))));
     addEventListener('resize', fit);
 
+    // One press, one zoom: on a touch device it is the browser's own pinch scale that is set (held for a moment, which
+    // is what makes the browser take it, then let go), so that pinching goes on working in both directions; the stage
+    // stays at its overview size. A mouse has no pinch, and there the stage is scaled as below.
+    let pinched = null, pinchBefore = 1;
+    const pinchTo = (scale, done) => {
+        const meta = document.querySelector('meta[name="viewport"]');
+        meta.content = 'width=device-width, initial-scale=' + scale + ', minimum-scale=' + scale + ', maximum-scale=' + scale;
+        setTimeout(() => {
+            meta.content = 'width=device-width, initial-scale=' + scale + ', minimum-scale=0.1, maximum-scale=10';
+            setTimeout(done, 50);
+        }, 120);
+    };
+
     document.querySelectorAll('.island').forEach(island => island.addEventListener('click', () => {
         const frame = island.closest('.phone').querySelector('iframe');
+
+        if (matchMedia('(pointer: coarse)').matches) {
+            const screen = island.closest('.screen');
+            const vv = window.visualViewport;
+            const back = pinched === screen;
+            pinched = back ? null : screen;
+            if (!back) pinchBefore = vv.scale;
+            // The app itself (under the status strip and the cut-out) is brought to the window: as wide as the window,
+            // or as tall if it is the tighter, its top at the top of the window, the cut-out above, out of view
+            const fr = frame.getBoundingClientRect();
+            pinchTo(back ? pinchBefore : Math.min(vv.width * vv.scale / fr.width, vv.height * vv.scale / fr.height),
+                () => (back ? screen : frame).scrollIntoView({ block: back ? 'center' : 'start', inline: 'center' }));
+            return;
+        }
 
         if (zoomedTo === frame) {
             zoomedTo = null;
