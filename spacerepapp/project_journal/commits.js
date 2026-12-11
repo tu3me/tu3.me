@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "bd379c546c57ec935fc88a578b75f84382a12d31",
+  "short": "bd379c5",
+  "date": "2026-12-11T18:32:49+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: анимация областей стартует от касания карточкой, полоса справа для щипка в Safari, защита от старых браузеров",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 42,
+  "deletions": 8
+ },
+ {
   "hash": "1e9a51ee1b510c2b60408f71218c27b3bda9622d",
   "short": "1e9a51e",
   "date": "2026-12-11T18:18:48+05:00",
