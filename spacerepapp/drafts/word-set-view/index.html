@@ -1058,8 +1058,6 @@
             row.querySelectorAll('.word-bubble-card').forEach(b => rects.set(b.dataset.order, b.getBoundingClientRect()));
             return { rects, areas: groups.map(g => g.shown || { parts: g.rows, at: g.at }) };
         };
-        // The place a bubble stood in, in the state taken (I)
-        const o_rect = (state, el) => state.rects.get(el.dataset.order);
         // ... and where they stand in the layout just made, with no motion
         const natural = () => {
             row.querySelectorAll('.word-bubble-card').forEach(b => { if (b.getAnimations) b.getAnimations().forEach(a => a.cancel()); });
@@ -1336,32 +1334,10 @@
             const flyMs = LEG * (pts.length - 1);
             const keys = flight(flyer, pts, stops.length || sevenOn() ? 1 : 0);
 
-            // 8: the outlines wait for the push. The bubble in the air goes on its last leap, and the moment its edge first touches
-            // a bubble of the area it is coming to (the last one it passes) is the moment the areas, and the bubbles in them, begin to
-            // move: as if the touch had set them going. They take their whole time (that of a leap) from there, going on after the
-            // bubble has landed if need be. (An area with no bubbles yet: at half the leap.)
-            let at = 0;
-            if (eightOn()) {
-                const z = zoomOf(), legs = pts.length - 1, from = (legs - 1) / legs;
-                const hit = Array.from(row.querySelectorAll('.word-bubble-card[data-lv="' + level + '"]'))
-                    .filter(c => c !== placed).map(c => o_rect(I, c)).filter(Boolean);
-                at = 0.5;
-                if (hit.length) {
-                    at = 0.95;
-                    for (const k of keys) {
-                        if (k.offset < from) continue;
-                        const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/.exec(k.transform);
-                        if (!m) continue;
-                        const sc = +m[3], hw = flyer.offsetWidth * sc * z / 2, hh = flyer.offsetHeight * sc * z / 2;
-                        const cx = (+m[1] + flyer.offsetWidth / 2) * z, cy = (+m[2] + flyer.offsetHeight / 2) * z;
-                        if (hit.some(r => cx + hw > r.left && cx - hw < r.right && cy + hh > r.top && cy - hh < r.bottom)) { at = Math.min(0.95, (k.offset - from) * legs); break; }
-                    }
-                }
-            }
             await play({
                 // 8: the shapes of the outlines worked out beforehand; the bubble, in its new look from the press, comes down at its full
-                // size into the place made ready for it. 6 and 7: the areas change over the last leap, as before
-                I, B, pre: eightOn(), morphAt: flyMs - LEG * (1 - at), morphMs: eightOn() ? LEG : LEG * (1 - at), bMs: eightOn() ? 0 : GROW, placed,
+                // size into the place made ready for it. The areas change over the whole of the last leap, in 6, 7 and 8
+                I, B, pre: eightOn(), morphAt: flyMs - LEG, morphMs: LEG, bMs: eightOn() ? 0 : GROW, placed,
                 fly: { el: flyer, keys, ms: flyMs }
             });
             return placed;

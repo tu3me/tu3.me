@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "b9be5fc19f91e09a693ccd4b7306f762717d339d",
+  "short": "b9be5fc",
+  "date": "2026-12-11T18:51:30+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: анимация областей снова на весь последний прыжок карточки",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 2,
+  "deletions": 26
+ },
+ {
   "hash": "08843578335e0c8803827f8510dedda0023a99ed",
   "short": "0884357",
   "date": "2026-12-11T18:39:07+05:00",
