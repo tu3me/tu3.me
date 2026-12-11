@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "1e9a51ee1b510c2b60408f71218c27b3bda9622d",
+  "short": "1e9a51e",
+  "date": "2026-12-11T18:18:48+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: подгонка по вырезу на телефоне без рамки (страница ровно в ширину окна), анимация областей на весь последний прыжок, жёсткая фиксация старого вида в момент клика",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 44,
+  "deletions": 23
+ },
+ {
   "hash": "6a5581900c43b9dee2c9a9c2f4d372946003a2de",
   "short": "6a55819",
   "date": "2026-12-11T17:56:36+05:00",

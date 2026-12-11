@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=0.25, maximum-scale=5">
 <title>Catalog mock-up — phone frames</title>
 <style>
     html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -75,13 +75,23 @@
     .island::before { content: ""; position: absolute; inset: -10px -14px; }
     /* On a touch device the page scrolls as any page does, and the notch sets the browser's own pinch scale (see the script) */
     @media (pointer: coarse) {
-        html, body { height: auto; overflow: auto; }
+        /* the page scrolls as a whole (the window, not the body, is what moves) */
+        html { height: auto; overflow: auto; }
+        body { height: auto; overflow: visible; }
         #view { position: static; display: block; overflow: visible; }
         #scaler { margin: 0 auto; }
         /* The phones stand one under another, so that the page need not be drawn at a fifth of its size and then pinched
            to five times that: the frames are then rastered at a scale of several times the page's, and mobile Safari
            ran out of memory with four of them and reloaded the page */
         .stage { flex-direction: column; align-items: center; gap: 40px; }
+        /* After a press on a cut-out the app is fitted to the window's width: the phone's frame goes (a page wider than the
+           window is shrunk to fit it by the phone, and the fitting would be undone), and the page is as wide as the app */
+        html.fitted .stage { padding: 0; gap: 0; }
+        html.fitted .capbox { width: 380px; flex-wrap: wrap; }
+        html.fitted .opts { flex-wrap: wrap; white-space: normal; }
+        html.fitted .phone { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+        html.fitted .phone::before, html.fitted .phone::after { display: none; }
+        html.fitted .screen { border-radius: 0; }
     }
     .home {
         position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
@@ -1145,6 +1155,23 @@
             const total = o.morphMs;
             cancelAnimationFrame(morphFrame);
 
+            // 8: everything stands as it stood before the press, set down by hand at once, before the shapes are worked out and
+            // before anything can be painted: the cards by an inline transform (not by the fill of an animation that has not
+            // begun, which an older browser may not hold for the first frame), the outlines and numbers by their old shapes
+            if (o.pre) {
+                row.querySelectorAll('.word-bubble-card').forEach(b => {
+                    if (b === o.placed) return;
+                    const rI = o.I.rects.get(b.dataset.order), rB = o.B.rects.get(b.dataset.order);
+                    if (rI && rB) b.style.transform = 'translate(' + (rI.left - rB.left) / f + 'px,' + (rI.top - rB.top) / f + 'px)';
+                });
+                groups.forEach((g, n) => {
+                    const a = o.I.areas[n];
+                    g.shown = { parts: a.parts, at: a.at };
+                    g.path.setAttribute('d', shapePath(a.parts));
+                    placeLabel(g, a.at);
+                });
+            }
+
             // Only the areas that change are redrawn
             const key = (a) => JSON.stringify(a.parts) + a.at.join();
             const moving = groups.map((g, n) => key(o.I.areas[n]) !== key(o.B.areas[n]));
@@ -1172,7 +1199,8 @@
                 const key = b.dataset.order, rI = o.I.rects.get(key), rB = o.B.rects.get(key);
                 if (!rI || !rB || !total) return;
                 const d = 'translate(' + (rI.left - rB.left) / f + 'px,' + (rI.top - rB.top) / f + 'px)';
-                b.animate([{ transform: d }, { transform: 'none' }], { duration: total, delay: o.morphAt || 0, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
+                const move = b.animate([{ transform: d }, { transform: 'none' }], { duration: total, delay: o.morphAt || 0, fill: o.pre ? 'both' : 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
+                if (o.pre) move.onfinish = move.oncancel = () => { b.style.transform = ''; };
             });
 
             // the areas: as they were, then to what they are
@@ -1302,9 +1330,9 @@
             const LEG = (stops.length ? 500 : 520) * slow(), GROW = 460 * slow();
             const flyMs = LEG * (pts.length - 1);
             await play({
-                // 8: the outlines open over the last part of the flight (half of the last leg), their shapes worked out beforehand, and the
+                // 8: the outlines open over the whole of the last leap, their shapes worked out beforehand, and the
                 // bubble, in its new look from the press, comes down at its full size into the place made ready for it. 6 and 7: as before
-                I, B, pre: eightOn(), morphAt: eightOn() ? flyMs - LEG * 0.5 : flyMs - LEG, morphMs: eightOn() ? LEG * 0.5 : LEG, bMs: eightOn() ? 0 : GROW, placed,
+                I, B, pre: eightOn(), morphAt: flyMs - LEG, morphMs: LEG, bMs: eightOn() ? 0 : GROW, placed,
                 fly: { el: flyer, keys: flight(flyer, pts, stops.length || sevenOn() ? 1 : 0), ms: flyMs }
             });
             return placed;
@@ -2313,28 +2341,21 @@
     ['app1', 'app2', 'app3', 'app4'].forEach(id => document.getElementById(id).addEventListener('load', () => sendSpeed(document.getElementById(id))));
     addEventListener('resize', fit);
 
-    // One press, one zoom: on a touch device it is the browser's own pinch scale that is set (held for a moment, which
-    // is what makes the browser take it, then let go), so that pinching goes on working in both directions; the stage
-    // stays at its overview size. A mouse has no pinch, and there the stage is scaled as below.
-    const pinchTo = (scale, done) => {
-        const meta = document.querySelector('meta[name="viewport"]');
-        meta.content = 'width=device-width, initial-scale=' + scale + ', minimum-scale=' + scale + ', maximum-scale=' + scale;
-        setTimeout(() => {
-            meta.content = 'width=device-width, initial-scale=' + scale + ', minimum-scale=0.1, maximum-scale=10';
-            setTimeout(done, 50);
-        }, 120);
-    };
-
     document.querySelectorAll('.island').forEach(island => island.addEventListener('click', () => {
         const frame = island.closest('.phone').querySelector('iframe');
 
         if (matchMedia('(pointer: coarse)').matches) {
-            // (a press only ever fits the app to the window; there is no press to undo it, the browser's own pinch does that)
-            const vv = window.visualViewport;
-            // The app itself (under the status strip and the cut-out) is brought to the window: as wide as the window (not the
-            // phone's frame, whose bezel would be seen at the sides), its top at the top of the window, the cut-out above, out of view
-            const fr = frame.getBoundingClientRect();
-            pinchTo(vv.width * vv.scale / fr.width, () => frame.scrollIntoView({ block: 'start', inline: 'center' }));
+            // A press only ever fits the app to the window; there is no press to undo it, the browser's own pinch does that.
+            // On a touch device the stage is scaled by CSS, as with a mouse, to the window's width, and the phone's frame is taken
+            // away (see html.fitted), so that the page is exactly as wide as the window: a wider one would be shrunk to fit by the
+            // phone, and the fitting undone. (Setting the browser's own scale through the viewport meta zoomed in mobile Safari
+            // and let it back out at once.) The app, not the frame with its bezel, fills the width, top at the top.
+            document.documentElement.classList.add('fitted');
+            zoomedTo = frame;
+            apply(viewW() / frame.offsetWidth);
+            apply(viewW() / frame.offsetWidth);
+            const at = frame.getBoundingClientRect();
+            scrollTo({ left: at.left + scrollX, top: at.top + scrollY, behavior: 'instant' });
             return;
         }
 
