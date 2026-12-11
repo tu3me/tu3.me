@@ -245,16 +245,15 @@
             return n === 0 ? 'hsl(32,16%,87%)' : 'hsl(' + WASH[n] + ',46%,85%)';
         };
 
-        // The ramp's colour at .4 over the dark theme's card (#1a4154), as one opaque colour
-        const solidOf = (colour) => {
-            const probe = document.createElement('span');
-            probe.style.color = colour;
-            document.body.appendChild(probe);
-            const c = (getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
-            probe.remove();
-            const back = [26, 65, 84];
-            return 'rgb(' + back.map((b, k) => Math.round(c[k] * 0.4 + b * 0.6)).join(',') + ')';
-        };
+        // The opaque colours of the areas, worked out once and written down, so that nothing is measured when a set is drawn. By area,
+        // 0 and 1 to 13. SOLID: the ramp's colour of the stage at .4 over the dark theme's card (#1a4154), what 'Фон 3' came to; the
+        // same in the light theme in layout 13. LIGHT_SOLID: the watercolour above at .95 over the light theme's white card. (If
+        // the ramp, the watercolours or the card's colour change, these are to be worked out afresh.)
+        const SOLID = ['rgb(110,134,146)', 'rgb(115,133,127)', 'rgb(110,135,125)', 'rgb(100,135,124)', 'rgb(92,134,124)', 'rgb(91,135,130)', 'rgb(92,135,138)',
+            'rgb(91,135,146)', 'rgb(89,128,146)', 'rgb(88,121,146)', 'rgb(86,110,146)', 'rgb(95,108,147)', 'rgb(95,104,147)', 'rgb(97,97,147)'];
+        const LIGHT_SOLID = ['rgb(228,224,219)', 'rgb(235,228,202)', 'rgb(229,235,202)', 'rgb(216,235,202)', 'rgb(202,235,205)', 'rgb(202,235,219)', 'rgb(202,235,231)',
+            'rgb(202,228,235)', 'rgb(202,218,235)', 'rgb(202,207,235)', 'rgb(208,202,235)', 'rgb(220,202,235)', 'rgb(231,202,235)', 'rgb(235,202,226)'];
+        const areaNo = (stage) => stage === 0 ? 0 : stage - 1;
 
         for (let stage = 0; stage <= 14; stage++) {
             if (stage === 1) continue;
@@ -265,9 +264,9 @@
             path.setAttribute('fill', fill);
             path.setAttribute('stroke', fill);
             path.setAttribute('stroke-width', '1.4');
-            path.style.setProperty('--solid', solidOf(fill));
+            path.style.setProperty('--solid', SOLID[areaNo(stage)]);
             path.style.setProperty('--wc', watercolour(stage));
-            path.style.setProperty('--wcs', stage === 0 ? 'hsl(32,10%,72%)' : 'hsl(' + WASH[stage - 1] + ',28%,72%)');
+            path.style.setProperty('--wcsolid', LIGHT_SOLID[areaNo(stage)]);
             path.setAttribute('stroke-dasharray', '5 4');
             path.setAttribute('stroke-linejoin', 'round');
             svg.appendChild(path);
@@ -1145,6 +1144,26 @@
             const f = zoomOf();
             const total = o.morphMs;
             cancelAnimationFrame(morphFrame);
+
+            // Only the areas that change are redrawn
+            const key = (a) => JSON.stringify(a.parts) + a.at.join();
+            const moving = groups.map((g, n) => key(o.I.areas[n]) !== key(o.B.areas[n]));
+
+            // 8: every shape the outlines pass through is worked out here, before anything moves, and not during the flight
+            const FRAMES = 14;
+            let frames = null;
+            if (o.pre) {
+                frames = [];
+                for (let k = 0; k <= FRAMES; k++) {
+                    const e = easeOut(k / FRAMES);
+                    frames.push(groups.map((g, n) => {
+                        if (!moving[n]) return null;
+                        const a = o.I.areas[n], b = o.B.areas[n];
+                        const parts = blendRows(a.parts, b.parts, e);
+                        return { parts, at: [a.at[0] + (b.at[0] - a.at[0]) * e, a.at[1] + (b.at[1] - a.at[1]) * e], d: shapePath(parts) };
+                    }));
+                }
+            }
             groups.forEach(g => { g.moving = true; g.shown = null; g.path.style.opacity = ''; });
 
             // the cards: held where they were, then to where they are
@@ -1166,12 +1185,37 @@
             };
             // Only the areas that change are redrawn (at every frame: held to every other one, the outlines were seen to jerk):
             // most of an answer's fourteen outlines stand still, and a slow phone had the work of all of them
-            const key = (a) => JSON.stringify(a.parts) + a.at.join();
-            const moving = groups.map((g, n) => key(o.I.areas[n]) !== key(o.B.areas[n]));
+            let lastNow = 0, dtSum = 0, dtN = 0, lastK = -1;
             const step = (now) => {
                 if (finished) return;
                 const t = now - started - (o.morphAt || 0);
                 if (t >= total) { finish(); return; }
+
+                // 8: on a device that cannot keep up (frames over 28 ms on the average) the outlines are not followed any
+                // further: they stand in their final shapes at once, and the bubbles go on
+                if (o.pre && t > 0) {
+                    if (lastNow) { dtSum += now - lastNow; dtN++; }
+                    lastNow = now;
+                    if (dtN >= 4 && dtSum / dtN > 28) { finish(); return; }
+                }
+
+                // 8: the shapes were worked out before the flight; a frame only puts one of them in
+                if (frames) {
+                    const k = t <= 0 ? 0 : Math.min(FRAMES, Math.round(t / total * FRAMES));
+                    if (k !== lastK) {
+                        lastK = k;
+                        groups.forEach((g, n) => {
+                            const fr = frames[k][n];
+                            if (!fr) return;
+                            g.shown = { parts: fr.parts, at: fr.at };
+                            g.path.setAttribute('d', fr.d);
+                            placeLabel(g, fr.at);
+                        });
+                    }
+                    morphFrame = requestAnimationFrame(step);
+                    return;
+                }
+
                 const e = t <= 0 ? 0 : easeOut(t / total);
                 groups.forEach((g, n) => {
                     if (!moving[n]) return;
@@ -1195,7 +1239,7 @@
             await sleep(ms);
             el.remove();
             o.placed.style.visibility = '';
-            o.placed.animate([{ transform: 'scale(0.3)' }, { transform: 'scale(1)' }], { duration: o.bMs, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
+            if (o.bMs) o.placed.animate([{ transform: 'scale(0.3)' }, { transform: 'scale(1)' }], { duration: o.bMs, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
             await sleep(o.bMs + 60);
             finish();
         };
@@ -1212,13 +1256,30 @@
             await sleep(600 * slow());
         };
 
+        // 8: the bubble in the air takes its new colour and look at once, when it is pressed, and flies as it is to be: the copy
+        // is put in the place of the one it was, standing where that stood (as big as it was)
+        const renewed = (old, fresh, lifted) => {
+            const c = centreOf(old.getBoundingClientRect());
+            const nf = fresh.cloneNode(true);
+            delete nf.dataset.lv;
+            delete nf.dataset.gs;
+            Object.assign(nf.style, { position: 'absolute', left: '0px', top: '0px', margin: '0px', flex: 'none', zIndex: '1', visibility: '', pointerEvents: 'auto' });
+            nf.classList.add('flying');
+            nf.style.setProperty('--ring', old.style.getPropertyValue('--ring'));
+            nf.style.willChange = 'transform';
+            heldLayer().appendChild(nf);
+            nf.style.transform = stand(nf, ...c, lifted ? 1.3 : 1);
+            old.remove();
+            return nf;
+        };
+
         // The bubble from where it is -- its place in an area, or the middle of the screen, where its
         // copy waits -- to an area; `before` runs as it leaves, and says what it is to look like on landing
         const hop = async (cur, level, before, waiting, over) => {
             const i = Number(cur.dataset.order);
             const I = snap6();
             const r0 = (waiting || cur).getBoundingClientRect();
-            const flyer = waiting || makeFlyer(cur, r0);
+            let flyer = waiting || makeFlyer(cur, r0);
 
             // the layout the areas will take on landing; a bubble that goes back into its own area takes its own place in it
             const own = eightOn() && String(cur.dataset.lv) === String(level)
@@ -1228,6 +1289,7 @@
             if (before) before();
             const placed = makeBubble(i);
             placed.style.visibility = 'hidden';
+            if (eightOn()) flyer = renewed(flyer, placed, !!waiting);
             insertAt(level, placed, own);
             groups.forEach(g => { g.moving = true; });
             run();
@@ -1236,11 +1298,13 @@
             // The flight: straight to the area (in 7 and 8 a single leap is an arc as well), or, over areas it is not to enter, leaping from one to the
             // next. The areas and the cards change only on the last leg, as it comes to the area.
             const stops = (over || []).map(c => [c[0], c[1], 0.55]);
-            const pts = [[...centreOf(r0), waiting ? 1.3 : 1], ...stops, [...centreOf(B.rects.get(String(i))), 0.3]];
+            const pts = [[...centreOf(r0), waiting ? 1.3 : 1], ...stops, [...centreOf(B.rects.get(String(i))), eightOn() ? 1 : 0.3]];
             const LEG = (stops.length ? 500 : 520) * slow(), GROW = 460 * slow();
             const flyMs = LEG * (pts.length - 1);
             await play({
-                I, B, morphAt: flyMs - LEG, morphMs: LEG, bMs: GROW, placed,
+                // 8: the outlines open over the last part of the flight (half of the last leg), their shapes worked out beforehand, and the
+                // bubble, in its new look from the press, comes down at its full size into the place made ready for it. 6 and 7: as before
+                I, B, pre: eightOn(), morphAt: eightOn() ? flyMs - LEG * 0.5 : flyMs - LEG, morphMs: eightOn() ? LEG * 0.5 : LEG, bMs: eightOn() ? 0 : GROW, placed,
                 fly: { el: flyer, keys: flight(flyer, pts, stops.length || sevenOn() ? 1 : 0), ms: flyMs }
             });
             return placed;
@@ -2042,13 +2106,16 @@
         // Light theme (all layouts but 13, whose areas are opaque): the ramp's colours are pale ones, made for a dark page and for
         // the cards, and an area of them on paper is all but gone; so the areas are darker and stronger there, and the numbers,
         // icons and times in a dark ink
-        'html[data-theme="light"]:not([data-layout="13"]):not([data-fill="4"]) .set-words-bubbles svg path.area { fill: var(--wc) !important; fill-opacity: .95 !important; filter: none; stroke: none !important; }' +
+        'html[data-theme="light"]:not([data-layout="13"]):not([data-fill="4"]) .set-words-bubbles svg path.area { fill: var(--wcsolid, var(--wc)) !important; fill-opacity: 1 !important; filter: none; stroke: none !important; }' +
         // ... and the outline is the card's, not the area's: a thin line a shade darker than the card's own colour (on every card, the one lifted over the page too)
         'html[data-theme="light"]:not([data-layout="13"]) .word-bubble-card::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f); }' +
         'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg text { fill: #34505f !important; }' +
         'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg g[stroke] { stroke: #34505f !important; color: #34505f !important; }' +
         // The area's colour without transparency: what the ramp's colour comes to at the strength of 'Фон 3' over the dark card; only in layout 13
         // (set in --solid by the script), and the same in both themes, so that on paper the areas are as clear as on the dark page
+        // Layout 12 too has its areas opaque (a translucent fill is blended by the phone at every repaint), in the colour the
+        // translucent one came to over the card, so that nothing is seen to change
+        'html[data-layout="12"][data-fill="3"] .set-words-bubbles svg path.area { fill: var(--solid, currentColor); fill-opacity: 1 !important; }' +
         'html[data-layout="13"] .set-words-bubbles svg path.area { fill: var(--solid, currentColor); fill-opacity: 1 !important; }' +
         // The outline of a bubble in the air: a wide ring of its area's colour round the card's own shape
         '.word-bubble-card.flying::before { box-shadow: 0 0 0 4px var(--ring) !important; }' +
@@ -2214,9 +2281,9 @@
 
     /*
      * The stage is drawn at one scale for all four phones (everything in view), and the page
-     * scrolls (inside #view) and zooms (the page) natively. Pressing a camera cut-out zooms once to that phone: the app's
+     * scrolls (inside #view) and zooms (the page) natively. Pressing a camera cut-out fits that phone's app to the window: the app's
      * screen fills the window exactly, its top edge at the top of the window, so that the cut-out
-     * itself is out of view. It locks nothing; pressing it again goes back to the overview.
+     * itself is out of view. It locks nothing, and pressing it again changes nothing (nor does any press undo it).
      */
     // The bar is part of the scrolled page, not pinned over it: pinned, it hid what was under it
     document.getElementById('scaler').appendChild(document.getElementById('speedbar'));
@@ -2249,7 +2316,6 @@
     // One press, one zoom: on a touch device it is the browser's own pinch scale that is set (held for a moment, which
     // is what makes the browser take it, then let go), so that pinching goes on working in both directions; the stage
     // stays at its overview size. A mouse has no pinch, and there the stage is scaled as below.
-    let pinched = null, pinchBefore = 1;
     const pinchTo = (scale, done) => {
         const meta = document.querySelector('meta[name="viewport"]');
         meta.content = 'width=device-width, initial-scale=' + scale + ', minimum-scale=' + scale + ', maximum-scale=' + scale;
@@ -2263,23 +2329,12 @@
         const frame = island.closest('.phone').querySelector('iframe');
 
         if (matchMedia('(pointer: coarse)').matches) {
-            const screen = island.closest('.screen');
+            // (a press only ever fits the app to the window; there is no press to undo it, the browser's own pinch does that)
             const vv = window.visualViewport;
-            const back = pinched === screen;
-            pinched = back ? null : screen;
-            if (!back) pinchBefore = vv.scale;
             // The app itself (under the status strip and the cut-out) is brought to the window: as wide as the window (not the
             // phone's frame, whose bezel would be seen at the sides), its top at the top of the window, the cut-out above, out of view
             const fr = frame.getBoundingClientRect();
-            pinchTo(back ? pinchBefore : vv.width * vv.scale / fr.width,
-                () => (back ? screen : frame).scrollIntoView({ block: back ? 'center' : 'start', inline: 'center' }));
-            return;
-        }
-
-        if (zoomedTo === frame) {
-            zoomedTo = null;
-            apply(overview());
-            view.scrollTo(0, 0);
+            pinchTo(vv.width * vv.scale / fr.width, () => frame.scrollIntoView({ block: 'start', inline: 'center' }));
             return;
         }
 
