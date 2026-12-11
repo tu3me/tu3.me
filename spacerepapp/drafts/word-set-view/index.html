@@ -79,12 +79,12 @@
             <iframe id="app2" title="Catalog, ladder"></iframe><div class="home"></div></div></div>
     </div>
     <div class="col">
-        <div class="capbox"><div class="cap"><b>3</b></div><div class="opts"><span class="opt">Контур <button type="button" class="sw" data-for="app3" data-k="outline" data-n="4" title="Переключить вид">4</button></span><span class="opt">Фон <button type="button" class="sw" data-for="app3" data-k="fill" data-n="4" title="Переключить вид">3</button></span><span class="opt">Анимация <button type="button" class="sw" data-for="app3" data-k="anim" data-n="7" title="Переключить вид">6</button></span><span class="opt">Лейаут <button type="button" class="sw" data-for="app3" data-k="layout" data-n="9" title="Переключить вид">6</button></span><span class="opt">Бабблы <button type="button" class="sw" data-for="app3" data-k="bubbles" data-n="3" title="Переключить вид">2</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app3" data-k="set" data-n="2" title="Переключить вид">1</button></span></div></div>
+        <div class="capbox"><div class="cap"><b>3</b></div><div class="opts"><span class="opt">Контур <button type="button" class="sw" data-for="app3" data-k="outline" data-n="4" title="Переключить вид">4</button></span><span class="opt">Фон <button type="button" class="sw" data-for="app3" data-k="fill" data-n="4" title="Переключить вид">3</button></span><span class="opt">Анимация <button type="button" class="sw" data-for="app3" data-k="anim" data-n="7" title="Переключить вид">7</button></span><span class="opt">Лейаут <button type="button" class="sw" data-for="app3" data-k="layout" data-n="11" title="Переключить вид">10</button></span><span class="opt">Бабблы <button type="button" class="sw" data-for="app3" data-k="bubbles" data-n="4" title="Переключить вид">4</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app3" data-k="set" data-n="3" title="Переключить вид">3</button></span></div></div>
         <div class="phone"><div class="screen"><div class="island"></div>
             <iframe id="app3" title="Catalog, outlines"></iframe><div class="home"></div></div></div>
     </div>
     <div class="col">
-        <div class="capbox"><div class="cap"><b>4</b></div><div class="opts"><span class="opt">Лейаут <button type="button" class="sw" data-for="app4" data-k="layout" data-n="2" title="Переключить вид">1</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app4" data-k="set" data-n="2" title="Переключить вид">1</button></span></div></div>
+        <div class="capbox"><div class="cap"><b>4</b></div><div class="opts"><span class="opt">Лейаут <button type="button" class="sw" data-for="app4" data-k="layout" data-n="2" title="Переключить вид">1</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app4" data-k="set" data-n="3" title="Переключить вид">1</button></span></div></div>
         <div class="phone"><div class="screen"><div class="island"></div>
             <iframe id="app4" title="Catalog, blocks"></iframe><div class="home"></div></div></div>
     </div>
@@ -253,6 +253,7 @@
          * card for each empty level; layouts 2 and 3 stack two or three blanks into the place
          * of one.
          */
+        const ACC = 10;     // layout 11: how much of a blank shows when another stands over it
         let GAP = 5.1, GAP_GROUP = 13, ROW_GAP = 14, ROW_GAP_IN = 14, PAD = 5, PAD_TOP = 5, BLANK_PAD = 2, STACK_GAP = 8;
         const layoutMode = () => document.documentElement.getAttribute('data-layout') || '6';
         // the room for an area's number: its digits and a little air each side
@@ -267,12 +268,13 @@
             // so rows are 26 px apart wherever they are and an area that goes on from one row to
             // the next is bridged by its fill.
             const roomy = mode === '4';
-            const nine = mode === '9';     // 9: layout 6, with one gap inside an area (5.1 px, across and down) and one between areas (17 px, across and down)
+            const rib = mode === '10' || mode === '11';     // 11: as 10, and blank areas in a row fold into an accordion
+            const nine = mode === '9' || rib;     // 10: as 9, but see ribbon below. 9: layout 6, with one gap inside an area (5.1 px, across and down) and one between areas (17 px, across and down)
 
             GAP = 5.1;
-            GAP_GROUP = nine ? 17 : roomy ? 18 : tight ? 20 : 13;
-            ROW_GAP = nine ? 17 : roomy ? 26 : tight ? 20 : 14;
-            ROW_GAP_IN = nine ? 5.1 : roomy ? 26 : tight ? 5.1 : 14;
+            GAP_GROUP = rib ? 12 : nine ? 17 : roomy ? 18 : tight ? 20 : 13;
+            ROW_GAP = rib ? 14 : nine ? 17 : roomy ? 26 : tight ? 20 : 14;
+            ROW_GAP_IN = rib ? 14 : nine ? 5.1 : roomy ? 26 : tight ? 5.1 : 14;
             PAD = roomy ? 6 : tight ? 7 : 5;
             PAD_TOP = roomy ? 14 : PAD;
             BLANK_PAD = 2;
@@ -309,10 +311,12 @@
             });
         };
         // ... and the other layouts have no boxes
+        // Visibility is reset only if layout 8 had set it: a bubble held hidden by an animation (the one that flew out, the one
+        // yet to land) must stay hidden, or its copy shows in its place during the flight
         const unbox = () => {
             row.querySelectorAll(':scope > .abox').forEach(box => { while (box.firstChild) box.before(box.firstChild); box.remove(); });
             Object.assign(row.style, { display: 'block', gap: '', height: '', position: 'relative' });
-            row.querySelectorAll('[data-lv]').forEach(el => { el.style.position = ''; el.style.left = ''; el.style.top = ''; el.style.visibility = ''; });
+            row.querySelectorAll('[data-lv]').forEach(el => { el.style.position = ''; el.style.left = ''; el.style.top = ''; if (row.__free) el.style.visibility = ''; });
             row.__free = null;
         };
 
@@ -466,20 +470,29 @@
 
             // Layout 5: every row runs left to right, and the first card of an area has, at its
             // left and inside the area, the room for the area's number (the card's own margin).
-            const lone = ['5', '6', '9'].includes(layoutMode());
-            const before = (el, k) => lone && el.dataset.gs && el.classList.contains('word-bubble-card')
-                ? tagRoom(el.dataset.lv) + (k ? 8 : 0)
+            const lone = ['5', '6', '9', '10', '11'].includes(layoutMode());
+            // Layout 11: a blank area that follows a blank one stands over it, shifted by ACC only, so that a run of
+            // blanks folds like an accordion and each shows its left part (and its number)
+            const fold = (el, k, prev) => layoutMode() === '11' && k && prev && !isCard(el) && !isCard(prev) ? ACC - prev.offsetWidth : null;
+            const before = (el, k, prev) => fold(el, k, prev) !== null ? fold(el, k, prev) : lone && el.dataset.gs && el.classList.contains('word-bubble-card')
+                ? tagRoom(el.dataset.lv) + (k ? (['10', '11'].includes(layoutMode()) ? 10 : 8) : 0)
                 : k ? (el.dataset.gs ? GAP_GROUP : GAP) : 0;
             const backwards = (r) => !lone && r % 2 === 1;
 
+            // Layout 10: a ribbon reaches PAD past its cards at the right, and at the left too unless the row opens with the
+            // card of a new area (whose margin is the room for the number); rows are padded by that much, so that the
+            // outlines, not the cards, stand centred and the set's edge is as far from them on both sides
+            const ribbon = ['10', '11'].includes(layoutMode());
+            const overL = (el) => ribbon && !(el.dataset.gs && el.classList.contains('word-bubble-card')) ? PAD : 0;
             const plan = [[]];
             let x = 0;
             seq.forEach(el => {
                 el.style.flex = 'none';
                 const cur = plan[plan.length - 1];
-                const gap = before(el, cur.length);
+                const gap = before(el, cur.length, cur[cur.length - 1]);
                 const w = el.offsetWidth;
-                if (cur.length && x + gap + w > room) { plan.push([el]); x = before(el, 0) + w; }
+                const lim = ribbon ? room - 2 * PAD : room;
+                if (cur.length && x + gap + w > lim) { plan.push([el]); x = before(el, 0) + w; }
                 else { cur.push(el); x += gap + w; }
             });
 
@@ -499,8 +512,15 @@
                 row.style.display = 'block';
             }
 
+            Array.from(row.querySelectorAll(':scope > .lrow')).forEach((div, r) => {
+                div.style.boxSizing = 'border-box';
+                div.style.padding = ribbon && plan[r] ? '0 ' + PAD + 'px 0 ' + overL(plan[r][0]) + 'px' : '';
+                // whole-pixel row heights: offsetTop is rounded, and with fractional rows the gaps between ribbons came out 5 and 6 px alternately
+                div.style.height = '';
+                if (ribbon) div.style.height = Math.ceil(div.getBoundingClientRect().height / zoomOf() - 0.01) + 'px';
+            });
             plan.forEach((items, r) => items.forEach((el, i) => {
-                const g = before(el, i);
+                const g = before(el, i, plan[r][i - 1]);
                 el.style.marginLeft = backwards(r) ? '0' : g + 'px';
                 el.style.marginRight = backwards(r) ? g + 'px' : '0';
             }));
@@ -692,7 +712,8 @@
                 rows.forEach(r => {
                     const last = parts[parts.length - 1];
                     const prev = last && last[last.length - 1];
-                    if (prev && Math.min(prev.R, r.R) - Math.max(prev.L, r.L) > 2 * R) last.push(r);
+                    // Layout 10: a ribbon, every row of an area is a piece of its own, torn where it runs on
+                    if (!['10', '11'].includes(layoutMode()) && prev && Math.min(prev.R, r.R) - Math.max(prev.L, r.L) > 2 * R) last.push(r);
                     else parts.push([r]);
                 });
                 // The margin above or below a row of this area: the full one, or less where the
@@ -711,11 +732,11 @@
                 }));
 
                 // Layout 5: the outline of the first row reaches left to hold the area's number
-                if (['5', '6', '9'].includes(layoutMode()) && !g.blank) parts[0][0].L = parts[0][0].l - tagRoom(g.stage);
+                if (['5', '6', '9', '10', '11'].includes(layoutMode()) && !g.blank) parts[0][0].L = parts[0][0].l - tagRoom(g.stage);
 
                 // Layout 6: where an area runs off the end of a row and on at the start of the next, and
                 // the two pieces do not touch, the edges they have there are torn, not straight
-                if (['6', '9'].includes(layoutMode()) && !g.blank) parts.forEach((part, k) => {
+                if (['6', '9', '10', '11'].includes(layoutMode()) && !g.blank) parts.forEach((part, k) => {
                     if (k < parts.length - 1) part[part.length - 1].breakR = true;
                     if (k > 0) part[0].breakL = true;
                 });
@@ -730,9 +751,11 @@
                 const first = parts[0][0];
                 // Layout 5: the number stands inside the area, to the left of its first card,
                 // halfway down the first row
-                const lead = ['5', '6', '9'].includes(layoutMode()) && !g.blank ? first : null;
+                const lead = ['5', '6', '9', '10', '11'].includes(layoutMode()) && !g.blank ? first : null;
+                const nxt = els[els.length - 1].nextElementSibling;
+                const folded = layoutMode() === '11' && g.blank && nxt && !isCard(nxt) && nxt.dataset.lv !== undefined;
                 g.at = g.blank
-                    ? [(first.L + first.R) / 2, (first.top + first.bot) / 2]
+                    ? [folded ? first.L + ACC / 2 : (first.L + first.R) / 2, (first.top + first.bot) / 2]
                     : lead
                         ? [lead.l - tagRoom(g.stage) / 2, (lead.t + lead.b) / 2 + 0.5]
                         : roomy
@@ -1852,13 +1875,33 @@
         'html[data-outline="3"] .set-words-bubbles svg path.area { stroke-dasharray: none; stroke-width: 2.8; }' +
         'html[data-outline="4"] .set-words-bubbles svg path.area { stroke: none; }' +
         // Бабблы: 1 hand-cut wavy edges (the app's own), 2 straight edges, 3 straight and rounder
-        'html[data-bubbles="2"] .bubble-uneven::before { clip-path: none !important; border-radius: 6px !important; }' +
+        'html:is([data-bubbles="2"],[data-bubbles="4"]) .bubble-uneven::before { clip-path: none !important; border-radius: 6px !important; }' +
+        // Bubbles 4: as 2, and a card with no repetitions (no dots) is as tall as one with them
+        // (an empty group keeps no height of its own, so that the lines of such a card stay close; the 4 px of the dots are padding, 2 px above and 2 below)
+        'html[data-bubbles="4"] .word-bubble-card:has(.bubble-dots-group):not(:has(.bubble-progress)) { padding-top: 7.1px !important; padding-bottom: 7.1px !important; }' +
+        // ... also when the eye menu hides the original: a card with no repetitions has no dots group then at all, so the room of the
+        // group (4 px and 2.6 px round it: 9.2 px) is added as padding, half above and half below, and the text stays in the middle
+        'html[data-bubbles="4"] .word-bubble-card:not(:has(.bubble-dots-group)) { padding-top: 9.7px !important; padding-bottom: 9.7px !important; }' +
         'html[data-bubbles="3"] .bubble-uneven::before { clip-path: none !important; border-radius: 13px !important; }' +
         // Набор: 2 -- no rounded plate under a set: a square ground of the same colour, sets parted by a line (the
         // first set has one above it too), and the areas have the room the plate's margin took
-        'html[data-set="2"] .set-card { background: var(--set-bg) !important; border: none !important; border-radius: 0 !important; border-bottom: 1px solid rgba(148,163,184,.3) !important; padding-left: 0 !important; padding-right: 0 !important; }' +
-        'html[data-set="2"] .dict-sets-list > .set-card:first-child { border-top: 1px solid rgba(148,163,184,.3) !important; }' +
-        'html[data-set="2"] .set-card-header { padding-left: 14px !important; padding-right: 10px !important; }' +
+        // Set 2: the cards run the full width of the screen (the page's side padding cancelled); the areas keep their own margin inside
+        'html:is([data-set="2"],[data-set="3"]) .dict-sets-list { margin-left: calc(-1 * var(--page-pad, 6.8px)) !important; margin-right: calc(-1 * var(--page-pad, 6.8px)) !important; }' +
+        'html:is([data-set="2"],[data-set="3"]) .set-card { background: var(--set-bg) !important; border: none !important; border-radius: 0 !important; border-bottom: 1px solid rgba(148,163,184,.3) !important; padding-left: 0 !important; padding-right: 0 !important; }' +
+        'html:is([data-set="2"],[data-set="3"]) .dict-sets-list > .set-card:first-child { border-top: 1px solid rgba(148,163,184,.3) !important; }' +
+        // ... the row of bubbles had a negative margin to reach the plate's edge; with the plate gone it would run past the screen, so it stands inside it
+        'html:is([data-set="2"],[data-set="3"]) .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 8px !important; }' +
+        // Set 3: as 2, but the first set keeps the rounded top corners of set 1, and the last one rounded bottom corners
+        // ... and the sets touch, parted by their line alone
+        'html[data-set="3"] .dict-sets-list { gap: 0 !important; }' +
+        // ... and the areas stand nearer the screen's edges (3 px of the frame instead of 8)
+        'html[data-set="3"] .set-words-frame { padding: 0 3px !important; }' +
+        // ... the line being the page's own colour, 4 px thick (the set's border-bottom; the one above the first set goes)
+        'html[data-set="3"] .set-card { border-bottom: 4px solid rgb(15,43,60) !important; }' +
+        'html[data-set="3"] .dict-sets-list > .set-card:first-child { border-top: none !important; }' +
+        'html[data-set="3"] .dict-sets-list > .set-card:first-child { border-top-left-radius: 19.7px !important; border-top-right-radius: 19.7px !important; }' +
+        'html[data-set="3"] .dict-sets-list > .set-card:last-child { border-bottom-left-radius: 19.7px !important; border-bottom-right-radius: 19.7px !important; border-bottom: none !important; }' +
+        'html:is([data-set="2"],[data-set="3"]) .set-card-header { padding-left: 14px !important; padding-right: 10px !important; }' +
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
         // document cannot be reached; a message gets through either way.
@@ -1888,6 +1931,13 @@
         const send = () => frame.contentWindow.postMessage({ sw: btn.dataset.k, v: btn.textContent }, '*');
         btn.addEventListener('click', () => {
             btn.textContent = (Number(btn.textContent) % Number(btn.dataset.n)) + 1;
+            send();
+        });
+        // the right button goes one back (from 1 to the last)
+        btn.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            const n = Number(btn.dataset.n);
+            btn.textContent = ((Number(btn.textContent) + n - 2) % n) + 1;
             send();
         });
         frame.addEventListener('load', send);
