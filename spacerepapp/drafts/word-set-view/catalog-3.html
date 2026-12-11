@@ -339,36 +339,6 @@
             STACK_GAP = roomy ? 11 : tight ? 11 : 8;
         };
 
-        /*
-         * Layout 7: every area is a rectangle. Each level is a box of its own (its cards, wrapping
-         * inside it when they are too many, and the margin round them with room at the left for the
-         * number), and the boxes flow in level order with one gap between any two. The outline of a
-         * level is its box.
-         */
-        const layoutBoxes = () => {
-            flatten();
-            row.querySelectorAll(':scope > .lrow').forEach(r => { while (r.firstChild) r.before(r.firstChild); r.remove(); });
-            // stretch: the boxes of one line are all as tall as the tallest of them, blanks included
-            Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', justifyContent: 'center', gap: '9px' });
-
-            const byLevel = new Map();
-            Array.from(row.querySelectorAll('[data-lv]')).forEach(el => {
-                if (!byLevel.has(el.dataset.lv)) byLevel.set(el.dataset.lv, []);
-                byLevel.get(el.dataset.lv).push(el);
-            });
-
-            LEVELS.forEach(level => {
-                const list = byLevel.get(String(level)) || [];
-                let box = row.querySelector(':scope > .abox[data-box="' + level + '"]');
-                if (!list.length) { if (box) box.remove(); return; }
-                if (!box) { box = document.createElement('div'); box.className = 'abox'; box.dataset.box = level; }
-                const blank = list.every(el => !isCard(el));
-                box.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:5.1px;box-sizing:border-box;width:max-content;max-width:100%;padding:' + (blank ? '2px' : '5px 5px 5px ' + tagRoom(level) + 'px') + ';';
-                list.forEach(el => { el.style.flex = 'none'; el.style.margin = '0'; box.appendChild(el); });
-                row.appendChild(box);
-            });
-        };
-        // ... and the other layouts have no boxes
         // Visibility is reset only if layout 8 had set it: a bubble held hidden by an animation (the one that flew out, the one
         // yet to land) must stay hidden, or its copy shows in its place during the flight
         const unbox = () => {
@@ -378,143 +348,8 @@
             row.__free = null;
         };
 
-        /*
-         * Layout 8: every bubble stands exactly where an algorithm puts it, by absolute coordinates (the
-         * algorithm of layout-test.html). Rows are poured along a snake, each up to a width T and centred, T being the
-         * one that keeps every level in one piece with the fewest rows and the most alike rows; a bubble is dropped
-         * as high as the clearances allow (g inside a level, 2p + G between two); the number of a level stands at
-         * the left of the level, inside it; the area of a level is its cells grown by p, with the strips between them.
-         */
-        const FP = { p: 6, g: 6, G: 8 };
-        const freeRects = (cells, level) => {
-            const { p, g, G } = FP;
-            const mine = cells.filter(c => c.level === level);
-            const rects = mine.map(c => ({ x: c.x - p, y: c.y - p, w: c.w + 2 * p, h: c.h + 2 * p }));
-            mine.forEach(c => mine.forEach(d => {
-                if (d === c) return;
-                const ox = Math.min(c.x + c.w, d.x + d.w) - Math.max(c.x, d.x), gy = d.y - (c.y + c.h);
-                if (ox > 0 && gy > 0 && gy <= 3 * (2 * p + G)) rects.push({ x: Math.max(c.x, d.x) - p, y: c.y + c.h, w: ox + 2 * p, h: gy });
-                const oy = Math.min(c.y + c.h, d.y + d.h) - Math.max(c.y, d.y), gx = d.x - (c.x + c.w);
-                if (oy > 0 && gx > 0 && gx <= 3 * (2 * p + G)) rects.push({ x: c.x + c.w, y: Math.max(c.y, d.y) - p, w: gx, h: oy + 2 * p });
-            }));
-            return rects;
-        };
-        const freePieces = (cells) => LEVELS.reduce((n, level) => {
-            const rects = freeRects(cells, level);
-            const parent = rects.map((_, i) => i);
-            const find = (i) => parent[i] === i ? i : (parent[i] = find(parent[i]));
-            for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
-                const a = rects[i], b = rects[j];
-                if (a.x <= b.x + b.w + 0.01 && b.x <= a.x + a.w + 0.01 && a.y <= b.y + b.h + 0.01 && b.y <= a.y + a.h + 0.01) parent[find(i)] = find(j);
-            }
-            return n + (rects.length ? new Set(rects.map((_, i) => find(i))).size - 1 : 0);
-        }, 0);
-
-        const layoutFree = () => {
-            flatten();
-            row.querySelectorAll(':scope > .lrow').forEach(r => { while (r.firstChild) r.before(r.firstChild); r.remove(); });
-            row.querySelectorAll(':scope > .abox').forEach(b => { while (b.firstChild) b.before(b.firstChild); b.remove(); });
-            Object.assign(row.style, { display: 'block', position: 'relative' });
-
-            const { p, g, G } = FP, GH = 2 * p + G;
-            const cs = getComputedStyle(row);
-            const padL = parseFloat(cs.paddingLeft), padT = parseFloat(cs.paddingTop), padB = parseFloat(cs.paddingBottom);
-            const W = row.clientWidth - padL - parseFloat(cs.paddingRight);
-            const els = Array.from(row.querySelectorAll('[data-lv]'));
-            els.forEach(el => Object.assign(el.style, { position: 'absolute', margin: '0px', flex: 'none', left: '0px', top: '0px', visibility: isCard(el) ? el.style.visibility : 'hidden' }));
-            const BH = Math.max(46, ...els.filter(isCard).map(e => e.offsetHeight));
-
-            const byLevel = new Map(LEVELS.map(l => [l, []]));
-            els.forEach(el => { if (isCard(el)) byLevel.get(Number(el.dataset.lv)).push(el); });
-            const atoms = [];
-            LEVELS.forEach(level => {
-                const tagW = labelOf(level).length * 6 + 4, list = byLevel.get(level);
-                if (!list.length) { atoms.push({ level, start: true, w: tagW, cells: [{ dx: 0, w: tagW, kind: 'tag' }] }); return; }
-                list.forEach((el, k) => {
-                    const b = { w: el.offsetWidth, kind: 'bubble', el };
-                    if (k === 0) atoms.push({ level, start: true, w: tagW + g + b.w, cells: [{ dx: 0, w: tagW, kind: 'tag' }, { ...b, dx: tagW + g }] });
-                    else atoms.push({ level, start: false, w: b.w, cells: [{ ...b, dx: 0 }] });
-                });
-            });
-
-            const gapOf = (a) => a.start ? GH : g;
-            const attempt = (T) => {
-                const A = atoms.map(a => ({ ...a, cells: a.cells.map(c => ({ ...c })) }));
-                const rows = [[]];
-                let used = 0;
-                A.forEach(a => {
-                    const cur = rows[rows.length - 1], gap = cur.length ? gapOf(a) : 0;
-                    if (cur.length && used + gap + a.w > T + 0.01) { rows.push([a]); used = a.w; } else { cur.push(a); used += gap + a.w; }
-                });
-                const widths = rows.map(r => r.reduce((w, a, k) => w + a.w + (k ? gapOf(a) : 0), 0));
-                rows.forEach((r, ri) => {
-                    if (ri % 2 === 0) {
-                        let x = (W - widths[ri]) / 2;
-                        r.forEach((a, k) => { if (k) x += gapOf(a); a.x = x; x += a.w; a.row = ri; });
-                    } else {
-                        // right to left: the number goes to the leftmost bubble of its level in the row
-                        r.forEach(a => {
-                            if (!(a.start && a.cells.length === 2)) return;
-                            const mine = r.filter(b => b.level === a.level), left = mine[mine.length - 1];
-                            if (left === a) return;
-                            const [tag, bub] = a.cells, room = tag.w + g;
-                            a.cells = [{ ...bub, dx: 0 }]; a.w -= room;
-                            left.cells = [{ ...tag, dx: 0 }, { ...left.cells[0], dx: room }]; left.w += room;
-                        });
-                        let x = (W + widths[ri]) / 2;
-                        r.forEach((a, k) => { if (k) x -= gapOf(a); x -= a.w; a.x = x; a.row = ri; });
-                    }
-                });
-                const placed = [], rowTop = [];
-                A.forEach(a => {
-                    const cells = a.cells.map(c => ({ ...c, level: a.level, x: a.x + c.dx, h: BH }));
-                    let y = a.row > 0 ? rowTop[a.row - 1] + BH + g : 0;
-                    cells.forEach(c => placed.forEach(d => {
-                        const need = d.level === c.level ? g : GH;
-                        if (c.x < d.x + d.w + need - 0.01 && c.x + c.w + need > d.x + 0.01) y = Math.max(y, d.y + d.h + need);
-                    }));
-                    cells.forEach(c => { c.y = y; placed.push(c); });
-                    rowTop[a.row] = Math.max(rowTop[a.row] || 0, y);
-                });
-                const body = widths.slice(0, -1), top = body.length ? Math.max(...body) : 0;
-                return { cells: placed, rows: rows.length, ragged: body.reduce((s, w) => s + (top - w) * (top - w), 0) };
-            };
-
-            let best = null;
-            for (let T = Math.ceil(Math.max(...atoms.map(a => a.w))); T <= W + 0.01; T += 3) {
-                const r = attempt(T);
-                if (freePieces(r.cells) > 0) continue;
-                const score = r.rows * 1e7 + r.ragged;
-                if (!best || score < best.score) best = { ...r, score };
-            }
-            if (!best) best = attempt(W);
-
-            let bottom = 0;
-            best.cells.forEach(c => { c.x += padL; c.y += padT; bottom = Math.max(bottom, c.y + c.h); if (c.el) { c.el.style.left = c.x + 'px'; c.el.style.top = c.y + 'px'; } });
-            row.style.height = (bottom + padB) + 'px';
-            row.__free = { cells: best.cells };
-        };
-
-        const drawFree = (g) => {
-            const free = row.__free;
-            if (!free) return;
-            const level = g.stage, mine = free.cells.filter(c => c.level === level), tag = mine.find(c => c.kind === 'tag');
-            if (!tag) return;
-            g.blank = mine.length === 1;
-            g.rows = freeRects(free.cells, level).map(r => [{ L: r.x, R: r.x + r.w, top: r.y, bot: r.y + r.h }]);
-            g.shape = g.rows.map(outline);
-            g.d = g.shape.map(rounded).join('');
-            g.at = [tag.x + tag.w / 2, tag.y + tag.h / 2];
-            g.plate.style.display = 'none';
-            g.label.setAttribute('fill', g.fill);
-            g.label.setAttribute('font-size', g.blank ? '8' : '9.5');
-            if (!g.moving) { g.path.setAttribute('d', g.d); placeLabel(g, g.at); }
-        };
-
         const layout = () => {
             tune();
-            if (layoutMode() === '8') { layoutFree(); return; }
-            if (layoutMode() === '7') { layoutBoxes(); return; }
             unbox();
             const seq = [];
             Array.from(row.children).forEach(c => {
@@ -721,29 +556,6 @@
             g.time.setAttribute('y', at[1] + 12.5);
         };
 
-        // Layout 7: the outline of a level is its box; the number stands in the margin at the left of the
-        // first card, halfway down it, and in the middle of a blank
-        const drawBox = (g) => {
-            const box = row.querySelector(':scope > .abox[data-box="' + g.stage + '"]');
-            if (!box) return;
-            const lead = box.firstElementChild;
-            g.blank = Array.from(box.children).every(el => !isCard(el));
-            const rect = { L: box.offsetLeft, R: box.offsetLeft + box.offsetWidth, top: box.offsetTop, bot: box.offsetTop + box.offsetHeight };
-            g.shape = [outline([rect])];
-            g.rows = [[{ L: rect.L, R: rect.R, top: rect.top, bot: rect.bot }]];
-            g.d = g.shape.map(rounded).join('');
-            g.at = g.blank
-                ? [(rect.L + rect.R) / 2, (rect.top + rect.bot) / 2]
-                : [rect.L + tagRoom(g.stage) / 2, lead.offsetTop + lead.offsetHeight / 2 + 0.5];
-            g.plate.style.display = 'none';
-            g.label.setAttribute('fill', g.fill);
-            g.label.setAttribute('font-size', g.blank ? '8' : '9.5');
-            if (!g.moving) {
-                g.path.setAttribute('d', g.d);
-                placeLabel(g, g.at);
-            }
-        };
-
         const draw = () => {
             tune();
             // Empty levels take the height of a card; set only when it changed, so the
@@ -760,8 +572,6 @@
             });
 
             groups.forEach(g => {
-                if (layoutMode() === '8') { drawFree(g); return; }
-                if (layoutMode() === '7') { drawBox(g); return; }
                 const rows = [];
                 // Looked up each time: a card redrawn by the eye menu is a new element.
                 const els = Array.from(row.querySelectorAll('[data-lv="' + g.stage + '"]'));
@@ -1335,141 +1145,7 @@
             if (!groups.every(g => g.shape)) run();
 
             // Animation 6 tells its own story, see above
-            if (sixOn()) { if (right) sixLift(old); else sixWrong(old); return; }
-
-            const i = Number(old.dataset.order);
-            const word = set.words[i];
-            const progress = spacedRepetitions.getWordProgress(word);
-            const stage = progress.stage;
-            if (right && stage >= 14) return;
-
-            const before = new Map();
-            row.querySelectorAll('.word-bubble-card').forEach(b => before.set(b.dataset.order, offsetOf(b)));
-
-            // What each area looks like now (or looks like at this moment, if one is changing)
-            const was = groups.map(g => g.shown || { parts: g.rows, at: g.at });
-            flatten();
-
-            // The answer, given when the word's turn comes (an early one would not count)
-            const last = word.repetitions && word.repetitions.length ? word.repetitions[word.repetitions.length - 1].timestamp : 0;
-            word.repetitions = word.repetitions || [];
-            word.repetitions.push({ timestamp: Math.max(progress.nextRepetition || 0, Date.now(), last + 1), result: right ? 1 : 0, run: 'flashcards:1' });
-
-            // The card again, in the colour of its new stage
-            redrawBubbles(row.closest('.set-card'), set, true);
-            const fresh = row.querySelector('.word-bubble-card[data-order="' + i + '"]');
-            // Where the word is now, by the algorithm: one up for a right answer, three down for
-            // a wrong one, and never below stage 1
-            const next = levelOf(spacedRepetitions.getWordProgress(word).stage);
-            if (next !== levelOf(stage)) {
-            const head = Array.from(row.querySelectorAll('[data-lv="' + next + '"]'))[0];
-            const stays = Array.from(row.querySelectorAll('[data-lv="' + levelOf(stage) + '"]')).filter(x => x !== fresh).length;
-
-            // A level left without words gets its blank where the card stood
-            if (!stays) {
-                const blank = document.createElement('span');
-                blank.style.cssText = 'display:block;width:12px;height:46px;';
-                blank.dataset.lv = levelOf(stage);
-                ghosts.push(blank);
-                fresh.before(blank);
-            }
-
-            // The card takes the head of the next area; a blank there has no more use
-            fresh.dataset.lv = next;
-            head.before(fresh);
-            if (!isCard(head)) { head.remove(); ghosts.splice(ghosts.indexOf(head), 1); }
-            }
-
-            // The first of each area carries the wider gap
-            let previous = null;
-            row.querySelectorAll('[data-lv]').forEach(el => {
-                if (el.dataset.lv !== previous) el.dataset.gs = '1';
-                else delete el.dataset.gs;
-                previous = el.dataset.lv;
-            });
-
-            if (compact()) stackBlanks();
-
-            /*
-             * How the areas change shape, as the page's "Анимация" switch says (data-anim on
-             * the root): 1 smooth, 2 springy (overshoots and settles), 3 quick and even,
-             * 4 none (the new shapes at once), 5 dissolve (the old shape fades out and the
-             * new one fades in, nothing stretches).
-             */
-            const elastic = (k) => k === 0 || k === 1 ? k : Math.pow(2, -9 * k) * Math.sin((k * 9 - 0.75) * (2 * Math.PI / 3)) + 1;
-            const how = {
-                1: { ms: 700 * slow(), ease: (k) => 1 - Math.pow(1 - k, 3) },
-                2: { ms: 1000 * slow(), ease: elastic },
-                3: { ms: 350 * slow(), ease: (k) => k },
-                4: { ms: 0 },
-                5: { ms: 600 * slow(), fade: true, ease: (k) => k }
-            }[document.documentElement.getAttribute('data-anim') || '1'];
-            const still = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !how.ms;
-
-            cancelAnimationFrame(morphFrame);
-            groups.forEach(g => { g.moving = !still; g.shown = null; g.path.style.opacity = ''; });
-
-            run();
-
-            // The areas change shape in step with the cards
-            if (!still) {
-                const to = groups.map(g => ({ parts: g.rows, at: g.at }));
-                const started = performance.now();
-                const step = (now) => {
-                    const k = Math.min(1, (now - started) / how.ms);
-                    const e = how.ease(k);
-
-                    groups.forEach((g, n) => {
-                        if (k >= 1) {
-                            g.shown = null;
-                            g.moving = false;
-                            g.path.style.opacity = '';
-                            g.path.setAttribute('d', g.d);
-                            placeLabel(g, g.at);
-                        } else if (how.fade) {
-                            // out on the old shape, then in on the new one
-                            const old = k < 0.5;
-                            g.shown = null;
-                            g.path.style.opacity = old ? 1 - 2 * k : 2 * k - 1;
-                            g.path.setAttribute('d', old ? shapePath(was[n].parts) : g.d);
-                            placeLabel(g, old ? was[n].at : g.at);
-                        } else {
-                            const at = [was[n].at[0] + (to[n].at[0] - was[n].at[0]) * e, was[n].at[1] + (to[n].at[1] - was[n].at[1]) * e];
-                            g.shown = { parts: blendRows(was[n].parts, to[n].parts, e), at };
-                            g.path.setAttribute('d', shapePath(g.shown.parts));
-                            placeLabel(g, at);
-                        }
-                    });
-
-                    if (k < 1) morphFrame = requestAnimationFrame(step);
-                };
-                step(started);
-                morphFrame = requestAnimationFrame(step);
-            }
-
-            const z = fresh.style.zIndex;
-            let flight = null;
-
-            row.querySelectorAll('.word-bubble-card').forEach(b => {
-                const from = before.get(b.dataset.order);
-                if (!from || still) return;
-
-                const to = offsetOf(b);
-                const dx = from[0] - to[0], dy = from[1] - to[1];
-                const moved = b === fresh;
-                if (!moved && Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-
-                const move = moved
-                    ? [{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)' }, { transform: 'translate(' + dx / 2 + 'px,' + dy / 2 + 'px) scale(1.16)', offset: 0.5 }, { transform: 'translate(0,0) scale(1)' }]
-                    : [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }];
-                const run1 = b.animate(move, { duration: (moved ? 700 : 520) * slow(), easing: 'cubic-bezier(.3,.7,.2,1)' });
-                if (moved) flight = run1;
-            });
-
-            if (flight) {
-                fresh.style.zIndex = '50';
-                flight.onfinish = flight.oncancel = () => { fresh.style.zIndex = z; };
-            }
+            if (right) sixLift(old); else sixWrong(old);
         };
 
         // A press is a right answer; a right-button press is a wrong one.
@@ -1536,76 +1212,67 @@
         // Light theme (all layouts but 13, whose areas are opaque): the ramp's colours are pale ones, made for a dark page and for
         // the cards, and an area of them on paper is all but gone; so the areas are darker and stronger there, and the numbers,
         // icons and times in a dark ink
-        'html[data-theme="light"]:not([data-layout="13"]):not([data-fill="4"]) .set-words-bubbles svg path.area { fill: var(--wcsolid, var(--wc)) !important; fill-opacity: 1 !important; filter: none; stroke: none !important; }' +
+        'html[data-theme="light"] .set-words-bubbles svg path.area { fill: var(--wcsolid, var(--wc)) !important; fill-opacity: 1 !important; filter: none; stroke: none !important; }' +
         // ... and the outline is the card's, not the area's: a thin line a shade darker than the card's own colour (on every card, the one lifted over the page too)
-        'html[data-theme="light"]:not([data-layout="13"]) .word-bubble-card::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f); }' +
-        'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg text { fill: #34505f !important; }' +
-        'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg g[stroke] { stroke: #34505f !important; color: #34505f !important; }' +
+        'html[data-theme="light"] .word-bubble-card::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f); }' +
+        'html[data-theme="light"] .set-words-bubbles svg text { fill: #34505f !important; }' +
+        'html[data-theme="light"] .set-words-bubbles svg g[stroke] { stroke: #34505f !important; color: #34505f !important; }' +
         // The area's colour without transparency: what the ramp's colour comes to at the strength of 'Фон 3' over the dark card; only in layout 13
         // (set in --solid by the script), and the same in both themes, so that on paper the areas are as clear as on the dark page
         // Layout 12 too has its areas opaque (a translucent fill is blended by the phone at every repaint), in the colour the
         // translucent one came to over the card, so that nothing is seen to change
-        'html[data-layout="12"][data-fill="3"] .set-words-bubbles svg path.area { fill: var(--solid, currentColor); fill-opacity: 1 !important; }' +
-        'html[data-layout="13"] .set-words-bubbles svg path.area { fill: var(--solid, currentColor); fill-opacity: 1 !important; }' +
+        'html:root .set-words-bubbles svg path.area { fill: var(--solid, currentColor); fill-opacity: 1 !important; }' +
         // The outline of a bubble in the air: a wide ring of its area's colour round the card's own shape
         '.word-bubble-card.flying::before { box-shadow: 0 0 0 4px var(--ring) !important; }' +
-        'html[data-theme="light"]:not([data-layout="13"]) .word-bubble-card.flying::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f), 0 0 0 5px var(--ring) !important; }' +
-        'html:not([data-bubbles="2"]):not([data-bubbles="4"]) .word-bubble-card.flying { filter: drop-shadow(0 0 5px var(--ring)); }' +
-        '.set-words-bubbles svg path.area { fill-opacity: .11; }' +
-        'html[data-fill="2"] .set-words-bubbles svg path.area { fill-opacity: .22; }' +
-        'html[data-fill="3"] .set-words-bubbles svg path.area { fill-opacity: .4; }' +
-        'html[data-fill="4"] .set-words-bubbles svg path.area { fill-opacity: 0; }' +
+        'html[data-theme="light"] .word-bubble-card.flying::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f), 0 0 0 5px var(--ring) !important; }' +
         // 3, Контур: dashed, thin solid, thick solid, none
-        'html[data-outline="2"] .set-words-bubbles svg path.area { stroke-dasharray: none; }' +
-        'html[data-outline="3"] .set-words-bubbles svg path.area { stroke-dasharray: none; stroke-width: 2.8; }' +
-        'html[data-outline="4"] .set-words-bubbles svg path.area { stroke: none; }' +
+        'html:root .set-words-bubbles svg path.area { stroke: none; }' +
         // Бабблы: 1 hand-cut wavy edges (the app's own), 2 straight edges, 3 straight and rounder
-        'html:is([data-bubbles="2"],[data-bubbles="4"]) .bubble-uneven::before { clip-path: none !important; border-radius: 6px !important; }' +
+        'html:root .bubble-uneven::before { clip-path: none !important; border-radius: 6px !important; }' +
         // Bubbles 4: as 2, and a card with no repetitions (no dots) is as tall as one with them
         // (an empty group keeps no height of its own, so that the lines of such a card stay close; the 4 px of the dots are padding, 2 px above and 2 below)
-        'html[data-bubbles="4"] .word-bubble-card:has(.bubble-dots-group):not(:has(.bubble-progress)) { padding-top: 7.1px !important; padding-bottom: 7.1px !important; }' +
+        'html:root .word-bubble-card:has(.bubble-dots-group):not(:has(.bubble-progress)) { padding-top: 7.1px !important; padding-bottom: 7.1px !important; }' +
         // ... also when the eye menu hides the original: a card with no repetitions has no dots group then at all, so the room of the
         // group (4 px and 2.6 px round it: 9.2 px) is added as padding, half above and half below, and the text stays in the middle
-        'html[data-bubbles="4"] .word-bubble-card:not(:has(.bubble-dots-group)) { padding-top: 9.7px !important; padding-bottom: 9.7px !important; }' +
-        'html[data-bubbles="3"] .bubble-uneven::before { clip-path: none !important; border-radius: 13px !important; }' +
+        'html:root .word-bubble-card:not(:has(.bubble-dots-group)) { padding-top: 9.7px !important; padding-bottom: 9.7px !important; }' +
         // Набор: 2 -- no rounded plate under a set: a square ground of the same colour, sets parted by a line (the
         // first set has one above it too), and the areas have the room the plate's margin took
         // Set 2: the cards run the full width of the screen (the page's side padding cancelled); the areas keep their own margin inside
-        'html:is([data-set="2"],[data-set="3"]) .dict-sets-list { margin-left: calc(-1 * var(--page-pad, 6.8px)) !important; margin-right: calc(-1 * var(--page-pad, 6.8px)) !important; }' +
-        'html:is([data-set="2"],[data-set="3"]) .set-card { background: var(--set-bg) !important; border: none !important; border-radius: 0 !important; border-bottom: 1px solid rgba(148,163,184,.3) !important; padding-left: 0 !important; padding-right: 0 !important; }' +
-        'html:is([data-set="2"],[data-set="3"]) .dict-sets-list > .set-card:first-child { border-top: 1px solid rgba(148,163,184,.3) !important; }' +
+        'html:root .dict-sets-list { margin-left: calc(-1 * var(--page-pad, 6.8px)) !important; margin-right: calc(-1 * var(--page-pad, 6.8px)) !important; }' +
+        'html:root .set-card { background: var(--set-bg) !important; border: none !important; border-radius: 0 !important; border-bottom: 1px solid rgba(148,163,184,.3) !important; padding-left: 0 !important; padding-right: 0 !important; }' +
+        'html:root .dict-sets-list > .set-card:first-child { border-top: 1px solid rgba(148,163,184,.3) !important; }' +
         // ... the row of bubbles had a negative margin to reach the plate's edge; with the plate gone it would run past the screen, so it stands inside it
-        'html:is([data-set="2"],[data-set="3"]) .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 8px !important; }' +
+        'html:root .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 8px !important; }' +
         // Set 3: as 2, but the first set keeps the rounded top corners of set 1, and the last one rounded bottom corners
         // ... and the sets touch, parted by their line alone
-        'html[data-set="3"] .dict-sets-list { gap: 0 !important; }' +
+        'html:root .dict-sets-list { gap: 0 !important; }' +
         // ... and the areas stand nearer the screen's edges (3 px of the frame instead of 8), and more room under the last bubbles (5 px) before the line
-        'html[data-set="3"] .set-words-frame { padding: 0 3px 5px !important; }' +
+        'html:root .set-words-frame { padding: 0 3px 5px !important; }' +
         // ... the line being the page's own colour, 4 px thick. Drawn over the foot of the card, not as its border: the app folds a card
         // away by taking its borders down to nought in the card's own style, which an !important border would beat and
         // leave 4 px that went in one frame at the end of the fold
-        'html[data-set="3"] .set-card { border-bottom: none !important; position: relative; }' +
-        'html[data-set="3"] .set-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(15,43,60); pointer-events: none; }' +
+        'html:root .set-card { border-bottom: none !important; position: relative; }' +
+        'html:root .set-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(15,43,60); pointer-events: none; }' +
         // (the page's own colour in the light theme as well: paper, not the dark page's navy)
-        'html[data-set="3"][data-theme="light"] .set-card::after { background: rgb(236,229,219); }' +
+        'html[data-theme="light"] .set-card::after { background: rgb(236,229,219); }' +
         // The light page is darker than the app has it (paper, 245 240 233), so that the white of a set stands out from it
         'html[data-theme="light"] { background: rgb(236,229,219) !important; }' +
         'html[data-theme="light"] .dict-header { background: rgb(236,229,219) !important; }' +
-        'html[data-set="3"] .dict-sets-list > .set-card:last-child::after { display: none; }' +
-        'html[data-set="3"] .dict-sets-list > .set-card:first-child { border-top: none !important; }' +
+        'html:root .dict-sets-list > .set-card:last-child::after { display: none; }' +
+        'html:root .dict-sets-list > .set-card:first-child { border-top: none !important; }' +
         // The sets (and the form of a new one, which is a set card as well) lie in one container with rounded corners that clips them;
         // the corners of the first and last set are not rounded one by one, which jerked when the cards moved
-        'html[data-set="3"] .dict-sets-list { border-radius: 19.7px; overflow: hidden; }' +
-        'html[data-set="3"] .dict-sets-list > .set-card:last-child { border-bottom: none !important; }' +
+        'html:root .dict-sets-list { border-radius: 19.7px; overflow: hidden; }' +
+        'html:root .dict-sets-list > .set-card:last-child { border-bottom: none !important; }' +
         // The form of a new set and of an edited one has the side margin the card gave it before the card lost its own
-        'html:is([data-set="2"],[data-set="3"]) .set-edit-form { box-sizing: border-box; padding-left: 14px !important; padding-right: 14px !important; }' +
-        'html:is([data-set="2"],[data-set="3"]) .set-card-header { padding-left: 14px !important; padding-right: 10px !important; }' +
+        'html:root .set-edit-form { box-sizing: border-box; padding-left: 14px !important; padding-right: 14px !important; }' +
+        'html:root .set-card-header { padding-left: 14px !important; padding-right: 10px !important; }' +
         // No fade at the foot (and head) of a set's words: the app draws one where its words scroll; here they never do, and it only dimmed the lowest areas
         '.set-words-frame::before, .set-words-frame::after { display: none !important; }' +
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
         // document cannot be reached; a message gets through either way.
-        '<script>function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
+        '<script>(function () { var v = { anim: 8, layout: 12 }; for (var k in v) document.documentElement.setAttribute("data-" + k, v[k]); })();function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
 
     const patched = (code) => {
         let html = base.replace('</head>', SWITCHES);
@@ -1621,12 +1288,6 @@
         document.getElementById(id).src = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     };
     show('app3', patched(document.getElementById('outline-patch').textContent));
-
-    // The views are fixed here (no switches): outline 4, fill 3, animation 8, layout 12, bubbles 4, set 3. They are sent to the frame
-    // when it has loaded, the way the switches of the page of variants (index.html) send theirs.
-    const VIEWS = { outline: 4, fill: 3, anim: 8, layout: 12, bubbles: 4, set: 3 };
-    const frame3 = document.getElementById('app3');
-    frame3.addEventListener('load', () => Object.entries(VIEWS).forEach(([k, v]) => frame3.contentWindow.postMessage({ sw: k, v: String(v) }, '*')));
 
     /*
      * The stage is drawn at one scale for all four phones (everything in view), and the page

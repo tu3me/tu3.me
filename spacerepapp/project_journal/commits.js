@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "6879a18776002eead9c9258a055e30b54c5f904e",
+  "short": "6879a18",
+  "date": "2026-12-11T20:20:53+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет catalog-3: настройки вида ставятся до первой отрисовки, убраны лишние варианты (лейауты 7 и 8, старая анимация, CSS других значений)",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 27,
+  "deletions": 366
+ },
+ {
   "hash": "ad1e95af80a91ced06c46e5de0608910b3a98327",
   "short": "ad1e95a",
   "date": "2026-12-11T19:02:45+05:00",
