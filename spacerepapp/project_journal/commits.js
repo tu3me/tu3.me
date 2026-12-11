@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "ad1e95af80a91ced06c46e5de0608910b3a98327",
+  "short": "ad1e95a",
+  "date": "2026-12-11T19:02:45+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макеты: catalog-3.html — макет 3 отдельным файлом без переключателей; подпись одной строкой в index.html; скил mockups с приёмами для макетов",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 3,
+  "insertions": 1837,
+  "deletions": 6
+ },
+ {
   "hash": "b9be5fc19f91e09a693ccd4b7306f762717d339d",
   "short": "b9be5fc",
   "date": "2026-12-11T18:51:30+05:00",
