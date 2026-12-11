@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "40c9fea73fd76a883f7b625b00fdbd05addae838",
+  "short": "40c9fea",
+  "date": "2026-12-12T01:15:51+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет catalog-3: анимация 5 рисует на canvas весь набор, шрифт canvas подбирается по странице",
+  "body": "На старом телефоне строки, рисованные canvas, отличались от строк",
+  "parents": [],
+  "files": 1,
+  "insertions": 43,
+  "deletions": 9
+ },
+ {
   "hash": "2c14fbb09456b8f45265e1dc250b0016aa165947",
   "short": "2c14fbb",
   "date": "2026-12-12T01:06:46+05:00",

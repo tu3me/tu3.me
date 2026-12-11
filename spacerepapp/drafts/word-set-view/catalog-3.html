@@ -2052,6 +2052,29 @@
             try { return fn(); } finally { anims.forEach(([a, t]) => { try { a.currentTime = t; } catch (e) { } }); }
         };
 
+        /*
+         * The face the canvas draws the page's words in. The page names its font as a list that starts with system-ui, and the
+         * canvas of an older browser can take the same list and draw in another face than the page (on an old phone the words of a
+         * set changed as it began to move). So the first words drawn are measured against the page's own width of them, and of the
+         * list as a whole and each of its families the one the canvas draws at that width is kept for the list.
+         */
+        const fam5 = new Map();
+        const family5 = (c, lead, list, text, want, ls) => {
+            if (fam5.has(list)) return fam5.get(list);
+            // too little to judge by (or spaced letters, which an older canvas cannot space): the list as it is, for now
+            if (!(want > 15) || text.length < 3 || (ls && ls !== 'normal' && parseFloat(ls) !== 0)) return list;
+            const tries = [list].concat(list.split(',').map(f => f.trim()).filter(Boolean));
+            let best = list, err = Infinity;
+            for (const f of tries) {
+                c.font = lead + f;
+                const e = Math.abs(c.measureText(text).width - want) / want;
+                if (e < err) { err = e; best = f; }
+                if (e < 0.004) break;
+            }
+            fam5.set(list, best);
+            return best;
+        };
+
         // A card or a tag as a picture: its ground (the card's ::before, a ring round it in the light theme), and every element in it
         // with words of its own (each where the page set it, from its text's own box) or a drawing. Kept by element; drawn again
         // only if its look, the theme or the scale changed.
@@ -2104,10 +2127,11 @@
                         const t = rel(rg.getBoundingClientRect());
                         take(t);
                         const text = n.textContent.replace(/\s+/g, ' ').trim();
-                        const font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily, color = cs.color, ls = cs.letterSpacing;
+                        const lead = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ', list = cs.fontFamily, color = cs.color, ls = cs.letterSpacing;
                         ops.push((c) => {
                             c.globalAlpha = a;
-                            c.font = font;
+                            if ('letterSpacing' in c) c.letterSpacing = '0px';
+                            c.font = lead + family5(c, lead, list, text, t.w, ls);
                             if ('letterSpacing' in c) c.letterSpacing = ls && ls !== 'normal' ? ls : '0px';
                             c.fillStyle = color;
                             c.textAlign = 'left';
@@ -2258,9 +2282,10 @@
 
             const same = (a, b) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05 && Math.abs(a.w - b.w) < 0.05 && Math.abs(a.h - b.h) < 0.05;
             let top = Infinity, bot = -Infinity;
+            // The whole set is drawn, not the lines that change only: the canvas's words and the page's are never side by side (an
+            // old phone drew them differently, and the two halves of a set were seen to differ while it moved)
             lines.forEach(L => {
                 L.moving = !same(L.box[0], L.box[1]) || !same(L.row[0], L.row[1]) || L.pieces.some(P => !same(P.r[0], P.r[1]) || !same(P.p[0], P.p[1]) || P.items.some(it => !same(it.r[0], it.r[1])));
-                if (!L.moving) return;
                 L.clipRow = getComputedStyle(L.lrow).overflow.indexOf('clip') >= 0 || L.lrow.style.overflow === 'clip';
                 [0, 1].forEach(s => { top = Math.min(top, L.box[s].y, L.row[s].y); bot = Math.max(bot, L.box[s].y + L.box[s].h, L.row[s].y + L.row[s].h); });
                 L.pieces.forEach(P => {
@@ -2307,10 +2332,19 @@
             // the heights' own time (see build4), and the one of everything else
             const vOf = (p, e) => !lineCount ? e : goes ? (p < 0.5 ? 0 : INOUT5((p - 0.5) * 2)) : (p < 0.5 ? INOUT5(p * 2) : 1);
 
-            const draw = (e, v) => {
+            // the band a line can be drawn in, over the whole leap (its box clips all it draws)
+            const band = (L) => {
+                const ys = [0, 1].map(s => [Math.min(L.box[s].y, L.row[s].y), Math.max(L.box[s].y + L.box[s].h, L.row[s].y + L.row[s].h)]);
+                return [Math.min(ys[0][0], ys[1][0]) - 0.5, Math.max(ys[0][1], ys[1][1]) + 0.5];
+            };
+            moving.forEach(L => { L.band = band(L); });
+            // A frame: the lines that stand still are drawn on the first one only, and after it the bands of the moving ones are
+            // cleared and drawn again (they do not reach into a still line: a line that has one moving above it moves as well)
+            const draw = (e, v, all) => {
                 c.setTransform(S, 0, 0, S, -ox0 * S, -oy0 * S);
-                c.clearRect(ox0, oy0, cw, ch);
-                moving.forEach(L => {
+                if (all) c.clearRect(ox0, oy0, cw, ch);
+                else moving.forEach(L => c.clearRect(ox0, L.band[0], cw, L.band[1] - L.band[0]));
+                (all ? lines : moving).forEach(L => {
                     const b0 = L.box[0], b1 = L.box[1];
                     const by = lerp5(b0.y, b1.y, v), bx = lerp5(b0.x, b1.x, e), bw = lerp5(b0.w, b1.w, e), bh = lerp5(b0.h, b1.h, e);
                     let y0 = by, y1 = by + bh;
@@ -2356,11 +2390,11 @@
                     if (t >= T) { done(); return; }
                     if (t >= 0) {
                         const p = t / T, e = EASE5(p);
-                        draw(e, vOf(p, e));
+                        draw(e, vOf(p, e), !shown);
                         if (!shown) {
                             shown = true;
                             canvas.style.visibility = '';
-                            moving.forEach(L => { L.lbox.style.visibility = 'hidden'; });
+                            lines.forEach(L => { L.lbox.style.visibility = 'hidden'; });
                         }
                     }
                     requestAnimationFrame(frame);
@@ -2368,7 +2402,7 @@
                 requestAnimationFrame(frame);
             });
             // (for checking the canvas against the page, frame by frame, from the console: row.__five.draw(e, v))
-            row.__five = { draw, canvas, lines: moving };
+            row.__five = { draw: (e, v) => draw(e, v, true), canvas, lines };
             return { canvas, play };
         };
 
