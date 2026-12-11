@@ -113,7 +113,7 @@
 </style>
 </head>
 <body>
-<div id="speedbar"><span id="speedlabel" class="opt-label" style="margin-left:0">Скорость %</span> <input id="speed" type="number" min="1" max="2000" step="1" value="100"><span class="opt">Анимация <button type="button" class="sw" id="anim2" data-k="anim" data-n="4" title="Переключить вид">4</button></span></div>
+<div id="speedbar"><span id="speedlabel" class="opt-label" style="margin-left:0">Скорость %</span> <input id="speed" type="number" min="1" max="2000" step="1" value="100"><span class="opt">Анимация <button type="button" class="sw" id="anim2" data-k="anim" data-n="5" title="Переключить вид">5</button></span></div>
 <div id="view"><div id="scaler"><div class="stage" id="stage">
     <div class="col">
         <div class="phone"><div class="screen"><div class="island"></div>
@@ -926,7 +926,7 @@
         const run = () => {
             // Animation 3 plays on the blocks themselves, and has the page stand still while it does
             if (row.__hold) return;
-            if (fourOn()) { layout4(); mo.takeRecords(); return; }
+            if (fourOn() || fiveOn()) { layout4(); mo.takeRecords(); if (fiveOn()) soon5(); return; }
             if (row.querySelector(':scope > .lrow > .lbox')) unwrap4();
             if (threeOn()) { layout3(); mo.takeRecords(); return; }
             if (row.querySelector(':scope > .lrow > .piece')) unwrap3();
@@ -1009,9 +1009,9 @@
         // 6 and 7 tell the same story; 7 sends the bubble through the area it came from, on the way out and on the way back
         // 8: as 7, and a bubble that goes back into the area it left takes its own place in it (7 puts it at the head)
         // 2: as 8, and the cards and areas that change line do not fly across the screen but go out at one side and come in at the other
-        const sixOn = () => ['6', '7', '8', '2', '3', '4'].includes(document.documentElement.getAttribute('data-anim') || '6');
-        const sevenOn = () => ['7', '8', '2', '3', '4'].includes(document.documentElement.getAttribute('data-anim'));
-        const eightOn = () => ['8', '2', '3', '4'].includes(document.documentElement.getAttribute('data-anim'));
+        const sixOn = () => ['6', '7', '8', '2', '3', '4', '5'].includes(document.documentElement.getAttribute('data-anim') || '6');
+        const sevenOn = () => ['7', '8', '2', '3', '4', '5'].includes(document.documentElement.getAttribute('data-anim'));
+        const eightOn = () => ['8', '2', '3', '4', '5'].includes(document.documentElement.getAttribute('data-anim'));
         const twoOn = () => document.documentElement.getAttribute('data-anim') === '2';
         // Does the bubble land where it stands? (into its own area, and either at its own place, as in 8, or, as in 7,
         // it is at the head of it already.) Then there is no second leap to the same place.
@@ -1625,6 +1625,7 @@
             const c = el.cloneNode(true);
             ['lv', 'gs', 'order'].forEach(k => delete c.dataset[k]);
             c.style.pointerEvents = 'none';
+            c.__src = el;      // 5: drawn from the card it stands in for
             return c;
         };
 
@@ -1789,8 +1790,9 @@
         };
 
         // The blocks of a description: the inline style is the second state, and what differs in the first is played from it
-        // (over T, after `delay`; T 0: the page as it stands)
-        const build4 = (desc, T, delay) => {
+        // (over T, after `delay`; T 0: the page as it stands). Mode 'canvas' (animation 5): what differs is only collected, for
+        // the two states to be measured and drawn, and only the heights of the lines are played (the page below has to move)
+        const build4 = (desc, T, delay, mode) => {
             const moves = new Map();
             const put = (el, prop, a, b) => {
                 const fa = typeof a === 'number' ? a + 'px' : a, fb = typeof b === 'number' ? b + 'px' : b;
@@ -1857,7 +1859,10 @@
                     }
                     p.run.forEach((x, j) => {
                         const real = desc.home.get(x === 'TAG' ? 'TAG@' + p.lv : x) === p.key;
-                        const el = x === 'TAG' ? (real ? tag4Of(g) : tag4Of(g).cloneNode(true)) : real ? x : clone4(x);
+                        let el;
+                        if (x !== 'TAG') el = real ? x : clone4(x);
+                        else if (real) el = tag4Of(g);
+                        else { el = tag4Of(g).cloneNode(true); el.__src = tag4Of(g); }
                         el.style.flex = 'none';
                         put(el, 'marginLeft', s0.ml[j], s1.ml[j]);
                         put(el, 'marginRight', j === p.run.length - 1 ? s0.mr : 0, j === p.run.length - 1 ? s1.mr : 0);
@@ -1872,8 +1877,8 @@
             });
             row.querySelectorAll(':scope > .lrow').forEach(x => x.remove());
             lrows.forEach(l => row.appendChild(l));
-            moves.forEach((kf, el) => el.animate(kf, { duration: T, delay, easing: EASE4, fill: 'both' }));
-            own.forEach(([el, kf]) => el.animate(kf, { duration: T, delay, easing: 'linear', fill: 'both' }));
+            if (mode !== 'canvas') moves.forEach((kf, el) => el.animate(kf, { duration: T, delay, easing: EASE4, fill: 'both' }));
+            return { moves, own: own.map(([el, kf]) => el.animate(kf, { duration: T, delay, easing: 'linear', fill: 'both' })) };
         };
 
         const layout4 = () => {
@@ -1910,7 +1915,8 @@
                 flyer.style.transform = keys[keys.length - 1].transform;
                 await sleep(Math.max(ms, o.morphAt + o.morphMs) + 20);
             } finally {
-                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => a.cancel()); });
+                // (its own animations only: a card's hop is a CSS animation, and a cancelled one does not start again)
+                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!(a instanceof CSSAnimation)) a.cancel(); }); });
                 row.__hold = false;
                 row.__sig4 = '';
                 groups.forEach(g => { g.moving = false; g.shown = null; });
@@ -1920,12 +1926,460 @@
             }
         };
 
+        /*
+         * Animation 5: animation 4, drawn on a canvas. An old phone could not keep up with 4, whose every frame is a layout of the
+         * whole set (margins move), and a paint of its clipped and rounded blocks. Here the page is laid out twice per answer, not
+         * once a frame: the blocks of 4 are built, set to the old state and measured, set to the new one and measured, and a frame
+         * is then only arithmetic (every place is the same blend of the two, as in 4) and a few fills and copies of pictures. Each
+         * card and each tag is drawn once into a picture of its own (kept, and drawn ahead: when a card is lifted, and when the
+         * page is idle), from the page itself: its words where the page put them, its marks and icon from its own svg. The lines
+         * that do not change are left to the page. The heights of the lines are still played by the page, as in 4: the sets below
+         * have to move.
+         */
+        const fiveOn = () => document.documentElement.getAttribute('data-anim') === '5';
+        // A cubic Bézier timing function, the one WAAPI plays the blocks of 4 with
+        const bezier5 = (x1, y1, x2, y2) => {
+            const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+            const X = (s) => ((ax * s + bx) * s + cx) * s, Y = (s) => ((ay * s + by) * s + cy) * s, dX = (s) => (3 * ax * s + 2 * bx) * s + cx;
+            return (t) => {
+                if (t <= 0) return 0;
+                if (t >= 1) return 1;
+                let s = t;
+                for (let i = 0; i < 8; i++) { const d = X(s) - t, dd = dX(s); if (Math.abs(d) < 1e-6) return Y(s); if (Math.abs(dd) < 1e-6) break; s -= d / dd; }
+                let lo = 0, hi = 1;
+                s = t;
+                for (let i = 0; i < 40 && Math.abs(X(s) - t) > 1e-6; i++) { if (X(s) < t) lo = s; else hi = s; s = (lo + hi) / 2; }
+                return Y(s);
+            };
+        };
+        const EASE5 = bezier5(.3, .7, .2, 1), INOUT5 = bezier5(.42, 0, .58, 1);
+        const lerp5 = (a, b, e) => a + (b - a) * e;
+        const num5 = (v, d = 0) => { const n = parseFloat(v); return isNaN(n) ? d : n; };
+
+        /*
+         * Device pixels to a CSS pixel of the set, exactly: the body's zoom, the screen's density, the mock-up page's own scaling of
+         * the phone (which a frame sees only through its element) and the pinch of the page. Exactly, because a canvas whose
+         * pixels are not the screen's one to one is resampled whole by the browser, and every card on it went soft as it moved
+         * (the scale was rounded to quarters: 1.009 drawn as 1, 3.03 as 3; and the pinch was left out). `at`: where a point of
+         * this document's viewport falls among the screen's pixels, to stand the canvas on them.
+         */
+        const device5 = () => {
+            let fe = null, top = null;
+            try { fe = window.frameElement; top = window.top; } catch (e) { }
+            const dpr = window.devicePixelRatio || 1;
+            const vv = top && top.visualViewport ? top.visualViewport : { scale: 1, offsetLeft: 0, offsetTop: 0 };
+            let fr = null, frame = 1;
+            if (fe && fe.offsetWidth) { fr = fe.getBoundingClientRect(); frame = fr.width / fe.offsetWidth; }
+            const k = frame * vv.scale * dpr;
+            return {
+                S: zoomOf() * k,
+                at: (x, y) => fr
+                    ? [(fr.left + (fe.clientLeft + x) * frame - vv.offsetLeft) * vv.scale * dpr, (fr.top + (fe.clientTop + y) * frame - vv.offsetTop) * vv.scale * dpr]
+                    : [x * k, y * k]
+            };
+        };
+        const scale5 = () => device5().S;
+        const rr5 = (p, x, y, w, h, r) => {
+            r = Math.max(0, Math.min(r, w / 2, h / 2));
+            p.moveTo(x + r, y);
+            p.arcTo(x + w, y, x + w, y + h, r);
+            p.arcTo(x + w, y + h, x, y + h, r);
+            p.arcTo(x, y + h, x, y, r);
+            p.arcTo(x, y, x + w, y, r);
+            p.closePath();
+        };
+        // An svg of the page (the marks of a card, the icon of an area) drawn on a canvas: its shapes, in the paint the page has
+        // worked out for them, references to symbols followed. `box`: where the svg stands, in the picture's units.
+        const svg5 = (c, svgEl, box) => {
+            const at = (el, a) => num5(el.getAttribute(a));
+            const view = (el) => el.viewBox && el.viewBox.baseVal && el.viewBox.baseVal.width ? el.viewBox.baseVal : null;
+            const walk = (parent) => Array.from(parent.children).forEach(el => {
+                const tag = el.tagName.toLowerCase();
+                if (tag === 'g') { walk(el); return; }
+                if (tag === 'use') {
+                    const id = (el.getAttribute('href') || el.getAttribute('xlink:href') || '').replace(/^#/, '');
+                    const sym = id && el.ownerDocument.getElementById(id);
+                    if (!sym) return;
+                    const v = view(sym), w = at(el, 'width'), h = at(el, 'height');
+                    c.save();
+                    c.translate(at(el, 'x'), at(el, 'y'));
+                    if (v && w && h) { c.scale(w / v.width, h / v.height); c.translate(-v.x, -v.y); }
+                    walk(sym);
+                    c.restore();
+                    return;
+                }
+                const p = new Path2D();
+                if (tag === 'rect') rr5(p, at(el, 'x'), at(el, 'y'), at(el, 'width'), at(el, 'height'), at(el, 'rx') || at(el, 'ry'));
+                else if (tag === 'circle') p.arc(at(el, 'cx'), at(el, 'cy'), at(el, 'r'), 0, Math.PI * 2);
+                else if (tag === 'path') p.addPath(new Path2D(el.getAttribute('d') || ''));
+                else return;
+                const cs = getComputedStyle(el), o = num5(cs.opacity, 1);
+                if (cs.fill && cs.fill !== 'none' && cs.fill.indexOf('url') < 0) {
+                    c.globalAlpha = o * num5(cs.fillOpacity, 1);
+                    c.fillStyle = cs.fill;
+                    c.fill(p, cs.fillRule === 'evenodd' ? 'evenodd' : 'nonzero');
+                }
+                if (cs.stroke && cs.stroke !== 'none' && cs.stroke.indexOf('url') < 0) {
+                    c.globalAlpha = o * num5(cs.strokeOpacity, 1);
+                    c.strokeStyle = cs.stroke;
+                    c.lineWidth = num5(cs.strokeWidth, 1);
+                    c.lineCap = cs.strokeLinecap || 'butt';
+                    c.lineJoin = cs.strokeLinejoin || 'miter';
+                    c.stroke(p);
+                }
+                c.globalAlpha = 1;
+            });
+            const v = view(svgEl);
+            c.save();
+            c.translate(box.x, box.y);
+            if (v) { c.scale(box.w / v.width, box.h / v.height); c.translate(-v.x, -v.y); }
+            walk(svgEl);
+            c.restore();
+        };
+        // The first box-shadow, as its spread and colour (the light theme rings a card with one)
+        const shadow5 = (s) => {
+            if (!s || s === 'none') return null;
+            const parts = s.split(/,(?![^(]*\))/)[0].match(/[a-z-]+\([^)]*\)|#[0-9a-f]+|-?[\d.]+px|[a-z]+/gi) || [];
+            const lens = parts.filter(x => /px$/.test(x)).map(parseFloat), col = parts.find(x => !/px$/.test(x) && x !== 'inset');
+            return lens.length >= 4 && col ? { spread: lens[3], color: col } : null;
+        };
+        // A hop is set to its first keyframe (where it moves nothing) while the card is measured, and back after: the rects of a
+        // hopping card are the hop's
+        const still5 = (els, fn) => {
+            const anims = [];
+            els.forEach(el => { if (el.getAnimations) el.getAnimations().forEach(a => { if (a.effect && a.effect.getTiming) anims.push([a, a.currentTime]); }); });
+            anims.forEach(([a]) => { try { a.currentTime = a.effect.getTiming().delay || 0; } catch (e) { } });
+            try { return fn(); } finally { anims.forEach(([a, t]) => { try { a.currentTime = t; } catch (e) { } }); }
+        };
+
+        // A card or a tag as a picture: its ground (the card's ::before, a ring round it in the light theme), and every element in it
+        // with words of its own (each where the page set it, from its text's own box) or a drawing. Kept by element; drawn again
+        // only if its look, the theme or the scale changed.
+        const bmp5 = new WeakMap();
+        const bitmap5 = (src, S) => {
+            const key = S.toFixed(4) + '|' + (document.documentElement.dataset.theme || '') + '|' + src.className + '|' + src.style.getPropertyValue('--bubble') + '|' + src.innerHTML;
+            const had = bmp5.get(src);
+            if (had && had.key === key) return had;
+            const k = zoomOf();
+            const made = still5([src], () => {
+                const R = src.getBoundingClientRect();
+                const rel = (r) => ({ x: (r.left - R.left) / k, y: (r.top - R.top) / k, w: r.width / k, h: r.height / k });
+                const W = R.width / k, H = R.height / k;
+                const ops = [];
+                let L = -2, T = -2, RR = W + 2, B = H + 2;
+                const take = (b) => { L = Math.min(L, b.x - 1); T = Math.min(T, b.y - 1); RR = Math.max(RR, b.x + b.w + 1); B = Math.max(B, b.y + b.h + 1); };
+                const alpha = (el) => { let a = 1; for (let n = el; n && n !== src.parentNode; n = n.parentElement) a *= num5(getComputedStyle(n).opacity, 1); return a; };
+                const pcs = getComputedStyle(src, '::before');
+                if (pcs.content && pcs.content !== 'none' && pcs.content !== 'normal' && pcs.display !== 'none') {
+                    const b = { x: num5(pcs.left), y: num5(pcs.top), w: W - num5(pcs.left) - num5(pcs.right), h: H - num5(pcs.top) - num5(pcs.bottom) };
+                    const rad = num5(pcs.borderTopLeftRadius), ring = shadow5(pcs.boxShadow), bg = pcs.backgroundColor, a = alpha(src);
+                    ops.push((c) => {
+                        c.globalAlpha = a;
+                        if (ring && ring.spread > 0) { const p = new Path2D(); rr5(p, b.x - ring.spread, b.y - ring.spread, b.w + 2 * ring.spread, b.h + 2 * ring.spread, rad + ring.spread); c.fillStyle = ring.color; c.fill(p); }
+                        const p = new Path2D(); rr5(p, b.x, b.y, b.w, b.h, rad); c.fillStyle = bg; c.fill(p);
+                        c.globalAlpha = 1;
+                    });
+                }
+                const walk = (parent) => Array.from(parent.children).forEach(el => {
+                    const cs = getComputedStyle(el);
+                    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+                    const b = rel(el.getBoundingClientRect());
+                    if (el.tagName.toLowerCase() === 'svg') { take(b); const a = alpha(el); ops.push((c) => { c.globalAlpha = a; svg5(c, el, b); c.globalAlpha = 1; }); return; }
+                    const bg = cs.backgroundColor, bw = num5(cs.borderTopWidth), a = alpha(el);
+                    const hasBg = bg && !/rgba\(.*,\s*0\)$/.test(bg) && bg !== 'transparent';
+                    if (hasBg || (bw && cs.borderTopStyle !== 'none')) {
+                        take(b);
+                        const rad = Math.min(num5(cs.borderTopLeftRadius), b.h / 2), bc = cs.borderTopColor;
+                        ops.push((c) => {
+                            c.globalAlpha = a;
+                            if (hasBg) { const p = new Path2D(); rr5(p, b.x, b.y, b.w, b.h, rad); c.fillStyle = bg; c.fill(p); }
+                            if (bw && cs.borderTopStyle !== 'none') { const p = new Path2D(); rr5(p, b.x + bw / 2, b.y + bw / 2, b.w - bw, b.h - bw, Math.max(0, rad - bw / 2)); c.lineWidth = bw; c.strokeStyle = bc; c.stroke(p); }
+                            c.globalAlpha = 1;
+                        });
+                    }
+                    Array.from(el.childNodes).forEach(n => {
+                        if (n.nodeType !== 3 || !n.textContent.trim()) return;
+                        const rg = document.createRange();
+                        rg.selectNodeContents(n);
+                        const t = rel(rg.getBoundingClientRect());
+                        take(t);
+                        const text = n.textContent.replace(/\s+/g, ' ').trim();
+                        const font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily, color = cs.color, ls = cs.letterSpacing;
+                        ops.push((c) => {
+                            c.globalAlpha = a;
+                            c.font = font;
+                            if ('letterSpacing' in c) c.letterSpacing = ls && ls !== 'normal' ? ls : '0px';
+                            c.fillStyle = color;
+                            c.textAlign = 'left';
+                            const m = c.measureText(text);
+                            // the baseline on a row of the screen's pixels, as the page sets it (between two rows the words were soft)
+                            const row5 = (v) => Math.round(v * S) / S;
+                            if (m.fontBoundingBoxAscent !== undefined) {
+                                c.textBaseline = 'alphabetic';
+                                c.fillText(text, t.x, row5(t.y + (t.h - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent));
+                            } else { c.textBaseline = 'middle'; c.fillText(text, t.x, row5(t.y + t.h / 2)); }
+                            c.globalAlpha = 1;
+                        });
+                    });
+                    walk(el);
+                });
+                walk(src);
+                // the card's corner on a pixel of the picture, so that a picture copied to a whole pixel has the card on whole pixels
+                L = Math.floor(L * S) / S;
+                T = Math.floor(T * S) / S;
+                const cv = document.createElement('canvas');
+                cv.width = Math.max(1, Math.ceil((RR - L) * S));
+                cv.height = Math.max(1, Math.ceil((B - T) * S));
+                const c = cv.getContext('2d');
+                c.scale(S, S);
+                c.translate(-L, -T);
+                ops.forEach(op => op(c));
+                return { key, cv, ox: -L, oy: -T, w: cv.width / S, h: cv.height / S };
+            });
+            bmp5.set(src, made);
+            return made;
+        };
+        // The pictures of the cards and tags on the page, drawn ahead of need (a card painted at the moment its leap starts held the
+        // frame up)
+        const warm5 = () => {
+            if (!fiveOn() || row.__hold) return;
+            const S = scale5();
+            row.querySelectorAll('.lrow .word-bubble-card[data-lv], .lrow .tag4').forEach(el => {
+                if (getComputedStyle(el).visibility !== 'hidden') bitmap5(el, S);
+            });
+        };
+        let idle5 = 0;
+        const soon5 = () => {
+            if (idle5) return;
+            const go = () => { idle5 = 0; try { warm5(); } catch (e) { console.error(e); } };
+            idle5 = window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
+        };
+
+        // An area's piece as a path: its rect, its corners at the left and at the right, and its torn edges (n teeth, as deep as aL
+        // and aR; none where 0)
+        const shape5 = (x, y, w, h, rl, rr, aL, aR, n) => {
+            const p = new Path2D();
+            rl = Math.max(0, Math.min(rl, w / 2, h / 2));
+            rr = Math.max(0, Math.min(rr, w / 2, h / 2));
+            p.moveTo(x + rl, y);
+            p.lineTo(x + w - rr, y);
+            if (rr) p.arcTo(x + w, y, x + w, y + rr, rr);
+            if (n) for (let k = 1; k < n; k++) p.lineTo(x + w - (k % 2 ? aR : 0), y + h * k / n);
+            p.lineTo(x + w, y + h - rr);
+            if (rr) p.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+            p.lineTo(x + rl, y + h);
+            if (rl) p.arcTo(x, y + h, x, y + h - rl, rl);
+            if (n) for (let k = n - 1; k >= 1; k--) p.lineTo(x + (k % 2 ? aL : 0), y + h * k / n);
+            p.lineTo(x, y + rl);
+            if (rl) p.arcTo(x, y, x + rl, y, rl);
+            p.closePath();
+            return p;
+        };
+        // The matrix of a card's hop as it is now (a card that hops on the page hops on the canvas too), or null
+        const hop5 = (src) => {
+            try {
+                const cs = getComputedStyle(src), o = cs.transformOrigin.split(' ').map(parseFloat);
+                let m = new DOMMatrix().translate(o[0], o[1]);
+                if (cs.rotate && cs.rotate !== 'none') m = m.rotate(parseFloat(cs.rotate.split(' ').pop()));
+                if (cs.scale && cs.scale !== 'none') { const s = cs.scale.split(' ').map(parseFloat); m = m.scale(s[0], s.length > 1 ? s[1] : s[0]); }
+                if (cs.transform && cs.transform !== 'none') m = m.multiply(new DOMMatrix(cs.transform));
+                return m.translate(-o[0], -o[1]);
+            } catch (e) { return null; }
+        };
+
+        const play5 = async (o) => {
+            row.__hold = true;
+            const T = o.morphMs, delay = o.morphAt;
+            let canvas = null, built = null, plan = null;
+            try {
+                const desc = describe4([o.oldRows, o.newRows], [o.m0, o.m1]);
+                built = build4(desc, T, delay, 'canvas');
+                built.moves.forEach((kf, el) => Object.assign(el.style, kf[0]));      // the page as it was, until the leap
+                const { el: flyer, keys, ms } = o.fly;
+                const flight = flyer.animate(keys, { duration: ms, fill: 'forwards' });
+                flyer.style.transform = keys[keys.length - 1].transform;
+                // The measuring and the pictures after the flight has started, not before: it runs on its own, and the press is
+                // answered at once (an old phone took long enough over them to be felt). The leap is a whole flight away still.
+                await flight.ready.catch(() => { });
+                const t0 = flight.startTime !== null ? flight.startTime : document.timeline.currentTime;
+                try {
+                    plan = plan5(desc, built, T, delay);
+                    canvas = plan.canvas;
+                } catch (e) {
+                    // whatever went wrong in the drawing, the answer is still played: by the page, as in 4
+                    console.error(e);
+                    const late = document.timeline.currentTime - t0;
+                    built.moves.forEach((kf, el) => el.animate(kf, { duration: T, delay: delay - late, easing: EASE4, fill: 'both' }));
+                }
+                if (plan) await plan.play(t0);
+                await sleep(plan ? 20 : Math.max(0, ms - (document.timeline.currentTime - t0)) + 20);
+            } finally {
+                if (canvas) canvas.remove();
+                row.__five = null;
+                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!(a instanceof CSSAnimation)) a.cancel(); }); });
+                row.__hold = false;
+                row.__sig4 = '';
+                groups.forEach(g => { g.moving = false; g.shown = null; });
+                o.fly.el.remove();
+                o.placed.style.visibility = '';
+                run();
+            }
+        };
+
+        // The two states measured, the pictures made, the canvas put over the set: what play5 plays
+        const plan5 = (desc, built, T, delay) => {
+            const k = zoomOf(), dev = device5(), S = dev.S;
+            const lines = desc.lines.map((L, r) => {
+                const lrow = row.querySelectorAll(':scope > .lrow')[r], lbox = lrow.firstChild;
+                const pieces = Array.from(lbox.children).map((d, i) => ({ d, pin: d.querySelector('.pin'), spec: L.pieces[i] }));
+                pieces.forEach(P => { P.items = Array.from(P.pin.children).filter(x => x.classList.contains('word-bubble-card') || x.classList.contains('tag4')).map(el => ({ el })); });
+                return { lrow, lbox, pieces };
+            });
+            const cards = Array.from(row.querySelectorAll('.word-bubble-card'));
+            const R0 = row.getBoundingClientRect();
+            const rel = (el) => { const r = el.getBoundingClientRect(); return { x: (r.left - R0.left) / k, y: (r.top - R0.top) / k, w: r.width / k, h: r.height / k }; };
+            // (the heights are already playing, with the flight: their time is put back after)
+            const owned = built.own.map(a => a.currentTime);
+            const measure = (s) => {
+                built.moves.forEach((kf, el) => Object.assign(el.style, kf[s]));
+                built.own.forEach((a, i) => { a.currentTime = s ? delay + T : owned[i]; });
+                still5(cards, () => lines.forEach(L => {
+                    (L.row = L.row || [])[s] = rel(L.lrow);
+                    (L.box = L.box || [])[s] = rel(L.lbox);
+                    L.pieces.forEach(P => {
+                        (P.r = P.r || [])[s] = rel(P.d);
+                        (P.p = P.p || [])[s] = rel(P.pin);
+                        P.items.forEach(it => { (it.r = it.r || [])[s] = rel(it.el); if (!s) it.hidden = getComputedStyle(it.el).visibility === 'hidden'; });
+                    });
+                }));
+            };
+            measure(1);
+            measure(0);      // and the page left as it was, until the leap
+
+            const same = (a, b) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05 && Math.abs(a.w - b.w) < 0.05 && Math.abs(a.h - b.h) < 0.05;
+            let top = Infinity, bot = -Infinity;
+            lines.forEach(L => {
+                L.moving = !same(L.box[0], L.box[1]) || !same(L.row[0], L.row[1]) || L.pieces.some(P => !same(P.r[0], P.r[1]) || !same(P.p[0], P.p[1]) || P.items.some(it => !same(it.r[0], it.r[1])));
+                if (!L.moving) return;
+                L.clipRow = getComputedStyle(L.lrow).overflow.indexOf('clip') >= 0 || L.lrow.style.overflow === 'clip';
+                [0, 1].forEach(s => { top = Math.min(top, L.box[s].y, L.row[s].y); bot = Math.max(bot, L.box[s].y + L.box[s].h, L.row[s].y + L.row[s].h); });
+                L.pieces.forEach(P => {
+                    const sp = P.spec.sides;
+                    P.colour = getComputedStyle(P.d).backgroundColor;
+                    P.rl = sp.map(s => s.tl ? 0 : RADIUS);
+                    P.rr = sp.map(s => s.tr ? 0 : RADIUS);
+                    P.aL = sp.map(s => s.tl ? TORN : 0);
+                    P.aR = sp.map(s => s.tr ? TORN : 0);
+                    P.n = sp[0].tl || sp[0].tr || sp[1].tl || sp[1].tr ? Math.max(2, Math.round((P.spec.has[1] ? sp[1].h : sp[0].h) / 10)) : 0;
+                    P.items = P.items.filter(it => !it.hidden);
+                    P.items.forEach(it => {
+                        it.src = it.el.__src || it.el;
+                        it.tag = it.el.classList.contains('tag4');
+                        it.z = it.tag ? 1e9 : -num5(it.src.dataset.order);
+                        it.bmp = bitmap5(it.src, S);
+                        // (asked once, not at every frame: only a card that hops has its hop read from the page as it goes)
+                        it.hops = !it.tag && !!it.src.getAnimations && it.src.getAnimations().some(a => a instanceof CSSAnimation);
+                    });
+                    // the page's order: the cards under the tag, and of two cards the first one on top (z-index -order)
+                    P.items.sort((a, b) => a.z - b.z);
+                });
+            });
+            const moving = lines.filter(L => L.moving);
+            const W = R0.width / k;
+            top = Math.floor(top - 10);
+            bot = Math.ceil(bot + 10);
+            // The canvas one to one with the screen's pixels (its size in CSS pixels is what its pixels come to, not the other way
+            // round), and its corner moved onto a pixel of the screen: off it, the browser smudged the whole picture between two
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(W * S) + 1;
+            canvas.height = Math.max(1, Math.ceil((bot - top) * S)) + 1;
+            const cw = canvas.width / S, ch = canvas.height / S;
+            canvas.style.cssText = 'position:absolute;left:0px;top:' + top + 'px;width:' + cw + 'px;height:' + ch + 'px;pointer-events:none;z-index:5;visibility:hidden;';
+            row.appendChild(canvas);
+            const cr = canvas.getBoundingClientRect(), [dx, dy] = dev.at(cr.left, cr.top);
+            const ox0 = -(dx - Math.round(dx)) / S, oy0 = top - (dy - Math.round(dy)) / S;
+            canvas.style.left = ox0 + 'px';
+            canvas.style.top = oy0 + 'px';
+            // a point of the set to the pixel of the canvas it falls on: a picture is copied to a whole pixel, and so is not resampled
+            const snap = (v, o) => o + Math.round((v - o) * S) / S;
+            const c = canvas.getContext('2d');
+            const goes = desc.N[1] < desc.N[0], lineCount = desc.N[0] !== desc.N[1];
+            // the heights' own time (see build4), and the one of everything else
+            const vOf = (p, e) => !lineCount ? e : goes ? (p < 0.5 ? 0 : INOUT5((p - 0.5) * 2)) : (p < 0.5 ? INOUT5(p * 2) : 1);
+
+            const draw = (e, v) => {
+                c.setTransform(S, 0, 0, S, -ox0 * S, -oy0 * S);
+                c.clearRect(ox0, oy0, cw, ch);
+                moving.forEach(L => {
+                    const b0 = L.box[0], b1 = L.box[1];
+                    const by = lerp5(b0.y, b1.y, v), bx = lerp5(b0.x, b1.x, e), bw = lerp5(b0.w, b1.w, e), bh = lerp5(b0.h, b1.h, e);
+                    let y0 = by, y1 = by + bh;
+                    if (L.clipRow) { const ry = lerp5(L.row[0].y, L.row[1].y, v); y0 = Math.max(y0, ry); y1 = Math.min(y1, ry + lerp5(L.row[0].h, L.row[1].h, v)); }
+                    if (bw <= 0 || y1 <= y0) return;
+                    c.save();
+                    c.beginPath();
+                    c.rect(bx, y0, bw, y1 - y0);
+                    c.clip();
+                    // what is in a line is placed from the line's top, which keeps the time of the heights
+                    const Y = (a, b) => by + lerp5(a.y - b0.y, b.y - b1.y, e);
+                    L.pieces.forEach(P => {
+                        const px = lerp5(P.r[0].x, P.r[1].x, e), pw = lerp5(P.r[0].w, P.r[1].w, e), py = Y(P.r[0], P.r[1]), ph = lerp5(P.r[0].h, P.r[1].h, e);
+                        if (px > bx + bw || px + pw < bx) return;
+                        const path = shape5(px, py, pw, ph, lerp5(P.rl[0], P.rl[1], e), lerp5(P.rr[0], P.rr[1], e), lerp5(P.aL[0], P.aL[1], e), lerp5(P.aR[0], P.aR[1], e), P.n);
+                        c.fillStyle = P.colour;
+                        c.fill(path);
+                        if (!P.items.length) return;
+                        c.save();
+                        c.clip(path);
+                        c.beginPath();
+                        c.rect(lerp5(P.p[0].x, P.p[1].x, e), Y(P.p[0], P.p[1]), lerp5(P.p[0].w, P.p[1].w, e), lerp5(P.p[0].h, P.p[1].h, e));
+                        c.clip();
+                        P.items.forEach(it => {
+                            const x = lerp5(it.r[0].x, it.r[1].x, e), y = Y(it.r[0], it.r[1]), bm = it.bmp;
+                            const m = it.hops ? hop5(it.src) : null;
+                            if (m) { c.save(); c.translate(x, y); c.transform(m.a, m.b, m.c, m.d, m.e, m.f); c.drawImage(bm.cv, -bm.ox, -bm.oy, bm.w, bm.h); c.restore(); }
+                            else c.drawImage(bm.cv, snap(x - bm.ox, ox0), snap(y - bm.oy, oy0), bm.w, bm.h);
+                        });
+                        c.restore();
+                    });
+                    c.restore();
+                });
+            };
+
+            // From the frame the leap starts on to the one it ends on: the moving lines handed from the page to the canvas, in the frame
+            // of the canvas's first picture, and back to the page (rebuilt) after the last
+            // (t0: when the flight started, on the clock of the frames)
+            const play = (t0) => new Promise(done => {
+                let shown = false;
+                const frame = (now) => {
+                    const t = now - t0 - delay;
+                    if (t >= T) { done(); return; }
+                    if (t >= 0) {
+                        const p = t / T, e = EASE5(p);
+                        draw(e, vOf(p, e));
+                        if (!shown) {
+                            shown = true;
+                            canvas.style.visibility = '';
+                            moving.forEach(L => { L.lbox.style.visibility = 'hidden'; });
+                        }
+                    }
+                    requestAnimationFrame(frame);
+                };
+                requestAnimationFrame(frame);
+            });
+            // (for checking the canvas against the page, frame by frame, from the console: row.__five.draw(e, v))
+            row.__five = { draw, canvas, lines: moving };
+            return { canvas, play };
+        };
+
         // A copy of the bubble to the middle of the screen; nothing else changes
         const lift = async (b) => {
             if (!groups.every(g => g.shape)) run();
             const r0 = b.getBoundingClientRect();
             const flyer = makeFlyer(b, r0);
             held = { orig: b, flyer };
+            // 5: the pictures of the cards made while this one is in the air, not when it is sent on (the flight runs on its own)
+            if (fiveOn()) setTimeout(() => { try { warm5(); } catch (e) { console.error(e); } }, 30);
             const to = [innerWidth / 2, innerHeight / 2, 1.3];
             flyer.animate([{ transform: stand(flyer, ...centreOf(r0), 1) }, { transform: stand(flyer, ...to) }], { duration: 600 * slow(), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
             flyer.style.transform = stand(flyer, ...to);
@@ -1954,8 +2408,9 @@
         const hop = async (cur, level, before, waiting, over) => {
             const i = Number(cur.dataset.order);
             const I = snap6();
-            const oldRows = threeOn() || fourOn() ? plan3() : null;       // 3 and 4: how the lines stood, to play from
-            const m0 = fourOn() ? measure4() : null;       // 4: and how wide every card was (the one that leaves too)
+            const blocks = fourOn() || fiveOn();
+            const oldRows = threeOn() || blocks ? plan3() : null;       // 3, 4 and 5: how the lines stood, to play from
+            const m0 = blocks ? measure4() : null;       // 4 and 5: and how wide every card was (the one that leaves too)
             const r0 = (waiting || cur).getBoundingClientRect();
             let flyer = waiting || makeFlyer(cur, r0);
 
@@ -1981,8 +2436,8 @@
             const flyMs = LEG * (pts.length - 1);
             const keys = flight(flyer, pts, stops.length || sevenOn() ? 1 : 0);
 
-            if (fourOn()) {
-                await play4({ oldRows, newRows: plan3(), m0, m1: measure4(), placed, morphAt: flyMs - LEG, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
+            if (blocks) {
+                await (fiveOn() ? play5 : play4)({ oldRows, newRows: plan3(), m0, m1: measure4(), placed, morphAt: flyMs - LEG, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
                 return placed;
             }
             if (oldRows) {
@@ -2168,7 +2623,7 @@
         // No fade at the foot (and head) of a set's words: the app draws one where its words scroll; here they never do, and it only dimmed the lowest areas
         '.set-words-frame::before, .set-words-frame::after { display: none !important; }' +
         // Animation 3: the areas are blocks (see piece in the script), and the drawn outlines are not shown
-        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg { display: none !important; }' +
+        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg, html[data-anim="5"] .set-words-bubbles > svg { display: none !important; }' +
         '.piece { position: relative; isolation: isolate; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden; background: var(--solid, #5b7f8a); pointer-events: none; }' +
         '.lrow > .piece { pointer-events: none; }' +
         '.piece .word-bubble-card { pointer-events: auto; }' +
@@ -2187,7 +2642,7 @@
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
         // document cannot be reached; a message gets through either way.
-        '<script>(function () { var v = { anim: 4, layout: 12 }; for (var k in v) document.documentElement.setAttribute("data-" + k, v[k]); })();function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
+        '<script>(function () { var v = { anim: 5, layout: 12 }; for (var k in v) document.documentElement.setAttribute("data-" + k, v[k]); })();function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
 
     const patched = (code) => {
         let html = base.replace('</head>', SWITCHES);
@@ -2239,11 +2694,12 @@
     // The switch of the animation (as on the page of variants): a square with a digit, 1 = animation 8 (the app's data-anim 8),
     // 2 = animation 2. Left press: next value, right press: the one before; a press on the label lists the values.
     const animBtn = document.getElementById('anim2'), animFrame = document.getElementById('app3');
-    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами'];
-    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4' };
+    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами', 'То же, что 4, кадры на canvas'];
+    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5' };
+    const ANIMS = ANIM_NAMES.length;
     const sendAnim = () => animFrame.contentWindow.postMessage({ sw: 'anim', v: ANIM_VALUE[animBtn.textContent] }, '*');
-    animBtn.addEventListener('click', () => { animBtn.textContent = (Number(animBtn.textContent) % 4) + 1; sendAnim(); });
-    animBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); animBtn.textContent = ((Number(animBtn.textContent) + 2) % 4) + 1; sendAnim(); });
+    animBtn.addEventListener('click', () => { animBtn.textContent = (Number(animBtn.textContent) % ANIMS) + 1; sendAnim(); });
+    animBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); animBtn.textContent = ((Number(animBtn.textContent) + ANIMS - 2) % ANIMS) + 1; sendAnim(); });
     animFrame.addEventListener('load', sendAnim);
     let animTip = null;
     const closeAnimTip = () => { if (animTip) { animTip.remove(); animTip = null; } };

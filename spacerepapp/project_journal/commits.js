@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "2c14fbb09456b8f45265e1dc250b0016aa165947",
+  "short": "2c14fbb",
+  "date": "2026-12-12T01:06:46+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет catalog-3: анимация 5 — модель анимации 4, кадры на canvas",
+  "body": "Старый телефон не тянул анимацию 4: каждый кадр заново растрировал",
+  "parents": [],
+  "files": 1,
+  "insertions": 477,
+  "deletions": 21
+ },
+ {
   "hash": "633083a38b4a1cd63df55038a029f6356909f966",
   "short": "633083a",
   "date": "2026-12-12T00:35:23+05:00",
