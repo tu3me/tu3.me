@@ -16,7 +16,16 @@
        widen its window to fit it, and the whole sheet is then drawn at the wrong size. The page itself
        is exactly the window, and it can still be pinched and moved by the browser as any page can. */
     #speedbar { position: absolute; left: 8px; top: 6px; z-index: 5; font-size: 12px; color: #27272a; background: rgba(255,255,255,.85); padding: 3px 8px; border-radius: 8px; }
-    #speedbar input { width: 56px; font: inherit; }
+    #speedbar input { width: 38px; font: inherit; }
+    #speedbar .opt { margin-left: 7px; }
+    .opt-label { cursor: pointer; border-bottom: 1px dotted #a1a1aa; }
+    .opt-tip { position: fixed; left: 0; top: 0; transform-origin: 0 0; z-index: 100; min-width: 150px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font-size: 12px; text-align: left; }
+    .opt-tip button { display: flex; gap: 8px; width: 100%; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer; }
+    .opt-tip button:hover { background: #f4f4f5; }
+    .opt-tip button.on { font-weight: 700; background: #e4e4e7; }
+    .opt-tip b { flex: none; width: 16px; color: #71717a; font-weight: 700; }
+    .sw { width: 18px; height: 18px; padding: 0; box-sizing: border-box; cursor: pointer; vertical-align: middle; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 11px/1 system-ui, sans-serif; }
+    .sw:hover { border-color: #27272a; }
     #view { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: auto; display: flex; }
     /* #scaler takes the room the scaled stage takes (a transform does not), and its auto margins centre
        it while it is smaller than the window. */
@@ -104,7 +113,7 @@
 </style>
 </head>
 <body>
-<div id="speedbar">Скорость анимации × <input id="speed" type="number" min="0.05" max="20" step="0.05" value="1"> <small>(меньше 1 — медленнее)</small></div>
+<div id="speedbar"><span id="speedlabel" class="opt-label" style="margin-left:0">Скорость %</span> <input id="speed" type="number" min="1" max="2000" step="1" value="100"><span class="opt">Анимация <button type="button" class="sw" id="anim2" data-k="anim" data-n="4" title="Переключить вид">4</button></span></div>
 <div id="view"><div id="scaler"><div class="stage" id="stage">
     <div class="col">
         <div class="phone"><div class="screen"><div class="island"></div>
@@ -266,6 +275,19 @@
             time.setAttribute('opacity', '.85');
             time.style.display = 'none';
             top.appendChild(time);
+            // The number, icon and time stand in a group of their own, which animation 2 clips to the piece of the area they ride on
+            // (a clip path works in the user space of the element it is on, and the icon has a transform of its own, so not on it)
+            const wrap = document.createElementNS(SVG, 'g');
+            top.appendChild(wrap);
+            wrap.append(label, icon, time);
+            const clipId = 'cl' + Math.random().toString(36).slice(2, 9);
+            const clip = document.createElementNS(SVG, 'clipPath');
+            clip.setAttribute('id', clipId);
+            const clipRect = document.createElementNS(SVG, 'rect');
+            clipRect.setAttribute('y', '-2000');
+            clipRect.setAttribute('height', '6000');
+            clip.appendChild(clipRect);
+            top.appendChild(clip);
 
             let items;
             if (!byStage[stage].length) {
@@ -284,7 +306,7 @@
                 items = byStage[stage];
             }
 
-            groups.push({ path, plate, label, icon, time, w, stage, fill, ink: getStageColors(stage).ink });
+            groups.push({ path, plate, label, icon, time, wrap, clipId, clipRect, w, stage, fill, ink: getStageColors(stage).ink });
         }
 
         /*
@@ -511,6 +533,61 @@
         const shapePath = (parts) => parts.map(rows => rounded(outline(rows))).join('');
 
         /*
+         * Animation 2: areas that run out of the screen and in from the other side, as the cards do. Pieces (rows) of an area that
+         * stand on the same line in both states are blended as usual (widened, narrowed). A piece that exists in the old state
+         * only goes out at the left in the first half of the time; one that exists in the new state only comes in from the left in
+         * the second half. `edge` is where the screen's left edge is in the outline's units. u is the time, 0..1, not eased.
+         */
+        const easeIn2 = (k) => k * k;
+        const easeOut2 = (k) => 1 - (1 - k) * (1 - k) * (1 - k);
+        const wrapFrame = (a, b, u, edge) => {
+            const span = (part) => [part[0].top, part[part.length - 1].bot];
+            const used = new Set(), pair = [];
+            a.parts.forEach((pa, i) => {
+                const [t0, b0] = span(pa);
+                const j = b.parts.findIndex((pb, k) => !used.has(k) && Math.abs(span(pb)[0] - t0) < 10 && Math.abs(span(pb)[1] - b0) < 10);
+                if (j >= 0) used.add(j);
+                pair[i] = j;
+            });
+            const out = easeIn2(Math.min(1, u * 2)), inn = easeOut2(Math.max(0, u * 2 - 1));
+            // A piece goes out past its own left boundary, and comes in from it: it is clipped to the line where it stands (or
+            // stood), so it is the piece narrowing towards its left edge, or growing from it
+            // The side follows the cards: a piece above the ones the area keeps is where cards go up to (they come in at its right
+            // and go out at its right when they go down), one below them the other way
+            const cut = (part, k, right) => Object.assign(part.map(r => right
+                ? ({ L: r.R - (r.R - r.L) * k, R: r.R, top: r.top, bot: r.bot, breakL: r.breakL, breakR: r.breakR })
+                : ({ L: r.L, R: r.L + (r.R - r.L) * k, top: r.top, bot: r.bot, breakL: r.breakL, breakR: r.breakR })), { cutK: k, cutRight: right });
+            const keptA = a.parts.filter((p, i) => pair[i] >= 0), keptB = b.parts.filter((p, k) => used.has(k));
+            const above = (part, kept) => kept.length > 0 && part[0].top < Math.min(...kept.map(p => p[0].top));
+            const parts = [], shapeA = [], shapeB = [];
+            a.parts.forEach((pa, i) => {
+                if (pair[i] >= 0) shapeA[i] = shapeB[pair[i]] = blendRows([pa], [b.parts[pair[i]]], easeOut2(u))[0];
+                else if (u < 0.5) shapeA[i] = cut(pa, 1 - out, above(pa, keptA));
+                if (shapeA[i]) parts.push(shapeA[i]);
+            });
+            b.parts.forEach((pb, k) => {
+                if (!used.has(k) && u >= 0.5) shapeB[k] = cut(pb, inn, above(pb, keptB));
+                if (!used.has(k) && shapeB[k]) parts.push(shapeB[k]);
+            });
+            // The number, icon and time ride on the piece they belong to (the first of the area): as it was, until the half of the
+            // time, and as it is to be after it; they keep their place from its left edge, and are seen only as far as the piece reaches
+            let at, clip = null;
+            if (pair[0] === 0) { const e = easeOut2(u); at = [lerp(a.at[0], b.at[0], e), lerp(a.at[1], b.at[1], e)]; }
+            else {
+                const old = u < 0.5, src = old ? a : b, shape = old ? shapeA[0] : shapeB[0];
+                if (shape) {
+                    at = [shape[0].L + (src.at[0] - src.parts[0][0].L), src.at[1]];
+                    // a piece that goes out at, or comes in from, its left boundary carries them across it: they slide out to the left
+                    // past that boundary (where they are no longer seen), or in from it
+                    // (also from a piece the area keeps, when its label is not on it any longer or not yet: that goes out under no card)
+                    if (!shape.cutRight) at[0] -= (old ? out : 1 - inn) * (src.at[0] - shape[0].L + 10);
+                    clip = [shape[0].L, shape[0].R];
+                } else { at = src.at; clip = [0, 0]; }
+            }
+            return { parts, at, clip };
+        };
+
+        /*
          * Changing shape. An outline is resampled to the same number of points along its
          * perimeter, starting from its top-left corner and going the same way round, so
          * that two outlines of one level, old and new, can be blended point by point. A
@@ -554,6 +631,176 @@
             g.time.style.display = twelve ? '' : 'none';
             g.time.setAttribute('x', at[0]);
             g.time.setAttribute('y', at[1] + 12.5);
+        };
+
+        /*
+         * Animation 3: the areas are blocks of the page, not an outline drawn behind it. A row of cards is a row of PIECES (one
+         * for every run of an area's cards on a line), each a block as wide as what is in it: the number, icon and time of the
+         * area (in the first piece of it) and then its cards. A piece has the colour of its area, rounded corners, and
+         * torn (zigzag) edge where the area runs on to the next line or from the previous. Svg is only in the icon.
+         * Widths follow the contents by themselves: a card that is made narrower (its margin taken in) narrows the piece, and moves
+         * the cards after it, with no outline to be worked out and no card to be carried (see play3).
+         */
+        const threeOn = () => document.documentElement.getAttribute('data-anim') === '3';
+        const PGAP = 5, PADV = 5, TORN = 5, RADIUS = 9;
+        const uids = new WeakMap();
+        let uidN = 0;
+        const uid = (el) => { if (!uids.has(el)) uids.set(el, ++uidN); return uids.get(el); };
+
+        // The cards and blanks in the order of the flow, wherever they stand now (rows, pieces, or straight in the row)
+        const items3 = () => {
+            const out = [];
+            Array.from(row.children).forEach(c => {
+                if (c === svg || c === top) return;
+                if (c.classList.contains('lrow')) c.querySelectorAll('[data-lv]').forEach(x => out.push(x));
+                else if (c.dataset && c.dataset.lv !== undefined) out.push(c);
+            });
+            return out;
+        };
+        const plan3 = () => Array.from(row.querySelectorAll(':scope > .lrow')).map(l => Array.from(l.querySelectorAll('[data-lv]')));
+
+        // The pieces of a plan (rows of items): one for every run of an area's items in a row
+        const piecesOf3 = (rows) => {
+            const seen = new Set(), out = [];
+            rows.forEach((r, ri) => {
+                const runs = [];
+                let run = null;
+                r.forEach(el => {
+                    if (run && run.lv === el.dataset.lv && isCard(el)) run.items.push(el);
+                    else { run = { lv: el.dataset.lv, items: [el] }; runs.push(run); }
+                });
+                runs.forEach((p, k) => {
+                    p.row = ri;
+                    p.blank = !isCard(p.items[0]);
+                    p.tag = !seen.has(p.lv);
+                    seen.add(p.lv);
+                    p.breakL = !p.blank && k === 0 && ri > 0 && rows[ri - 1][rows[ri - 1].length - 1].dataset.lv === p.lv;
+                    p.breakR = !p.blank && k === runs.length - 1 && ri < rows.length - 1 && rows[ri + 1][0].dataset.lv === p.lv;
+                    p.key = p.lv + '@' + ri;
+                    out.push(p);
+                });
+            });
+            return out;
+        };
+
+        // The number, icon and time of an area, one block that stands in its first piece
+        const tagOf = (g) => {
+            if (g.tag3) return g.tag3;
+            const t = document.createElement('div');
+            t.className = 'tag3';
+            t.style.color = g.fill;
+            t.innerHTML = '<b></b><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">' + iconOf(g.stage) + '</svg><i></i>';
+            t.firstChild.textContent = labelOf(g.stage);
+            t.lastChild.textContent = waitOf(g.stage);
+            g.tag3 = t;
+            return t;
+        };
+
+        // The rows of items made into lines and pieces in the page (the items are moved, not copied)
+        const rowCss3 = (ri, n) => 'display:flex;align-items:stretch;justify-content:center;box-sizing:border-box;min-height:' + (MIN12 + 2 * PADV) + 'px;margin-top:'
+            + (ri ? ROW_GAP - 2 * PADV : -PADV) + 'px;' + (ri === n - 1 ? 'margin-bottom:' + -PADV + 'px;' : '');
+        const orderOf3 = (lv) => LEVELS.indexOf(Number(lv));
+        const padsOf3 = (p) => ({
+            l: p.blank ? BLANK_PAD : p.tag ? tagRoom(Number(p.lv)) : PAD + (p.breakL ? T12 : 0),
+            r: p.blank ? BLANK_PAD : PAD + (p.breakR ? T12 : 0),
+            v: p.blank ? BLANK_PAD : PADV
+        });
+        // One block for the piece `p`, holding `items` (and the tag block, if given); `ml`: its margin at the left
+        const makePiece3 = (p, items, ml, tagEl) => {
+            const g = groups.find(x => String(x.stage) === String(p.lv));
+            const d = document.createElement('div');
+            d.className = 'piece';
+            d.dataset.key = p.key;
+            d.dataset.tl = p.breakL ? '1' : '';
+            d.dataset.tr = p.breakR ? '1' : '';
+            const pad = padsOf3(p);
+            d.style.cssText = 'padding:' + pad.v + 'px ' + pad.r + 'px ' + pad.v + 'px ' + pad.l + 'px;margin-left:' + ml + 'px;' + (p.blank ? 'align-self:center;' : '');
+            d.style.setProperty('--solid', g.path.style.getPropertyValue('--solid'));
+            d.style.setProperty('--wcsolid', g.path.style.getPropertyValue('--wcsolid'));
+            items.forEach((el, k) => {
+                el.style.flex = 'none';
+                el.style.marginLeft = k ? GAP + 'px' : '0px';
+                el.style.marginRight = '0px';
+                d.appendChild(el);
+            });
+            if (tagEl) {
+                tagEl.style.cssText = p.blank ? 'left:0;right:0;' : 'left:0;width:' + tagRoom(Number(p.lv)) + 'px;';
+                d.appendChild(tagEl);
+            }
+            return d;
+        };
+        const buildPlan3 = (rows) => {
+            const pieces = piecesOf3(rows);
+            const lrows = rows.map((r, ri) => {
+                const l = document.createElement('div');
+                l.className = 'lrow';
+                l.style.cssText = rowCss3(ri, rows.length);
+                return l;
+            });
+            pieces.forEach((p, i) => {
+                const g = groups.find(x => String(x.stage) === String(p.lv));
+                const first = !pieces[i - 1] || pieces[i - 1].row !== p.row;
+                lrows[p.row].appendChild(makePiece3(p, p.items, first ? 0 : PGAP, p.tag ? tagOf(g) : null));
+            });
+            Array.from(row.querySelectorAll(':scope > .lrow')).forEach(l => l.remove());
+            lrows.forEach(l => row.appendChild(l));
+            row.__sig3 = rows.map(r => r.map(uid).join(',')).join('|');
+        };
+
+        // The corners and the torn edges of the pieces (a torn edge is a zigzag along a clip path of the piece's own height)
+        const shape3 = () => row.querySelectorAll('.piece').forEach(d => {
+            const tl = d.dataset.tl === '1', tr = d.dataset.tr === '1';
+            d.style.borderRadius = (tl ? 0 : RADIUS) + 'px ' + (tr ? 0 : RADIUS) + 'px ' + (tr ? 0 : RADIUS) + 'px ' + (tl ? 0 : RADIUS) + 'px';
+            if (!tl && !tr) { d.style.clipPath = ''; d.dataset.h = ''; return; }
+            const h = d.offsetHeight;
+            if (String(h) === d.dataset.h) return;
+            d.dataset.h = String(h);
+            const n = Math.max(2, Math.round(h / 10));
+            const pts = [['0px', '0px'], ['100%', '0px']];
+            if (tr) for (let k = 1; k < n; k++) pts.push([k % 2 ? 'calc(100% - ' + TORN + 'px)' : '100%', (h * k / n).toFixed(1) + 'px']);
+            pts.push(['100%', h + 'px'], ['0px', h + 'px']);
+            if (tl) for (let k = n - 1; k >= 1; k--) pts.push([k % 2 ? TORN + 'px' : '0px', (h * k / n).toFixed(1) + 'px']);
+            d.style.clipPath = 'polygon(' + pts.map(p => p.join(' ')).join(',') + ')';
+        });
+
+        const layout3 = () => {
+            tune();
+            unbox();
+            const items = items3();
+            if (!items.length) return;
+            items.forEach(el => { el.style.flex = 'none'; if (!isCard(el)) el.style.width = '21px'; });
+            // a blank is as tall as a card
+            const probe = items.find(isCard);
+            const h = probe ? probe.offsetHeight : 46;
+            items.forEach(el => { if (!isCard(el) && h && Math.abs(el.offsetHeight - h) > 0.5) el.style.height = h + 'px'; });
+
+            const cs = getComputedStyle(row);
+            const cap = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2 * T12;
+            // What an item costs where it opens a piece (the room for the number, or the padding, and the padding at the other end),
+            // and where it goes on in one
+            const opens = (el, cont) => (isCard(el) ? (cont ? PAD + T12 : tagRoom(Number(el.dataset.lv))) + PAD : 2 * BLANK_PAD) + el.offsetWidth;
+            const rows = [[]];
+            let x = 0;
+            items.forEach(el => {
+                const cur = rows[rows.length - 1], prev = cur[cur.length - 1];
+                const add = prev && prev.dataset.lv === el.dataset.lv && isCard(el) ? GAP + el.offsetWidth : (prev ? PGAP : 0) + opens(el, false);
+                if (prev && x + add > cap) {
+                    rows.push([el]);
+                    x = opens(el, prev.dataset.lv === el.dataset.lv && isCard(el));
+                } else { cur.push(el); x += add; }
+            });
+
+            const sig = rows.map(r => r.map(uid).join(',')).join('|');
+            if (sig !== row.__sig3 || !row.querySelector(':scope > .lrow > .piece')) buildPlan3(rows);
+            shape3();
+        };
+        // Back to the flat rows of the other animations
+        const unwrap3 = () => {
+            const items = items3();
+            row.querySelectorAll(':scope > .lrow').forEach(l => l.remove());
+            items.forEach(el => { el.style.transform = ''; el.style.marginRight = ''; row.appendChild(el); });
+            row.dataset.mode = '';
+            row.__sig3 = '';
         };
 
         const draw = () => {
@@ -677,6 +924,12 @@
         };
         const mo = new MutationObserver(records => { if (records.some(m => !svg.contains(m.target))) runSoon(); });
         const run = () => {
+            // Animation 3 plays on the blocks themselves, and has the page stand still while it does
+            if (row.__hold) return;
+            if (fourOn()) { layout4(); mo.takeRecords(); return; }
+            if (row.querySelector(':scope > .lrow > .lbox')) unwrap4();
+            if (threeOn()) { layout3(); mo.takeRecords(); return; }
+            if (row.querySelector(':scope > .lrow > .piece')) unwrap3();
             // The page's Layout switch may have been set before this code ran, or since: bring
             // the rows to what it says (rows are built first, so that there is something to stack)
             const mode = layoutMode();
@@ -755,9 +1008,11 @@
          */
         // 6 and 7 tell the same story; 7 sends the bubble through the area it came from, on the way out and on the way back
         // 8: as 7, and a bubble that goes back into the area it left takes its own place in it (7 puts it at the head)
-        const sixOn = () => ['6', '7', '8'].includes(document.documentElement.getAttribute('data-anim') || '6');
-        const sevenOn = () => ['7', '8'].includes(document.documentElement.getAttribute('data-anim'));
-        const eightOn = () => document.documentElement.getAttribute('data-anim') === '8';
+        // 2: as 8, and the cards and areas that change line do not fly across the screen but go out at one side and come in at the other
+        const sixOn = () => ['6', '7', '8', '2', '3', '4'].includes(document.documentElement.getAttribute('data-anim') || '6');
+        const sevenOn = () => ['7', '8', '2', '3', '4'].includes(document.documentElement.getAttribute('data-anim'));
+        const eightOn = () => ['8', '2', '3', '4'].includes(document.documentElement.getAttribute('data-anim'));
+        const twoOn = () => document.documentElement.getAttribute('data-anim') === '2';
         // Does the bubble land where it stands? (into its own area, and either at its own place, as in 8, or, as in 7,
         // it is at the head of it already.) Then there is no second leap to the same place.
         const staysPut = (b, level) => String(b.dataset.lv) === String(level)
@@ -937,8 +1192,11 @@
             const moving = groups.map((g, n) => key(o.I.areas[n]) !== key(o.B.areas[n]));
 
             // 8: every shape the outlines pass through is worked out here, before anything moves, and not during the flight
-            const FRAMES = 14;
+            // (2: pieces cross the whole screen, so more of them, or they would be seen to step)
+            const FRAMES = o.wrap ? 32 : 14;
             let frames = null;
+            const rowBox = row.getBoundingClientRect(), rowTop = rowBox.top;
+            const rowEdge = o.wrap ? -rowBox.left / f : 0;
             if (o.pre) {
                 frames = [];
                 for (let k = 0; k <= FRAMES; k++) {
@@ -946,6 +1204,7 @@
                     frames.push(groups.map((g, n) => {
                         if (!moving[n]) return null;
                         const a = o.I.areas[n], b = o.B.areas[n];
+                        if (o.wrap) { const w = wrapFrame(a, b, k / FRAMES, rowEdge); w.d = shapePath(w.parts); return w; }
                         const parts = blendRows(a.parts, b.parts, e);
                         return { parts, at: [a.at[0] + (b.at[0] - a.at[0]) * e, a.at[1] + (b.at[1] - a.at[1]) * e], d: shapePath(parts) };
                     }));
@@ -953,13 +1212,71 @@
             }
             groups.forEach(g => { g.moving = true; g.shown = null; g.path.style.opacity = ''; });
 
+            // 2: which cards change line. The line of a card is its rank among the lines of all cards; where the lines above
+            // changed in number, every card is a line off by the same, and is only carried (the first card says by how much: the
+            // last one cannot, a row lost at the foot moves the last card alone)
+            const lineOf = (rects) => {
+                const mids = [...rects.values()].map(r => r.top + r.height / 2).sort((x, y) => x - y);
+                const lines = [];
+                mids.forEach(m => { if (!lines.length || m - lines[lines.length - 1] > 15) lines.push(m); });
+                return (r) => lines.findIndex(m => Math.abs(m - (r.top + r.height / 2)) <= 15);
+            };
+            const lineI = o.wrap ? lineOf(o.I.rects) : null, lineB = o.wrap ? lineOf(o.B.rects) : null;
+            const shiftOf = (b) => { const k = b.dataset.order, rI = o.I.rects.get(k), rB = o.B.rects.get(k); return rI && rB ? lineB(rB) - lineI(rI) : 0; };
+            const cards = Array.from(row.querySelectorAll('.word-bubble-card')).filter(b => b !== o.placed);
+            const common = o.wrap && cards.length ? shiftOf(cards[0]) : 0;
+
             // the cards: held where they were, then to where they are
             row.querySelectorAll('.word-bubble-card').forEach(b => {
                 if (b === o.placed) return;
                 const key = b.dataset.order, rI = o.I.rects.get(key), rB = o.B.rects.get(key);
                 if (!rI || !rB || !total) return;
                 const d = 'translate(' + (rI.left - rB.left) / f + 'px,' + (rI.top - rB.top) / f + 'px)';
-                const move = b.animate([{ transform: d }, { transform: 'none' }], { duration: total, delay: o.morphAt || 0, fill: o.pre ? 'both' : 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
+                const dl = o.wrap ? shiftOf(b) : 0;
+                let move;
+                if (dl && dl !== 0 && dl !== common) {
+                    // out at one side along its old line, in at the other along its new one (the page's edges clip it, so it is never seen to
+                    // jump): to a later line it goes out at the right, to an earlier one at the left
+                    const down = dl > 0;
+                    // Where the card goes out and comes in: the boundary of its area on the old line, and on the new one (the card
+                    // is clipped there as it passes: clip-path, in step with its motion); the page's edges only if it has no area to go by
+                    const n = groups.findIndex(g => String(g.stage) === String(b.dataset.lv));
+                    const pieceAt = (areas, r) => {
+                        const parts = n >= 0 && areas[n] ? areas[n].parts : [];
+                        const y = (r.top + r.height / 2 - rowTop) / f;
+                        return parts.find(p => y >= p[0].top - 2 && y <= p[p.length - 1].bot + 2) || null;
+                    };
+                    const pI = pieceAt(o.I.areas, rI), pB = pieceAt(o.B.areas, rB);
+                    if (pI && pB) {
+                        const w = rI.width, m = 8, rowLeft = rowEdge * -f;
+                        const maxR = (p) => rowLeft + Math.max(...p.map(r => r.R)) * f, minL = (p) => rowLeft + Math.min(...p.map(r => r.L)) * f;
+                        const cr = (v) => 'inset(-10px ' + v / f + 'px -10px -10px)', cl = (v) => 'inset(-10px -10px -10px ' + v / f + 'px)';
+                        const kf = (left, clip, y, at) => ({ transform: 'translate(' + (left - rB.left) / f + 'px,' + y / f + 'px)', clipPath: clip, offset: Math.min(1, Math.max(0, at)), easing: 'linear' });
+                        const dyOut = rI.top - rB.top;
+                        let keys;
+                        if (down) {
+                            const E = maxR(pI), N = minL(pB), D1 = E + m - rI.left, s2 = N - w - m, D2 = rB.left - s2;
+                            keys = [kf(rI.left, cr(-10), dyOut, 0), kf(E - w, cr(0), dyOut, 0.5 * (E - w - rI.left) / D1), kf(E + m, cr(w + m), dyOut, 0.5),
+                                kf(s2, cl(w + m), 0, 0.5), kf(N, cl(0), 0, 0.5 + 0.5 * (N - s2) / D2), kf(rB.left, cl(-10), 0, 1)];
+                        } else {
+                            const E = minL(pI), N = maxR(pB), D1 = rI.left - (E - w - m), s2 = N + m, D2 = s2 - rB.left;
+                            keys = [kf(rI.left, cl(-10), dyOut, 0), kf(E, cl(0), dyOut, 0.5 * (rI.left - E) / D1), kf(E - w - m, cl(w + m), dyOut, 0.5),
+                                kf(s2, cr(w + m), 0, 0.5), kf(N - w, cr(0), 0, 0.5 + 0.5 * (s2 - (N - w)) / D2), kf(rB.left, cr(-10), 0, 1)];
+                        }
+                        // offsets must not run backwards (a card already past an edge at the start)
+                        keys.forEach((k, i) => { if (i && k.offset < keys[i - 1].offset) k.offset = keys[i - 1].offset; });
+                        move = b.animate(keys, { duration: total, delay: o.morphAt || 0, fill: 'both', easing: 'linear' });
+                    } else {
+                    const outX = down ? innerWidth + 8 : -rI.width - 8, inX = down ? -rB.width - 8 : innerWidth + 8;
+                    move = b.animate([
+                        { transform: d, offset: 0, easing: 'ease-in' },
+                        { transform: 'translate(' + (outX - rB.left) / f + 'px,' + (rI.top - rB.top) / f + 'px)', offset: 0.5, easing: 'linear' },
+                        { transform: 'translate(' + (inX - rB.left) / f + 'px,0px)', offset: 0.5, easing: 'ease-out' },
+                        { transform: 'none', offset: 1 }
+                    ], { duration: total, delay: o.morphAt || 0, fill: 'both', easing: 'linear' });
+                    }
+                } else
+                move = b.animate([{ transform: d }, { transform: 'none' }], { duration: total, delay: o.morphAt || 0, fill: o.pre ? 'both' : 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
                 if (o.pre) move.onfinish = move.oncancel = () => { b.style.transform = ''; b.style.transition = ''; };
             });
 
@@ -969,7 +1286,7 @@
             const finish = () => {
                 if (finished) return;
                 finished = true;
-                groups.forEach(g => { g.shown = null; g.moving = false; g.path.setAttribute('d', g.d); placeLabel(g, g.at); });
+                groups.forEach(g => { g.shown = null; g.moving = false; g.path.setAttribute('d', g.d); placeLabel(g, g.at); g.wrap.removeAttribute('clip-path'); });
             };
             // Only the areas that change are redrawn (at every frame: held to every other one, the outlines were seen to jerk):
             // most of an answer's fourteen outlines stand still, and a slow phone had the work of all of them
@@ -998,6 +1315,13 @@
                             g.shown = { parts: fr.parts, at: fr.at };
                             g.path.setAttribute('d', fr.d);
                             placeLabel(g, fr.at);
+                            if (fr.clip !== undefined) {
+                                if (fr.clip) {
+                                    g.clipRect.setAttribute('x', fr.clip[0]);
+                                    g.clipRect.setAttribute('width', Math.max(0, fr.clip[1] - fr.clip[0]));
+                                    g.wrap.setAttribute('clip-path', 'url(#' + g.clipId + ')');
+                                } else g.wrap.removeAttribute('clip-path');
+                            }
                         });
                     }
                     morphFrame = requestAnimationFrame(step);
@@ -1031,6 +1355,569 @@
             // (the areas may still be on their way when the bubble has landed: 8 starts them at the touch and lets them run their time)
             await sleep(Math.max(o.bMs, (o.morphAt || 0) + total - ms) + 60);
             finish();
+        };
+
+        /*
+         * Animation 3, on the blocks of the page. The areas have changed already (new rows are built, the final places are measured),
+         * and the page is put back as it was: this plays it from there to there, all at once, over the last leap of the bubble.
+         * A single set of blocks (the "morph") holds what is in both plans: the pieces of both, and in a piece that stays the cards
+         * of both its states. What is to go is made no wider by a margin that is taken in (the piece narrows by itself and the
+         * cards after it move up), what is to come is widened the same way from nothing: a card that changes line goes out through the
+         * left edge of its piece if the line is an earlier one, the right edge if a later one (a copy of it stays behind to go),
+         * and comes in at the other edge, from beyond it, among the cards, which move to make room for it as the margins change. A piece
+         * that is not in the new plan narrows to nothing, one that is only in the new plan widens from nothing, rows likewise in height.
+         */
+        const play3 = async (o) => {
+            const T = o.morphMs;
+            const oldP = piecesOf3(o.oldRows), newP = piecesOf3(o.newRows);
+            const oldBy = new Map(oldP.map(p => [p.key, p])), newBy = new Map(newP.map(p => [p.key, p]));
+            const lineMap = (rows) => { const m = new Map(); rows.forEach((r, i) => r.forEach(el => m.set(el, i))); return m; };
+            const lo = lineMap(o.oldRows), ln = lineMap(o.newRows);
+            const mlOf = (el) => parseFloat(el.style.marginLeft) || 0;
+            const todo = [];
+            const go = (el, kf) => todo.push([el, kf]);
+            const copy = (el) => {
+                const c = el.cloneNode(true);
+                ['lv', 'gs', 'order'].forEach(k => delete c.dataset[k]);
+                c.style.pointerEvents = 'none';
+                c.style.visibility = el.style.visibility;
+                return c;
+            };
+
+            row.__hold = true;
+            try {
+                // the old lines, as they were (the bubble that leaves is still in its place, unseen)
+                buildPlan3(o.oldRows);
+                shape3();
+
+                const { el: flyer, keys, ms } = o.fly;
+                flyer.animate(keys, { duration: ms, fill: 'forwards' });
+                flyer.style.transform = keys[keys.length - 1].transform;
+                await sleep(o.morphAt);
+                const oldW = new Map(Array.from(row.querySelectorAll('.piece')).map(x => [x.dataset.key, x.offsetWidth]));
+
+                const oldN = o.oldRows.length, newN = o.newRows.length, n = Math.max(oldN, newN);
+                const lrows = [], entries = [];
+                for (let r = 0; r < n; r++) {
+                    const l = document.createElement('div');
+                    l.className = 'lrow';
+                    l.style.cssText = rowCss3(r, n);
+                    l.style.marginBottom = (r === oldN - 1 ? -PADV : 0) + 'px';
+                    lrows.push(l);
+                    const whole = r >= oldN || r >= newN;      // a row that is in one of the plans only: it is grown or shrunk as a whole
+                    const mine = oldP.filter(p => p.row === r).map(p => ({ old: p, now: newBy.get(p.key) || null, p }));
+                    newP.filter(p => p.row === r && !oldBy.has(p.key)).forEach(p => mine.push({ old: null, now: p, p }));
+                    mine.sort((a, b) => orderOf3(a.p.lv) - orderOf3(b.p.lv));
+                    const oldList = mine.filter(e => e.old), newList = mine.filter(e => e.now);
+                    mine.forEach(e => {
+                        const startMl = e.old && oldList[0] !== e ? PGAP : 0;
+                        const endMl = e.now && newList[0] !== e ? PGAP : 0;
+                        const ghosts = [];
+                        let items;
+                        if (e.old && e.now) {
+                            // the cards of the new state, and a copy of each card of the old one that is to leave, where it stood
+                            items = e.now.items.slice();
+                            const stand = new Map();
+                            e.old.items.forEach((el, i) => {
+                                if (e.now.items.includes(el)) return;
+                                const gh = copy(el);
+                                ghosts.push({ el: gh, orig: el });
+                                stand.set(el, gh);
+                                let at = 0;
+                                for (let k = i - 1; k >= 0; k--) {
+                                    const prev = e.old.items[k], found = items.indexOf(stand.get(prev) || prev);
+                                    if (found >= 0) { at = found + 1; break; }
+                                }
+                                items.splice(at, 0, gh);
+                            });
+                        } else if (e.old) items = e.old.items.map(copy);
+                        else items = e.now.items.slice();
+
+                        // the area's number, icon and time: the real ones go to the piece that has them in the new plan, a copy stays
+                        // in the old piece to go out with it
+                        const g = groups.find(x => String(x.stage) === String(e.p.lv));
+                        let tagEl = null, tagSlide = '';
+                        if (e.now && e.now.tag) { tagEl = tagOf(g); if (e.old && !e.old.tag) tagSlide = 'in'; }
+                        else if (e.old && e.old.tag) { tagEl = tagOf(g).cloneNode(true); tagSlide = e.now ? 'out' : ''; }
+
+                        const d = makePiece3(e.old || e.now, items, startMl, tagEl);
+                        l.appendChild(d);
+                        entries.push({ e, d, items, ghosts, tagEl, tagSlide, startMl, endMl, whole, r });
+                    });
+                }
+                Array.from(row.querySelectorAll(':scope > .lrow')).forEach(x => x.remove());
+                lrows.forEach(x => row.appendChild(x));
+                shape3();
+
+                // everything is measured before anything moves
+                entries.forEach(({ e, d, items, ghosts, tagEl, tagSlide, startMl, endMl, whole }) => {
+                    if (whole) return;
+                    const W = d.offsetWidth, cs = getComputedStyle(d);
+                    const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight);
+                    const slide = (to) => d.querySelectorAll(':scope > *').forEach(x => go(x, to(x)));
+                    if (e.p.blank && (!e.old || !e.now)) {
+                        // A blank area that changes line does not narrow or widen: it is whole, and goes out through the edge of the row (or
+                        // comes in from it), as the cards do; its room is taken in (or given) by its margin, the pieces beside it
+                        // moving as they would for any box. It goes out at the right if its area is to be on a later line, at the left if on an earlier one.
+                        const spec = e.old || e.now, other = (e.old ? newP : oldP).find(q => q.lv === spec.lv);
+                        // It is clipped, as it goes, at the line where the outermost area of its line ends (the right end of the last piece
+                        // of the line if it goes right, the left end of the first if left), not at the edge of the screen
+                        const z = zoomOf(), dr = d.getBoundingClientRect();
+                        const toRight = other ? other.row > spec.row : true;
+                        const rest = Array.from(d.parentElement.children).filter(x => x !== d).map(x => x.getBoundingClientRect());
+                        const Wd = dr.width / z, left0 = dr.left / z;
+                        const edge = (toRight ? Math.max(dr.right, ...rest.map(x => x.right)) : Math.min(dr.left, ...rest.map(x => x.left))) / z;
+                        const ml = e.old ? startMl : endMl, m = 8;
+                        d.style.marginLeft = ml + 'px';
+                        const dist = toRight ? edge - left0 + m : -(left0 - edge + Wd + m);
+                        const T1 = toRight ? edge - Wd - left0 : edge - left0;      // how far it has gone when it begins to be cut
+                        const clip = (v) => toRight ? 'inset(-10px ' + v + 'px -10px -10px)' : 'inset(-10px -10px -10px ' + v + 'px)';
+                        const f1 = Math.min(1, Math.max(0, T1 / dist));
+                        const gone = { marginRight: -(ml + Wd) + 'px' };
+                        const kf = [
+                            { transform: 'none', clipPath: clip(-10), offset: 0 },
+                            { transform: 'translateX(' + T1 + 'px)', clipPath: clip(0), offset: f1 },
+                            { transform: 'translateX(' + dist + 'px)', clipPath: clip(Wd + m), offset: 1 }
+                        ];
+                        const kfm = [{ marginRight: '0px', offset: 0 }, { marginRight: gone.marginRight, offset: 1 }];
+                        if (e.old) { go(d, kf.map((k, i) => Object.assign({}, k, i === 0 ? { marginRight: '0px' } : i === 2 ? gone : { marginRight: (-(ml + Wd) * f1) + 'px' }))); }
+                        else {
+                            const rev = kf.slice().reverse().map((k, i) => Object.assign({}, k, { offset: 1 - k.offset }));
+                            go(d, rev.map((k, i) => Object.assign({}, k, i === 0 ? gone : i === 2 ? { marginRight: '0px' } : { marginRight: (-(ml + Wd) * f1) + 'px' })));
+                        }
+                        return;
+                    }
+                    if (!e.old) {
+                        // a piece that appears: from nothing, its contents kept at its left edge (its right edge widens and uncovers them)
+                        go(d, [{ width: '0px', paddingLeft: '0px', paddingRight: '0px', marginLeft: '0px' }, { width: W + 'px', paddingLeft: pl + 'px', paddingRight: pr + 'px', marginLeft: endMl + 'px' }]);
+                        return;
+                    }
+                    if (!e.now) {
+                        // a piece that goes: to nothing, its contents kept at its left edge (its right edge narrows and covers them)
+                        go(d, [{ width: W + 'px', paddingLeft: pl + 'px', paddingRight: pr + 'px', marginLeft: startMl + 'px' }, { width: '0px', paddingLeft: '0px', paddingRight: '0px', marginLeft: '0px' }]);
+                        return;
+                    }
+                    const ini = padsOf3(e.old), fin = padsOf3(e.now);
+                    if (ini.l !== fin.l || ini.r !== fin.r) go(d, [{ paddingLeft: ini.l + 'px', paddingRight: ini.r + 'px' }, { paddingLeft: fin.l + 'px', paddingRight: fin.r + 'px' }]);
+                    if (startMl !== endMl) go(d, [{ marginLeft: startMl + 'px' }, { marginLeft: endMl + 'px' }]);
+                    if (tagEl && tagSlide === 'in') go(tagEl, [{ transform: 'translateX(' + -fin.l + 'px)' }, { transform: 'none' }]);
+                    if (tagEl && tagSlide === 'out') go(tagEl, [{ transform: 'none' }, { transform: 'translateX(' + -ini.l + 'px)' }]);
+
+                    // A card that goes or comes is in a slot of its own (with its margin), which is narrowed or widened and clips it:
+                    // the cards beside it keep their margins, and are only moved by the slot's width, as in any row of boxes.
+                    // A card that comes from a later line is in no slot: it stands in its place at once, whole, beyond the right edge
+                    // of the piece's contents, which are clipped there; the contents are widened (see below) and let it in
+                    const z = zoomOf();
+                    let dec = 0, clipped = false;
+                    items.slice().forEach((el, k) => {
+                        const gh = ghosts.find(x => x.el === el);
+                        const arrives = !gh && !e.old.items.includes(el);
+                        if (!gh && !arrives) return;
+                        // (every card that comes from a later line and stands at the end of the piece, not the last one only)
+                        const late = (x) => !ghosts.some(g => g.el === x) && !e.old.items.includes(x) && lo.has(x) && lo.get(x) > ln.get(x);
+                        if (arrives && items.slice(k).every(late)) { clipped = true; return; }
+                        const next = items[k + 1];
+                        const full = mlOf(el) + el.getBoundingClientRect().width / z;
+                        // Cards at the head of the piece that go to an earlier line are in no slot either: they go out whole through the
+                        // left edge of the contents (clipped there), by their margin taken in to as much as they are wide, the cards
+                        // after them moving left with them
+                        const isGhost = (x) => ghosts.some(g => g.el === x);
+                        const lead = (x) => ghosts.some(g => g.el === x && ln.has(g.orig) && ln.get(g.orig) < lo.get(g.orig));
+                        const outsideLate = (x) => ghosts.some(g => g.el === x && ln.has(g.orig) && ln.get(g.orig) > lo.get(g.orig));
+                        if (gh && items.slice(0, k + 1).every(lead)) {
+                            clipped = true;
+                            if (k > 0) return;
+                            // the whole run of them goes as one block: the first one's margin is taken in by the width of all of them
+                            let m = 0, L = 0;
+                            while (items[m] && lead(items[m])) { L += mlOf(items[m]) + items[m].getBoundingClientRect().width / z; m++; }
+                            const cc = items[m] ? -mlOf(items[m]) : 0;
+                            dec += L - cc;
+                            go(el, [{ marginLeft: mlOf(el) + 'px' }, { marginLeft: (cc - L + mlOf(el)) + 'px' }]);
+                            return;
+                        }
+                        // Cards at the end of the piece that go to a later line stand where they are: the right edge of the contents, which
+                        // narrows, goes over them
+                        if (gh && outsideLate(el) && items.slice(k).every(x => isGhost(x) && outsideLate(x) || (!isGhost(x) && !e.old.items.includes(x)))) {
+                            clipped = true;
+                            dec += full;
+                            return;
+                        }
+                        // what is left of the margin of the next card when this one, the first, is gone
+                        const c = k === 0 && next ? -mlOf(next) : 0;
+                        const slot = document.createElement('span');
+                        slot.style.cssText = 'display:flex;flex:none;align-items:center;overflow:hidden;';
+                        el.before(slot);
+                        slot.appendChild(el);
+                        if (gh) dec += full - c;
+                        go(slot, gh
+                            ? [{ width: full + 'px', marginRight: '0px' }, { width: '0px', marginRight: c + 'px' }]
+                            : [{ width: '0px', marginRight: c + 'px' }, { width: full + 'px', marginRight: '0px' }]);
+                    });
+                    if (clipped) {
+                        // the contents in a box of their own, cut off at its edge and as wide as the piece's were, then as the piece's are to be
+                        const inn = document.createElement('span');
+                        inn.style.cssText = 'display:flex;flex:none;align-items:center;overflow:hidden;';
+                        Array.from(d.children).filter(x => !x.classList.contains('tag3')).forEach(x => inn.appendChild(x));
+                        d.appendChild(inn);
+                        const N = inn.getBoundingClientRect().width / z;
+                        go(inn, [{ width: (oldW.get(e.old.key) - ini.l - ini.r) + 'px' }, { width: (N - dec) + 'px' }]);
+                    }
+                });
+
+                // rows that exist in one plan only change in height; the last row's margin follows
+                lrows.forEach((l, r) => {
+                    const startB = r === oldN - 1 ? -PADV : 0, endB = r === newN - 1 ? -PADV : 0;
+                    if (r >= oldN || r >= newN) {
+                        const H = l.offsetHeight, mt = parseFloat(getComputedStyle(l).marginTop);
+                        l.style.overflow = 'hidden';
+                        const full = { height: H + 'px', minHeight: H + 'px', marginTop: mt + 'px' };
+                        const none = { height: '0px', minHeight: '0px', marginTop: '0px', marginBottom: '0px' };
+                        go(l, r >= oldN ? [none, Object.assign({ marginBottom: endB + 'px' }, full)] : [Object.assign({ marginBottom: startB + 'px' }, full), none]);
+                    } else if (startB !== endB) go(l, [{ marginBottom: startB + 'px' }, { marginBottom: endB + 'px' }]);
+                });
+
+                todo.forEach(([el, kf]) => el.animate(kf, { duration: T, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' }));
+                await sleep(T + 60);
+            } finally {
+                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => a.cancel()); });
+                row.__hold = false;
+                groups.forEach(g => { g.moving = false; g.shown = null; });
+                o.fly.el.remove();
+                o.placed.style.visibility = '';
+                run();
+            }
+        };
+
+        /*
+         * Animation 4: the areas are blocks of the page, as in 3, and a change is played by margins alone, the browser moving the
+         * rest as it does any row of boxes. Nothing is ever made narrower or wider, and nothing is clipped but at the edge of the
+         * box it leaves: a card at the edge of its area, an area at the edge of its line.
+         * A line is a box (lbox) of pieces, centred, that clips what goes past its outer edges. A piece is a box of its area's tag
+         * (number, icon, time: a block in the flow, not drawn over it) and its cards, left-aligned, that clips what goes past its own
+         * edges. A piece's two states are one run of the area's items, the union of what it shows before and after: the first item's
+         * margin hides what is before the window shown, the last item's what is after it, so a card that changes line stands in its
+         * place beyond the edge from the start and slides in (or out) as the window moves, its neighbours moving with it. The bubble
+         * that leaves and the one that comes are hidden cards, whose room is taken or given by their margins. A line's pieces are a
+         * run of the same kind, with pieces for items. Every margin goes from its old value to its new one with one and the same
+         * easing, so every width and place between is the same blend of the two states, and nothing slips against its neighbours.
+         */
+        const fourOn = () => document.documentElement.getAttribute('data-anim') === '4';
+        const BLANK_W = 21;
+        const EDGE_IN4 = 1.5;     // how far inside a whole right edge the cards are clipped (a card's rim reaches 1.4 px past it)
+        const EASE4 = 'cubic-bezier(.3,.7,.2,1)';
+        // A width to the fraction: offsetWidth is rounded, and along a row of cards its errors add up to a jump at the end
+        const wOf = (el) => el.getBoundingClientRect().width / zoomOf();
+
+        // The number, icon and time of an area, a block in the flow at the head of its first piece
+        const tag4Of = (g) => {
+            if (g.tag4) return g.tag4;
+            const t = document.createElement('div');
+            t.className = 'tag4';
+            t.style.color = g.fill;
+            t.innerHTML = '<b></b><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">' + iconOf(g.stage) + '</svg><i></i>';
+            t.firstChild.textContent = labelOf(g.stage);
+            t.lastChild.textContent = waitOf(g.stage);
+            g.tag4 = t;
+            return t;
+        };
+        // A stand-in for a card shown in a second place while it changes line (the card itself is where it is going)
+        const clone4 = (el) => {
+            const c = el.cloneNode(true);
+            ['lv', 'gs', 'order'].forEach(k => delete c.dataset[k]);
+            c.style.pointerEvents = 'none';
+            return c;
+        };
+
+        // How the cards stand: the width of each, and the height of a line and of a blank area
+        const measure4 = () => {
+            const w = new Map();
+            let h = 0;
+            row.querySelectorAll('.word-bubble-card').forEach(b => {
+                if (b.dataset.lv === undefined) return;
+                w.set(b, wOf(b));
+                h = Math.max(h, b.getBoundingClientRect().height / zoomOf());
+            });
+            if (!h) h = 46;
+            return { w, lineH: Math.max(MIN12 + 2 * PADV, h + 2 * PADV), blankH: h + 2 * BLANK_PAD };
+        };
+
+        // The lines, as in 3 (what an item costs where it opens a piece, and where it goes on in one)
+        const rows4 = (m) => {
+            const items = items3();
+            const cs = getComputedStyle(row);
+            const cap = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2 * T12;
+            const wd = (el) => m.w.has(el) ? m.w.get(el) : wOf(el);
+            const opens = (el, cont) => isCard(el) ? (cont ? PAD + T12 : tagRoom(Number(el.dataset.lv))) + PAD + wd(el) : 2 * BLANK_PAD + BLANK_W;
+            const rows = [[]];
+            let x = 0;
+            items.forEach(el => {
+                const cur = rows[rows.length - 1], prev = cur[cur.length - 1];
+                const same = prev && prev.dataset.lv === el.dataset.lv && isCard(el);
+                const add = same ? GAP + wd(el) : (prev ? PGAP : 0) + opens(el, false);
+                if (prev && x + add > cap) { rows.push([el]); x = opens(el, same); }
+                else { cur.push(el); x += add; }
+            });
+            return rows;
+        };
+
+        // A torn edge as a clip path in percentages of the piece's height (n teeth), its depth 0 where the edge is whole,
+        // so that a whole edge and a torn one are two values of one shape and one can be played into the other
+        const tear4 = (s, n) => {
+            const aL = s.tl ? TORN : 0, aR = s.tr ? TORN : 0, y = (k) => (100 * k / n).toFixed(3) + '%';
+            const pts = ['0px 0%', '100% 0%'];
+            for (let k = 1; k < n; k++) pts.push((k % 2 ? 'calc(100% - ' + aR + 'px)' : '100%') + ' ' + y(k));
+            pts.push('100% 100%', '0px 100%');
+            for (let k = n - 1; k >= 1; k--) pts.push((k % 2 ? aL + 'px' : '0px') + ' ' + y(k));
+            return 'polygon(' + pts.join(', ') + ')';
+        };
+
+        /*
+         * The lines, pieces and items of two states (rowsS: the rows before and after; ms: what measure4 gave for each), with the
+         * value of every margin, padding and height in each. One state twice is the still page.
+         */
+        const describe4 = (rowsS, ms) => {
+            const P = rowsS.map(piecesOf3);
+            const wid = (el) => ms[1].w.has(el) ? ms[1].w.get(el) : ms[0].w.has(el) ? ms[0].w.get(el) : wOf(el);
+            const seq = rowsS.map(rows => {
+                const m = new Map();
+                rows.forEach(r => r.forEach(el => {
+                    if (!isCard(el)) return;
+                    const lv = String(el.dataset.lv);
+                    if (!m.has(lv)) m.set(lv, []);
+                    m.get(lv).push(el);
+                }));
+                return m;
+            });
+            const cardsOf = (s, lv) => seq[s].get(lv) || [];
+            // An area's items in both states, merged: its tag, then its cards (the bubble that leaves is in the first only, the one
+            // that comes in the second only)
+            const U = new Map();
+            [...P[0], ...P[1]].forEach(p => {
+                const lv = String(p.lv);
+                if (U.has(lv)) return;
+                const a = cardsOf(0, lv), b = cardsOf(1, lv), out = ['TAG'], seen = new Set();
+                const put = (x) => { if (!seen.has(x)) { seen.add(x); out.push(x); } };
+                let i = 0, j = 0;
+                while (i < a.length || j < b.length) {
+                    if (i < a.length && j < b.length && a[i] === b[j]) { put(a[i++]); j++; }
+                    else if (i < a.length && !b.includes(a[i])) put(a[i++]);
+                    else if (j < b.length) put(b[j++]);
+                    else put(a[i++]);
+                }
+                U.set(lv, out);
+            });
+            const tagW = (s, lv) => cardsOf(s, lv).length ? tagRoom(Number(lv)) : BLANK_W;
+            const win = (p) => {
+                if (p.blank) return [0, 0];
+                const u = U.get(String(p.lv));
+                return [p.tag ? 0 : u.indexOf(p.items[0]), u.indexOf(p.items[p.items.length - 1])];
+            };
+            // Where each card (and tag, and blank) is to be at the end: the real one goes there, a copy anywhere else
+            const home = new Map();
+            P[1].forEach(p => {
+                if (p.tag) home.set('TAG@' + p.lv, p.key);
+                p.items.forEach(el => home.set(el, p.key));
+            });
+
+            const N = rowsS.map(r => r.length), n = Math.max(N[0], N[1]);
+            const lines = [];
+            for (let r = 0; r < n; r++) {
+                const byLv = new Map();
+                [0, 1].forEach(s => P[s].forEach(p => {
+                    if (p.row !== r) return;
+                    const lv = String(p.lv);
+                    if (!byLv.has(lv)) byLv.set(lv, [null, null]);
+                    byLv.get(lv)[s] = p;
+                }));
+                const pieces = [...byLv.entries()].sort((x, y) => orderOf3(x[0]) - orderOf3(y[0])).map(([lv, pp]) => {
+                    const u = U.get(lv), has = [!!pp[0], !!pp[1]];
+                    // a piece the line has in one state only stays as it is in that state: the line slides it out, or in, whole
+                    const st = [has[0] ? 0 : 1, has[1] ? 1 : 0];
+                    const wins = st.map(s => win(pp[s]));
+                    const a = Math.min(wins[0][0], wins[1][0]), b = Math.max(wins[0][1], wins[1][1]);
+                    const run = u.slice(a, b + 1);
+                    const sides = [0, 1].map(k => {
+                        const s = st[k], p = pp[s];
+                        const live = (x) => x === 'TAG' || cardsOf(s, lv).includes(x);
+                        const W = (x) => x === 'TAG' ? tagW(s, lv) : wid(x);
+                        // where each item of the run stands in this state (one that is not in it takes no room), the window's edges, and
+                        // from them the margins: each item's left margin is what puts it there after the one before it
+                        const xs = [];
+                        let cur = 0, prev = null;
+                        run.forEach(x => {
+                            if (!live(x)) { xs.push(cur); return; }
+                            const at = cur + (prev && prev !== 'TAG' ? GAP : 0);
+                            xs.push(at);
+                            cur = at + W(x);
+                            prev = x;
+                        });
+                        const f = wins[k][0] - a, l = wins[k][1] - a;
+                        const start = xs[f], end = xs[l] + W(run[l]);
+                        const pl = p.blank ? BLANK_PAD : wins[k][0] === 0 ? 0 : PAD + T12;
+                        const pr = p.blank ? BLANK_PAD : PAD + (p.breakR ? T12 : 0);
+                        return {
+                            ml: run.map((x, i) => i ? xs[i] - xs[i - 1] - W(run[i - 1]) : xs[0] - start),
+                            mr: end - xs[run.length - 1] - W(run[run.length - 1]),
+                            pl, pr, w: pl + end - start + pr, blank: p.blank,
+                            h: p.blank ? ms[s].blankH : ms[s].lineH,
+                            tl: !!p.breakL, tr: !!p.breakR, tagW: tagW(s, lv)
+                        };
+                    });
+                    return { lv, key: lv + '@' + r, has, run, sides, blankEl: pp[1] && pp[1].blank ? pp[1].items[0] : null };
+                });
+                // The line's pieces are a run as well, PGAP apart: its window is from its first piece in the state to its last
+                // (a line that is not in a state has its pieces to the left of an empty window: they came down from the line above,
+                // or go up to it). A line is as tall as a card's piece, or, with blank areas only, as a blank one (and the least height)
+                const tall = (s) => pieces.some(p => p.has[s] && !p.sides[s].blank) ? ms[s].lineH : Math.max(MIN12 + 2 * PADV, ms[s].blankH);
+                const lh = [0, 1].map(s => tall(r < N[s] ? s : 1 - s));
+                const v = [0, 1].map(s => {
+                    let cur = 0;
+                    const xs = pieces.map((p, i) => { const at = cur + (i ? PGAP : 0); cur = at + p.sides[s].w; return at; });
+                    const live = pieces.map((p, i) => p.has[s] ? i : -1).filter(i => i >= 0);
+                    const first = live[0], last = live[live.length - 1];
+                    const start = live.length ? xs[first] : cur + PGAP;
+                    const end = live.length ? xs[last] + pieces[last].sides[s].w : cur + PGAP;
+                    const here = r < N[s];
+                    return {
+                        ml: -start, mr: end - cur, boxH: lh[s],
+                        h: here ? lh[s] : 0, mt: here ? (r ? ROW_GAP - 2 * PADV : -PADV) : 0, mb: r === N[s] - 1 ? -PADV : 0
+                    };
+                });
+                lines.push({ r, pieces, v });
+            }
+            return { lines, home, N };
+        };
+
+        // The blocks of a description: the inline style is the second state, and what differs in the first is played from it
+        // (over T, after `delay`; T 0: the page as it stands)
+        const build4 = (desc, T, delay) => {
+            const moves = new Map();
+            const put = (el, prop, a, b) => {
+                const fa = typeof a === 'number' ? a + 'px' : a, fb = typeof b === 'number' ? b + 'px' : b;
+                el.style[prop] = fb;
+                if (!T || fa === fb) return;
+                if (!moves.has(el)) moves.set(el, [{}, {}]);
+                moves.get(el)[0][prop] = fa;
+                moves.get(el)[1][prop] = fb;
+            };
+            const rad = (s) => [s.tl ? 0 : RADIUS, s.tr ? 0 : RADIUS, s.tr ? 0 : RADIUS, s.tl ? 0 : RADIUS].map(x => x + 'px').join(' ');
+            // When the set gains a line or loses one, the room of the lines is not changed along with what slides along them: a line
+            // that goes keeps its height until what stood on it has gone out at its edge, and is taken in after; one that comes is
+            // opened first. Meanwhile a line clips what is on it, top and bottom (it hung below the set when the line was taken in
+            // as its cards slid out). Heights move nothing sideways, so they may keep a time of their own.
+            const own = [];
+            const vertical = (l, L) => {
+                const a = { height: L.v[0].h + 'px', marginTop: L.v[0].mt + 'px', marginBottom: L.v[0].mb + 'px' };
+                const b = { height: L.v[1].h + 'px', marginTop: L.v[1].mt + 'px', marginBottom: L.v[1].mb + 'px' };
+                if (!T || desc.N[0] === desc.N[1]) { Object.keys(a).forEach(k => put(l, k, a[k], b[k])); return; }
+                Object.assign(l.style, b, { overflow: 'clip' });
+                if (Object.keys(a).every(k => a[k] === b[k])) return;
+                const goes = desc.N[1] < desc.N[0];
+                own.push([l, [Object.assign({ offset: 0 }, a, goes ? {} : { easing: 'ease-in-out' }), Object.assign({ offset: 0.5 }, goes ? a : b, goes ? { easing: 'ease-in-out' } : {}), Object.assign({ offset: 1 }, b)]]);
+            };
+            const lrows = desc.lines.map(L => {
+                const l = document.createElement('div');
+                l.className = 'lrow';
+                l.style.cssText = 'display:flex;justify-content:center;align-items:flex-start;box-sizing:border-box;';
+                vertical(l, L);
+                const box = document.createElement('div');
+                box.className = 'lbox';
+                box.style.cssText = 'display:flex;align-items:center;flex:none;overflow:clip;pointer-events:none;';
+                put(box, 'height', L.v[0].boxH, L.v[1].boxH);
+                l.appendChild(box);
+                L.pieces.forEach((p, i) => {
+                    const g = groups.find(x => String(x.stage) === p.lv);
+                    const [s0, s1] = p.sides, lastP = i === L.pieces.length - 1;
+                    const d = document.createElement('div');
+                    d.className = 'piece';
+                    d.dataset.key = p.key;
+                    d.style.cssText = 'overflow:clip;';
+                    d.style.setProperty('--solid', g.path.style.getPropertyValue('--solid'));
+                    d.style.setProperty('--wcsolid', g.path.style.getPropertyValue('--wcsolid'));
+                    put(d, 'marginLeft', i ? PGAP : L.v[0].ml, i ? PGAP : L.v[1].ml);
+                    put(d, 'marginRight', lastP ? L.v[0].mr : 0, lastP ? L.v[1].mr : 0);
+                    put(d, 'height', s0.h, s1.h);
+                    // The cards are clipped by a box of their own (pin), not by the piece: at a torn edge the box ends where the
+                    // teeth begin, at a whole one a little inside the edge. A card waiting beyond the edge stands one card gap (5.1)
+                    // past the last one, and the room to a torn edge is 7.5: clipped by the piece, it showed in the tips of the teeth
+                    // (and at a whole edge its rim, 0.4 px wider than the card and 1 px more in the light theme, showed as a hairline)
+                    const cl = (s) => !s.blank && s.tl ? TORN : 0, cr = (s) => s.blank ? 0 : s.tr ? TORN : EDGE_IN4;
+                    put(d, 'paddingLeft', cl(s0), cl(s1));
+                    put(d, 'paddingRight', cr(s0), cr(s1));
+                    const pin = document.createElement('span');
+                    pin.className = 'pin';
+                    pin.style.cssText = 'display:flex;align-items:center;flex:none;align-self:stretch;overflow:clip;';
+                    put(pin, 'paddingLeft', s0.pl - cl(s0), s1.pl - cl(s1));
+                    put(pin, 'paddingRight', s0.pr - cr(s0), s1.pr - cr(s1));
+                    d.appendChild(pin);
+                    put(d, 'borderRadius', rad(s0), rad(s1));
+                    if (s0.tl || s0.tr || s1.tl || s1.tr) {
+                        const teeth = Math.max(2, Math.round((p.has[1] ? s1.h : s0.h) / 10));
+                        put(d, 'clipPath', tear4(s0, teeth), tear4(s1, teeth));
+                    }
+                    p.run.forEach((x, j) => {
+                        const real = desc.home.get(x === 'TAG' ? 'TAG@' + p.lv : x) === p.key;
+                        const el = x === 'TAG' ? (real ? tag4Of(g) : tag4Of(g).cloneNode(true)) : real ? x : clone4(x);
+                        el.style.flex = 'none';
+                        put(el, 'marginLeft', s0.ml[j], s1.ml[j]);
+                        put(el, 'marginRight', j === p.run.length - 1 ? s0.mr : 0, j === p.run.length - 1 ? s1.mr : 0);
+                        if (x === 'TAG') put(el, 'width', s0.tagW, s1.tagW);
+                        pin.appendChild(el);
+                    });
+                    // a blank area's own element is kept in its piece, unseen (the tag stands in its place), for the next layout to find
+                    if (p.blankEl) { p.blankEl.style.display = 'none'; pin.appendChild(p.blankEl); }
+                    box.appendChild(d);
+                });
+                return l;
+            });
+            row.querySelectorAll(':scope > .lrow').forEach(x => x.remove());
+            lrows.forEach(l => row.appendChild(l));
+            moves.forEach((kf, el) => el.animate(kf, { duration: T, delay, easing: EASE4, fill: 'both' }));
+            own.forEach(([el, kf]) => el.animate(kf, { duration: T, delay, easing: 'linear', fill: 'both' }));
+        };
+
+        const layout4 = () => {
+            tune();
+            unbox();
+            if (!items3().length) return;
+            const m = measure4();
+            const rows = rows4(m);
+            const sig = rows.map(r => r.map(uid).join(',')).join('|') + '/' + m.lineH.toFixed(2);
+            if (sig === row.__sig4 && row.querySelector(':scope > .lrow > .lbox')) return;
+            build4(describe4([rows, rows], [m, m]), 0, 0);
+            row.__sig4 = sig;
+        };
+        // Back to the flat rows of the other animations
+        const unwrap4 = () => {
+            const items = items3();
+            row.querySelectorAll(':scope > .lrow').forEach(l => l.remove());
+            items.forEach(el => {
+                el.style.marginLeft = ''; el.style.marginRight = '';
+                if (!isCard(el)) el.style.display = 'block';
+                row.appendChild(el);
+            });
+            row.dataset.mode = '';
+            row.__sig3 = row.__sig4 = '';
+        };
+
+        // The last leap: the page as it was, from the moment the bubble leaves for the area, played into the page as it is to be
+        const play4 = async (o) => {
+            row.__hold = true;
+            try {
+                build4(describe4([o.oldRows, o.newRows], [o.m0, o.m1]), o.morphMs, o.morphAt);
+                const { el: flyer, keys, ms } = o.fly;
+                flyer.animate(keys, { duration: ms, fill: 'forwards' });
+                flyer.style.transform = keys[keys.length - 1].transform;
+                await sleep(Math.max(ms, o.morphAt + o.morphMs) + 20);
+            } finally {
+                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => a.cancel()); });
+                row.__hold = false;
+                row.__sig4 = '';
+                groups.forEach(g => { g.moving = false; g.shown = null; });
+                o.fly.el.remove();
+                o.placed.style.visibility = '';
+                run();
+            }
         };
 
         // A copy of the bubble to the middle of the screen; nothing else changes
@@ -1067,6 +1954,8 @@
         const hop = async (cur, level, before, waiting, over) => {
             const i = Number(cur.dataset.order);
             const I = snap6();
+            const oldRows = threeOn() || fourOn() ? plan3() : null;       // 3 and 4: how the lines stood, to play from
+            const m0 = fourOn() ? measure4() : null;       // 4: and how wide every card was (the one that leaves too)
             const r0 = (waiting || cur).getBoundingClientRect();
             let flyer = waiting || makeFlyer(cur, r0);
 
@@ -1092,10 +1981,19 @@
             const flyMs = LEG * (pts.length - 1);
             const keys = flight(flyer, pts, stops.length || sevenOn() ? 1 : 0);
 
+            if (fourOn()) {
+                await play4({ oldRows, newRows: plan3(), m0, m1: measure4(), placed, morphAt: flyMs - LEG, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
+                return placed;
+            }
+            if (oldRows) {
+                await play3({ oldRows, newRows: plan3(), placed, morphAt: flyMs - LEG, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
+                return placed;
+            }
+
             await play({
                 // 8: the shapes of the outlines worked out beforehand; the bubble, in its new look from the press, comes down at its full
                 // size into the place made ready for it. The areas change over the whole of the last leap, in 6, 7 and 8
-                I, B, pre: eightOn(), morphAt: flyMs - LEG, morphMs: LEG, bMs: eightOn() ? 0 : GROW, placed,
+                I, B, pre: eightOn(), wrap: twoOn(), morphAt: flyMs - LEG, morphMs: LEG, bMs: eightOn() ? 0 : GROW, placed,
                 fly: { el: flyer, keys, ms: flyMs }
             });
             return placed;
@@ -1162,7 +2060,7 @@
 
         // The Layout switch of the page
         new MutationObserver(run)
-            .observe(document.documentElement, { attributes: true, attributeFilter: ['data-layout'] });
+            .observe(document.documentElement, { attributes: true, attributeFilter: ['data-layout', 'data-anim'] });
     }
 
 </script>
@@ -1269,10 +2167,27 @@
         'html:root .set-card-header { padding-left: 14px !important; padding-right: 10px !important; }' +
         // No fade at the foot (and head) of a set's words: the app draws one where its words scroll; here they never do, and it only dimmed the lowest areas
         '.set-words-frame::before, .set-words-frame::after { display: none !important; }' +
+        // Animation 3: the areas are blocks (see piece in the script), and the drawn outlines are not shown
+        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg { display: none !important; }' +
+        '.piece { position: relative; isolation: isolate; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden; background: var(--solid, #5b7f8a); pointer-events: none; }' +
+        '.lrow > .piece { pointer-events: none; }' +
+        '.piece .word-bubble-card { pointer-events: auto; }' +
+        // A card is as wide as its words whatever the piece is while it narrows or grows (max-width 100% of a narrowing piece folded the words and made the card, and the row, taller)
+        '.piece .word-bubble-card { max-width: none !important; }' +
+        'html[data-theme="light"] .piece { background: var(--wcsolid, #dde7ea); }' +
+        '.tag3 { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; font-family: inherit; }' +
+        '.tag3 b { font-size: 9.5px; line-height: 11px; font-weight: 800; }' +
+        '.tag3 i { font-style: normal; font-size: 6.8px; line-height: 8px; font-weight: 700; opacity: .85; }' +
+        'html[data-theme="light"] .tag3 { color: #34505f !important; }' +
+        // Animation 4: the tag is a block in the flow of its piece, as wide as its room, its lines in the middle of it
+        '.tag4 { flex: none; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; font-family: inherit; }' +
+        '.tag4 b { font-size: 9.5px; line-height: 11px; font-weight: 800; }' +
+        '.tag4 i { font-style: normal; font-size: 6.8px; line-height: 8px; font-weight: 700; opacity: .85; }' +
+        'html[data-theme="light"] .tag4 { color: #34505f !important; }' +
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
         // document cannot be reached; a message gets through either way.
-        '<script>(function () { var v = { anim: 8, layout: 12 }; for (var k in v) document.documentElement.setAttribute("data-" + k, v[k]); })();function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
+        '<script>(function () { var v = { anim: 4, layout: 12 }; for (var k in v) document.documentElement.setAttribute("data-" + k, v[k]); })();function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
 
     const patched = (code) => {
         let html = base.replace('</head>', SWITCHES);
@@ -1318,9 +2233,58 @@
     function fit() { if (!zoomedTo) apply(overview()); }
 
     // The speed of the animations is a number the frames read when a move starts
-    const sendSpeed = (frame) => frame.contentWindow.postMessage({ sw: 'speed', v: document.getElementById('speed').value }, '*');
+    const sendSpeed = (frame) => frame.contentWindow.postMessage({ sw: 'speed', v: (Number(document.getElementById('speed').value) || 100) / 100 }, '*');
     document.getElementById('speed').addEventListener('input', () => ['app3'].forEach(id => sendSpeed(document.getElementById(id))));
     ['app3'].forEach(id => document.getElementById(id).addEventListener('load', () => sendSpeed(document.getElementById(id))));
+    // The switch of the animation (as on the page of variants): a square with a digit, 1 = animation 8 (the app's data-anim 8),
+    // 2 = animation 2. Left press: next value, right press: the one before; a press on the label lists the values.
+    const animBtn = document.getElementById('anim2'), animFrame = document.getElementById('app3');
+    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами'];
+    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4' };
+    const sendAnim = () => animFrame.contentWindow.postMessage({ sw: 'anim', v: ANIM_VALUE[animBtn.textContent] }, '*');
+    animBtn.addEventListener('click', () => { animBtn.textContent = (Number(animBtn.textContent) % 4) + 1; sendAnim(); });
+    animBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); animBtn.textContent = ((Number(animBtn.textContent) + 2) % 4) + 1; sendAnim(); });
+    animFrame.addEventListener('load', sendAnim);
+    let animTip = null;
+    const closeAnimTip = () => { if (animTip) { animTip.remove(); animTip = null; } };
+    const animLabel = document.createElement('span');
+    animLabel.className = 'opt-label';
+    animLabel.textContent = 'Анимация';
+    animBtn.parentNode.firstChild.replaceWith(animLabel, document.createTextNode(' '));
+    animLabel.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = !!animTip;
+        closeAnimTip();
+        if (open) return;
+        animTip = document.createElement('div');
+        animTip.className = 'opt-tip';
+        ANIM_NAMES.forEach((name, i) => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = Number(animBtn.textContent) === i + 1 ? 'on' : '';
+            item.innerHTML = '<b>' + (i + 1) + '</b><span></span>';
+            item.lastChild.textContent = name;
+            item.addEventListener('click', (ev) => { ev.stopPropagation(); animBtn.textContent = i + 1; sendAnim(); closeAnimTip(); });
+            animTip.appendChild(item);
+        });
+        document.body.appendChild(animTip);
+        // at one size on the screen whatever the page is zoomed to, and inside the visible part of the page
+        const vv = window.visualViewport || { scale: 1, offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight };
+        const k = 1 / vv.scale, w = animTip.offsetWidth * k, at = animLabel.getBoundingClientRect();
+        animTip.style.transform = 'scale(' + k + ')';
+        animTip.style.left = Math.max(vv.offsetLeft + 6 * k, Math.min(at.left, vv.offsetLeft + vv.width - w - 6 * k)) + 'px';
+        animTip.style.top = at.bottom + 4 * k + 'px';
+    });
+    document.addEventListener('click', closeAnimTip);
+    // A press on the label of the speed: 10 %, then 1 %, then 100 %, and round again
+    const SPEEDS = [10, 1, 100];
+    let speedAt = -1;
+    document.getElementById('speedlabel').addEventListener('click', () => {
+        speedAt = (speedAt + 1) % SPEEDS.length;
+        const input = document.getElementById('speed');
+        input.value = SPEEDS[speedAt];
+        input.dispatchEvent(new Event('input'));
+    });
     addEventListener('resize', fit);
 
     document.querySelectorAll('.island').forEach(island => island.addEventListener('click', () => {
