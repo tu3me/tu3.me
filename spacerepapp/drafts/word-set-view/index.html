@@ -78,6 +78,10 @@
         html, body { height: auto; overflow: auto; }
         #view { position: static; display: block; overflow: visible; }
         #scaler { margin: 0 auto; }
+        /* The phones stand one under another, so that the page need not be drawn at a fifth of its size and then pinched
+           to five times that: the frames are then rastered at a scale of several times the page's, and mobile Safari
+           ran out of memory with four of them and reloaded the page */
+        .stage { flex-direction: column; align-items: center; gap: 40px; }
     }
     .home {
         position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
@@ -2056,7 +2060,7 @@
         // zoomed in, a screenful of room below, so that a phone near the bottom can still be brought to the top
         scaler.style.height = stageEl.offsetHeight * s + BAR + (zoomedTo ? viewH() : 0) + 'px';
     };
-    const overview = () => Math.min(1, viewW() / stageEl.offsetWidth, (viewH() - BAR) / stageEl.offsetHeight);
+    const overview = () => touch.matches ? Math.min(1, viewW() / stageEl.offsetWidth) : Math.min(1, viewW() / stageEl.offsetWidth, (viewH() - BAR) / stageEl.offsetHeight);
 
     function fit() { if (!zoomedTo) apply(overview()); }
 

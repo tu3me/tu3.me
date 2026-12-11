@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "7776fb8b8812cd37417ed316ec4a7f484bf9b50e",
+  "short": "7776fb8",
+  "date": "2026-12-11T11:44:22+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: на телефоне макеты друг под другом, чтобы приближение по вырезу не падало по памяти в Safari",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 5,
+  "deletions": 1
+ },
+ {
   "hash": "1530a985b38334d5a3a7801bd28001f8c515e40b",
   "short": "1530a98",
   "date": "2026-12-11T11:23:03+05:00",
