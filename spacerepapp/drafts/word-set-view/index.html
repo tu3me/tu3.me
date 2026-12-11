@@ -653,7 +653,7 @@
         const outline = (rows) => {
             // A torn edge: points zigzagging along a vertical edge from y0 to y1
             const tear = (x, y0, y1, bulge) => {
-                const n = Math.max(2, Math.round(Math.abs(y1 - y0) / 7));
+                const n = Math.max(2, Math.round(Math.abs(y1 - y0) / 10));
                 const out = [];
                 for (let k = 1; k < n; k++) out.push([x + (k % 2 ? bulge : -bulge), y0 + (y1 - y0) * k / n, 1]);
                 return out;
@@ -900,7 +900,15 @@
         let queued = false;
         // The rows are laid out at once, before the next paint, not on the next frame: a set drawn anew (after a form closes) was
         // otherwise shown for a frame with its bubbles unplaced, and its height jumped when they were
-        const mo = new MutationObserver(records => { if (records.some(m => !svg.contains(m.target))) run(); });
+        // (at most once in a frame: a second call in the same frame waits for the next, so that a burst of changes costs one layout)
+        let ranInFrame = false;
+        const runSoon = () => {
+            if (ranInFrame) { redraw(); return; }
+            ranInFrame = true;
+            requestAnimationFrame(() => { ranInFrame = false; });
+            run();
+        };
+        const mo = new MutationObserver(records => { if (records.some(m => !svg.contains(m.target))) runSoon(); });
         const run = () => {
             // The page's Layout switch may have been set before this code ran, or since: bring
             // the rows to what it says (rows are built first, so that there is something to stack)
@@ -917,7 +925,7 @@
             mo.takeRecords();
         };
         const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; run(); }); };
-        new ResizeObserver(() => run()).observe(row);
+        new ResizeObserver(() => runSoon()).observe(row);
         mo.observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
         redraw();
         // For the app's own measuring: a card eased between its form and its set takes the height it is going to
@@ -990,7 +998,14 @@
         const zoomOf = () => parseFloat(getComputedStyle(document.body).zoom) || 1;
         const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         const easeOut = (k) => 1 - Math.pow(1 - k, 3);
-        const SHADOW = 'drop-shadow(0 0 16px rgba(0,0,0,.75)) drop-shadow(0 0 5px rgba(0,0,0,.65))';
+        // A bubble in the air is set off from the page by a wide outline in the colour of its area (as the area is seen in the
+        // theme and layout at hand). Only the colour is found here; the outline itself is a box-shadow of the card's shape (see
+        // the style of the frame), which costs nothing to move, where a filter was redrawn at every frame of the flight
+        const ringColour = (level) => {
+            const g = groups.find(x => String(x.stage) === String(level));
+            const light = document.documentElement.dataset.theme === 'light' && layoutMode() !== '13';
+            return (g && g.path.style.getPropertyValue(light ? '--wc' : '--solid').trim()) || (g && g.fill) || '#ffffff';
+        };
         let layer = null, held = null, queue = Promise.resolve();
 
         const enqueue = (job) => { queue = queue.then(job).catch(e => console.error(e)); return queue; };
@@ -1049,6 +1064,9 @@
             delete f.dataset.gs;
             Object.assign(f.style, { position: 'absolute', left: '0px', top: '0px', margin: '0px', flex: 'none', zIndex: '1', visibility: '', pointerEvents: 'auto' });
             f.getAnimations().forEach(a => a.cancel());
+            f.classList.add('flying');
+            f.style.setProperty('--ring', ringColour(b.dataset.lv));
+            f.style.willChange = 'transform';
             heldLayer().appendChild(f);
             f.style.transform = stand(f, ...centreOf(rect), 1);
             b.style.visibility = 'hidden';
@@ -1103,7 +1121,7 @@
         const flight = (el, pts, arc) => {
             const keys = [];
             const legs = pts.length - 1;
-            const N = arc ? 12 : 1;
+            const N = arc ? 6 : 1;
             for (let i = 0; i < legs; i++) {
                 const p = pts[i], q = pts[i + 1];
                 // (7 and 8: a long leap, the first from the middle of the screen to the area, rises as high as a third of its length too,
@@ -1146,12 +1164,17 @@
                 finished = true;
                 groups.forEach(g => { g.shown = null; g.moving = false; g.path.setAttribute('d', g.d); placeLabel(g, g.at); });
             };
+            // Only the areas that change are redrawn (at every frame: held to every other one, the outlines were seen to jerk):
+            // most of an answer's fourteen outlines stand still, and a slow phone had the work of all of them
+            const key = (a) => JSON.stringify(a.parts) + a.at.join();
+            const moving = groups.map((g, n) => key(o.I.areas[n]) !== key(o.B.areas[n]));
             const step = (now) => {
                 if (finished) return;
                 const t = now - started - (o.morphAt || 0);
                 if (t >= total) { finish(); return; }
                 const e = t <= 0 ? 0 : easeOut(t / total);
                 groups.forEach((g, n) => {
+                    if (!moving[n]) return;
                     const a = o.I.areas[n], b = o.B.areas[n];
                     const parts = blendRows(a.parts, b.parts, e);
                     const at = [a.at[0] + (b.at[0] - a.at[0]) * e, a.at[1] + (b.at[1] - a.at[1]) * e];
@@ -1184,9 +1207,8 @@
             const flyer = makeFlyer(b, r0);
             held = { orig: b, flyer };
             const to = [innerWidth / 2, innerHeight / 2, 1.3];
-            flyer.animate([{ transform: stand(flyer, ...centreOf(r0), 1), filter: 'none' }, { transform: stand(flyer, ...to), filter: SHADOW }], { duration: 600 * slow(), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+            flyer.animate([{ transform: stand(flyer, ...centreOf(r0), 1) }, { transform: stand(flyer, ...to) }], { duration: 600 * slow(), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
             flyer.style.transform = stand(flyer, ...to);
-            flyer.style.filter = SHADOW;
             await sleep(600 * slow());
         };
 
@@ -1197,7 +1219,6 @@
             const I = snap6();
             const r0 = (waiting || cur).getBoundingClientRect();
             const flyer = waiting || makeFlyer(cur, r0);
-            if (!waiting) { flyer.style.filter = SHADOW; }
 
             // the layout the areas will take on landing; a bubble that goes back into its own area takes its own place in it
             const own = eightOn() && String(cur.dataset.lv) === String(level)
@@ -2022,13 +2043,17 @@
         // the cards, and an area of them on paper is all but gone; so the areas are darker and stronger there, and the numbers,
         // icons and times in a dark ink
         'html[data-theme="light"]:not([data-layout="13"]):not([data-fill="4"]) .set-words-bubbles svg path.area { fill: var(--wc) !important; fill-opacity: .95 !important; filter: none; stroke: none !important; }' +
-        // ... and the outline is the card's, not the area's: a thin line a shade darker than the card's own colour
-        'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles .word-bubble-card::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f); }' +
+        // ... and the outline is the card's, not the area's: a thin line a shade darker than the card's own colour (on every card, the one lifted over the page too)
+        'html[data-theme="light"]:not([data-layout="13"]) .word-bubble-card::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f); }' +
         'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg text { fill: #34505f !important; }' +
         'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg g[stroke] { stroke: #34505f !important; color: #34505f !important; }' +
         // The area's colour without transparency: what the ramp's colour comes to at the strength of 'Фон 3' over the dark card; only in layout 13
         // (set in --solid by the script), and the same in both themes, so that on paper the areas are as clear as on the dark page
         'html[data-layout="13"] .set-words-bubbles svg path.area { fill: var(--solid, currentColor); fill-opacity: 1 !important; }' +
+        // The outline of a bubble in the air: a wide ring of its area's colour round the card's own shape
+        '.word-bubble-card.flying::before { box-shadow: 0 0 0 4px var(--ring) !important; }' +
+        'html[data-theme="light"]:not([data-layout="13"]) .word-bubble-card.flying::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f), 0 0 0 5px var(--ring) !important; }' +
+        'html:not([data-bubbles="2"]):not([data-bubbles="4"]) .word-bubble-card.flying { filter: drop-shadow(0 0 5px var(--ring)); }' +
         '.set-words-bubbles svg path.area { fill-opacity: .11; }' +
         'html[data-fill="2"] .set-words-bubbles svg path.area { fill-opacity: .22; }' +
         'html[data-fill="3"] .set-words-bubbles svg path.area { fill-opacity: .4; }' +
@@ -2243,10 +2268,10 @@
             const back = pinched === screen;
             pinched = back ? null : screen;
             if (!back) pinchBefore = vv.scale;
-            // The app itself (under the status strip and the cut-out) is brought to the window: as wide as the window,
-            // or as tall if it is the tighter, its top at the top of the window, the cut-out above, out of view
+            // The app itself (under the status strip and the cut-out) is brought to the window: as wide as the window (not the
+            // phone's frame, whose bezel would be seen at the sides), its top at the top of the window, the cut-out above, out of view
             const fr = frame.getBoundingClientRect();
-            pinchTo(back ? pinchBefore : Math.min(vv.width * vv.scale / fr.width, vv.height * vv.scale / fr.height),
+            pinchTo(back ? pinchBefore : vv.width * vv.scale / fr.width,
                 () => (back ? screen : frame).scrollIntoView({ block: back ? 'center' : 'start', inline: 'center' }));
             return;
         }

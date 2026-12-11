@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "92f585a6cf5d65abad32875c74c7714cebfe9f0b",
+  "short": "92f585a",
+  "date": "2026-12-11T17:27:51+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: облегчение анимаций (обводка без фильтров, только меняющиеся области, дуга из 6 кадров), подгонка по ширине приложения",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 38,
+  "deletions": 13
+ },
+ {
   "hash": "fc8122094853b7bd6c37c69936bf87000f6bd4d6",
   "short": "fc81220",
   "date": "2026-12-11T16:48:11+05:00",
