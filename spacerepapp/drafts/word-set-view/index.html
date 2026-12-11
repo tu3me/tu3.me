@@ -104,7 +104,7 @@
             <iframe id="app2" title="Catalog, ladder"></iframe><div class="home"></div></div></div>
     </div>
     <div class="col">
-        <div class="capbox"><div class="cap"><b>3</b></div><div class="opts"><span class="opt">Контур <button type="button" class="sw" data-for="app3" data-k="outline" data-n="4" title="Переключить вид">4</button></span><span class="opt">Фон <button type="button" class="sw" data-for="app3" data-k="fill" data-n="4" title="Переключить вид">3</button></span><span class="opt">Анимация <button type="button" class="sw" data-for="app3" data-k="anim" data-n="7" title="Переключить вид">7</button></span><span class="opt">Лейаут <button type="button" class="sw" data-for="app3" data-k="layout" data-n="11" title="Переключить вид">10</button></span><span class="opt">Бабблы <button type="button" class="sw" data-for="app3" data-k="bubbles" data-n="4" title="Переключить вид">4</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app3" data-k="set" data-n="3" title="Переключить вид">3</button></span></div></div>
+        <div class="capbox"><div class="cap"><b>3</b></div><div class="opts"><span class="opt">Контур <button type="button" class="sw" data-for="app3" data-k="outline" data-n="4" title="Переключить вид">4</button></span><span class="opt">Фон <button type="button" class="sw" data-for="app3" data-k="fill" data-n="4" title="Переключить вид">3</button></span><span class="opt">Анимация <button type="button" class="sw" data-for="app3" data-k="anim" data-n="8" title="Переключить вид">8</button></span><span class="opt">Лейаут <button type="button" class="sw" data-for="app3" data-k="layout" data-n="13" title="Переключить вид">12</button></span><span class="opt">Бабблы <button type="button" class="sw" data-for="app3" data-k="bubbles" data-n="4" title="Переключить вид">4</button></span><span class="opt">Набор <button type="button" class="sw" data-for="app3" data-k="set" data-n="3" title="Переключить вид">3</button></span></div></div>
         <div class="phone"><div class="screen"><div class="island"></div>
             <iframe id="app3" title="Catalog, outlines"></iframe><div class="home"></div></div></div>
     </div>
@@ -129,10 +129,10 @@
         const levels = [];
 
         // A first right answer takes a word from stage 0 to stage 2, and stage 1 is only what a wrong
-        // answer leaves behind: the two share an area, which is numbered 1-2, so that a card does not
-        // seem to skip one.
-        const levelOf = (stage) => stage === 1 ? 2 : stage;
-        const labelOf = (level) => Number(level) === 2 ? '1–2' : String(level);
+        // answer leaves behind: stages 0 and 1 share an area (numbered 0), so that a word missed there stays
+        // in the first area instead of dropping out of it.
+        const levelOf = (stage) => stage === 1 ? 0 : stage;     // stages 0 and 1 are one area: a word missed there stays in it
+        const labelOf = (level) => String(Number(level) >= 2 ? Number(level) - 1 : Number(level));     // levels 1 and 2 are one area, named 1; the ones above it follow on (3 is 2, and so on)
 
         for (let stage = 14; stage >= 0; stage--) {
             if (stage === 1) continue;
@@ -170,10 +170,10 @@
         document.documentElement.style.setProperty('--set-bg', palette.cardBg);
 
         // A first right answer takes a word from stage 0 to stage 2, and stage 1 is only what a wrong
-        // answer leaves behind: the two share an area, which is numbered 1-2, so that a card does not
-        // seem to skip one.
-        const levelOf = (stage) => stage === 1 ? 2 : stage;
-        const labelOf = (level) => Number(level) === 2 ? '1–2' : String(level);
+        // answer leaves behind: stages 0 and 1 share an area (numbered 0), so that a word missed there stays
+        // in the first area instead of dropping out of it.
+        const levelOf = (stage) => stage === 1 ? 0 : stage;     // stages 0 and 1 are one area: a word missed there stays in it
+        const labelOf = (level) => String(Number(level) >= 2 ? Number(level) - 1 : Number(level));     // levels 1 and 2 are one area, named 1; the ones above it follow on (3 is 2, and so on)
         const LEVELS = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
         bubbles.forEach((bubble, i) => {
@@ -208,6 +208,54 @@
             document.head.appendChild(style);
         }
 
+        /*
+         * Layout 12: under the number of an area, the icon of the game that area's words are practised in, drawn on a
+         * 12 x 12 square in the area's own colour. By level: a simple test (0 and 1), a hard test (2-4), a word put
+         * together out of parts (5-7), a word looked for in a grid (8-10), a word looked for in a grid of hexagons (11-13).
+         */
+        const hex = (cx, cy, r) => 'M' + [0, 1, 2, 3, 4, 5].map(k => (cx + r * Math.cos(Math.PI / 3 * k)).toFixed(2) + ' ' + (cy + r * Math.sin(Math.PI / 3 * k)).toFixed(2)).join('L') + 'Z';
+        const ICONS = [
+            // simple test: two answers, the first one picked
+            '<rect x="0.8" y="1.2" width="10.4" height="4" rx="1.2"/><path d="M2.6 3.2l1.1 1 1.9-2" stroke-width="1"/><rect x="0.8" y="6.8" width="10.4" height="4" rx="1.2" opacity=".55"/>',
+            // hard test: four answers, one picked
+            '<rect x="0.8" y="0.8" width="4.6" height="4.6" rx="1.1" fill="currentColor"/><rect x="6.6" y="0.8" width="4.6" height="4.6" rx="1.1"/><rect x="0.8" y="6.6" width="4.6" height="4.6" rx="1.1"/><rect x="6.6" y="6.6" width="4.6" height="4.6" rx="1.1"/>',
+            // a word out of parts: two tiles that fit, one with a knob
+            '<path d="M0.8 3.4h4.2a1.2 1.2 0 1 1 0 2.4h-.2v2.8H0.8z"/><path d="M6.6 3.4h4.6v5.2H6.6z" opacity=".55"/>',
+            // a grid with a word marked across it
+            '<rect x="0.8" y="0.8" width="10.4" height="10.4" rx="1.4" opacity=".55"/><path d="M4.3 0.8v10.4M7.7 0.8v10.4M0.8 4.3h10.4M0.8 7.7h10.4" opacity=".4" stroke-width=".8"/><path d="M2.4 9.6l7.2-7.2" stroke-width="2.2"/>',
+            // hexagons
+            '<path d="' + hex(3.6, 4, 2.9) + '"/><path d="' + hex(8.4, 4, 2.9) + '" opacity=".55"/><path d="' + hex(6, 8.2, 2.9) + '" fill="currentColor" fill-opacity=".5"/>'
+        ];
+        // How long a word waits in the area, as the settings' Advanced section writes it (the interval of the stage: the area of
+        // stages 0 and 1 waits what stage 1 does, as stage 0 has no wait of its own); as the largest unit that divides it exactly
+        const waitOf = (level) => {
+            const ms = spacedRepetitions.intervals()[level === 0 ? 1 : level];
+            if (ms === undefined) return '';
+            if (!ms) return '0';
+            const unit = ms % 86400000 === 0 ? [86400000, 'd'] : ms % 3600000 === 0 ? [3600000, 'h'] : [60000, 'm'];
+            return ms / unit[0] + unit[1];
+        };
+        const iconOf = (stage) => ICONS[stage <= 2 ? 0 : stage <= 5 ? 1 : stage <= 8 ? 2 : stage <= 11 ? 3 : 4].replace(/^/, '');
+
+        // The light theme's colours of the areas: soft, a little greyed paints, one hue after another from warm grey through
+        // sand, green and blue to violet, the way a wash of watercolour on paper would run
+        const WASH = [30, 48, 70, 95, 125, 150, 172, 192, 212, 232, 252, 272, 292, 318];
+        const watercolour = (stage) => {
+            const n = stage === 0 ? 0 : stage - 1;
+            return n === 0 ? 'hsl(32,16%,87%)' : 'hsl(' + WASH[n] + ',46%,85%)';
+        };
+
+        // The ramp's colour at .4 over the dark theme's card (#1a4154), as one opaque colour
+        const solidOf = (colour) => {
+            const probe = document.createElement('span');
+            probe.style.color = colour;
+            document.body.appendChild(probe);
+            const c = (getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+            probe.remove();
+            const back = [26, 65, 84];
+            return 'rgb(' + back.map((b, k) => Math.round(c[k] * 0.4 + b * 0.6)).join(',') + ')';
+        };
+
         for (let stage = 0; stage <= 14; stage++) {
             if (stage === 1) continue;
             const fill = getStageColors(stage).fill;
@@ -217,6 +265,9 @@
             path.setAttribute('fill', fill);
             path.setAttribute('stroke', fill);
             path.setAttribute('stroke-width', '1.4');
+            path.style.setProperty('--solid', solidOf(fill));
+            path.style.setProperty('--wc', watercolour(stage));
+            path.style.setProperty('--wcs', stage === 0 ? 'hsl(32,10%,72%)' : 'hsl(' + WASH[stage - 1] + ',28%,72%)');
             path.setAttribute('stroke-dasharray', '5 4');
             path.setAttribute('stroke-linejoin', 'round');
             svg.appendChild(path);
@@ -238,6 +289,26 @@
             plate.setAttribute('width', w);
             svg.appendChild(plate);
             top.appendChild(label);
+            const icon = document.createElementNS(SVG, 'g');
+            icon.setAttribute('fill', 'none');
+            icon.setAttribute('stroke', fill);
+            icon.setAttribute('stroke-width', '1.2');
+            icon.setAttribute('stroke-linecap', 'round');
+            icon.setAttribute('stroke-linejoin', 'round');
+            icon.style.color = fill;
+            icon.style.display = 'none';
+            icon.innerHTML = iconOf(stage);
+            top.appendChild(icon);
+            const time = document.createElementNS(SVG, 'text');
+            time.textContent = waitOf(stage);
+            time.setAttribute('fill', fill);
+            time.setAttribute('font-size', '6.8');
+            time.setAttribute('font-weight', '700');
+            time.setAttribute('dominant-baseline', 'central');
+            time.setAttribute('text-anchor', 'middle');
+            time.setAttribute('opacity', '.85');
+            time.style.display = 'none';
+            top.appendChild(time);
 
             let items;
             if (!byStage[stage].length) {
@@ -256,7 +327,7 @@
                 items = byStage[stage];
             }
 
-            groups.push({ path, plate, label, w, stage, fill, ink: getStageColors(stage).ink });
+            groups.push({ path, plate, label, icon, time, w, stage, fill, ink: getStageColors(stage).ink });
         }
 
         /*
@@ -278,11 +349,16 @@
          * card for each empty level; layouts 2 and 3 stack two or three blanks into the place
          * of one.
          */
+        const T12 = 2.5;     // layout 12: the extra room between a torn edge and its card
+        const MIN12 = 24;     // layout 12: the least height of the cards of a row, for the number, icon and time of its area
         const ACC = 10;     // layout 11: how much of a blank shows when another stands over it
         let GAP = 5.1, GAP_GROUP = 13, ROW_GAP = 14, ROW_GAP_IN = 14, PAD = 5, PAD_TOP = 5, BLANK_PAD = 2, STACK_GAP = 8;
         const layoutMode = () => document.documentElement.getAttribute('data-layout') || '6';
+        // layouts 12 and 13: the icon and the time of the area at its number (13 is 12 with the areas in one opaque colour)
+        const is12 = () => ['12', '13'].includes(layoutMode());
         // the room for an area's number: its digits and a little air each side
-        const tagRoom = (stage) => labelOf(stage).length * 6 + 10;
+        // (layout 12: the number has an icon under it, and the room is that of the wider of the two)
+        const tagRoom = (stage) => Math.max(labelOf(stage).length * 6, is12() ? Math.max(15, waitOf(stage).length * 4.6) : 0) + 10;
         const tune = () => {
             const mode = layoutMode();
             const tight = mode === '3';
@@ -293,7 +369,7 @@
             // so rows are 26 px apart wherever they are and an area that goes on from one row to
             // the next is bridged by its fill.
             const roomy = mode === '4';
-            const rib = mode === '10' || mode === '11';     // 11: as 10, and blank areas in a row fold into an accordion
+            const rib = mode === '10' || mode === '11' || mode === '12' || mode === '13';     // 11: as 10, and blank areas in a row fold into an accordion
             const nine = mode === '9' || rib;     // 10: as 9, but see ribbon below. 9: layout 6, with one gap inside an area (5.1 px, across and down) and one between areas (17 px, across and down)
 
             GAP = 5.1;
@@ -493,22 +569,27 @@
             const cs = getComputedStyle(row);
             const room = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
 
+            // Layout 12: a blank area is wider, as wide as its number and icon need (stood one over the other)
+            seq.forEach(el => { if (!isCard(el) && el.style) el.style.width = is12() ? '21px' : '12px'; });
+
             // Layout 5: every row runs left to right, and the first card of an area has, at its
             // left and inside the area, the room for the area's number (the card's own margin).
-            const lone = ['5', '6', '9', '10', '11'].includes(layoutMode());
+            const lone = ['5', '6', '9', '10', '11', '12', '13'].includes(layoutMode());
             // Layout 11: a blank area that follows a blank one stands over it, shifted by ACC only, so that a run of
             // blanks folds like an accordion and each shows its left part (and its number)
             const fold = (el, k, prev) => layoutMode() === '11' && k && prev && !isCard(el) && !isCard(prev) ? ACC - prev.offsetWidth : null;
             const before = (el, k, prev) => fold(el, k, prev) !== null ? fold(el, k, prev) : lone && el.dataset.gs && el.classList.contains('word-bubble-card')
-                ? tagRoom(el.dataset.lv) + (k ? (['10', '11'].includes(layoutMode()) ? 10 : 8) : 0)
+                ? tagRoom(el.dataset.lv) + (k ? (['10', '11', '12', '13'].includes(layoutMode()) ? 10 : 8) : 0)
                 : k ? (el.dataset.gs ? GAP_GROUP : GAP) : 0;
             const backwards = (r) => !lone && r % 2 === 1;
 
             // Layout 10: a ribbon reaches PAD past its cards at the right, and at the left too unless the row opens with the
             // card of a new area (whose margin is the room for the number); rows are padded by that much, so that the
             // outlines, not the cards, stand centred and the set's edge is as far from them on both sides
-            const ribbon = ['10', '11'].includes(layoutMode());
-            const overL = (el) => ribbon && !(el.dataset.gs && el.classList.contains('word-bubble-card')) ? PAD : 0;
+            const ribbon = ['10', '11', '12', '13'].includes(layoutMode());
+            // (layout 12: a torn edge has T12 more room before the card, so every row keeps that much more at its sides)
+            const sideRoom = PAD + (is12() ? T12 : 0);
+            const overL = (el) => ribbon && !(el.dataset.gs && el.classList.contains('word-bubble-card')) ? sideRoom : 0;
             const plan = [[]];
             let x = 0;
             seq.forEach(el => {
@@ -516,7 +597,7 @@
                 const cur = plan[plan.length - 1];
                 const gap = before(el, cur.length, cur[cur.length - 1]);
                 const w = el.offsetWidth;
-                const lim = ribbon ? room - 2 * PAD : room;
+                const lim = ribbon ? room - 2 * sideRoom : room;
                 if (cur.length && x + gap + w > lim) { plan.push([el]); x = before(el, 0) + w; }
                 else { cur.push(el); x += gap + w; }
             });
@@ -539,7 +620,10 @@
 
             Array.from(row.querySelectorAll(':scope > .lrow')).forEach((div, r) => {
                 div.style.boxSizing = 'border-box';
-                div.style.padding = ribbon && plan[r] ? '0 ' + PAD + 'px 0 ' + overL(plan[r][0]) + 'px' : '';
+                // Layout 12: a row is at least as tall as number, icon and time stood one over another (40 px, and the
+                // 5 px of the ribbon above and below it), whatever the eye menu leaves of the cards
+                div.style.minHeight = is12() ? MIN12 + 'px' : '';
+                div.style.padding = ribbon && plan[r] ? '0 ' + sideRoom + 'px 0 ' + overL(plan[r][0]) + 'px' : '';
                 // whole-pixel row heights: offsetTop is rounded, and with fractional rows the gaps between ribbons came out 5 and 6 px alternately
                 div.style.height = '';
                 if (ribbon) div.style.height = Math.ceil(div.getBoundingClientRect().height / zoomOf() - 0.01) + 'px';
@@ -666,10 +750,18 @@
         };
         const polyline = (parts) => parts.map(poly => poly.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('') + 'Z').join('');
         const placeLabel = (g, at) => {
+            // Layout 12: the number a little above the middle and the icon under it
+            const twelve = is12();
+            const dy = twelve ? -12.5 : 0;
             g.plate.setAttribute('x', at[0] - g.w / 2);
             g.plate.setAttribute('y', at[1] - 6);
             g.label.setAttribute('x', at[0]);
-            g.label.setAttribute('y', at[1]);
+            g.label.setAttribute('y', at[1] + dy);
+            g.icon.style.display = twelve ? '' : 'none';
+            if (twelve) g.icon.setAttribute('transform', 'translate(' + (at[0] - 6).toFixed(1) + ' ' + (at[1] - 6).toFixed(1) + ') scale(1)');
+            g.time.style.display = twelve ? '' : 'none';
+            g.time.setAttribute('x', at[0]);
+            g.time.setAttribute('y', at[1] + 12.5);
         };
 
         // Layout 7: the outline of a level is its box; the number stands in the margin at the left of the
@@ -721,7 +813,8 @@
                 const pad = g.blank ? BLANK_PAD : PAD;
 
                 els.forEach(el => {
-                    const top = el.offsetTop, bottom = el.offsetTop + el.offsetHeight;
+                    let top = el.offsetTop, bottom = el.offsetTop + el.offsetHeight;
+                    if (is12()) { const mid = (top + bottom) / 2; top = Math.min(top, mid - MIN12 / 2); bottom = Math.max(bottom, mid + MIN12 / 2); }
                     let r = rows.find(x => Math.abs(x.mid - (top + bottom) / 2) < 6);
                     if (!r) rows.push(r = { mid: (top + bottom) / 2, l: Infinity, r: -Infinity, t: Infinity, b: -Infinity, lrow: el.closest('.lrow') });
                     r.l = Math.min(r.l, el.offsetLeft); r.r = Math.max(r.r, el.offsetLeft + el.offsetWidth);
@@ -738,7 +831,7 @@
                     const last = parts[parts.length - 1];
                     const prev = last && last[last.length - 1];
                     // Layout 10: a ribbon, every row of an area is a piece of its own, torn where it runs on
-                    if (!['10', '11'].includes(layoutMode()) && prev && Math.min(prev.R, r.R) - Math.max(prev.L, r.L) > 2 * R) last.push(r);
+                    if (!['10', '11', '12', '13'].includes(layoutMode()) && prev && Math.min(prev.R, r.R) - Math.max(prev.L, r.L) > 2 * R) last.push(r);
                     else parts.push([r]);
                 });
                 // The margin above or below a row of this area: the full one, or less where the
@@ -757,13 +850,18 @@
                 }));
 
                 // Layout 5: the outline of the first row reaches left to hold the area's number
-                if (['5', '6', '9', '10', '11'].includes(layoutMode()) && !g.blank) parts[0][0].L = parts[0][0].l - tagRoom(g.stage);
+                if (['5', '6', '9', '10', '11', '12', '13'].includes(layoutMode()) && !g.blank) parts[0][0].L = parts[0][0].l - tagRoom(g.stage);
 
                 // Layout 6: where an area runs off the end of a row and on at the start of the next, and
                 // the two pieces do not touch, the edges they have there are torn, not straight
-                if (['6', '9', '10', '11'].includes(layoutMode()) && !g.blank) parts.forEach((part, k) => {
+                if (['6', '9', '10', '11', '12', '13'].includes(layoutMode()) && !g.blank) parts.forEach((part, k) => {
                     if (k < parts.length - 1) part[part.length - 1].breakR = true;
                     if (k > 0) part[0].breakL = true;
+                    // layout 12: the zigzag of a torn edge swings 3 px in, so it is kept T12 further from the card
+                    if (is12()) {
+                        if (k < parts.length - 1) part[part.length - 1].R += T12;
+                        if (k > 0) part[0].L -= T12;
+                    }
                 });
 
                 g.shape = parts.map(outline);
@@ -776,7 +874,7 @@
                 const first = parts[0][0];
                 // Layout 5: the number stands inside the area, to the left of its first card,
                 // halfway down the first row
-                const lead = ['5', '6', '9', '10', '11'].includes(layoutMode()) && !g.blank ? first : null;
+                const lead = ['5', '6', '9', '10', '11', '12', '13'].includes(layoutMode()) && !g.blank ? first : null;
                 const nxt = els[els.length - 1].nextElementSibling;
                 const folded = layoutMode() === '11' && g.blank && nxt && !isCard(nxt) && nxt.dataset.lv !== undefined;
                 g.at = g.blank
@@ -800,7 +898,9 @@
         };
 
         let queued = false;
-        const mo = new MutationObserver(records => { if (records.some(m => !svg.contains(m.target))) redraw(); });
+        // The rows are laid out at once, before the next paint, not on the next frame: a set drawn anew (after a form closes) was
+        // otherwise shown for a frame with its bubbles unplaced, and its height jumped when they were
+        const mo = new MutationObserver(records => { if (records.some(m => !svg.contains(m.target))) run(); });
         const run = () => {
             // The page's Layout switch may have been set before this code ran, or since: bring
             // the rows to what it says (rows are built first, so that there is something to stack)
@@ -817,9 +917,12 @@
             mo.takeRecords();
         };
         const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; run(); }); };
-        new ResizeObserver(redraw).observe(row);
+        new ResizeObserver(() => run()).observe(row);
         mo.observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
         redraw();
+        // For the app's own measuring: a card eased between its form and its set takes the height it is going to
+        // have from the card as drawn, and the rows must have been laid out by then, not a frame later
+        row.__relayout = () => run();
 
         /*
          * A press on a card is a right answer (never refused, even while other cards are still
@@ -876,8 +979,14 @@
          * one story is told at a time.
          */
         // 6 and 7 tell the same story; 7 sends the bubble through the area it came from, on the way out and on the way back
-        const sixOn = () => ['6', '7'].includes(document.documentElement.getAttribute('data-anim') || '6');
-        const sevenOn = () => document.documentElement.getAttribute('data-anim') === '7';
+        // 8: as 7, and a bubble that goes back into the area it left takes its own place in it (7 puts it at the head)
+        const sixOn = () => ['6', '7', '8'].includes(document.documentElement.getAttribute('data-anim') || '6');
+        const sevenOn = () => ['7', '8'].includes(document.documentElement.getAttribute('data-anim'));
+        const eightOn = () => document.documentElement.getAttribute('data-anim') === '8';
+        // Does the bubble land where it stands? (into its own area, and either at its own place, as in 8, or, as in 7,
+        // it is at the head of it already.) Then there is no second leap to the same place.
+        const staysPut = (b, level) => String(b.dataset.lv) === String(level)
+            && (eightOn() || Array.from(row.querySelectorAll('[data-lv="' + b.dataset.lv + '"]')).indexOf(b) === 0);
         const zoomOf = () => parseFloat(getComputedStyle(document.body).zoom) || 1;
         const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         const easeOut = (k) => 1 - Math.pow(1 - k, 3);
@@ -968,11 +1077,15 @@
         };
 
         // A bubble at the head of an area; a blank there has no more use
-        const insertAt = (level, el) => {
+        // (`at`: the place in the area, when the bubble comes back to the area it left; else the head)
+        const insertAt = (level, el, at = 0) => {
             flatten();
-            const head = Array.from(row.querySelectorAll('[data-lv="' + level + '"]'))[0];
+            const list = Array.from(row.querySelectorAll('[data-lv="' + level + '"]'));
+            const head = list[0];
             el.dataset.lv = level;
-            head.before(el);
+            if (at > 0 && list[at]) list[at].before(el);
+            else if (at > 0) list[list.length - 1].after(el);
+            else head.before(el);
             if (!isCard(head)) { head.remove(); ghosts.splice(ghosts.indexOf(head), 1); }
             regroup();
         };
@@ -993,7 +1106,9 @@
             const N = arc ? 12 : 1;
             for (let i = 0; i < legs; i++) {
                 const p = pts[i], q = pts[i + 1];
-                const hgt = arc ? Math.min(60, Math.max(22, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.3)) : 0;
+                // (7 and 8: a long leap, the first from the middle of the screen to the area, rises as high as a third of its length too,
+                // up to 130 px; capped at 60, as in 7, it was a flat glide and not a leap beside the short one that follows)
+                const hgt = arc ? Math.min(sevenOn() ? 130 : 60, Math.max(22, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.3)) : 0;
                 for (let j = i ? 1 : 0; j <= N; j++) {
                     const u = j / N;
                     keys.push({
@@ -1084,17 +1199,20 @@
             const flyer = waiting || makeFlyer(cur, r0);
             if (!waiting) { flyer.style.filter = SHADOW; }
 
-            // the layout the areas will take on landing
+            // the layout the areas will take on landing; a bubble that goes back into its own area takes its own place in it
+            const own = eightOn() && String(cur.dataset.lv) === String(level)
+                ? Array.from(row.querySelectorAll('[data-lv="' + cur.dataset.lv + '"]')).indexOf(cur)
+                : 0;
             removeFromRow(cur);
             if (before) before();
             const placed = makeBubble(i);
             placed.style.visibility = 'hidden';
-            insertAt(level, placed);
+            insertAt(level, placed, own);
             groups.forEach(g => { g.moving = true; });
             run();
             const B = natural();
 
-            // The flight: straight to the area, or, over areas it is not to enter, leaping from one to the
+            // The flight: straight to the area (in 7 and 8 a single leap is an arc as well), or, over areas it is not to enter, leaping from one to the
             // next. The areas and the cards change only on the last leg, as it comes to the area.
             const stops = (over || []).map(c => [c[0], c[1], 0.55]);
             const pts = [[...centreOf(r0), waiting ? 1.3 : 1], ...stops, [...centreOf(B.rects.get(String(i))), 0.3]];
@@ -1102,7 +1220,7 @@
             const flyMs = LEG * (pts.length - 1);
             await play({
                 I, B, morphAt: flyMs - LEG, morphMs: LEG, bMs: GROW, placed,
-                fly: { el: flyer, keys: flight(flyer, pts, stops.length ? 1 : 0), ms: flyMs }
+                fly: { el: flyer, keys: flight(flyer, pts, stops.length || sevenOn() ? 1 : 0), ms: flyMs }
             });
             return placed;
         };
@@ -1117,8 +1235,10 @@
             const progress = spacedRepetitions.getWordProgress(word);
             if (progress.stage < 14) pushAnswer(word, progress, true);
             // (7: first back to the area it came from, which its place, kept empty, still marks)
-            const over = sevenOn() ? [centreOf(orig.getBoundingClientRect())] : [];
-            await hop(orig, levelOf(spacedRepetitions.getWordProgress(word).stage), null, flyer, over);
+            // (and not through the place it lands on: that would be a second leap to the same place)
+            const target = levelOf(spacedRepetitions.getWordProgress(word).stage);
+            const over = sevenOn() && !staysPut(orig, target) ? [centreOf(orig.getBoundingClientRect())] : [];
+            await hop(orig, target, null, flyer, over);
         });
 
         const sixWrong = (b) => enqueue(async () => {
@@ -1139,7 +1259,7 @@
                 return head ? centreOf(head.getBoundingClientRect()) : null;
             }).filter(Boolean);
             // 7: and first through the area it is leaving
-            if (sevenOn()) over.unshift(centreOf(cur.getBoundingClientRect()));
+            if (sevenOn() && !staysPut(cur, path[path.length - 1])) over.unshift(centreOf(cur.getBoundingClientRect()));
 
             await hop(cur, path[path.length - 1], () => pushAnswer(word, progress, false), waiting, over);
         });
@@ -1328,10 +1448,10 @@
 
         // The view of variant 3 that this one shows, fixed
         // A first right answer takes a word from stage 0 to stage 2, and stage 1 is only what a wrong
-        // answer leaves behind: the two share an area, which is numbered 1-2, so that a card does not
-        // seem to skip one.
-        const levelOf = (stage) => stage === 1 ? 2 : stage;
-        const labelOf = (level) => Number(level) === 2 ? '1–2' : String(level);
+        // answer leaves behind: stages 0 and 1 share an area (numbered 0), so that a word missed there stays
+        // in the first area instead of dropping out of it.
+        const levelOf = (stage) => stage === 1 ? 0 : stage;     // stages 0 and 1 are one area: a word missed there stays in it
+        const labelOf = (level) => String(Number(level) >= 2 ? Number(level) - 1 : Number(level));     // levels 1 and 2 are one area, named 1; the ones above it follow on (3 is 2, and so on)
         const LEVELS = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
         const root = document.documentElement;
@@ -1877,6 +1997,11 @@
         // changed, moved to the right level.
         ["const bubbles = row.querySelectorAll('.word-bubble-card');",
             "const bubbles = Array.from(row.querySelectorAll('.word-bubble-card'));"],
+        // The sets are drawn anew: their rows are laid out before anything is painted, or a frame is shown with the bubbles unplaced
+        ["if (typeof shaped === 'function') shaped();",
+            "document.querySelectorAll('.set-words-bubbles').forEach(r => { if (r.__relayout) r.__relayout(); }); if (typeof shaped === 'function') shaped();"],
+        ['const to = getComputedStyle(card).height;',
+            'card.querySelectorAll(".set-words-bubbles").forEach(r => { if (r.__relayout) r.__relayout(); }); const to = getComputedStyle(card).height;'],
         ['const old = bubbles[order];',
             'const old = row.dataset.ladder ? bubbles.find(b => b.dataset.order == order) : bubbles[order];'],
         ["old.replaceWith(createBubble(data, document.createElement('div'), order));",
@@ -1891,6 +2016,19 @@
     // on the variant's root element, and these rules act on it.
     const SWITCHES = '<style>' +
         // 3, Фон: how strong the fill of an area is
+        // An empty footer under the last set, in every mode, so that the end of the sets can be seen over the phone's home bar
+        '.app-main-content { padding-bottom: 96px !important; }' +
+        // Light theme (all layouts but 13, whose areas are opaque): the ramp's colours are pale ones, made for a dark page and for
+        // the cards, and an area of them on paper is all but gone; so the areas are darker and stronger there, and the numbers,
+        // icons and times in a dark ink
+        'html[data-theme="light"]:not([data-layout="13"]):not([data-fill="4"]) .set-words-bubbles svg path.area { fill: var(--wc) !important; fill-opacity: .95 !important; filter: none; stroke: none !important; }' +
+        // ... and the outline is the card's, not the area's: a thin line a shade darker than the card's own colour
+        'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles .word-bubble-card::before { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bubble) 74%, #34505f); }' +
+        'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg text { fill: #34505f !important; }' +
+        'html[data-theme="light"]:not([data-layout="13"]) .set-words-bubbles svg g[stroke] { stroke: #34505f !important; color: #34505f !important; }' +
+        // The area's colour without transparency: what the ramp's colour comes to at the strength of 'Фон 3' over the dark card; only in layout 13
+        // (set in --solid by the script), and the same in both themes, so that on paper the areas are as clear as on the dark page
+        'html[data-layout="13"] .set-words-bubbles svg path.area { fill: var(--solid, currentColor); fill-opacity: 1 !important; }' +
         '.set-words-bubbles svg path.area { fill-opacity: .11; }' +
         'html[data-fill="2"] .set-words-bubbles svg path.area { fill-opacity: .22; }' +
         'html[data-fill="3"] .set-words-bubbles svg path.area { fill-opacity: .4; }' +
@@ -1919,13 +2057,26 @@
         // Set 3: as 2, but the first set keeps the rounded top corners of set 1, and the last one rounded bottom corners
         // ... and the sets touch, parted by their line alone
         'html[data-set="3"] .dict-sets-list { gap: 0 !important; }' +
-        // ... and the areas stand nearer the screen's edges (3 px of the frame instead of 8)
-        'html[data-set="3"] .set-words-frame { padding: 0 3px !important; }' +
-        // ... the line being the page's own colour, 4 px thick (the set's border-bottom; the one above the first set goes)
-        'html[data-set="3"] .set-card { border-bottom: 4px solid rgb(15,43,60) !important; }' +
+        // ... and the areas stand nearer the screen's edges (3 px of the frame instead of 8), and more room under the last bubbles (5 px) before the line
+        'html[data-set="3"] .set-words-frame { padding: 0 3px 5px !important; }' +
+        // ... the line being the page's own colour, 4 px thick. Drawn over the foot of the card, not as its border: the app folds a card
+        // away by taking its borders down to nought in the card's own style, which an !important border would beat and
+        // leave 4 px that went in one frame at the end of the fold
+        'html[data-set="3"] .set-card { border-bottom: none !important; position: relative; }' +
+        'html[data-set="3"] .set-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(15,43,60); pointer-events: none; }' +
+        // (the page's own colour in the light theme as well: paper, not the dark page's navy)
+        'html[data-set="3"][data-theme="light"] .set-card::after { background: rgb(236,229,219); }' +
+        // The light page is darker than the app has it (paper, 245 240 233), so that the white of a set stands out from it
+        'html[data-theme="light"] { background: rgb(236,229,219) !important; }' +
+        'html[data-theme="light"] .dict-header { background: rgb(236,229,219) !important; }' +
+        'html[data-set="3"] .dict-sets-list > .set-card:last-child::after { display: none; }' +
         'html[data-set="3"] .dict-sets-list > .set-card:first-child { border-top: none !important; }' +
-        'html[data-set="3"] .dict-sets-list > .set-card:first-child { border-top-left-radius: 19.7px !important; border-top-right-radius: 19.7px !important; }' +
-        'html[data-set="3"] .dict-sets-list > .set-card:last-child { border-bottom-left-radius: 19.7px !important; border-bottom-right-radius: 19.7px !important; border-bottom: none !important; }' +
+        // The sets (and the form of a new one, which is a set card as well) lie in one container with rounded corners that clips them;
+        // the corners of the first and last set are not rounded one by one, which jerked when the cards moved
+        'html[data-set="3"] .dict-sets-list { border-radius: 19.7px; overflow: hidden; }' +
+        'html[data-set="3"] .dict-sets-list > .set-card:last-child { border-bottom: none !important; }' +
+        // The form of a new set and of an edited one has the side margin the card gave it before the card lost its own
+        'html:is([data-set="2"],[data-set="3"]) .set-edit-form { box-sizing: border-box; padding-left: 14px !important; padding-right: 14px !important; }' +
         'html:is([data-set="2"],[data-set="3"]) .set-card-header { padding-left: 14px !important; padding-right: 10px !important; }' +
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
@@ -1976,8 +2127,8 @@
     const NAMES = {
         outline: ['Пунктирный контур', 'Сплошной тонкий контур', 'Сплошной толстый контур', 'Без контура'],
         fill: ['Слабая заливка', 'Средняя заливка', 'Насыщенная заливка', 'Без заливки'],
-        anim: ['Области плавно перестраиваются', 'Пружинят и успокаиваются', 'Быстро и ровно', 'Без анимации, сразу', 'Контур тает, новый проявляется', 'Баббл летит в центр, затем в область', 'Как 6, но через свою область'],
-        layout: ['Змейка: ряды туда и обратно', 'Змейка, пустые области стопкой', 'Плотная, пустые стопкой', 'Просторная, номер сверху', 'Ряды слева направо, номер слева', 'Как 5, рваные края на переносе', 'Каждая область — прямоугольник', 'Свободная, по алгоритму', 'Как 6, зазоры равны', 'Ленты: своя на каждую строку', 'Как 10, пустые гармошкой'],
+        anim: ['Области плавно перестраиваются', 'Пружинят и успокаиваются', 'Быстро и ровно', 'Без анимации, сразу', 'Контур тает, новый проявляется', 'Баббл летит в центр, затем в область', 'Как 6, но через свою область', 'Как 7, обратно на своё место'],
+        layout: ['Змейка: ряды туда и обратно', 'Змейка, пустые области стопкой', 'Плотная, пустые стопкой', 'Просторная, номер сверху', 'Ряды слева направо, номер слева', 'Как 5, рваные края на переносе', 'Каждая область — прямоугольник', 'Свободная, по алгоритму', 'Как 6, зазоры равны', 'Ленты: своя на каждую строку', 'Как 10, пустые гармошкой', 'Как 10, с иконкой игры у номера', 'Как 12, цвета областей сплошные'],
         bubbles: ['Неровные края, как в приложении', 'Скруглённые углы', 'Сильно скруглённые, почти овалы', 'Как 2, пустая карточка той же высоты'],
         set: ['Карточки с рамкой и отступами', 'На всю ширину, линия между наборами', 'Как 2, без зазоров, скруглены края']
     };
