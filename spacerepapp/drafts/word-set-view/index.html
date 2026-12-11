@@ -92,11 +92,6 @@
         html.fitted .phone { padding: 0; border-radius: 0; background: none; box-shadow: none; }
         html.fitted .phone::before, html.fitted .phone::after { display: none; }
         html.fitted .screen { border-radius: 0; }
-        /* Mobile Safari will not be pinched out below the width of the page, and a page exactly as wide as the window has no room to
-           go out into. So that the fitted app can be pinched back, the page is made wider by an empty strip to its right (nothing is
-           drawn in it); the browser then lets the whole of it be pinched out to. */
-        html.fitted body { position: relative; }
-        html.fitted body::after { content: ''; position: absolute; left: 0; top: 0; width: 240%; height: 1px; pointer-events: none; }
     }
     .home {
         position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
@@ -2379,11 +2374,20 @@
         const frame = island.closest('.phone').querySelector('iframe');
 
         if (matchMedia('(pointer: coarse)').matches) {
-            // A press only ever fits the app to the window; there is no press to undo it, the browser's own pinch does that.
+            // A second press on a fitted phone's cut-out (above the app: scroll up to it) gives the whole view back; mobile Safari
+            // cannot be pinched out from a page exactly as wide as the window, so a press is the way out. Any other press fits.
             // On a touch device the stage is scaled by CSS, as with a mouse, to the window's width, and the phone's frame is taken
             // away (see html.fitted), so that the page is exactly as wide as the window: a wider one would be shrunk to fit by the
             // phone, and the fitting undone. (Setting the browser's own scale through the viewport meta zoomed in mobile Safari
             // and let it back out at once.) The app, not the frame with its bezel, fills the width, top at the top.
+            if (document.documentElement.classList.contains('fitted') && zoomedTo === frame) {
+                document.documentElement.classList.remove('fitted');
+                zoomedTo = null;
+                apply(overview());
+                const col = island.closest('.col');
+                scrollTo({ left: 0, top: col.getBoundingClientRect().top + scrollY - 8, behavior: 'instant' });
+                return;
+            }
             document.documentElement.classList.add('fitted');
             zoomedTo = frame;
             apply(viewW() / frame.offsetWidth);

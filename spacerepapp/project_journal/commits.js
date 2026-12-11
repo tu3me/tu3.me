@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "08843578335e0c8803827f8510dedda0023a99ed",
+  "short": "0884357",
+  "date": "2026-12-11T18:39:07+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет word-set-view: на телефоне повторный клик по вырезу возвращает общий вид, убрана полоса справа",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 10,
+  "deletions": 6
+ },
+ {
   "hash": "bd379c546c57ec935fc88a578b75f84382a12d31",
   "short": "bd379c5",
   "date": "2026-12-11T18:32:49+05:00",
