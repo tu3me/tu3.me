@@ -2688,8 +2688,40 @@
             return layer;
         };
 
+        /*
+         * A measure of the frames, for the page of variants: from a press, how many frames came in each phase and how long the
+         * longest wait for one was (and how many waits were long, over 25 ms). An old phone stuttered, and from here nothing of it
+         * could be seen: what it measures is sent to the page that holds the phone, which shows it over the phones. A gap goes to
+         * the phase it began in; the first one, from the press to the first frame, is the press's own.
+         */
+        const perf5 = (label) => {
+            const t0 = performance.now(), stats = [];
+            let last = t0, end = 0;
+            // (the clock when the frame's work runs, not the frame's own stamp: that one can come before the press itself)
+            const frame = () => {
+                const now = performance.now(), from = last - t0;
+                const s = stats.find(x => from >= x.from && from < x.to);
+                if (s) { const gap = now - last; s.n++; s.max = Math.max(s.max, gap); if (gap > 25) s.slow++; }
+                last = now;
+                if (now - t0 < end) { requestAnimationFrame(frame); return; }
+                const text = label + ': ' + stats.filter(x => x.n).map(x => x.name + ' ' + x.n + ' кадр., макс ' + Math.round(x.max) + ' мс' + (x.slow ? ', долгих ' + x.slow : '')).join(' · ');
+                try { parent.postMessage({ perf: text, ua: navigator.userAgent }, '*'); } catch (e) { }
+            };
+            return {
+                // the phases, [name, from, to] in ms from now (the press's own gap is put before them)
+                plan(list) {
+                    const at = performance.now() - t0;
+                    stats.push({ name: 'нажатие', from: 0, to: Math.max(at, 0.01), n: 0, max: 0, slow: 0 });
+                    list.forEach(([name, a, b]) => stats.push({ name, from: at + a, to: at + b, n: 0, max: 0, slow: 0 }));
+                    end = at + list[list.length - 1][2];
+                    requestAnimationFrame(frame);
+                }
+            };
+        };
+
         // A copy of the bubble to the middle of the screen; nothing else changes
         const lift = async (b) => {
+            perf5('подъём').plan([['подъём', 0, 600 * slow() + 150]]);
             if (!groups.every(g => g.shape)) run();
             const r0 = b.getBoundingClientRect();
             const flyer = makeFlyer(b, r0);
@@ -2722,6 +2754,7 @@
         // The bubble from where it is -- its place in an area, or the middle of the screen, where its
         // copy waits -- to an area; `before` runs as it leaves, and says what it is to look like on landing
         const hop = async (cur, level, before, waiting, over) => {
+            const rec = perf5('ответ');
             const i = Number(cur.dataset.order);
             const I = snap6();
             const blocks = fourOn() || fiveOn() || compOn();
@@ -2751,6 +2784,7 @@
             const LEG = (stops.length ? 500 : 520) * slow(), GROW = 460 * slow();
             const flyMs = LEG * (pts.length - 1);
             const keys = flight(flyer, pts, stops.length || sevenOn() ? 1 : 0);
+            rec.plan([['полёт', 0, flyMs - LEG], ['прыжок', flyMs - LEG, flyMs], ['после', flyMs, flyMs + 600]]);
 
             if (blocks) {
                 await (compOn() ? play7 : fiveOn() ? play5 : play4)({ oldRows, newRows: plan3(), m0, m1: measure4(), placed, morphAt: flyMs - LEG, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
@@ -3049,6 +3083,22 @@
         animTip.style.top = at.bottom + 4 * k + 'px';
     });
     document.addEventListener('click', closeAnimTip);
+    // The frames of the last lift and the last answer, as the app measured them (see perf5), with the browser that drew them:
+    // an old phone stuttered, and this is what tells where. Under the bar; a press on it clears it.
+    const perfBar = document.createElement('div');
+    perfBar.style.cssText = 'display:none;max-width:420px;margin-top:3px;font-size:10.5px;line-height:1.3;color:#3f3f46;white-space:normal;';
+    document.getElementById('speedbar').appendChild(perfBar);
+    const perfLines = {};
+    addEventListener('message', (e) => {
+        if (!e.data || !e.data.perf) return;
+        const ua = String(e.data.ua || '');
+        const short = (ua.match(/iPhone OS [\d_]+|iPad; CPU OS [\d_]+|Android [\d.]+|CriOS\/[\d.]+|FxiOS\/[\d.]+|Chrome\/[\d.]+|Firefox\/[\d.]+|Version\/[\d.]+(?= .*Safari)/g) || [ua.slice(0, 60)]).join(', ').replace(/_/g, '.');
+        perfLines[e.data.perf.split(':')[0]] = e.data.perf;
+        perfBar.textContent = '';
+        [short].concat(Object.values(perfLines)).forEach(t => { const d = document.createElement('div'); d.textContent = t; perfBar.appendChild(d); });
+        perfBar.style.display = '';
+    });
+    perfBar.addEventListener('click', () => { perfBar.style.display = 'none'; });
     // A press on the label of the speed: 10 %, then 1 %, then 100 %, and round again
     const SPEEDS = [10, 1, 100];
     let speedAt = -1;
