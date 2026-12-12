@@ -498,76 +498,6 @@ body {
 }
 
 /*
- * A game's name that is wider than its tile's fifth of the row runs through it
- * in a loop, as a ticker does: a rest where it starts, and then it moves off to
- * the left with a copy of itself following, until the copy stands where the
- * name stood and the loop starts again -- with nothing to see where it joins.
- * A name that fits stands still. The owner's call, 26 November 2026; see
- * NAME_FACE in catalog.js for the history.
- *
- * All of it CSS, and nothing measured. The room there is comes from the label,
- * as --name-room -- worked out in catalog.js, see NAME_ROOM -- and inside the
- * name's own box 100% is the name itself (a percentage in translate and in
- * `left` is the box's own width, or its containing block's). Then:
- *
- *  - The way it moves, clamp(-100% - gap, (room - 100%) * 1000, nought): the
- *    middle term is a large step one way or the other, depending on whether the
- *    name is wider than the room, and the clamp turns it into one of the two
- *    ends -- the full turn of the loop for a long name, nothing for a short one.
- *    Nought is --name-zero and not a 0px written in: the minifier of the
- *    store's build (clean-css, build-min.sh) writes a 0px as a bare 0, which is
- *    a number and not a length, and a clamp with both in it is thrown away
- *    whole. A custom property it leaves as it is.
- *
- *  - The copy stands a gap after the name, or, after a short one, a whole room
- *    after it (max(gap, room - 100%)), which is past the edge it is clipped at
- *    from wherever a short name stands centred. Out of the flow, so the name's
- *    box is the name alone: a short one is centred by it, a long one starts at
- *    the left, which is where text that overflows its line stands.
- *
- * Nothing newer than clamp() and max() (Chrome 79, Safari 13.1). The room was
- * read off the face in container units for a day, and on an old phone, which
- * knows none, the names stood still and a short one read twice: a line with a
- * var() in it is not dropped where a value is unknown, as a plain one is, but
- * goes to its initial value, and the copy's `left` went to auto -- right after
- * the name. A browser older still, with no max(), has the copy hidden below.
- *
- * A short name still has the animation, which moves it by nought: what a
- * measurement would have saved is a translation the compositor does by
- * itself. One speed for all is the thing CSS cannot do -- a duration cannot be
- * worked out from a length -- so a longer name goes a little faster; the two
- * long ones today are 61 and 70 pixels.
- *
- * Stopped for those who asked for less motion, below: the name stays at its
- * start, clipped at the edge, and its copy out of sight past it.
- */
-.set-tile-name {
-    --name-gap: 1em;
-    --name-zero: 0px;
-
-    display: inline-block;
-    position: relative;
-    animation: tile-name-roll 9s linear infinite;
-}
-
-.set-tile-name-again {
-    position: absolute;
-    top: 0;
-    left: calc(100% + max(var(--name-gap), var(--name-room) - 100%));
-}
-
-@supports not (left: max(1px, 2px)) {
-    .set-tile-name-again {
-        display: none;
-    }
-}
-
-@keyframes tile-name-roll {
-    0%, 22% { transform: translateX(0); }
-    100% { transform: translateX(clamp(-100% - var(--name-gap), (var(--name-room) - 100%) * 1000, var(--name-zero))); }
-}
-
-/*
  * The frame round a set's words: the bubbles' box reaches through it into the
  * card's padding (WORDS_REACH in catalog.js). From 26 November to 12 December
  * 2026 the box scrolled, and the frame held a shade along its top and foot,
@@ -582,7 +512,6 @@ body {
     /* A layer of its own, for the bubbles in it to lie one under the next below
        nought (see `lift` in createBubble) without going under the card. */
     isolation: isolate;
-}
 }
 
 /*
@@ -788,7 +717,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
     .word-bubble-card,
     .set-view-hop,
-    .set-tile-name,
     .ai-dot-live {
         animation: none !important;
     }

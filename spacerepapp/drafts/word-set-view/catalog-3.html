@@ -3100,10 +3100,21 @@
             if (!path.length) path.push(LEVELS[from]);
 
             // The areas it passes over are only passed over: their centres, taken before anything moves
-            const over = path.slice(0, -1).map(level => {
-                const head = row.querySelector('[data-lv="' + level + '"]');
-                return head ? centreOf(head.getBoundingClientRect()) : null;
-            }).filter(Boolean);
+            // An area's place is the first of its cards on the screen, or, empty, what stands for it there: the blank (a span with
+            // its data-lv) where the layout shows it, the blank piece of the blocks in 4 to 7, where the span is out of the layout.
+            // Only one that is seen counts: the span out of the layout measured nought at the window's corner, and the card on its
+            // way down flew there whenever an area on the way was empty.
+            const seen = (el) => {
+                const r = el.getBoundingClientRect();
+                return r.width && r.height && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true })) ? r : null;
+            };
+            const placeOf = (level) => {
+                const all = [...row.querySelectorAll('.word-bubble-card[data-lv="' + level + '"]'),
+                    ...row.querySelectorAll('.piece[data-key^="' + level + '@"]'), ...row.querySelectorAll('[data-lv="' + level + '"]')];
+                for (const el of all) { const r = seen(el); if (r) return centreOf(r); }
+                return null;
+            };
+            const over = path.slice(0, -1).map(placeOf).filter(Boolean);
             // 7: and first through the area it is leaving
             if (sevenOn() && !staysPut(cur, path[path.length - 1])) over.unshift(centreOf(cur.getBoundingClientRect()));
 

@@ -2696,8 +2696,18 @@ function catalog(container) {
      * takes a place in the row like a bubble, so as many of the third row's
      * last bubbles go behind it as it needs room; pressed, the set stands
      * whole, the chip after its last word with a chevron that says a press
-     * folds it back (the owner, 12 December 2026). The count stays on it open,
-     * so the chip that opened the set is the one that shuts it.
+     * folds it back (the owner, 12 December 2026). Open, the chip is the
+     * chevron alone: nothing is behind it then, and "+12" over a set shown
+     * whole counted words that were not hidden (the owner, the same day; it
+     * kept the count for a few hours).
+     *
+     * Two thirds of the height of the bubbles beside it (MORE_HEIGHT),
+     * centred on their line, the type the size of the card's small plates
+     * (the owner, the same day): at a plate's height, beside bubbles twice
+     * that, it read as a label rather than a thing to press, and as tall as
+     * they are it read as one more of them. Set from the bubble it follows,
+     * since a line's height is nothing CSS can take a share of; never under
+     * MORE_LOW, where a set shows words alone and its bubbles are short.
      *
      * Which bubbles stand on which row is the browser's to say -- the row is a
      * wrapping flex line, centred, of bubbles as wide as their words -- so it is
@@ -2714,7 +2724,10 @@ function catalog(container) {
      */
     const wordsOpen = new Set();
 
-    const CHEVRON_UP = '<svg width="10.2" height="10.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block; margin-left: 3.4px;"><path d="M6 15l6-6 6 6"></path></svg>';
+    const MORE_HEIGHT = 2 / 3;
+    const MORE_LOW = 25.6;
+
+    const CHEVRON_UP = '<svg width="13.7" height="13.7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block;"><path d="M6 15l6-6 6 6"></path></svg>';
 
     function foldWords(card) {
         const box = card.querySelector('.set-words-bubbles');
@@ -2742,7 +2755,7 @@ function catalog(container) {
 
         // Under every bubble, as each is under the one before it (see `lift`
         // in createBubble): the timer of the bubble it follows hangs over it.
-        const more = $(box, `<button class="set-words-more" type="button" aria-expanded="${open}" style="position: relative; z-index: ${-bubbles.length}; align-self: center; display: inline-flex; align-items: center; padding: 4.3px 8.5px; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 999px; font-family: inherit; font-size: 12.8px; font-weight: 800; line-height: 1.1; white-space: nowrap; cursor: pointer;">+<span class="set-words-more-n"></span></button>`);
+        const more = $(box, `<button class="set-words-more" type="button" aria-expanded="${open}" style="position: relative; z-index: ${-bubbles.length}; align-self: center; display: inline-flex; align-items: center; justify-content: center; min-width: 37.6px; box-sizing: border-box; padding: 0 10.2px; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; font-family: inherit; font-size: 12.8px; font-weight: 800; line-height: 1.1; white-space: nowrap; cursor: pointer;">+<span class="set-words-more-n"></span></button>`);
         const count = more.querySelector('.set-words-more-n');
 
         for (let i = shown; i < bubbles.length; i++) bubbles[i].style.display = 'none';
@@ -2760,8 +2773,12 @@ function catalog(container) {
 
         if (open) {
             for (let i = shown; i < bubbles.length; i++) bubbles[i].style.display = '';
-            more.insertAdjacentHTML('beforeend', CHEVRON_UP);
+            more.innerHTML = CHEVRON_UP;
         }
+
+        // Its height takes nothing from the row's breaks, only its width does
+        const beside = bubbles[open ? bubbles.length - 1 : shown - 1];
+        more.style.height = `${Math.max(MORE_LOW, beside.offsetHeight * MORE_HEIGHT)}px`;
 
         more.addEventListener('click', () => {
             if (open) wordsOpen.delete(id);
@@ -4924,13 +4941,15 @@ function catalog(container) {
      * where it turns, and one set of three points draws both.
      *
      * Under the word and not after it, since 4 November 2026, as the owner
-     * asked: after it the two came to the whole width of the tile's fifth. Taken
-     * out of the flow, so that it stands in the air under the row and the card
-     * does not grow for a mark that is there half the time; that air is the
-     * card's own padding, which is what it is taking up. The face it is in does
-     * not clip for the same reason -- see tileBtn.
+     * asked: after it the two came to the whole width of the tile's fifth. In
+     * the flow under it, the face a column, so the word and the mark stand in
+     * the middle of the label together, as a name on two lines does (the owner,
+     * 12 December 2026); the label is two lines tall (NAME_HEIGHT), and the
+     * pair, a line and a mark of 0.82em, fits in it. Until then the mark was
+     * out of the flow, hanging in the air under a label one line tall, so that
+     * the card did not grow for a mark that is there half the time.
      */
-    const CONTINUE = `Continue<svg viewBox="0 0 12 12" width="0.82em" height="0.82em" aria-hidden="true" style="position: absolute; left: 50%; top: 100%; transform: translateX(-50%);"><path d="M2.4 1.8 10.2 6 2.4 10.2z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>`;
+    const CONTINUE = `Continue<svg viewBox="0 0 12 12" width="0.82em" height="0.82em" aria-hidden="true" style="display: block;"><path d="M2.4 1.8 10.2 6 2.4 10.2z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>`;
 
     /*
      * The tile's side, its corner and the drawing in it -- 57.6, 19.2 and 32
@@ -5262,36 +5281,38 @@ function catalog(container) {
     const NAME_SIZE = 10.8;
 
     /*
-     * A name keeps to its tile's fifth of the row, on one line, and one that is
-     * wider runs through it in a loop, as a ticker does (the owner, 26 November
-     * 2026) -- see .set-tile-name in app.css, where the whole of it is, in CSS
-     * and with nothing measured. Until that day a name was never broken, cut or
-     * made smaller, and took the room it needed out of the gap and its
-     * neighbour's fifth -- which held while the two long names, "Word search"
-     * and "Word search 2", had short ones between them. With Wordcraft off the
-     * row (ROW_HIDDEN) they stood side by side and ran into each other.
+     * A name keeps to its tile's fifth of the row, and one that does not fit
+     * on a line goes on to a second: between its words, or, a single word too
+     * wide for the room, inside it, hyphenated where the browser knows how.
+     * The two lines are set close (NAME_LINES). Every label is two of them tall
+     * (NAME_HEIGHT), and a name on one line stands in the middle of it, so the
+     * names of a row stand on one line whichever of them break, and the tiles
+     * of every set stand at one height (the owner, 12 December 2026, as the
+     * mock-up of the calendar had it, drafts/onb-strip, variant 42). Nothing
+     * moves. "Word search" and "Word search 2" break today.
+     *
+     * Until that day a name stayed on one line and one wider than the room ran
+     * through it in a loop, as a ticker does (from 26 November 2026), a copy of
+     * it following, all in CSS: a name that moves is read only by whoever waits
+     * for it. Before the ticker a name was never broken, cut or made smaller,
+     * and took the room it needed out of the gap and its neighbour's fifth --
+     * which held while the two long names had short ones between them, and not
+     * once Wordcraft was off the row (ROW_HIDDEN) and they stood side by side.
      *
      * The room is 94% of the fifth (NAME_ROOM), centred under the tile, so
-     * that two names running side by side have air between them as well as the
-     * gap (the owner, the same day; 90% at first, then 92%). Only the name's
-     * face is held to it: "Continue" stands in the same place and is not
-     * clipped -- see CONTINUE. The copy that follows the name round the loop is
-     * the same words again, hidden from a screen reader.
-     *
-     * The room is a number, in the app's own units, worked out here and handed
-     * to the CSS as --name-room, where the loop measures the name against it.
-     * Arithmetic rather than a measurement, for the reason MARK_WIDTH gives: the
-     * layout has one width and only zooms it. The row is 350, less the page's
-     * 6.8 either side, the card's 1px border and its 13.7 of padding either
-     * side: 307. The CSS read the room off the face itself for a day, in
-     * container units (100cqw), and an old phone's browser (Chrome before 105)
-     * knows none: the names did not move, and a short one read twice, its copy
-     * standing right after it (reported by the owner, 26 November 2026).
+     * that two names side by side have air between them as well as the gap
+     * (the owner, 26 November 2026; 90% at first, then 92%). Only the name is
+     * held to it: "Continue" stands in the same place and is not -- see
+     * CONTINUE. A number, in the app's own units, rather than a measurement,
+     * for the reason MARK_WIDTH gives: the layout has one width and only zooms
+     * it. The row is 350, less the page's 6.8 either side, the card's 1px border
+     * and its 13.7 of padding either side: 307.
      */
     const ROW_WIDTH = 350 - 2 * 6.8 - 2 * 1 - 2 * 13.7;
     const NAME_ROOM = 0.94;
     const NAME_PX = (ROW_WIDTH - (ROW_PLACES - 1) * ROW_GAP) / ROW_PLACES * NAME_ROOM;
-    const NAME_FACE = 'justify-self: stretch; overflow: hidden; white-space: nowrap; text-align: center;';
+    const NAME_LINES = 1.02;
+    const NAME_HEIGHT = 2 * NAME_SIZE * NAME_LINES;
 
     // A lock pressed: a turn either way from where the shackle hangs, and back
     function shakeLock(svg) {
@@ -5318,9 +5339,9 @@ function catalog(container) {
 
         return `<button class="${cls}" ${attrs} style="position: relative; flex: 0 0 calc((100% - ${(ROW_PLACES - 1) * ROW_GAP}px) / ${ROW_PLACES}); min-width: 0; padding: 0; background: none; border: none; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5.1px;">
             <span class="set-tile" style="display: block; position: relative; width: ${TILE}px; height: ${TILE}px; flex: none;">${face}</span>
-            <span class="set-tile-label${swap}" style="display: grid; justify-items: center; width: ${NAME_PX}px; --name-room: ${NAME_PX}px; font-size: ${NAME_SIZE}px; font-weight: 600; line-height: 1.2; color: ${palette.title};">
-                <span class="set-tile-face" style="grid-area: 1 / 1; ${NAME_FACE}"><span class="set-tile-name">${label}<span class="set-tile-name-again" aria-hidden="true">${label}</span></span></span>
-                ${resuming ? `<span class="set-tile-face set-tile-face-alt" style="grid-area: 1 / 1; position: relative; white-space: nowrap;">${CONTINUE}</span>` : ''}
+            <span class="set-tile-label${swap}" style="display: grid; justify-items: center; align-items: center; min-height: ${NAME_HEIGHT}px; width: ${NAME_PX}px; font-size: ${NAME_SIZE}px; font-weight: 600; line-height: 1.2; color: ${palette.title};">
+                <span class="set-tile-face" lang="en" style="grid-area: 1 / 1; justify-self: stretch; text-align: center; line-height: ${NAME_LINES}; overflow-wrap: anywhere; hyphens: auto;">${label}</span>
+                ${resuming ? `<span class="set-tile-face set-tile-face-alt" style="grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; white-space: nowrap;">${CONTINUE}</span>` : ''}
             </span>
             ${lock}
         </button>`;
