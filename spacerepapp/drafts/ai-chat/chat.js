@@ -17,7 +17,9 @@
 
     // The models ai.php may offer, the default first -- see MODELS there.
     // Asked of the server once; until it answers, this list.
-    const MODELS = ['gpt-5-nano', 'gpt-5-mini', 'gpt-5', 'gpt-4.1-mini'];
+    const MODELS = ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol'];
+    // The least thinking each takes -- see AI_EFFORT in app/catalog.js, where the values were measured
+    const EFFORT = { 'gpt-6-luna': 'none', 'gpt-6.1-terra': 'none', 'gpt-6.2-sol': 'low' };
     const TIMEOUT = 100000;
     const ATTEMPTS = 3;
     const PICTURE_SIDE = 1600;
@@ -197,7 +199,7 @@
             chat: state.id,
             model: state.model,
             messages: wire
-        }, state.model.startsWith('gpt-5') ? { reasoning_effort: 'minimal' } : {}), null, { timeout: TIMEOUT });
+        }, EFFORT[state.model] ? { reasoning_effort: EFFORT[state.model] } : {}), null, { timeout: TIMEOUT });
 
         const reply = answer.choices && answer.choices[0] && answer.choices[0].message && answer.choices[0].message.content;
 

@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "9d6b907b24122e859099eab2203687867a0673a4",
+  "short": "9d6b907",
+  "date": "2026-12-12T23:58:13+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "AI: модели GPT-6 вместо отключённых GPT-5",
+  "body": "11 декабря 2026 провайдер отключил gpt-5-nano, gpt-5-mini и gpt-5; с утра",
+  "parents": [],
+  "files": 6,
+  "insertions": 71,
+  "deletions": 22
+ },
+ {
   "hash": "f6a26b0bd28c15439ee5985685930ae56ac05ee3",
   "short": "f6a26b0",
   "date": "2026-12-12T23:37:50+05:00",

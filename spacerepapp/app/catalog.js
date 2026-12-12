@@ -1210,8 +1210,24 @@ function catalog(container) {
      * testing (the owner, 4 December 2026), kept on the device like api-base
      * in remote.js: nothing a set or another device needs to know. Unlabelled
      * by the owner's call, the names being their own label.
+     *
+     * The GPT-6 ones since 12 December 2026: the provider shut the GPT-5 ones
+     * off the day before. A choice of a model that is gone, kept on a device,
+     * falls back to the first by itself (aiModel).
      */
-    const AI_MODELS = ['gpt-5-nano', 'gpt-5-mini', 'gpt-5', 'gpt-4.1-mini'];
+    const AI_MODELS = ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol'];
+
+    /*
+     * How hard each model thinks before it answers: the least it takes. At the
+     * provider's default (medium) even a short answer runs into the host's time
+     * limit; the GPT-5 ones were asked for 'minimal', and the GPT-6 ones reject
+     * it (400). 'none' is the GPT-6 way of not thinking at all, and gpt-6.2-sol
+     * rejects that too, so it gets 'low'. Measured on 12 December 2026 by
+     * sending the app's own recent requests again: gpt-6-luna at 'none' made
+     * the same sets as gpt-5-nano at 'minimal', in 1.6-2.2 s, with no tokens
+     * of thinking; at 'low' it took up to 7 s and 600 tokens on a set of Afar.
+     */
+    const AI_EFFORT = { 'gpt-6-luna': 'none', 'gpt-6.1-terra': 'none', 'gpt-6.2-sol': 'low' };
 
     function aiModel() {
         try {
@@ -1937,10 +1953,8 @@ function catalog(container) {
             chat: gen.id,
             model: model,
             messages: wire
-        // The GPT-5 models think first, and at their default effort even a
-        // short answer runs into the host's time limit. Older models reject
-        // the option.
-        }, model.startsWith('gpt-5') ? { reasoning_effort: 'minimal' } : {}), null, { timeout: AI_TIMEOUT });
+        // The least thinking the model takes -- see AI_EFFORT
+        }, AI_EFFORT[model] ? { reasoning_effort: AI_EFFORT[model] } : {}), null, { timeout: AI_TIMEOUT });
 
         const reply = answer.choices && answer.choices[0] && answer.choices[0].message && answer.choices[0].message.content;
 
