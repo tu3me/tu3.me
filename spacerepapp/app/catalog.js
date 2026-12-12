@@ -4901,8 +4901,15 @@ function catalog(container) {
     const LOCK_DOTS = [3, 5, 7, 9];
     const DOT_SIGNS = { 11: 'fire', 13: 'heart' };
 
+    /*
+     * Every game open from the start, whatever the bar has lit (the owner, 12 December 2026). The gates stay written down
+     * (LOCK_DOTS, gateOf) to be turned back on; while this holds, no game is locked and no dot of the bar wears a lock that
+     * would promise to open what is open already.
+     */
+    const ALL_GAMES_OPEN = true;
+
     // What a dot of the bar wears until it is lit, if anything
-    const signOf = (dot) => LOCK_DOTS.includes(dot) ? 'lock' : DOT_SIGNS[dot];
+    const signOf = (dot) => !ALL_GAMES_OPEN && LOCK_DOTS.includes(dot) ? 'lock' : DOT_SIGNS[dot];
 
     const gateOf = (game) => {
         const place = ROW_GAMES.filter(g => !g.soon).indexOf(game);
@@ -4910,6 +4917,7 @@ function catalog(container) {
     };
 
     const lockedBy = (game, ladder) => {
+        if (ALL_GAMES_OPEN) return false;
         const dot = gateOf(game);
         return dot !== undefined && ladder.lit < dot;
     };

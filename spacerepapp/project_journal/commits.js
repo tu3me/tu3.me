@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "d9642fd2c3fc6a29c5294136f14ae9f55356b5e9",
+  "short": "d9642fd",
+  "date": "2026-12-12T14:03:21+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Каталог: все игры открыты сразу (ALL_GAMES_OPEN), без замков на полосе прогресса",
+  "body": "Решение владельца 12 декабря 2026. Ворота (LOCK_DOTS, gateOf) остаются",
+  "parents": [],
+  "files": 2,
+  "insertions": 10,
+  "deletions": 2
+ },
+ {
   "hash": "75291eeaa8cc8fd2219bf9a125e8100eaf5fb2d8",
   "short": "75291ee",
   "date": "2026-12-12T13:19:38+05:00",
