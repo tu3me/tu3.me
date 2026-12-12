@@ -657,7 +657,8 @@
             });
             return out;
         };
-        const plan3 = () => Array.from(row.querySelectorAll(':scope > .lrow')).map(l => Array.from(l.querySelectorAll('[data-lv]')));
+        // (a line with nothing in it is skipped: 7 leaves the blocks of a leap on the page, and a line that went is one of them)
+        const plan3 = () => Array.from(row.querySelectorAll(':scope > .lrow')).map(l => Array.from(l.querySelectorAll('[data-lv]'))).filter(r => r.length);
 
         // The pieces of a plan (rows of items): one for every run of an area's items in a row
         const piecesOf3 = (rows) => {
@@ -1906,13 +1907,15 @@
             return { moves, own: own.map(([el, kf]) => el.animate(kf, { duration: T, delay, easing: 'linear', fill: 'both' })) };
         };
 
+        // What the blocks of the page stand for: which items are on which line, and how tall a line is
+        const sig4 = (rows, m) => rows.map(r => r.map(uid).join(',')).join('|') + '/' + m.lineH.toFixed(2);
         const layout4 = () => {
             tune();
             unbox();
             if (!items3().length) return;
             const m = measure4();
             const rows = rows4(m);
-            const sig = rows.map(r => r.map(uid).join(',')).join('|') + '/' + m.lineH.toFixed(2);
+            const sig = sig4(rows, m);
             if (sig === row.__sig4 && row.querySelector(':scope > .lrow > .lbox')) return;
             build4(describe4([rows, rows], [m, m]), 0, 0);
             row.__sig4 = sig;
@@ -2463,10 +2466,19 @@
         const BIG7 = 4000;      // a box that clips at one edge only: as wide as the set and all that waits beside it, and more
         const px7 = (v) => (Math.round(v * 1000) / 1000) + 'px';
 
+        /*
+         * The end of a leap costs no layout of the set. The blocks of the leap (build4) at their second state are the set as it now
+         * is, item for item and pixel for pixel, so they are set to it and kept, and the set is not built again: the copies give
+         * way to them in a frame of their own, after the landing has been seen whole, when nothing moves any more. (The set was
+         * rebuilt and measured afresh, every element of it searched for animations, 30 ms after the landing: on an old phone that
+         * was one long task in the slow tail of the landing, and the landing was seen to stutter.) A copy, or a box, that does not
+         * move is no layer of its own either (see plan7's go).
+         */
         const play7 = async (o) => {
             row.__hold = true;
             const T = o.morphMs, delay = o.morphAt;
             let built = null, layer = null;
+            const mine = [];
             try {
                 const desc = describe4([o.oldRows, o.newRows], [o.m0, o.m1]);
                 built = build4(desc, T, delay, 'canvas');
@@ -2485,18 +2497,29 @@
                     if (layer) layer.remove();
                     layer = null;
                     row.querySelectorAll('.lbox').forEach(b => { b.style.visibility = ''; });
-                    built.moves.forEach((kf, el) => { const a = el.animate(kf, { duration: T, delay, easing: EASE4, fill: 'both' }); a.startTime = t0; });
+                    built.moves.forEach((kf, el) => { const a = el.animate(kf, { duration: T, delay, easing: EASE4, fill: 'both' }); a.startTime = t0; mine.push(a); });
                 }
                 await sleep(Math.max(0, delay + T - (document.timeline.currentTime - t0)) + 30);
+                // the landing's last frame shown before the page takes the set back
+                await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
             } finally {
+                const kept = !!built;
+                if (built) {
+                    built.moves.forEach((kf, el) => Object.assign(el.style, kf[1]));
+                    built.own.forEach(a => a.cancel());      // (their second state is the inline one already)
+                }
+                mine.forEach(a => a.cancel());
+                row.querySelectorAll(':scope > .lrow > .lbox').forEach(b => { b.style.visibility = ''; });
                 if (layer) layer.remove();
-                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!isCss4(a)) a.cancel(); }); });
-                row.__hold = false;
-                row.__sig4 = '';
                 groups.forEach(g => { g.moving = false; g.shown = null; });
                 o.fly.el.remove();
                 o.placed.style.visibility = '';
-                run();
+                row.__hold = false;
+                if (kept) {
+                    // the blocks stand for the new rows: a layout that finds the same rows leaves them be
+                    row.__sig4 = sig4(o.newRows, o.m1);
+                    mo.takeRecords();
+                } else { row.__sig4 = ''; run(); }
             }
         };
 
@@ -2538,8 +2561,9 @@
             // one easing of everything that moves sideways. Started with the flight, so that the leap starts where it does in 4.
             const go = (el, prop, a, b, vertical) => {
                 el.style[prop] = a;
-                if (prop === 'transform') el.style.willChange = 'transform';
                 if (a === b) return;
+                // (only what moves is a layer of its own: an old phone composites every layer at every frame)
+                if (prop === 'transform') el.style.willChange = 'transform';
                 const own = vertical && lineCount;
                 const at = (v) => { const o = {}; o[prop] = v; return o; };
                 const kf = !own ? [at(a), at(b)]
