@@ -2478,6 +2478,45 @@
          * (rounded or torn), a solid middle stretched by scaleX, its right end; a rounded end that becomes a torn one fades into it.
          * The heights of the lines are still played by the page when the set gains or loses a line (the sets below have to move).
          */
+        /*
+         * What 7 rests on: the conditions to keep (and to carry over into the app with it). Each is a place where it breaks quietly.
+         *
+         * 1. One colour under the set. The rounded corners and the notches of torn edges are cut out of a piece's ground by shapes
+         *    painted in the colour the set lies on (setBg in plan7: the first ancestor of the row with a background). A gradient, a
+         *    picture, a translucent card or anything drawn under the set would show those shapes as patches while a leap runs. If
+         *    the ground ever varies, the cut-outs have to become masks or clip paths, which an old phone does not animate on its
+         *    compositor.
+         *
+         * 2. The blocks of a leap stay on the page after it. Their second state is the set, item for item, and play7 keeps them
+         *    rather than building the set again; row.__sig4 (which items stand on which line, and how tall a line is), row.__key4
+         *    (the set's width and its items) and row.__m4 (the widths measured) tell layout4 that the set stands as it should.
+         *    So: (a) the blocks hold extras the eye does not see (copies of cards with no data-lv, the hidden copy of the card that
+         *    left, a line gone to nought height, pieces outside a line's window), and whatever reads the set takes its items by
+         *    [data-lv] (items3, plan3, which also skips a line with none); (b) anything that changes a card's size or look without
+         *    putting a new element in its place must clear row.__key4, or layout4 keeps the old blocks; (c) whatever lays the set
+         *    out by hand sets the three together, or clears them (__sig4 '' forces a new layout).
+         *
+         * 3. The work made ahead (prepare7) is for a right answer only, one that takes the card out of its area (not stage 14,
+         *    not a word that stays), and is made when the card hangs after its lift. (a) It records the answer for a moment, to
+         *    draw the card's new look, and takes it back by cutting the repetitions to their old length: harmless while answers
+         *    live in memory, as in the mock-up; in the app, where an answer is saved, the new look must come without writing the
+         *    word. (b) The second press uses it only for the same card, area, speed and set width; else discard7 builds the set
+         *    as it was (from oldRows: the lifted card back in its place, unseen). (c) While it waits, row.__hold stops every
+         *    layout: anything that changes the set meanwhile (the eye menu redrawing cards, a set drawn anew, a resize) must
+         *    discard it first; only the width is checked now. (d) Its animations are held paused (layer.__held, built.own) and
+         *    started with the flight (startTime = the flight's), so nothing of the leap moves before the press.
+         *
+         * 4. No heavy work while anything moves: the work ahead runs once the card hangs still, the hand-over from the copies to
+         *    the page waits for the phone to rest (at most 250 ms after the landing), and the copies are drawn while the card
+         *    hangs (shown unclipped at 1 %, the page's lines under them), not when they slide into sight. The ring of the card in
+         *    the air takes the colour of the area it flies to, so that the copy lying there until the hand-over looks landed.
+         *
+         * 5. Places at both ends of a leap are on whole pixels of the screen (device5: zoom, density, the frame's scale, the
+         *    pinch). A zoom or a pinch changed between the work ahead and the press is not checked: the leap would start a pixel
+         *    off.
+         *
+         * 6. Whatever goes wrong in making the copies, the leap is played by the page, as in 4 (play7's catch).
+         */
         const compOn = () => document.documentElement.getAttribute('data-anim') === '5c';
         const BIG7 = 4000;      // a box that clips at one edge only: as wide as the set and all that waits beside it, and more
         const px7 = (v) => (Math.round(v * 1000) / 1000) + 'px';
