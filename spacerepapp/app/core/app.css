@@ -568,82 +568,21 @@ body {
 }
 
 /*
- * The shade along the top and the foot of a set's words, when they scroll (see
- * WORDS_CAP in catalog.js): a band that darkens to the edge, over the bubbles,
- * which go under it as they scroll by (the owner, 26 November 2026). On the
- * frame round the box rather than in it, where the box's own flex row would
- * take it for one more bubble; the two have the same edges, and the frame does
- * not scroll. Over the bubbles by z-index -- one with a timer is lifted to 1, see
- * createBubble -- and not in the way of a press.
- *
- * Only where there is something to scroll. A set whose words all fit has
- * nothing going under its edges, and a shade there would be a band across the
- * card for no reason. Told apart in CSS alone, by the box's scroll timeline:
- * with nothing to scroll the timeline is inactive, an animation on it has no
- * effect, and the shade stays at its opacity of nought; with something to
- * scroll the animation holds it at 1, wherever the scroll is -- the shade at
- * the foot stays at the end of the list too, as the owner had it in the draft
- * of the drawer (v5). The name is the frame's own (timeline-scope), so each
- * set's shade answers to its own box. Where scroll timelines are not known
- * (Firefox, for now) there is no shade, and the box scrolls as before.
- *
- * The colour is the card's own (palette.cardBg, as --words-shade on the frame),
- * so the bubbles fade into the card at the edges rather than into a shadow --
- * the owner's call, the same day, after a dark one on both themes.
- *
- * Each band reaches two pixels out past the box's edge, over the card's empty
- * air above and below it, and its first three pixels are the colour whole: the
- * card's colour on the card's colour, which is nothing to see, and covers the
- * edge whatever the bubbles do there. Laid to the edge, it left a hairline of
- * bubbles showing over the top band and under the bottom one on an old phone
- * (reported by the owner, 26 November 2026): the app's zoom puts the edge
- * between two of the screen's pixels, and what the box cuts its bubbles off at
- * and where the band starts were rounded apart. A pixel past the edge was tried
- * first, with the frame clipping like the box, and the line stayed: the frame
- * cut the overhang off at the very edge it was there to cover. So the frame
- * clips nothing -- the box cuts its own bubbles -- and the bands stand out of
- * it into air that is the card's.
+ * The frame round a set's words: the bubbles' box reaches through it into the
+ * card's padding (WORDS_REACH in catalog.js). From 26 November to 12 December
+ * 2026 the box scrolled, and the frame held a shade along its top and foot,
+ * driven by the box's scroll timeline; the words fold to three rows now (see
+ * WORDS_ROWS), and nothing scrolls.
  */
 .set-words-frame {
     position: relative;
-    timeline-scope: --set-words;
 }
 
 .set-words-bubbles {
-    scroll-timeline: --set-words block;
-
     /* A layer of its own, for the bubbles in it to lie one under the next below
-       nought (see `lift` in createBubble) without going under the card, and
-       under the shade over them (the z-index above) whatever their order. */
+       nought (see `lift` in createBubble) without going under the card. */
     isolation: isolate;
 }
-
-.set-words-frame::before,
-.set-words-frame::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: 10px;
-    z-index: 2;
-    pointer-events: none;
-    opacity: 0;
-    animation: words-shade linear both;
-    animation-timeline: --set-words;
-}
-
-.set-words-frame::before {
-    top: -2px;
-    background: linear-gradient(var(--words-shade) 3px, transparent);
-}
-
-.set-words-frame::after {
-    bottom: -2px;
-    background: linear-gradient(transparent, var(--words-shade) calc(100% - 3px));
-}
-
-@keyframes words-shade {
-    from, to { opacity: 1; }
 }
 
 /*

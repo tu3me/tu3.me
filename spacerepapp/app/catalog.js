@@ -2684,7 +2684,115 @@ function catalog(container) {
 
             old.replaceWith(createBubble(data, document.createElement('div'), order));
         });
+
+        // A new look can be a new width (a badge from "5m" to "45s"), and the
+        // new bubble is shown whether or not the one it replaced was folded
+        foldWords(card);
     }
+
+    /*
+     * A set's words cut to three rows (WORDS_ROWS): the bubbles past them are
+     * hidden, and a chip at the end of the third says how many, "+12". It
+     * takes a place in the row like a bubble, so as many of the third row's
+     * last bubbles go behind it as it needs room; pressed, the set stands
+     * whole, the chip after its last word with a chevron that says a press
+     * folds it back (the owner, 12 December 2026). The count stays on it open,
+     * so the chip that opened the set is the one that shuts it.
+     *
+     * Which bubbles stand on which row is the browser's to say -- the row is a
+     * wrapping flex line, centred, of bubbles as wide as their words -- so it is
+     * read off the page after it has laid them out, and read again whenever
+     * that could change: a new look of a bubble (redrawBubbles), another width
+     * of the set (wordsWatch), a font come in late. A row is the bubbles at one
+     * offsetTop: those of a flex line stand at its top, all of them, since they
+     * stretch to its height, and the hop and the swell move them by transform,
+     * which offsetTop does not see.
+     *
+     * Which sets stand open is kept for as long as the page is, and not in the
+     * set: it is how somebody is looking at the screen, not something about the
+     * words, and another device has no business with it.
+     */
+    const wordsOpen = new Set();
+
+    const CHEVRON_UP = '<svg width="10.2" height="10.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block; margin-left: 3.4px;"><path d="M6 15l6-6 6 6"></path></svg>';
+
+    function foldWords(card) {
+        const box = card.querySelector('.set-words-bubbles');
+        if (!box) return;
+
+        const old = box.querySelector('.set-words-more');
+        if (old) old.remove();
+
+        const bubbles = [...box.querySelectorAll('.word-bubble-card')];
+        bubbles.forEach(b => { b.style.display = ''; });
+
+        // The first bubble of the row after the last one shown. None, and the
+        // words fit -- or are not laid out at all, in a card not on the screen,
+        // where every top is nought: wordsWatch comes back when it has a width.
+        let shown = -1;
+        for (let i = 0, rows = 0, top = -Infinity; i < bubbles.length; i++) {
+            const at = bubbles[i].offsetTop;
+            if (at > top + 1 && ++rows > WORDS_ROWS) { shown = i; break; }
+            top = Math.max(top, at);
+        }
+        if (shown < 0) return;
+
+        const id = card.dataset.setId;
+        const open = wordsOpen.has(id);
+
+        // Under every bubble, as each is under the one before it (see `lift`
+        // in createBubble): the timer of the bubble it follows hangs over it.
+        const more = $(box, `<button class="set-words-more" type="button" aria-expanded="${open}" style="position: relative; z-index: ${-bubbles.length}; align-self: center; display: inline-flex; align-items: center; padding: 4.3px 8.5px; background: ${palette.softBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 999px; font-family: inherit; font-size: 12.8px; font-weight: 800; line-height: 1.1; white-space: nowrap; cursor: pointer;">+<span class="set-words-more-n"></span></button>`);
+        const count = more.querySelector('.set-words-more-n');
+
+        for (let i = shown; i < bubbles.length; i++) bubbles[i].style.display = 'none';
+        count.textContent = bubbles.length - shown;
+
+        // On the third row, or one more of its bubbles goes behind it. On a
+        // row of its own it stands below the bottom of the last one shown;
+        // beside it, centred on the line, it starts above that bottom.
+        while (shown > 1) {
+            const last = bubbles[shown - 1];
+            if (more.offsetTop < last.offsetTop + last.offsetHeight) break;
+            bubbles[--shown].style.display = 'none';
+            count.textContent = bubbles.length - shown;
+        }
+
+        if (open) {
+            for (let i = shown; i < bubbles.length; i++) bubbles[i].style.display = '';
+            more.insertAdjacentHTML('beforeend', CHEVRON_UP);
+        }
+
+        more.addEventListener('click', () => {
+            if (open) wordsOpen.delete(id);
+            else wordsOpen.add(id);
+
+            foldWords(card);
+
+            // Folded from far down a long set, the chip comes up to where the
+            // third row ends, which can be above the screen: it is brought into
+            // sight, so the set that was shut is the one in front of the reader.
+            const now = box.querySelector('.set-words-more');
+            if (open && now) now.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
+    // The same set at another width has its rows broken in other places
+    const wordsWidth = new WeakMap();
+
+    const wordsWatch = new ResizeObserver(entries => entries.forEach(({ target }) => {
+        const width = target.clientWidth;
+        if (wordsWidth.get(target) === width) return;
+
+        wordsWidth.set(target, width);
+        const card = target.closest('.set-card');
+        if (card) foldWords(card);
+    }));
+
+    // A font that comes in after the first draw widens or narrows every word
+    if (document.fonts) document.fonts.addEventListener('loadingdone', () => {
+        document.querySelectorAll('.set-card[data-set-id]').forEach(foldWords);
+    });
 
     setInterval(refreshBubbles, BUBBLE_TICK);
     document.addEventListener('visibilitychange', refreshBubbles);
@@ -2796,26 +2904,12 @@ function catalog(container) {
         const pageTop = toTop ? 0 : page.scrollTop;
         const bodyTop = toTop ? 0 : document.body.scrollTop;
 
-        // And each set's words, which scroll inside the set (see WORDS_CAP), by
-        // the set's id: the same set is a new card after the draw
-        const wordsTop = new Map();
-
-        document.querySelectorAll('.set-card').forEach(card => {
-            const words = card.querySelector('.set-words-bubbles');
-            if (words && words.scrollTop) wordsTop.set(card.dataset.setId, words.scrollTop);
-        });
-
         draw();
 
         if (typeof shaped === 'function') shaped();
 
         page.scrollTop = pageTop;
         document.body.scrollTop = bodyTop;
-
-        document.querySelectorAll('.set-card').forEach(card => {
-            const words = card.querySelector('.set-words-bubbles');
-            if (words && wordsTop.has(card.dataset.setId)) words.scrollTop = wordsTop.get(card.dataset.setId);
-        });
 
         // Hung during the draw, from a button that had not got its scroll back
         if (viewWatch) viewWatch.moved();
@@ -5233,10 +5327,11 @@ function catalog(container) {
     }
 
     /*
-     * The air kept around the bubbles inside the box they scroll in. The box
-     * clips what it holds, and a bubble does not stay inside its own edges: the
-     * timer hangs five pixels over its corner, and the hop and the swell take it
-     * further still.
+     * The air kept around the bubbles inside their box. A bubble does not stay
+     * inside its own edges: the timer hangs five pixels over its corner, and the
+     * hop and the swell take it further still. The box clipped what it held
+     * while it scrolled (26 November to 12 December 2026); it clips nothing now,
+     * and the air keeps what hangs over clear of the bar and the games.
      *
      * Taken back from what stands beside the box: by a margin at the sides, and
      * above and below out of the spaces to the bar and to the tiles, so the air
@@ -5258,31 +5353,18 @@ function catalog(container) {
     const WORDS_REACH = 6;
 
     /*
-     * How tall a set's words may stand: 300 of the app's own pixels, and what is
-     * over that scrolls inside the set, between its bar and its games, which
-     * stay where they are (the owner, 26 November 2026). Every set has the same
-     * cap, so with two the page scrolls as it always did.
+     * How much of a set's words stands open: three rows, and the rest behind a
+     * last chip in the third, "+" and how many are behind it, which opens the
+     * set whole; open, the chip stands after the last word with a chevron, and
+     * folds it back (the owner, 12 December 2026). See foldWords.
      *
-     * One number, the owner's call the same day. For a few hours it was worked
-     * out instead -- as much as left the app, with one set in it, inside the 600
-     * screen pixels a popup gets, the rest of the app measured after every draw
-     * so that a name on two lines was counted too. The measuring is what went
-     * wrong: the header is sticky, measured by where it stood on a page scrolled
-     * down it made every set as much shorter as the page was scrolled, and a
-     * press on Edit further down the list squashed the others. A fixed cap has
-     * nothing to measure. With a long name, a banner over the list or the app
-     * drawn wider, one set and its row of stars may now run past the 600, and
-     * the page scrolls.
-     *
-     * The box keeps the air round the bubbles inside it (BUBBLE_ROOM), so what
-     * hangs over a bubble's edge is cut by the box, where it was cut by the frame
-     * round it before the box scrolled; the 300 count that air (border-box).
-     *
-     * No scrollbar, like everything else in the app (see app.css). What says
-     * there is more is a shade along the top and the foot of a box that scrolls,
-     * which the bubbles go under -- see .set-words-frame in app.css.
+     * From 26 November 2026 until then the words stood in a box 300 of the
+     * app's pixels tall and what was over that scrolled inside the set, a shade
+     * along the box's top and foot saying there was more. A box that scrolls
+     * inside a page that scrolls is two scrolls under one finger, and the
+     * words past the fold were found by nobody who did not already know.
      */
-    const WORDS_CAP = 'box-sizing: border-box; max-height: 300px; overflow-x: hidden; overflow-y: auto;';
+    const WORDS_ROWS = 3;
 
     /*
      * A title takes as many lines as it needs, at one size whatever its length (the
@@ -5887,8 +5969,9 @@ function catalog(container) {
             //
             // A third, a chevron, folded the bubbles away and brought them back,
             // from 4 to 26 November 2026, when the owner had it taken away: the
-            // bubbles scroll inside the set by then, and a long set no longer
-            // stretches the list -- see WORDS_CAP.
+            // bubbles scrolled inside the set by then, and a long set no longer
+            // stretched the list. A long set stands three rows tall now, and
+            // opens from a chip after them -- see WORDS_ROWS.
             const buttons = `<button class="set-edit-btn" title="${tr('edit')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
                             <svg class="set-edit-svg" width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                         </button>
@@ -6006,8 +6089,8 @@ function catalog(container) {
                         style="${stepStyle(grows && !stepLook(i).sign ? waiting : stepLook(i))}">${stepLook(i).sign ? signSvg(stepLook(i).sign, STEP_LOCK, palette.hint, STEP_LOCK_INK) : ''}</div></div>`).join('')}
                 </div>
 
-                <div class="set-words-frame" style="margin: 0 -${BUBBLE_ROOM + WORDS_REACH}px; --words-shade: ${palette.cardBg};">
-                    <div class="set-words-bubbles" style="padding: ${BUBBLE_ROOM + HEAD_LIFT}px ${BUBBLE_ROOM}px ${BUBBLE_ROOM}px; display: flex; flex-wrap: wrap; gap: 5.1px; justify-content: center; ${WORDS_CAP}"></div>
+                <div class="set-words-frame" style="margin: 0 -${BUBBLE_ROOM + WORDS_REACH}px;">
+                    <div class="set-words-bubbles" style="padding: ${BUBBLE_ROOM + HEAD_LIFT}px ${BUBBLE_ROOM}px ${BUBBLE_ROOM}px; display: flex; flex-wrap: wrap; gap: 5.1px; justify-content: center;"></div>
                 </div>
 
                 <div class="set-actions-group" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10.2px ${ROW_GAP}px; padding-top: ${15.4 - BUBBLE_ROOM + TILES_SINK}px; margin-bottom: -${TILES_SINK}px;">
@@ -6030,6 +6113,12 @@ function catalog(container) {
                     const bubbleData = buildBubbleData(w, set.originalLang, view);
                     createBubble(bubbleData, bubblesContainer, order);
                 });
+
+                // Now, and not when the observer first answers: a frame later,
+                // a long set would show whole for a moment and then fold
+                foldWords(card);
+                wordsWidth.set(bubblesContainer, bubblesContainer.clientWidth);
+                wordsWatch.observe(bubblesContainer);
             }
 
             /*
