@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "6224f63fd1e80b925c916b995bdec2036b969054",
+  "short": "6224f63",
+  "date": "2026-12-12T08:54:47+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет catalog-3: журнал замеров кадров под телефоном",
+  "body": "Замер кадров теперь пишется не над телефоном, а в журнал под ним:",
+  "parents": [],
+  "files": 1,
+  "insertions": 42,
+  "deletions": 13
+ },
+ {
   "hash": "b2cbc238404e2d92078b6069cdec68251a6ff445",
   "short": "b2cbc23",
   "date": "2026-12-12T08:41:35+05:00",
