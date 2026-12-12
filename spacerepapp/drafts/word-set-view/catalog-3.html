@@ -1009,9 +1009,9 @@
         // 6 and 7 tell the same story; 7 sends the bubble through the area it came from, on the way out and on the way back
         // 8: as 7, and a bubble that goes back into the area it left takes its own place in it (7 puts it at the head)
         // 2: as 8, and the cards and areas that change line do not fly across the screen but go out at one side and come in at the other
-        const sixOn = () => ['6', '7', '8', '2', '3', '4', '5'].includes(document.documentElement.getAttribute('data-anim') || '6');
-        const sevenOn = () => ['7', '8', '2', '3', '4', '5'].includes(document.documentElement.getAttribute('data-anim'));
-        const eightOn = () => ['8', '2', '3', '4', '5'].includes(document.documentElement.getAttribute('data-anim'));
+        const sixOn = () => ['6', '7', '8', '2', '3', '4', '5', '5w'].includes(document.documentElement.getAttribute('data-anim') || '6');
+        const sevenOn = () => ['7', '8', '2', '3', '4', '5', '5w'].includes(document.documentElement.getAttribute('data-anim'));
+        const eightOn = () => ['8', '2', '3', '4', '5', '5w'].includes(document.documentElement.getAttribute('data-anim'));
         const twoOn = () => document.documentElement.getAttribute('data-anim') === '2';
         // Does the bubble land where it stands? (into its own area, and either at its own place, as in 8, or, as in 7,
         // it is at the head of it already.) Then there is no second leap to the same place.
@@ -1605,8 +1605,29 @@
         const BLANK_W = 21;
         const EDGE_IN4 = 1.5;     // how far inside a whole right edge the cards are clipped (a card's rim reaches 1.4 px past it)
         const EASE4 = 'cubic-bezier(.3,.7,.2,1)';
+        /*
+         * Visual pixels to CSS pixels of the set, measured on a box of known width rather than taken from the body's zoom: engines
+         * have differed on whether a rect inside a zoom is zoomed, and on an old phone every width came out wrong by the zoom (7 to
+         * 18 per cent). The margins that keep a waiting card beyond its edge then fell short and it showed, and the canvas of 5 drew
+         * the lines a little apart from where the page has them, which was seen as the gaps between lines jumping.
+         */
+        const kOf = () => {
+            let p = document.getElementById('k4probe');
+            if (!p) {
+                p = document.createElement('div');
+                p.id = 'k4probe';
+                // fixed: a box that takes no room and widens no page; wide, so that the layout's 1/64 px is a small part of it
+                p.style.cssText = 'position:fixed;left:0;top:0;width:1000px;height:0;visibility:hidden;pointer-events:none;';
+                document.body.appendChild(p);
+            }
+            return p.getBoundingClientRect().width / 1000 || 1;
+        };
         // A width to the fraction: offsetWidth is rounded, and along a row of cards its errors add up to a jump at the end
-        const wOf = (el) => el.getBoundingClientRect().width / zoomOf();
+        const wOf = (el, k) => el.getBoundingClientRect().width / (k || kOf());
+        // An old engine knows no overflow: clip (Safari before 16, Chrome before 90) and drops it, and the boxes that were to clip
+        // clipped nothing: a hidden card waiting beyond its edge was seen. Hidden is said first, for it to fall back on.
+        const CLIP4 = 'overflow:hidden;overflow:clip;';
+        const isCss4 = (a) => typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation;
 
         // The number, icon and time of an area, a block in the flow at the head of its first piece
         const tag4Of = (g) => {
@@ -1631,12 +1652,12 @@
 
         // How the cards stand: the width of each, and the height of a line and of a blank area
         const measure4 = () => {
-            const w = new Map();
+            const w = new Map(), k = kOf();
             let h = 0;
             row.querySelectorAll('.word-bubble-card').forEach(b => {
                 if (b.dataset.lv === undefined) return;
-                w.set(b, wOf(b));
-                h = Math.max(h, b.getBoundingClientRect().height / zoomOf());
+                w.set(b, wOf(b, k));
+                h = Math.max(h, b.getBoundingClientRect().height / k);
             });
             if (!h) h = 46;
             return { w, lineH: Math.max(MIN12 + 2 * PADV, h + 2 * PADV), blankH: h + 2 * BLANK_PAD };
@@ -1812,7 +1833,9 @@
                 const a = { height: L.v[0].h + 'px', marginTop: L.v[0].mt + 'px', marginBottom: L.v[0].mb + 'px' };
                 const b = { height: L.v[1].h + 'px', marginTop: L.v[1].mt + 'px', marginBottom: L.v[1].mb + 'px' };
                 if (!T || desc.N[0] === desc.N[1]) { Object.keys(a).forEach(k => put(l, k, a[k], b[k])); return; }
-                Object.assign(l.style, b, { overflow: 'clip' });
+                Object.assign(l.style, b);
+                l.style.overflow = 'hidden';
+                l.style.overflow = 'clip';      // (dropped where unknown: hidden stays)
                 if (Object.keys(a).every(k => a[k] === b[k])) return;
                 const goes = desc.N[1] < desc.N[0];
                 own.push([l, [Object.assign({ offset: 0 }, a, goes ? {} : { easing: 'ease-in-out' }), Object.assign({ offset: 0.5 }, goes ? a : b, goes ? { easing: 'ease-in-out' } : {}), Object.assign({ offset: 1 }, b)]]);
@@ -1824,7 +1847,7 @@
                 vertical(l, L);
                 const box = document.createElement('div');
                 box.className = 'lbox';
-                box.style.cssText = 'display:flex;align-items:center;flex:none;overflow:clip;pointer-events:none;';
+                box.style.cssText = 'display:flex;align-items:center;flex:none;' + CLIP4 + 'pointer-events:none;';
                 put(box, 'height', L.v[0].boxH, L.v[1].boxH);
                 l.appendChild(box);
                 L.pieces.forEach((p, i) => {
@@ -1833,7 +1856,7 @@
                     const d = document.createElement('div');
                     d.className = 'piece';
                     d.dataset.key = p.key;
-                    d.style.cssText = 'overflow:clip;';
+                    d.style.cssText = CLIP4;
                     d.style.setProperty('--solid', g.path.style.getPropertyValue('--solid'));
                     d.style.setProperty('--wcsolid', g.path.style.getPropertyValue('--wcsolid'));
                     put(d, 'marginLeft', i ? PGAP : L.v[0].ml, i ? PGAP : L.v[1].ml);
@@ -1848,7 +1871,7 @@
                     put(d, 'paddingRight', cr(s0), cr(s1));
                     const pin = document.createElement('span');
                     pin.className = 'pin';
-                    pin.style.cssText = 'display:flex;align-items:center;flex:none;align-self:stretch;overflow:clip;';
+                    pin.style.cssText = 'display:flex;align-items:center;flex:none;align-self:stretch;' + CLIP4;
                     put(pin, 'paddingLeft', s0.pl - cl(s0), s1.pl - cl(s1));
                     put(pin, 'paddingRight', s0.pr - cr(s0), s1.pr - cr(s1));
                     d.appendChild(pin);
@@ -1856,6 +1879,8 @@
                     if (s0.tl || s0.tr || s1.tl || s1.tr) {
                         const teeth = Math.max(2, Math.round((p.has[1] ? s1.h : s0.h) / 10));
                         put(d, 'clipPath', tear4(s0, teeth), tear4(s1, teeth));
+                        // (Safari before 13.1 knows the clip path by its prefixed name only)
+                        d.style.webkitClipPath = tear4(s1, teeth);
                     }
                     p.run.forEach((x, j) => {
                         const real = desc.home.get(x === 'TAG' ? 'TAG@' + p.lv : x) === p.key;
@@ -1916,7 +1941,7 @@
                 await sleep(Math.max(ms, o.morphAt + o.morphMs) + 20);
             } finally {
                 // (its own animations only: a card's hop is a CSS animation, and a cancelled one does not start again)
-                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!(a instanceof CSSAnimation)) a.cancel(); }); });
+                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!isCss4(a)) a.cancel(); }); });
                 row.__hold = false;
                 row.__sig4 = '';
                 groups.forEach(g => { g.moving = false; g.shown = null; });
@@ -1936,7 +1961,10 @@
          * that do not change are left to the page. The heights of the lines are still played by the page, as in 4: the sets below
          * have to move.
          */
-        const fiveOn = () => document.documentElement.getAttribute('data-anim') === '5';
+        const fiveOn = () => ['5', '5w'].includes(document.documentElement.getAttribute('data-anim'));
+        // 6 of the page's switch (5w here: 6 is the old story of one bubble): as 5, and the whole set is drawn, and the canvas's face
+        // is matched to the page's by width (see family5). Only the lines that change are drawn in 5, in the face the page names.
+        const wholeOn = () => document.documentElement.getAttribute('data-anim') === '5w';
         // A cubic Bézier timing function, the one WAAPI plays the blocks of 4 with
         const bezier5 = (x1, y1, x2, y2) => {
             const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
@@ -1972,7 +2000,7 @@
             if (fe && fe.offsetWidth) { fr = fe.getBoundingClientRect(); frame = fr.width / fe.offsetWidth; }
             const k = frame * vv.scale * dpr;
             return {
-                S: zoomOf() * k,
+                S: kOf() * k,
                 at: (x, y) => fr
                     ? [(fr.left + (fe.clientLeft + x) * frame - vv.offsetLeft) * vv.scale * dpr, (fr.top + (fe.clientTop + y) * frame - vv.offsetTop) * vv.scale * dpr]
                     : [x * k, y * k]
@@ -2008,10 +2036,10 @@
                     c.restore();
                     return;
                 }
-                const p = new Path2D();
-                if (tag === 'rect') rr5(p, at(el, 'x'), at(el, 'y'), at(el, 'width'), at(el, 'height'), at(el, 'rx') || at(el, 'ry'));
-                else if (tag === 'circle') p.arc(at(el, 'cx'), at(el, 'cy'), at(el, 'r'), 0, Math.PI * 2);
-                else if (tag === 'path') p.addPath(new Path2D(el.getAttribute('d') || ''));
+                let p;
+                if (tag === 'rect') { p = new Path2D(); rr5(p, at(el, 'x'), at(el, 'y'), at(el, 'width'), at(el, 'height'), at(el, 'rx') || at(el, 'ry')); }
+                else if (tag === 'circle') { p = new Path2D(); p.arc(at(el, 'cx'), at(el, 'cy'), at(el, 'r'), 0, Math.PI * 2); }
+                else if (tag === 'path') p = new Path2D(el.getAttribute('d') || '');      // (not addPath: an older Safari has none)
                 else return;
                 const cs = getComputedStyle(el), o = num5(cs.opacity, 1);
                 if (cs.fill && cs.fill !== 'none' && cs.fill.indexOf('url') < 0) {
@@ -2080,10 +2108,11 @@
         // only if its look, the theme or the scale changed.
         const bmp5 = new WeakMap();
         const bitmap5 = (src, S) => {
-            const key = S.toFixed(4) + '|' + (document.documentElement.dataset.theme || '') + '|' + src.className + '|' + src.style.getPropertyValue('--bubble') + '|' + src.innerHTML;
+            const whole = wholeOn();
+            const key = S.toFixed(4) + '|' + whole + '|' + (document.documentElement.dataset.theme || '') + '|' + src.className + '|' + src.style.getPropertyValue('--bubble') + '|' + src.innerHTML;
             const had = bmp5.get(src);
             if (had && had.key === key) return had;
-            const k = zoomOf();
+            const k = kOf();
             const made = still5([src], () => {
                 const R = src.getBoundingClientRect();
                 const rel = (r) => ({ x: (r.left - R.left) / k, y: (r.top - R.top) / k, w: r.width / k, h: r.height / k });
@@ -2131,7 +2160,7 @@
                         ops.push((c) => {
                             c.globalAlpha = a;
                             if ('letterSpacing' in c) c.letterSpacing = '0px';
-                            c.font = lead + family5(c, lead, list, text, t.w, ls);
+                            c.font = lead + (whole ? family5(c, lead, list, text, t.w, ls) : list);
                             if ('letterSpacing' in c) c.letterSpacing = ls && ls !== 'normal' ? ls : '0px';
                             c.fillStyle = color;
                             c.textAlign = 'left';
@@ -2240,7 +2269,7 @@
             } finally {
                 if (canvas) canvas.remove();
                 row.__five = null;
-                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!(a instanceof CSSAnimation)) a.cancel(); }); });
+                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!isCss4(a)) a.cancel(); }); });
                 row.__hold = false;
                 row.__sig4 = '';
                 groups.forEach(g => { g.moving = false; g.shown = null; });
@@ -2252,7 +2281,7 @@
 
         // The two states measured, the pictures made, the canvas put over the set: what play5 plays
         const plan5 = (desc, built, T, delay) => {
-            const k = zoomOf(), dev = device5(), S = dev.S;
+            const k = kOf(), dev = device5(), S = dev.S, whole = wholeOn();
             const lines = desc.lines.map((L, r) => {
                 const lrow = row.querySelectorAll(':scope > .lrow')[r], lbox = lrow.firstChild;
                 const pieces = Array.from(lbox.children).map((d, i) => ({ d, pin: d.querySelector('.pin'), spec: L.pieces[i] }));
@@ -2282,11 +2311,14 @@
 
             const same = (a, b) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05 && Math.abs(a.w - b.w) < 0.05 && Math.abs(a.h - b.h) < 0.05;
             let top = Infinity, bot = -Infinity;
-            // The whole set is drawn, not the lines that change only: the canvas's words and the page's are never side by side (an
-            // old phone drew them differently, and the two halves of a set were seen to differ while it moved)
+            // 6 draws the whole set, not the lines that change only: the canvas's words and the page's are never side by side (an
+            // old phone drew them differently, and the two halves of a set were seen to differ while it moved). 5 draws those lines only.
             lines.forEach(L => {
                 L.moving = !same(L.box[0], L.box[1]) || !same(L.row[0], L.row[1]) || L.pieces.some(P => !same(P.r[0], P.r[1]) || !same(P.p[0], P.p[1]) || P.items.some(it => !same(it.r[0], it.r[1])));
-                L.clipRow = getComputedStyle(L.lrow).overflow.indexOf('clip') >= 0 || L.lrow.style.overflow === 'clip';
+                L.drawn = whole || L.moving;
+                if (!L.drawn) return;
+                // (clip or, where clip is unknown, hidden: see CLIP4)
+                L.clipRow = getComputedStyle(L.lrow).overflowY !== 'visible';
                 [0, 1].forEach(s => { top = Math.min(top, L.box[s].y, L.row[s].y); bot = Math.max(bot, L.box[s].y + L.box[s].h, L.row[s].y + L.row[s].h); });
                 L.pieces.forEach(P => {
                     const sp = P.spec.sides;
@@ -2303,13 +2335,13 @@
                         it.z = it.tag ? 1e9 : -num5(it.src.dataset.order);
                         it.bmp = bitmap5(it.src, S);
                         // (asked once, not at every frame: only a card that hops has its hop read from the page as it goes)
-                        it.hops = !it.tag && !!it.src.getAnimations && it.src.getAnimations().some(a => a instanceof CSSAnimation);
+                        it.hops = !it.tag && !!it.src.getAnimations && it.src.getAnimations().some(isCss4);
                     });
                     // the page's order: the cards under the tag, and of two cards the first one on top (z-index -order)
                     P.items.sort((a, b) => a.z - b.z);
                 });
             });
-            const moving = lines.filter(L => L.moving);
+            const moving = lines.filter(L => L.moving), drawn = lines.filter(L => L.drawn);
             const W = R0.width / k;
             top = Math.floor(top - 10);
             bot = Math.ceil(bot + 10);
@@ -2344,7 +2376,7 @@
                 c.setTransform(S, 0, 0, S, -ox0 * S, -oy0 * S);
                 if (all) c.clearRect(ox0, oy0, cw, ch);
                 else moving.forEach(L => c.clearRect(ox0, L.band[0], cw, L.band[1] - L.band[0]));
-                (all ? lines : moving).forEach(L => {
+                (all ? drawn : moving).forEach(L => {
                     const b0 = L.box[0], b1 = L.box[1];
                     const by = lerp5(b0.y, b1.y, v), bx = lerp5(b0.x, b1.x, e), bw = lerp5(b0.w, b1.w, e), bh = lerp5(b0.h, b1.h, e);
                     let y0 = by, y1 = by + bh;
@@ -2394,7 +2426,7 @@
                         if (!shown) {
                             shown = true;
                             canvas.style.visibility = '';
-                            lines.forEach(L => { L.lbox.style.visibility = 'hidden'; });
+                            drawn.forEach(L => { L.lbox.style.visibility = 'hidden'; });
                         }
                     }
                     requestAnimationFrame(frame);
@@ -2402,7 +2434,7 @@
                 requestAnimationFrame(frame);
             });
             // (for checking the canvas against the page, frame by frame, from the console: row.__five.draw(e, v))
-            row.__five = { draw: (e, v) => draw(e, v, true), canvas, lines };
+            row.__five = { draw: (e, v) => draw(e, v, true), canvas, lines: drawn };
             return { canvas, play };
         };
 
@@ -2657,7 +2689,7 @@
         // No fade at the foot (and head) of a set's words: the app draws one where its words scroll; here they never do, and it only dimmed the lowest areas
         '.set-words-frame::before, .set-words-frame::after { display: none !important; }' +
         // Animation 3: the areas are blocks (see piece in the script), and the drawn outlines are not shown
-        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg, html[data-anim="5"] .set-words-bubbles > svg { display: none !important; }' +
+        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg, html[data-anim="5"] .set-words-bubbles > svg, html[data-anim="5w"] .set-words-bubbles > svg { display: none !important; }' +
         '.piece { position: relative; isolation: isolate; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden; background: var(--solid, #5b7f8a); pointer-events: none; }' +
         '.lrow > .piece { pointer-events: none; }' +
         '.piece .word-bubble-card { pointer-events: auto; }' +
@@ -2728,8 +2760,9 @@
     // The switch of the animation (as on the page of variants): a square with a digit, 1 = animation 8 (the app's data-anim 8),
     // 2 = animation 2. Left press: next value, right press: the one before; a press on the label lists the values.
     const animBtn = document.getElementById('anim2'), animFrame = document.getElementById('app3');
-    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами', 'То же, что 4, кадры на canvas'];
-    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5' };
+    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами', 'То же, что 4, меняющиеся строки на canvas', 'То же, что 5, весь набор на canvas, шрифт по странице'];
+    // (6 of the switch is 5w in the app: its 6 is the old story of one bubble)
+    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5', 6: '5w' };
     const ANIMS = ANIM_NAMES.length;
     const sendAnim = () => animFrame.contentWindow.postMessage({ sw: 'anim', v: ANIM_VALUE[animBtn.textContent] }, '*');
     animBtn.addEventListener('click', () => { animBtn.textContent = (Number(animBtn.textContent) % ANIMS) + 1; sendAnim(); });
