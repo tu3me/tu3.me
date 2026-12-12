@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "f5f09bd5c5eb82fbf95b052e5efe9ded789e6074",
+  "short": "f5f09bd",
+  "date": "2026-12-12T12:52:20+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет catalog-3: анимация 7 — копии прорисовываются заранее, пока карточка висит",
+  "body": "Журнал: подъём и полёт ровные, в последнем прыжке главный поток почти",
+  "parents": [],
+  "files": 1,
+  "insertions": 18,
+  "deletions": 2
+ },
+ {
   "hash": "e5ceae2c0fac7353f7ca49e74143c860c72c5355",
   "short": "e5ceae2",
   "date": "2026-12-12T12:43:42+05:00",

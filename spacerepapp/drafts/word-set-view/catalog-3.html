@@ -2559,7 +2559,8 @@
             const { lines, R0 } = geo || measure5(desc, built, T, delay);
             const moving = lines.filter(L => L.moving);
             const goes = desc.N[1] < desc.N[0], lineCount = desc.N[0] !== desc.N[1];
-            const div = (css) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;' + css; return d; };
+            // (a box that clips is marked, for prepare7 to unclip it for a while: c7)
+            const div = (css) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;' + css; if (css.indexOf(CLIP4) >= 0) d.className = 'c7'; return d; };
             // the colour the set lies on (its card's): corners and notches are cut out of the pieces' ground in it
             const setBg = (() => {
                 for (let n = row; n && n.nodeType === 1; n = n.parentElement) {
@@ -2958,9 +2959,21 @@
                 const it = geo.lines.reduce((a, L) => a.concat(...L.pieces.map(P => P.items)), []).find(x => x.el === placed);
                 const land = [geo.R0.left + (it.r[1].x + it.r[1].w / 2) * geo.k, geo.R0.top + (it.r[1].y + it.r[1].h / 2) * geo.k];
                 const layer = plan7(desc, built, LEG, morphAt, null, geo);
+                /*
+                 * The copies drawn by the phone now, all of them, those waiting beyond an edge too: while the card hangs, the copies
+                 * are shown unclipped and all but unseen (1 %), and the page shows the same lines as they are. A copy wholly clipped
+                 * away is not drawn by the browser until it comes into sight, and an old phone, at three pixels to a point, drew the
+                 * cards sliding in from beyond an edge in the middle of the leap, and the leap was seen to jerk. The second press
+                 * clips them again and brings them up whole (unwarm), and the leap moves what is drawn already.
+                 */
+                const boxes = geo.lines.filter(L => L.moving).map(L => L.lbox);
+                layer.classList.add('warm7');
+                layer.style.opacity = '0.01';
+                boxes.forEach(x => { x.style.visibility = ''; });
                 prep7 = {
                     b, target, placed, blank, headBlank, oldRows, newRows, m0, m1, desc, built, layer, held: layer.__held,
-                    stops, land, LEG, flyMs, morphAt, speed: slow(), width: row.clientWidth, ms: performance.now() - tPrep
+                    stops, land, LEG, flyMs, morphAt, speed: slow(), width: row.clientWidth, ms: performance.now() - tPrep,
+                    unwarm() { layer.classList.remove('warm7'); layer.style.opacity = ''; boxes.forEach(x => { x.style.visibility = 'hidden'; }); }
                 };
             } catch (e) {
                 console.error(e);
@@ -2993,6 +3006,7 @@
             prep7 = null;
             const rec = perf5('ответ');
             const tPress = performance.now();
+            p.unwarm();      // the copies, drawn while the card hung, clipped again and seen whole; the page's lines hidden under them
             // (the blanks kept as hop's removeFromRow and insertAt keep them)
             if (p.blank) ghosts.push(p.blank);
             if (p.headBlank && ghosts.indexOf(p.headBlank) >= 0) ghosts.splice(ghosts.indexOf(p.headBlank), 1);
@@ -3199,6 +3213,8 @@
         '.tag4 b { font-size: 9.5px; line-height: 11px; font-weight: 800; }' +
         '.tag4 i { font-style: normal; font-size: 6.8px; line-height: 8px; font-weight: 700; opacity: .85; }' +
         'html[data-theme="light"] .tag4 { color: #34505f !important; }' +
+        // Animation 7: the copies of a leap made ahead, drawn while the card hangs (see prepare7): nothing in them is clipped
+        '.warm7 .c7 { overflow: visible !important; }' +
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
         // document cannot be reached; a message gets through either way.
