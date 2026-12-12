@@ -1016,9 +1016,12 @@
         // 6 and 7 tell the same story; 7 sends the bubble through the area it came from, on the way out and on the way back
         // 8: as 7, and a bubble that goes back into the area it left takes its own place in it (7 puts it at the head)
         // 2: as 8, and the cards and areas that change line do not fly across the screen but go out at one side and come in at the other
-        const sixOn = () => ['6', '7', '8', '2', '3', '4', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim') || '6');
-        const sevenOn = () => ['7', '8', '2', '3', '4', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim'));
-        const eightOn = () => ['8', '2', '3', '4', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim'));
+        // 4d (8 of the switch): as 4, and a card that goes to another area flies there straight, not through its own place first
+        const sixOn = () => ['6', '7', '8', '2', '3', '4', '4d', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim') || '6');
+        const sevenOn = () => ['7', '8', '2', '3', '4', '4d', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim'));
+        const eightOn = () => ['8', '2', '3', '4', '4d', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim'));
+        // Through the place it left, on the way to another area: 7's story, which every later one kept until 4d
+        const backOn = () => sevenOn() && document.documentElement.getAttribute('data-anim') !== '4d';
         const twoOn = () => document.documentElement.getAttribute('data-anim') === '2';
         // Does the bubble land where it stands? (into its own area, and either at its own place, as in 8, or, as in 7,
         // it is at the head of it already.) Then there is no second leap to the same place.
@@ -1055,16 +1058,17 @@
             if (layer) return layer;
             layer = document.createElement('div');
             layer.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:2000;';
-            layer.addEventListener('click', (e) => { if (held && e.target.closest('.word-bubble-card') === held.flyer) sixConfirm(); });
-            layer.addEventListener('contextmenu', (e) => {
+            layer.addEventListener('click', (e) => {
                 const b = e.target.closest('.word-bubble-card');
                 if (!b || !held || b !== held.flyer) return;
-                e.preventDefault();
-                sixWrong(b);
+                if (rightHalf(b, e)) sixConfirm(); else sixWrong(b);
             });
             document.body.appendChild(layer);
             return layer;
         };
+
+        // Which half of a card a press was on: its box on the screen, as it is drawn (a card in the air is scaled)
+        const rightHalf = (card, e) => { const r = card.getBoundingClientRect(); return e.clientX >= r.left + r.width / 2; };
 
         // The transform that stands a bubble with its centre at (cx, cy) of the window, at scale s
         const stand = (el, cx, cy, s) => {
@@ -1609,7 +1613,7 @@
          * run of the same kind, with pieces for items. Every margin goes from its old value to its new one with one and the same
          * easing, so every width and place between is the same blend of the two states, and nothing slips against its neighbours.
          */
-        const fourOn = () => document.documentElement.getAttribute('data-anim') === '4';
+        const fourOn = () => ['4', '4d'].includes(document.documentElement.getAttribute('data-anim'));
         const BLANK_W = 21;
         const EDGE_IN4 = 1.5;     // how far inside a whole right edge the cards are clipped (a card's rim reaches 1.4 px past it)
         const EASE4 = 'cubic-bezier(.3,.7,.2,1)';
@@ -3082,7 +3086,7 @@
                 if (compOn() && p.b === orig && String(p.target) === String(target) && p.speed === slow() && p.width === row.clientWidth) { await go7(p, flyer); return; }
                 discard7();
             }
-            const over = sevenOn() && !staysPut(orig, target) ? [centreOf(orig.getBoundingClientRect())] : [];
+            const over = backOn() && !staysPut(orig, target) ? [centreOf(orig.getBoundingClientRect())] : [];
             await hop(orig, target, null, flyer, over);
         });
 
@@ -3116,7 +3120,7 @@
             };
             const over = path.slice(0, -1).map(placeOf).filter(Boolean);
             // 7: and first through the area it is leaving
-            if (sevenOn() && !staysPut(cur, path[path.length - 1])) over.unshift(centreOf(cur.getBoundingClientRect()));
+            if (backOn() && !staysPut(cur, path[path.length - 1])) over.unshift(centreOf(cur.getBoundingClientRect()));
 
             await hop(cur, path[path.length - 1], () => pushAnswer(word, progress, false), waiting, over);
         });
@@ -3129,16 +3133,11 @@
             if (right) sixLift(old); else sixWrong(old);
         };
 
-        // A press is a right answer; a right-button press is a wrong one.
+        // A press on a card's right half is a right answer, on its left half a wrong one (the owner, 12 December 2026; until then
+        // a press was a right answer and a right-button press a wrong one, which a phone has no way to make)
         row.addEventListener('click', (e) => {
             const card = e.target.closest('.word-bubble-card');
-            if (card && card.dataset.order !== undefined) answer(card, true);
-        });
-        row.addEventListener('contextmenu', (e) => {
-            const card = e.target.closest('.word-bubble-card');
-            if (!card || card.dataset.order === undefined) return;
-            e.preventDefault();
-            answer(card, false);
+            if (card && card.dataset.order !== undefined) answer(card, rightHalf(card, e));
         });
 
         // The Layout switch of the page
@@ -3251,7 +3250,7 @@
         // No fade at the foot (and head) of a set's words: the app draws one where its words scroll; here they never do, and it only dimmed the lowest areas
         '.set-words-frame::before, .set-words-frame::after { display: none !important; }' +
         // Animation 3: the areas are blocks (see piece in the script), and the drawn outlines are not shown
-        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg, html[data-anim="5"] .set-words-bubbles > svg, html[data-anim="5w"] .set-words-bubbles > svg, html[data-anim="5c"] .set-words-bubbles > svg { display: none !important; }' +
+        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg, html[data-anim="4d"] .set-words-bubbles > svg, html[data-anim="5"] .set-words-bubbles > svg, html[data-anim="5w"] .set-words-bubbles > svg, html[data-anim="5c"] .set-words-bubbles > svg { display: none !important; }' +
         '.piece { position: relative; isolation: isolate; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden; background: var(--solid, #5b7f8a); pointer-events: none; }' +
         '.lrow > .piece { pointer-events: none; }' +
         '.piece .word-bubble-card { pointer-events: auto; }' +
@@ -3324,9 +3323,9 @@
     // The switch of the animation (as on the page of variants): a square with a digit, 1 = animation 8 (the app's data-anim 8),
     // 2 = animation 2. Left press: next value, right press: the one before; a press on the label lists the values.
     const animBtn = document.getElementById('anim2'), animFrame = document.getElementById('app3');
-    const ANIM_NAMES = ['Прыжки по строкам, контуры svg (8 в index.html)', 'Выезд за край области, контуры svg', 'Области div', 'Области div, нативный сдвиг отступами (opus)', 'Как 4, строки canvas', 'Как 5, весь набор canvas, шрифт на странице', 'Как 4, движение только transform на композиторе'];
-    // (6 and 7 of the switch are 5w and 5c in the app: its 6 and 7 are old stories of one bubble)
-    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5', 6: '5w', 7: '5c' };
+    const ANIM_NAMES = ['Прыжки по строкам, контуры svg (8 в index.html)', 'Выезд за край области, контуры svg', 'Области div', 'Области div, нативный сдвиг отступами (opus)', 'Как 4, строки canvas', 'Как 5, весь набор canvas, шрифт на странице', 'Как 4, движение только transform на композиторе', 'Как 4, без прыжка на место'];
+    // (6, 7 and 8 of the switch are 5w, 5c and 4d in the app: its 6, 7 and 8 are old stories of one bubble and the first)
+    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5', 6: '5w', 7: '5c', 8: '4d' };
     const ANIMS = ANIM_NAMES.length;
     const sendAnim = () => animFrame.contentWindow.postMessage({ sw: 'anim', v: ANIM_VALUE[animBtn.textContent] }, '*');
     animBtn.addEventListener('click', () => { animBtn.textContent = (Number(animBtn.textContent) % ANIMS) + 1; sendAnim(); });

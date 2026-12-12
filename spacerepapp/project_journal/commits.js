@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "f6a26b0bd28c15439ee5985685930ae56ac05ee3",
+  "short": "f6a26b0",
+  "date": "2026-12-12T23:37:50+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет catalog-3: анимация 8 без прыжка на место, ответы — по половинам карточки",
+  "body": "Анимация 8 «Как 4, без прыжка на место» (внутри data-anim 4d): как 4, но",
+  "parents": [],
+  "files": 1,
+  "insertions": 21,
+  "deletions": 22
+ },
+ {
   "hash": "d4caba7be6465aad03ff8859bfa6f6c627d7d105",
   "short": "d4caba7",
   "date": "2026-12-12T23:30:00+05:00",
