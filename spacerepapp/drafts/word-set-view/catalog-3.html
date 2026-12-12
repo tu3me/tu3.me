@@ -1033,7 +1033,8 @@
         const ringColour = (level) => {
             const g = groups.find(x => String(x.stage) === String(level));
             const light = document.documentElement.dataset.theme === 'light' && layoutMode() !== '13';
-            return (g && g.path.style.getPropertyValue(light ? '--wc' : '--solid').trim()) || (g && g.fill) || '#ffffff';
+            // (in the light theme the area is filled with --wcsolid, and so is the ring: a ring a shade off showed round a card landed)
+            return (g && (light ? g.path.style.getPropertyValue('--wcsolid').trim() || g.path.style.getPropertyValue('--wc').trim() : g.path.style.getPropertyValue('--solid').trim())) || (g && g.fill) || '#ffffff';
         };
         let layer = null, held = null, queue = Promise.resolve();
 
@@ -2817,7 +2818,8 @@
             if (before) before();
             const placed = makeBubble(i);
             placed.style.visibility = 'hidden';
-            if (eightOn()) flyer = renewed(flyer, placed, !!waiting);
+            // (the ring in the colour of the area it flies to: it comes down into it, and a ring of the area it left showed round it there)
+            if (eightOn()) { flyer = renewed(flyer, placed, !!waiting); flyer.style.setProperty('--ring', ringColour(level)); }
             insertAt(level, placed, own);
             groups.forEach(g => { g.moving = true; });
             run();
@@ -2872,7 +2874,7 @@
             if (before) before();
             const placed = makeBubble(i);
             placed.style.visibility = 'hidden';
-            if (eightOn()) flyer = renewed(flyer, placed, !!waiting);
+            if (eightOn()) { flyer = renewed(flyer, placed, !!waiting); flyer.style.setProperty('--ring', ringColour(level)); }
             insertAt(level, placed, own);
             groups.forEach(g => { g.moving = true; });
 
@@ -3011,7 +3013,9 @@
             if (p.blank) ghosts.push(p.blank);
             if (p.headBlank && ghosts.indexOf(p.headBlank) >= 0) ghosts.splice(ghosts.indexOf(p.headBlank), 1);
             let flyer = waiting;
-            if (eightOn()) flyer = renewed(flyer, p.placed, true);
+            // (the ring in the colour of the area it flies to: landed, the card lies in it as the page's own does, however long the
+            // copy stays before the page takes over -- a ring of the area it left was seen as the card freezing as it came down)
+            if (eightOn()) { flyer = renewed(flyer, p.placed, true); flyer.style.setProperty('--ring', ringColour(p.target)); }
             const pts = [[...centreOf(flyer.getBoundingClientRect()), 1.3], ...p.stops, [...p.land, eightOn() ? 1 : 0.3]];
             const keys = flight(flyer, pts, p.stops.length || sevenOn() ? 1 : 0);
             rec.plan([['полёт', 0, p.morphAt], ['прыжок', p.morphAt, p.flyMs], ['после', p.flyMs, p.flyMs + 600]]);
