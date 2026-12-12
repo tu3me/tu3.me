@@ -1915,14 +1915,23 @@
 
         // What the blocks of the page stand for: which items are on which line, and how tall a line is
         const sig4 = (rows, m) => rows.map(r => r.map(uid).join(',')).join('|') + '/' + m.lineH.toFixed(2);
+        // Which items stand in a set how wide: a layout that finds the same has nothing to measure. (A stray call, from the
+        // observer of the set's size after a leap or from a style the page set, measured every card again, and an old phone
+        // spent a long frame on it just after a landing.)
+        const key4 = (items) => row.clientWidth + '|' + items.map(uid).join(',');
         const layout4 = () => {
             tune();
             unbox();
-            if (!items3().length) return;
+            const items = items3();
+            if (!items.length) return;
+            const blocks = !!row.querySelector(':scope > .lrow > .lbox'), key = key4(items);
+            if (blocks && row.__sig4 && key === row.__key4) return;
             const m = measure4();
             const rows = rows4(m);
             const sig = sig4(rows, m);
-            if (sig === row.__sig4 && row.querySelector(':scope > .lrow > .lbox')) return;
+            row.__m4 = m;
+            row.__key4 = key;
+            if (sig === row.__sig4 && blocks) return;
             build4(describe4([rows, rows], [m, m]), 0, 0);
             row.__sig4 = sig;
         };
@@ -2486,17 +2495,20 @@
             let built = null, layer = null;
             const mine = [];
             try {
-                const desc = describe4([o.oldRows, o.newRows], [o.m0, o.m1]);
-                built = build4(desc, T, delay, 'canvas');
-                built.moves.forEach((kf, el) => Object.assign(el.style, kf[0]));      // the page as it was
+                // (hop7 has built and measured the blocks already; the page is in their first state)
+                const desc = o.pre ? o.pre.desc : describe4([o.oldRows, o.newRows], [o.m0, o.m1]);
+                built = o.pre ? o.pre.built : build4(desc, T, delay, 'canvas');
+                if (!o.pre) built.moves.forEach((kf, el) => Object.assign(el.style, kf[0]));      // the page as it was
                 const { el: flyer, keys, ms } = o.fly;
                 const flight = flyer.animate(keys, { duration: ms, fill: 'forwards' });
                 flyer.style.transform = keys[keys.length - 1].transform;
-                // (as in 5: the press answered at once, the measuring after the flight has started)
+                // (as in 5: the press answered at once, the copies made after the flight has started)
                 await flight.ready.catch(() => { });
                 const t0 = flight.startTime !== null ? flight.startTime : document.timeline.currentTime;
                 try {
-                    layer = plan7(desc, built, T, delay, t0);
+                    const tCopies = performance.now();
+                    layer = plan7(desc, built, T, delay, t0, o.pre && o.pre.geo);
+                    if (o.rec) o.rec.note('копии', performance.now() - tCopies);
                 } catch (e) {
                     // played by the page, as in 4, whatever went wrong
                     console.error(e);
@@ -2509,6 +2521,7 @@
                 // the landing's last frame shown before the page takes the set back
                 await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
             } finally {
+                const tHand = performance.now();
                 const kept = !!built;
                 if (built) {
                     built.moves.forEach((kf, el) => Object.assign(el.style, kf[1]));
@@ -2522,16 +2535,21 @@
                 o.placed.style.visibility = '';
                 row.__hold = false;
                 if (kept) {
-                    // the blocks stand for the new rows: a layout that finds the same rows leaves them be
+                    // the blocks stand for the new rows: a layout that finds the same rows leaves them be, and one that finds the
+                    // same cards in a set as wide does not even measure them (see layout4)
                     row.__sig4 = sig4(o.newRows, o.m1);
+                    row.__m4 = o.m1;
+                    row.__key4 = key4(items3());
                     mo.takeRecords();
-                } else { row.__sig4 = ''; run(); }
+                } else { row.__sig4 = row.__key4 = ''; run(); }
+                // (with the layout it forces: key4 reads the set's width)
+                if (o.rec) o.rec.note('подмена', performance.now() - tHand);
             }
         };
 
         // The copies of the lines that change, over the set, with their animations, which start with the flight (t0)
-        const plan7 = (desc, built, T, delay, t0) => {
-            const { lines } = measure5(desc, built, T, delay);
+        const plan7 = (desc, built, T, delay, t0, geo) => {
+            const { lines, R0 } = geo || measure5(desc, built, T, delay);
             const moving = lines.filter(L => L.moving);
             const goes = desc.N[1] < desc.N[0], lineCount = desc.N[0] !== desc.N[1];
             const div = (css) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;' + css; return d; };
@@ -2555,7 +2573,8 @@
             const layer = document.createElement('div');
             layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5;';
             row.appendChild(layer);
-            const lr = layer.getBoundingClientRect(), [ldx, ldy] = dev.at(lr.left, lr.top);
+            // (where the layer stands is the set's corner, measured already: no layout forced for it)
+            const [ldx, ldy] = dev.at(R0.left, R0.top);
             const nx = -(ldx - Math.round(ldx)) / S, ny = -(ldy - Math.round(ldy)) / S;
             layer.style.left = nx + 'px';
             layer.style.top = ny + 'px';
@@ -2701,7 +2720,7 @@
          * the phase it began in; the first one, from the press to the first frame, is the press's own.
          */
         const perf5 = (label) => {
-            const t0 = performance.now(), stats = [];
+            const t0 = performance.now(), stats = [], notes = [];
             let last = t0, end = 0;
             // (the clock when the frame's work runs, not the frame's own stamp: that one can come before the press itself)
             const frame = () => {
@@ -2710,10 +2729,13 @@
                 if (s) { const gap = now - last; s.n++; s.max = Math.max(s.max, gap); if (gap > 25) s.slow++; }
                 last = now;
                 if (now - t0 < end) { requestAnimationFrame(frame); return; }
-                const text = label + ': ' + stats.filter(x => x.n).map(x => x.name + ' ' + x.n + ' кадр., макс ' + Math.round(x.max) + ' мс' + (x.slow ? ', долгих ' + x.slow : '')).join(' · ');
+                const text = label + ': ' + stats.filter(x => x.n).map(x => x.name + ' ' + x.n + ' кадр., макс ' + Math.round(x.max) + ' мс' + (x.slow ? ', долгих ' + x.slow : '')).join(' · ')
+                    + (notes.length ? ' | работа: ' + notes.join(', ') : '');
                 try { parent.postMessage({ perf: text, ua: navigator.userAgent }, '*'); } catch (e) { }
             };
             return {
+                // how long a piece of the work held the page's thread (7: the press, the copies, the hand-over), in ms
+                note(name, ms) { notes.push(name + ' ' + Math.round(ms) + ' мс'); },
                 // the phases, [name, from, to] in ms from now (the press's own gap is put before them)
                 plan(list) {
                     const at = performance.now() - t0;
@@ -2761,6 +2783,7 @@
         // copy waits -- to an area; `before` runs as it leaves, and says what it is to look like on landing
         const hop = async (cur, level, before, waiting, over) => {
             const rec = perf5('ответ');
+            if (compOn()) return hop7(cur, level, before, waiting, over, rec);
             const i = Number(cur.dataset.order);
             const I = snap6();
             const blocks = fourOn() || fiveOn() || compOn();
@@ -2807,6 +2830,54 @@
                 I, B, pre: eightOn(), wrap: twoOn(), morphAt: flyMs - LEG, morphMs: LEG, bMs: eightOn() ? 0 : GROW, placed,
                 fly: { el: flyer, keys, ms: flyMs }
             });
+            return placed;
+        };
+
+        /*
+         * 7's own way from a press to the flight, as short as can be. On an old phone the frames of the flight came half as often
+         * as they should, and the leap was late for them: the press laid the set out in its new state and measured it (to be
+         * thrown away: 7 builds the blocks of the leap anyway), measured every card twice more, and the flight laid the set out
+         * three times more and measured it. Now the widths of the cards are the last layout's (only the new card is measured), the
+         * new lines are worked out from them, and the blocks of the leap are built and measured in both states at once; the
+         * landing place is the new card's in the second. The flight has only the copies to make (plan7).
+         */
+        const hop7 = async (cur, level, before, waiting, over, rec) => {
+            const tPress = performance.now();
+            const i = Number(cur.dataset.order);
+            const oldRows = plan3();
+            const m0 = row.__m4 && row.__sig4 && row.__sig4 === sig4(oldRows, row.__m4) ? row.__m4 : measure4();
+            const r0 = (waiting || cur).getBoundingClientRect();
+            let flyer = waiting || makeFlyer(cur, r0);
+            const own = eightOn() && String(cur.dataset.lv) === String(level)
+                ? Array.from(row.querySelectorAll('[data-lv="' + cur.dataset.lv + '"]')).indexOf(cur)
+                : 0;
+            removeFromRow(cur);
+            if (before) before();
+            const placed = makeBubble(i);
+            placed.style.visibility = 'hidden';
+            if (eightOn()) flyer = renewed(flyer, placed, !!waiting);
+            insertAt(level, placed, own);
+            groups.forEach(g => { g.moving = true; });
+
+            const k = kOf(), pr = placed.getBoundingClientRect();
+            const m1 = { w: new Map(m0.w), lineH: Math.max(m0.lineH, pr.height / k + 2 * PADV), blankH: m0.blankH };
+            m1.w.set(placed, pr.width / k);
+            const newRows = rows4(m1);
+
+            const stops = (over || []).map(c => [c[0], c[1], 0.55]);
+            const LEG = (stops.length ? 500 : 520) * slow();
+            const flyMs = LEG * (stops.length + 1), morphAt = flyMs - LEG;
+            const desc = describe4([oldRows, newRows], [m0, m1]);
+            const built = build4(desc, LEG, morphAt, 'canvas');
+            const geo = measure5(desc, built, LEG, morphAt);
+            const it = geo.lines.reduce((a, L) => a.concat(...L.pieces.map(P => P.items)), []).find(x => x.el === placed);
+            const land = it ? [geo.R0.left + (it.r[1].x + it.r[1].w / 2) * geo.k, geo.R0.top + (it.r[1].y + it.r[1].h / 2) * geo.k] : centreOf(pr);
+
+            const pts = [[...centreOf(r0), waiting ? 1.3 : 1], ...stops, [...land, eightOn() ? 1 : 0.3]];
+            const keys = flight(flyer, pts, stops.length || sevenOn() ? 1 : 0);
+            rec.plan([['полёт', 0, morphAt], ['прыжок', morphAt, flyMs], ['после', flyMs, flyMs + 600]]);
+            rec.note('нажатие', performance.now() - tPress);
+            await play7({ rec, pre: { desc, built, geo }, oldRows, newRows, m0, m1, placed, morphAt, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
             return placed;
         };
 
