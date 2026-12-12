@@ -113,7 +113,7 @@
 </style>
 </head>
 <body>
-<div id="speedbar"><span id="speedlabel" class="opt-label" style="margin-left:0">Скорость %</span> <input id="speed" type="number" min="1" max="2000" step="1" value="100"><span class="opt">Анимация <button type="button" class="sw" id="anim2" data-k="anim" data-n="5" title="Переключить вид">5</button></span></div>
+<div id="speedbar"><span id="speedlabel" class="opt-label" style="margin-left:0">Скорость %</span> <input id="speed" type="number" min="1" max="2000" step="1" value="100"><span class="opt">Анимация <button type="button" class="sw" id="anim2" data-k="anim" data-n="7" title="Переключить вид">7</button></span></div>
 <div id="view"><div id="scaler"><div class="stage" id="stage">
     <div class="col">
         <div class="phone"><div class="screen"><div class="island"></div>
@@ -926,7 +926,7 @@
         const run = () => {
             // Animation 3 plays on the blocks themselves, and has the page stand still while it does
             if (row.__hold) return;
-            if (fourOn() || fiveOn()) { layout4(); mo.takeRecords(); if (fiveOn()) soon5(); return; }
+            if (fourOn() || fiveOn() || compOn()) { layout4(); mo.takeRecords(); if (fiveOn()) soon5(); return; }
             if (row.querySelector(':scope > .lrow > .lbox')) unwrap4();
             if (threeOn()) { layout3(); mo.takeRecords(); return; }
             if (row.querySelector(':scope > .lrow > .piece')) unwrap3();
@@ -1009,9 +1009,9 @@
         // 6 and 7 tell the same story; 7 sends the bubble through the area it came from, on the way out and on the way back
         // 8: as 7, and a bubble that goes back into the area it left takes its own place in it (7 puts it at the head)
         // 2: as 8, and the cards and areas that change line do not fly across the screen but go out at one side and come in at the other
-        const sixOn = () => ['6', '7', '8', '2', '3', '4', '5', '5w'].includes(document.documentElement.getAttribute('data-anim') || '6');
-        const sevenOn = () => ['7', '8', '2', '3', '4', '5', '5w'].includes(document.documentElement.getAttribute('data-anim'));
-        const eightOn = () => ['8', '2', '3', '4', '5', '5w'].includes(document.documentElement.getAttribute('data-anim'));
+        const sixOn = () => ['6', '7', '8', '2', '3', '4', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim') || '6');
+        const sevenOn = () => ['7', '8', '2', '3', '4', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim'));
+        const eightOn = () => ['8', '2', '3', '4', '5', '5w', '5c'].includes(document.documentElement.getAttribute('data-anim'));
         const twoOn = () => document.documentElement.getAttribute('data-anim') === '2';
         // Does the bubble land where it stands? (into its own area, and either at its own place, as in 8, or, as in 7,
         // it is at the head of it already.) Then there is no second leap to the same place.
@@ -2279,9 +2279,10 @@
             }
         };
 
-        // The two states measured, the pictures made, the canvas put over the set: what play5 plays
-        const plan5 = (desc, built, T, delay) => {
-            const k = kOf(), dev = device5(), S = dev.S, whole = wholeOn();
+        // The blocks of a leap (build4, mode 'canvas') measured in both states, in CSS pixels of the set from its corner; the page
+        // left as it was. Lines, pieces, the boxes that clip the cards (pin) and the cards and tags; which lines change at all.
+        const measure5 = (desc, built, T, delay) => {
+            const k = kOf();
             const lines = desc.lines.map((L, r) => {
                 const lrow = row.querySelectorAll(':scope > .lrow')[r], lbox = lrow.firstChild;
                 const pieces = Array.from(lbox.children).map((d, i) => ({ d, pin: d.querySelector('.pin'), spec: L.pieces[i] }));
@@ -2308,17 +2309,25 @@
             };
             measure(1);
             measure(0);      // and the page left as it was, until the leap
-
             const same = (a, b) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05 && Math.abs(a.w - b.w) < 0.05 && Math.abs(a.h - b.h) < 0.05;
+            lines.forEach(L => {
+                L.moving = !same(L.box[0], L.box[1]) || !same(L.row[0], L.row[1]) || L.pieces.some(P => !same(P.r[0], P.r[1]) || !same(P.p[0], P.p[1]) || P.items.some(it => !same(it.r[0], it.r[1])));
+                // (clip or, where clip is unknown, hidden: see CLIP4)
+                L.clipRow = getComputedStyle(L.lrow).overflowY !== 'visible';
+            });
+            return { k, R0, lines };
+        };
+
+        // The two states measured, the pictures made, the canvas put over the set: what play5 plays
+        const plan5 = (desc, built, T, delay) => {
+            const dev = device5(), S = dev.S, whole = wholeOn();
+            const { k, R0, lines } = measure5(desc, built, T, delay);
             let top = Infinity, bot = -Infinity;
             // 6 draws the whole set, not the lines that change only: the canvas's words and the page's are never side by side (an
             // old phone drew them differently, and the two halves of a set were seen to differ while it moved). 5 draws those lines only.
             lines.forEach(L => {
-                L.moving = !same(L.box[0], L.box[1]) || !same(L.row[0], L.row[1]) || L.pieces.some(P => !same(P.r[0], P.r[1]) || !same(P.p[0], P.p[1]) || P.items.some(it => !same(it.r[0], it.r[1])));
                 L.drawn = whole || L.moving;
                 if (!L.drawn) return;
-                // (clip or, where clip is unknown, hidden: see CLIP4)
-                L.clipRow = getComputedStyle(L.lrow).overflowY !== 'visible';
                 [0, 1].forEach(s => { top = Math.min(top, L.box[s].y, L.row[s].y); bot = Math.max(bot, L.box[s].y + L.box[s].h, L.row[s].y + L.row[s].h); });
                 L.pieces.forEach(P => {
                     const sp = P.spec.sides;
@@ -2438,6 +2447,223 @@
             return { canvas, play };
         };
 
+        /*
+         * Animation 7: animation 4, played by the compositor alone. 5 and 6 still drew every frame on the main thread, and an old
+         * phone then sent the whole canvas to its graphics memory again at every frame; both lagged there. Here nothing is drawn or
+         * laid out while the leap runs: the lines that change are rebuilt over the set as copies of their cards and tags (the
+         * page's own, so they look exactly as the page does), each standing alone and moved by transform only, by the browser's
+         * compositor thread. An edge that moves and clips (a line's outer edges, the box that clips a piece's cards) is a pair of
+         * boxes that clip, the outer one standing at the left edge and the inner one at the right, each moved by transform alone,
+         * with what is in them moved the other way: every place is a blend of its two states with one easing, so the difference
+         * of two places is one too, and each box needs one pair of keyframes. A piece's ground is three parts: its left end
+         * (rounded or torn), a solid middle stretched by scaleX, its right end; a rounded end that becomes a torn one fades into it.
+         * The heights of the lines are still played by the page when the set gains or loses a line (the sets below have to move).
+         */
+        const compOn = () => document.documentElement.getAttribute('data-anim') === '5c';
+        const BIG7 = 4000;      // a box that clips at one edge only: as wide as the set and all that waits beside it, and more
+        const px7 = (v) => (Math.round(v * 1000) / 1000) + 'px';
+
+        const play7 = async (o) => {
+            row.__hold = true;
+            const T = o.morphMs, delay = o.morphAt;
+            let built = null, layer = null;
+            try {
+                const desc = describe4([o.oldRows, o.newRows], [o.m0, o.m1]);
+                built = build4(desc, T, delay, 'canvas');
+                built.moves.forEach((kf, el) => Object.assign(el.style, kf[0]));      // the page as it was
+                const { el: flyer, keys, ms } = o.fly;
+                const flight = flyer.animate(keys, { duration: ms, fill: 'forwards' });
+                flyer.style.transform = keys[keys.length - 1].transform;
+                // (as in 5: the press answered at once, the measuring after the flight has started)
+                await flight.ready.catch(() => { });
+                const t0 = flight.startTime !== null ? flight.startTime : document.timeline.currentTime;
+                try {
+                    layer = plan7(desc, built, T, delay, t0);
+                } catch (e) {
+                    // played by the page, as in 4, whatever went wrong
+                    console.error(e);
+                    if (layer) layer.remove();
+                    layer = null;
+                    row.querySelectorAll('.lbox').forEach(b => { b.style.visibility = ''; });
+                    built.moves.forEach((kf, el) => { const a = el.animate(kf, { duration: T, delay, easing: EASE4, fill: 'both' }); a.startTime = t0; });
+                }
+                await sleep(Math.max(0, delay + T - (document.timeline.currentTime - t0)) + 30);
+            } finally {
+                if (layer) layer.remove();
+                row.querySelectorAll('*').forEach(x => { if (x.getAnimations) x.getAnimations().forEach(a => { if (!isCss4(a)) a.cancel(); }); });
+                row.__hold = false;
+                row.__sig4 = '';
+                groups.forEach(g => { g.moving = false; g.shown = null; });
+                o.fly.el.remove();
+                o.placed.style.visibility = '';
+                run();
+            }
+        };
+
+        // The copies of the lines that change, over the set, with their animations, which start with the flight (t0)
+        const plan7 = (desc, built, T, delay, t0) => {
+            const { lines } = measure5(desc, built, T, delay);
+            const moving = lines.filter(L => L.moving);
+            const goes = desc.N[1] < desc.N[0], lineCount = desc.N[0] !== desc.N[1];
+            const div = (css) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;' + css; return d; };
+            // the colour the set lies on (its card's): corners and notches are cut out of the pieces' ground in it
+            const setBg = (() => {
+                for (let n = row; n && n.nodeType === 1; n = n.parentElement) {
+                    const b = getComputedStyle(n).backgroundColor;
+                    if (b && b !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(b)) return b;
+                }
+                return '#ffffff';
+            })();
+
+            /*
+             * Every place where a leap starts and ends is on a whole pixel of the screen: the layer the copies stand in is moved
+             * onto one, and every box and copy in it is put on one too (S: the screen's pixels to a CSS pixel; see device5). The
+             * copies stand in boxes nested five deep (line, its edges, the edges of the box of a piece's cards, the card), each a
+             * layer of its own: at places between pixels each was drawn and set down apart, the halves added up, and all the cards
+             * were seen to shift a pixel, or to shrink, for the time of a leap. Between the two ends they move as they must.
+             */
+            const dev = device5(), S = dev.S;
+            const layer = document.createElement('div');
+            layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5;';
+            row.appendChild(layer);
+            const lr = layer.getBoundingClientRect(), [ldx, ldy] = dev.at(lr.left, lr.top);
+            const nx = -(ldx - Math.round(ldx)) / S, ny = -(ldy - Math.round(ldy)) / S;
+            layer.style.left = nx + 'px';
+            layer.style.top = ny + 'px';
+            const q = (v) => Math.round(v * S) / S;
+            const ax = (v) => q(v - nx), ay = (v) => q(v - ny);        // a place of the set, in the layer, on a pixel
+            const BIG = q(BIG7);
+
+            // From a to b (transforms or opacities) over the leap. `vertical`: in the heights' own time (see build4), else in the
+            // one easing of everything that moves sideways. Started with the flight, so that the leap starts where it does in 4.
+            const go = (el, prop, a, b, vertical) => {
+                el.style[prop] = a;
+                if (prop === 'transform') el.style.willChange = 'transform';
+                if (a === b) return;
+                const own = vertical && lineCount;
+                const at = (v) => { const o = {}; o[prop] = v; return o; };
+                const kf = !own ? [at(a), at(b)]
+                    : goes ? [Object.assign({ offset: 0 }, at(a)), Object.assign({ offset: 0.5, easing: 'ease-in-out' }, at(a)), Object.assign({ offset: 1 }, at(b))]
+                        : [Object.assign({ offset: 0, easing: 'ease-in-out' }, at(a)), Object.assign({ offset: 0.5 }, at(b)), Object.assign({ offset: 1 }, at(b))];
+                const an = el.animate(kf, { duration: T, delay, fill: 'both', easing: own ? 'linear' : EASE4 });
+                an.startTime = t0;
+            };
+            const tx = (x) => 'translateX(' + px7(x) + ')', ty = (y) => 'translateY(' + px7(y) + ')';
+            const txy = (x, y) => 'translate(' + px7(x) + ',' + px7(y) + ')';
+            const S2 = [0, 1];
+
+            moving.forEach(L => {
+                // the line, at its top (in the heights' time)
+                const top = S2.map(s => ay(L.box[s].y));
+                const lc = div('');
+                go(lc, 'transform', ty(top[0]), ty(top[1]), true);
+                layer.appendChild(lc);
+                let host = lc;
+                if (L.clipRow) {
+                    // a line that comes or goes clips what is on it at its foot, as the page's does (see build4)
+                    const foot = S2.map(s => ay(L.row[s].y + L.row[s].h) - top[s]);
+                    const vb = div('left:' + -BIG + 'px;width:' + 2 * BIG + 'px;height:' + BIG + 'px;' + CLIP4);
+                    go(vb, 'transform', ty(foot[0] - BIG), ty(foot[1] - BIG), true);
+                    const back = div('left:' + BIG + 'px;');
+                    go(back, 'transform', ty(BIG - foot[0]), ty(BIG - foot[1]), true);
+                    vb.appendChild(back);
+                    lc.appendChild(vb);
+                    host = back;
+                }
+                // its outer edges: the left one, and in it the right one
+                // (as tall as the page's box, to the pixel: a timer badge hangs a pixel below a piece, and the page cuts it)
+                const H = Math.max(...S2.map(s => ay(L.box[s].y + L.box[s].h) - top[s]));
+                const bl = S2.map(s => ax(L.box[s].x)), br = S2.map(s => ax(L.box[s].x + L.box[s].w));
+                const la = div('width:' + BIG + 'px;height:' + H + 'px;' + CLIP4);
+                go(la, 'transform', tx(bl[0]), tx(bl[1]));
+                const lb = div('width:' + BIG + 'px;height:' + H + 'px;' + CLIP4);
+                go(lb, 'transform', tx(br[0] - bl[0] - BIG), tx(br[1] - bl[1] - BIG));
+                la.appendChild(lb);
+                host.appendChild(la);
+                const O = S2.map(s => br[s] - BIG);       // the corner of lb, in the layer
+
+                L.pieces.forEach(P => {
+                    const sp = P.spec.sides, colour = getComputedStyle(P.d).backgroundColor;
+                    const x = S2.map(s => ax(P.r[s].x) - O[s]), w = S2.map(s => ax(P.r[s].x + P.r[s].w) - ax(P.r[s].x));
+                    const y = S2.map(s => ay(P.r[s].y) - top[s]), h = S2.map(s => ay(P.r[s].y + P.r[s].h) - ay(P.r[s].y));
+                    const hb = Math.max(h[0], h[1]) || 1;
+                    const teeth = sp[0].tl || sp[0].tr || sp[1].tl || sp[1].tr ? Math.max(2, Math.round((P.spec.has[1] ? sp[1].h : sp[0].h) / 10)) : 0;
+                    /*
+                     * The ground: one solid block as wide as the piece is at its widest, only ever narrowed (scaleX at most 1),
+                     * and its rounded corners and the notches of its torn edges cut out of it by shapes in the set's own colour laid
+                     * over it. A corner is a square less a quarter of a circle, scaled from the corner's point: at 1 it rounds the
+                     * corner by RADIUS, at 0 the corner is square, which is what border-radius does between the two in 4. The
+                     * notches of an edge are a strip scaled across from the edge: at 1 they are as deep as TORN, at 0 there are none,
+                     * which is how deep the teeth are in 4. Nothing is half seen at any moment. (First, a rounded end and a torn one
+                     * were faded into each other, and half way both were half there: the end of a piece showed through, and it was
+                     * seen as the areas tearing apart at the last card of a line. And a middle 1 px wide was stretched hundreds of
+                     * times, which can leave its edges see-through.) The cut-outs reach a pixel past the block's edges: an edge of
+                     * the block and an edge of a cut-out on the same line are each smoothed, together they did not cover the pixel,
+                     * and a thin line of the piece's colour was seen along the torn edges.
+                     */
+                    const wmax = Math.max(w[0], w[1]) || 1;
+                    const block = div('width:' + wmax + 'px;height:' + hb + 'px;background:' + colour + ';transform-origin:0 0;');
+                    go(block, 'transform', txy(x[0], y[0]) + ' scale(' + w[0] / wmax + ',' + h[0] / hb + ')', txy(x[1], y[1]) + ' scale(' + w[1] / wmax + ',' + h[1] / hb + ')');
+                    lb.appendChild(block);
+                    const R = RADIUS, E = 1;     // E: how far a cut-out reaches past the block
+                    [['l', 'tl'], ['r', 'tr']].forEach(([side, key]) => {
+                        const torn = [!!sp[0][key], !!sp[1][key]], left = side === 'l';
+                        const edge = (s) => left ? x[s] : x[s] + w[s];
+                        // the corners, top and bottom, where the end is rounded in a state: R + E square, the circle's centre R in from
+                        // the piece's corner, scaled from that corner
+                        if (!torn[0] || !torn[1]) [0, 1].forEach(foot => {
+                            const at = (left ? '100%' : '0%') + ' ' + (foot ? '0%' : '100%');
+                            const origin = (left ? E : R) + 'px ' + (foot ? R : E) + 'px';
+                            const c = div('width:' + (R + E) + 'px;height:' + (R + E) + 'px;transform-origin:' + origin + ';background:radial-gradient(circle at ' + at + ', transparent ' + (R - 0.6) + 'px, ' + setBg + ' ' + R + 'px);');
+                            const t = (s) => txy(edge(s) - (left ? E : R), y[s] + (foot ? h[s] - R : -E)) + ' scale(' + (torn[s] ? 0 : 1) + ')';
+                            go(c, 'transform', t(0), t(1));
+                            lb.appendChild(c);
+                        });
+                        // the notches, where the end is torn in a state (the polygon of tear4's teeth, turned inside out), on a strip
+                        // TORN + E wide whose outer E is past the block's edge, scaled across from its outer side
+                        if (teeth && (torn[0] || torn[1])) {
+                            const out = left ? '0%' : '100%', rim = left ? E + 'px' : 'calc(100% - ' + E + 'px)', deep = left ? '100%' : '0%';
+                            const pts = [out + ' 0%', rim + ' 0%'];
+                            for (let k = 1; k < teeth; k++) pts.push((k % 2 ? deep : rim) + ' ' + (100 * k / teeth).toFixed(3) + '%');
+                            pts.push(rim + ' 100%', out + ' 100%');
+                            const poly = 'polygon(' + pts.join(', ') + ')';
+                            const n = div('width:' + (TORN + E) + 'px;height:' + hb + 'px;background:' + setBg + ';transform-origin:' + out + ' 0;clip-path:' + poly + ';-webkit-clip-path:' + poly + ';');
+                            const t = (s) => txy(edge(s) - (left ? E : TORN), y[s]) + ' scale(' + (torn[s] ? 1 : 0) + ',' + h[s] / hb + ')';
+                            go(n, 'transform', t(0), t(1));
+                            lb.appendChild(n);
+                        }
+                    });
+
+                    // the box that clips the cards: its left edge, and in it its right one
+                    const pl = S2.map(s => ax(P.p[s].x)), pr = S2.map(s => ax(P.p[s].x + P.p[s].w)), pt = S2.map(s => ay(P.p[s].y));
+                    const ph = Math.max(...S2.map(s => ay(P.p[s].y + P.p[s].h) - pt[s]));
+                    const pa = div('width:' + BIG + 'px;height:' + ph + 'px;' + CLIP4);
+                    go(pa, 'transform', txy(pl[0] - O[0], pt[0] - top[0]), txy(pl[1] - O[1], pt[1] - top[1]));
+                    const pb = div('width:' + BIG + 'px;height:' + ph + 'px;' + CLIP4);
+                    go(pb, 'transform', tx(pr[0] - pl[0] - BIG), tx(pr[1] - pl[1] - BIG));
+                    pa.appendChild(pb);
+                    lb.appendChild(pa);
+                    const Q = S2.map(s => pr[s] - BIG);
+
+                    // the cards and the tag: copies of the page's own (the real ones stay in the page, for the next layout)
+                    P.items.forEach(it => {
+                        if (it.hidden) return;
+                        const src = it.el.__src || it.el;
+                        const c = src.cloneNode(true);
+                        ['lv', 'gs', 'order'].forEach(k => delete c.dataset[k]);
+                        const tag = c.classList.contains('tag4');
+                        Object.assign(c.style, { position: 'absolute', left: '0px', top: '0px', margin: '0px', maxWidth: 'none', visibility: 'visible', pointerEvents: 'none' });
+                        if (tag) { const s = P.spec.has[1] ? 1 : 0; c.style.width = px7(it.r[s].w); c.style.height = px7(it.r[s].h); }
+                        go(c, 'transform', txy(ax(it.r[0].x) - Q[0], ay(it.r[0].y) - pt[0]), txy(ax(it.r[1].x) - Q[1], ay(it.r[1].y) - pt[1]));
+                        pb.appendChild(c);
+                    });
+                });
+            });
+            // the copies stand where the page's lines stood: these are handed over now, not when the leap starts
+            moving.forEach(L => { L.lbox.style.visibility = 'hidden'; });
+            return layer;
+        };
+
         // A copy of the bubble to the middle of the screen; nothing else changes
         const lift = async (b) => {
             if (!groups.every(g => g.shape)) run();
@@ -2474,7 +2700,7 @@
         const hop = async (cur, level, before, waiting, over) => {
             const i = Number(cur.dataset.order);
             const I = snap6();
-            const blocks = fourOn() || fiveOn();
+            const blocks = fourOn() || fiveOn() || compOn();
             const oldRows = threeOn() || blocks ? plan3() : null;       // 3, 4 and 5: how the lines stood, to play from
             const m0 = blocks ? measure4() : null;       // 4 and 5: and how wide every card was (the one that leaves too)
             const r0 = (waiting || cur).getBoundingClientRect();
@@ -2503,7 +2729,7 @@
             const keys = flight(flyer, pts, stops.length || sevenOn() ? 1 : 0);
 
             if (blocks) {
-                await (fiveOn() ? play5 : play4)({ oldRows, newRows: plan3(), m0, m1: measure4(), placed, morphAt: flyMs - LEG, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
+                await (compOn() ? play7 : fiveOn() ? play5 : play4)({ oldRows, newRows: plan3(), m0, m1: measure4(), placed, morphAt: flyMs - LEG, morphMs: LEG, fly: { el: flyer, keys, ms: flyMs } });
                 return placed;
             }
             if (oldRows) {
@@ -2689,7 +2915,7 @@
         // No fade at the foot (and head) of a set's words: the app draws one where its words scroll; here they never do, and it only dimmed the lowest areas
         '.set-words-frame::before, .set-words-frame::after { display: none !important; }' +
         // Animation 3: the areas are blocks (see piece in the script), and the drawn outlines are not shown
-        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg, html[data-anim="5"] .set-words-bubbles > svg, html[data-anim="5w"] .set-words-bubbles > svg { display: none !important; }' +
+        'html[data-anim="3"] .set-words-bubbles > svg, html[data-anim="4"] .set-words-bubbles > svg, html[data-anim="5"] .set-words-bubbles > svg, html[data-anim="5w"] .set-words-bubbles > svg, html[data-anim="5c"] .set-words-bubbles > svg { display: none !important; }' +
         '.piece { position: relative; isolation: isolate; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden; background: var(--solid, #5b7f8a); pointer-events: none; }' +
         '.lrow > .piece { pointer-events: none; }' +
         '.piece .word-bubble-card { pointer-events: auto; }' +
@@ -2708,7 +2934,7 @@
         '</style>' +
         // The page may be opened from a file, where a blob frame is a foreign origin and its
         // document cannot be reached; a message gets through either way.
-        '<script>(function () { var v = { anim: 5, layout: 12 }; for (var k in v) document.documentElement.setAttribute("data-" + k, v[k]); })();function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
+        '<script>(function () { var v = { anim: "5c", layout: 12 }; for (var k in v) document.documentElement.setAttribute("data-" + k, v[k]); })();function slow() { return 1 / (Number(document.documentElement.getAttribute("data-speed")) || 1); }addEventListener("message", function (e) { if (e.data && e.data.sw) document.documentElement.setAttribute("data-" + e.data.sw, e.data.v); });<' + '/script></head>';
 
     const patched = (code) => {
         let html = base.replace('</head>', SWITCHES);
@@ -2760,9 +2986,9 @@
     // The switch of the animation (as on the page of variants): a square with a digit, 1 = animation 8 (the app's data-anim 8),
     // 2 = animation 2. Left press: next value, right press: the one before; a press on the label lists the values.
     const animBtn = document.getElementById('anim2'), animFrame = document.getElementById('app3');
-    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами', 'То же, что 4, меняющиеся строки на canvas', 'То же, что 5, весь набор на canvas, шрифт по странице'];
-    // (6 of the switch is 5w in the app: its 6 is the old story of one bubble)
-    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5', 6: '5w' };
+    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами', 'То же, что 4, меняющиеся строки на canvas', 'То же, что 5, весь набор на canvas, шрифт по странице', 'То же, что 4, движение только transform на композиторе'];
+    // (6 and 7 of the switch are 5w and 5c in the app: its 6 and 7 are old stories of one bubble)
+    const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5', 6: '5w', 7: '5c' };
     const ANIMS = ANIM_NAMES.length;
     const sendAnim = () => animFrame.contentWindow.postMessage({ sw: 'anim', v: ANIM_VALUE[animBtn.textContent] }, '*');
     animBtn.addEventListener('click', () => { animBtn.textContent = (Number(animBtn.textContent) % ANIMS) + 1; sendAnim(); });
