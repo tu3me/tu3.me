@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "4a4e38ecfb19aaa5a4ecc21a03cc0a57d15a9825",
+  "short": "4a4e38e",
+  "date": "2026-12-12T12:06:47+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет catalog-3: анимация 7 готовит прыжок заранее, пока карточка поднята; новые названия анимаций",
+  "body": "Журнал со старого телефона: прыжок ровный (30 кадров), если копии",
+  "parents": [],
+  "files": 1,
+  "insertions": 137,
+  "deletions": 9
+ },
+ {
   "hash": "212babb9f414ee3a6e9f1ee8d555072e31e156ab",
   "short": "212babb",
   "date": "2026-12-12T09:12:19+05:00",

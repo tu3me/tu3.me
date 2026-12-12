@@ -1671,8 +1671,8 @@
         };
 
         // The lines, as in 3 (what an item costs where it opens a piece, and where it goes on in one)
-        const rows4 = (m) => {
-            const items = items3();
+        const rows4 = (m, list) => {
+            const items = list || items3();      // (7 works out the lines of items not on the page yet)
             const cs = getComputedStyle(row);
             const cap = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2 * T12;
             const wd = (el) => m.w.has(el) ? m.w.get(el) : wOf(el);
@@ -2495,17 +2495,23 @@
             let built = null, layer = null;
             const mine = [];
             try {
-                // (hop7 has built and measured the blocks already; the page is in their first state)
-                const desc = o.pre ? o.pre.desc : describe4([o.oldRows, o.newRows], [o.m0, o.m1]);
-                built = o.pre ? o.pre.built : build4(desc, T, delay, 'canvas');
-                if (!o.pre) built.moves.forEach((kf, el) => Object.assign(el.style, kf[0]));      // the page as it was
+                // (hop7 has built and measured the blocks already, prepare7 has made the copies too; the page is in their first state)
+                const P = o.prepared;
+                const desc = P ? P.desc : o.pre ? o.pre.desc : describe4([o.oldRows, o.newRows], [o.m0, o.m1]);
+                built = P ? P.built : o.pre ? o.pre.built : build4(desc, T, delay, 'canvas');
+                if (!o.pre && !P) built.moves.forEach((kf, el) => Object.assign(el.style, kf[0]));      // the page as it was
+                if (P) layer = P.layer;
                 const { el: flyer, keys, ms } = o.fly;
                 const flight = flyer.animate(keys, { duration: ms, fill: 'forwards' });
                 flyer.style.transform = keys[keys.length - 1].transform;
                 // (as in 5: the press answered at once, the copies made after the flight has started)
                 await flight.ready.catch(() => { });
                 const t0 = flight.startTime !== null ? flight.startTime : document.timeline.currentTime;
-                try {
+                if (P) {
+                    // the copies made ahead start with the flight, and so do the heights of the lines
+                    P.held.forEach(a => { a.startTime = t0; });
+                    built.own.forEach(a => { a.startTime = t0; });
+                } else try {
                     const tCopies = performance.now();
                     layer = plan7(desc, built, T, delay, t0, o.pre && o.pre.geo);
                     if (o.rec) o.rec.note('копии', performance.now() - tCopies);
@@ -2595,8 +2601,10 @@
                     : goes ? [Object.assign({ offset: 0 }, at(a)), Object.assign({ offset: 0.5, easing: 'ease-in-out' }, at(a)), Object.assign({ offset: 1 }, at(b))]
                         : [Object.assign({ offset: 0, easing: 'ease-in-out' }, at(a)), Object.assign({ offset: 0.5 }, at(b)), Object.assign({ offset: 1 }, at(b))];
                 const an = el.animate(kf, { duration: T, delay, fill: 'both', easing: own ? 'linear' : EASE4 });
-                an.startTime = t0;
+                // (made ahead, while the card is lifted: held at its start until the flight starts, see prepare7)
+                if (t0 === null) { an.pause(); held7.push(an); } else an.startTime = t0;
             };
+            const held7 = [];
             const tx = (x) => 'translateX(' + px7(x) + ')', ty = (y) => 'translateY(' + px7(y) + ')';
             const txy = (x, y) => 'translate(' + px7(x) + ',' + px7(y) + ')';
             const S2 = [0, 1];
@@ -2710,6 +2718,7 @@
             });
             // the copies stand where the page's lines stood: these are handed over now, not when the leap starts
             moving.forEach(L => { L.lbox.style.visibility = 'hidden'; });
+            layer.__held = held7;
             return layer;
         };
 
@@ -2756,6 +2765,8 @@
             held = { orig: b, flyer };
             // 5: the pictures of the cards made while this one is in the air, not when it is sent on (the flight runs on its own)
             if (fiveOn()) setTimeout(() => { try { warm5(); } catch (e) { console.error(e); } }, 30);
+            // 7: the whole of the right answer's leap made ready meanwhile (see prepare7)
+            if (compOn()) setTimeout(() => { try { prepare7(b); } catch (e) { console.error(e); } }, 30);
             const to = [innerWidth / 2, innerHeight / 2, 1.3];
             flyer.animate([{ transform: stand(flyer, ...centreOf(r0), 1) }, { transform: stand(flyer, ...to) }], { duration: 600 * slow(), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
             flyer.style.transform = stand(flyer, ...to);
@@ -2881,6 +2892,116 @@
             return placed;
         };
 
+        /*
+         * 7, made ahead. While a card is lifted (half a second at least), the answer it is lifted for is all but known: a right
+         * one, which takes it to the next area. Everything hop7 and plan7 do is done then: the new lines worked out, the blocks
+         * of the leap built and measured, the copies made, their animations held at their start; the page stands as it did (the
+         * blocks' first state is it). The second press has only the flight to start and the start of the rest to set. (On an old
+         * phone the press took 70 to 100 ms before the flight started, and the copies another 25 to 130 in the flight: past 60 the
+         * leap started before they were ready, and its frames came half as often.) A wrong answer, or a speed or a set's width
+         * changed in the meantime, throws it all away, and the set is laid out as it was.
+         * The card's new look is that of the right answer: it is recorded for the moment and taken back (the press records it).
+         */
+        let prep7 = null;
+        const prepare7 = (b) => {
+            if (!compOn() || prep7 || !held || held.orig !== b || row.__hold) return;
+            const tPrep = performance.now();
+            const i = Number(b.dataset.order), word = set.words[i];
+            const progress = spacedRepetitions.getWordProgress(word);
+            if (progress.stage >= 14) return;
+            const reps = (word.repetitions || []).length;
+            let target, placed;
+            pushAnswer(word, progress, true);
+            try {
+                target = levelOf(spacedRepetitions.getWordProgress(word).stage);
+                placed = makeBubble(i);
+            } finally { word.repetitions.length = reps; }
+            if (String(b.dataset.lv) === String(target)) return;      // (staying in its own area: hop's own way)
+            placed.style.visibility = 'hidden';
+            placed.dataset.lv = target;
+            const oldRows = plan3(), before = items3();
+            const m0 = row.__m4 && row.__sig4 && row.__sig4 === sig4(oldRows, row.__m4) ? row.__m4 : measure4();
+            const stops = sevenOn() ? [centreOf(b.getBoundingClientRect())].map(c => [c[0], c[1], 0.55]) : [];
+            // the items as they are to be: the card gone (a blank where it leaves its area empty), the new one at the head of its area
+            const items = before.filter(x => x !== b);
+            let blank = null;
+            if (!items.some(x => isCard(x) && String(x.dataset.lv) === String(b.dataset.lv))) {
+                blank = document.createElement('span');
+                blank.style.cssText = 'display:block;width:12px;height:46px;';
+                blank.dataset.lv = b.dataset.lv;
+                items.splice(before.indexOf(b), 0, blank);
+            }
+            const head = items.find(x => String(x.dataset.lv) === String(target));
+            if (!head) return;
+            const headBlank = isCard(head) ? null : head;
+            if (headBlank) items[items.indexOf(head)] = placed;
+            else items.splice(items.indexOf(head), 0, placed);
+            let built = null;
+            try {
+                // the new card measured where it will stand (put into its area's piece for the moment; the blocks take it from there)
+                head.parentNode.insertBefore(placed, head);
+                const k = kOf(), pr = placed.getBoundingClientRect();
+                const m1 = { w: new Map(m0.w), lineH: Math.max(m0.lineH, pr.height / k + 2 * PADV), blankH: m0.blankH };
+                m1.w.set(placed, pr.width / k);
+                const newRows = rows4(m1, items);
+                const LEG = (stops.length ? 500 : 520) * slow(), flyMs = LEG * (stops.length + 1), morphAt = flyMs - LEG;
+                row.__hold = true;
+                const desc = describe4([oldRows, newRows], [m0, m1]);
+                built = build4(desc, LEG, morphAt, 'canvas');
+                built.own.forEach(a => a.pause());
+                const geo = measure5(desc, built, LEG, morphAt);
+                const it = geo.lines.reduce((a, L) => a.concat(...L.pieces.map(P => P.items)), []).find(x => x.el === placed);
+                const land = [geo.R0.left + (it.r[1].x + it.r[1].w / 2) * geo.k, geo.R0.top + (it.r[1].y + it.r[1].h / 2) * geo.k];
+                const layer = plan7(desc, built, LEG, morphAt, null, geo);
+                prep7 = {
+                    b, target, placed, blank, headBlank, oldRows, newRows, m0, m1, desc, built, layer, held: layer.__held,
+                    stops, land, LEG, flyMs, morphAt, speed: slow(), width: row.clientWidth, ms: performance.now() - tPrep
+                };
+            } catch (e) {
+                console.error(e);
+                if (built) built.own.forEach(a => a.cancel());
+                row.querySelectorAll(':scope > div[style*="z-index: 5"]').forEach(x => x.remove());
+                if (placed.parentNode) placed.remove();
+                build4(describe4([oldRows, oldRows], [m0, m0]), 0, 0);
+                row.__sig4 = sig4(oldRows, m0);
+                row.__hold = false;
+                mo.takeRecords();
+            }
+        };
+        // The work made ahead thrown away: the set as it was, the lifted card in it, unseen, as lifting left it
+        const discard7 = () => {
+            const p = prep7;
+            if (!p) return;
+            prep7 = null;
+            p.layer.remove();
+            p.held.forEach(a => a.cancel());
+            p.built.own.forEach(a => a.cancel());
+            build4(describe4([p.oldRows, p.oldRows], [p.m0, p.m0]), 0, 0);
+            row.__sig4 = sig4(p.oldRows, p.m0);
+            row.__m4 = p.m0;
+            row.__key4 = key4(items3());
+            row.__hold = false;
+            mo.takeRecords();
+        };
+        // The second press, with the work made ahead: the flight started, all else set to start with it
+        const go7 = async (p, waiting) => {
+            prep7 = null;
+            const rec = perf5('ответ');
+            const tPress = performance.now();
+            // (the blanks kept as hop's removeFromRow and insertAt keep them)
+            if (p.blank) ghosts.push(p.blank);
+            if (p.headBlank && ghosts.indexOf(p.headBlank) >= 0) ghosts.splice(ghosts.indexOf(p.headBlank), 1);
+            let flyer = waiting;
+            if (eightOn()) flyer = renewed(flyer, p.placed, true);
+            const pts = [[...centreOf(flyer.getBoundingClientRect()), 1.3], ...p.stops, [...p.land, eightOn() ? 1 : 0.3]];
+            const keys = flight(flyer, pts, p.stops.length || sevenOn() ? 1 : 0);
+            rec.plan([['полёт', 0, p.morphAt], ['прыжок', p.morphAt, p.flyMs], ['после', p.flyMs, p.flyMs + 600]]);
+            rec.note('нажатие', performance.now() - tPress);
+            rec.note('заранее', p.ms);
+            await play7({ rec, prepared: p, oldRows: p.oldRows, newRows: p.newRows, m0: p.m0, m1: p.m1, placed: p.placed, morphAt: p.morphAt, morphMs: p.LEG, fly: { el: flyer, keys, ms: p.flyMs } });
+            return p.placed;
+        };
+
         const sixLift = (b) => enqueue(async () => { if (!held) await lift(b); });
 
         const sixConfirm = () => enqueue(async () => {
@@ -2893,11 +3014,18 @@
             // (7: first back to the area it came from, which its place, kept empty, still marks)
             // (and not through the place it lands on: that would be a second leap to the same place)
             const target = levelOf(spacedRepetitions.getWordProgress(word).stage);
+            // 7: the leap made ready while the card was lifted, if it is still the one to make
+            if (prep7) {
+                const p = prep7;
+                if (compOn() && p.b === orig && String(p.target) === String(target) && p.speed === slow() && p.width === row.clientWidth) { await go7(p, flyer); return; }
+                discard7();
+            }
             const over = sevenOn() && !staysPut(orig, target) ? [centreOf(orig.getBoundingClientRect())] : [];
             await hop(orig, target, null, flyer, over);
         });
 
         const sixWrong = (b) => enqueue(async () => {
+            if (prep7) discard7();      // (7: what was made ahead was for a right answer)
             let cur = b, waiting = null;
             if (held && held.flyer === b) { cur = held.orig; waiting = held.flyer; held = null; }
             else if (held) return;
@@ -3121,7 +3249,7 @@
     // The switch of the animation (as on the page of variants): a square with a digit, 1 = animation 8 (the app's data-anim 8),
     // 2 = animation 2. Left press: next value, right press: the one before; a press on the label lists the values.
     const animBtn = document.getElementById('anim2'), animFrame = document.getElementById('app3');
-    const ANIM_NAMES = ['Прыжки по строкам (8)', 'Выезд за край области, контуры svg', 'Области — блоки страницы', 'Блоки страницы, сдвиг только отступами', 'То же, что 4, меняющиеся строки на canvas', 'То же, что 5, весь набор на canvas, шрифт по странице', 'То же, что 4, движение только transform на композиторе'];
+    const ANIM_NAMES = ['Прыжки по строкам, контуры svg (8 в index.html)', 'Выезд за край области, контуры svg', 'Области div', 'Области div, нативный сдвиг отступами (opus)', 'Как 4, строки canvas', 'Как 5, весь набор canvas, шрифт на странице', 'Как 4, движение только transform на композиторе'];
     // (6 and 7 of the switch are 5w and 5c in the app: its 6 and 7 are old stories of one bubble)
     const ANIM_VALUE = { 1: '8', 2: '2', 3: '3', 4: '4', 5: '5', 6: '5w', 7: '5c' };
     const ANIMS = ANIM_NAMES.length;
