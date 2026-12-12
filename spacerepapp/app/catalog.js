@@ -4864,11 +4864,12 @@ function catalog(container) {
      * what was pinned (`pinned` on a set) is left where it is and read by
      * nothing -- see docs/ARCHITECTURE.md, "Список — не полка".
      *
-     * Wordcraft is kept off it for now, so that the five left stand in one
-     * line (the owner, 26 November 2026). Only off the row: the game and its
-     * page are where they were.
+     * A game can be kept off it (ROW_HIDDEN) and stay where it is otherwise,
+     * its page included. Wordcraft was, from 26 November 2026, so that the
+     * five left stood in one line; it is back from 12 December (the owner's
+     * calls, both), and a sixth game starts the row's second line.
      */
-    const ROW_HIDDEN = ['wordcraft'];
+    const ROW_HIDDEN = [];
 
     const ROW_GAMES = GAMES.filter(g => !ROW_HIDDEN.includes(g.id))
         .filter(g => !g.soon).concat(GAMES.filter(g => g.soon));

@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "0844dae0de8403f8b683f45806096354adcf74cb",
+  "short": "0844dae",
+  "date": "2026-12-12T14:20:53+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Каталог: Wordcraft вернулся в ряд игр (ROW_HIDDEN пуст)",
+  "body": "Решение владельца 12 декабря 2026. Скрыт был с 26 ноября, чтобы пять игр",
+  "parents": [],
+  "files": 2,
+  "insertions": 6,
+  "deletions": 5
+ },
+ {
   "hash": "d9642fd2c3fc6a29c5294136f14ae9f55356b5e9",
   "short": "d9642fd",
   "date": "2026-12-12T14:03:21+05:00",
