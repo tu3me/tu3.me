@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "e2c68738b3a45fd3bdad420d10fbee20542a1d0c",
+  "short": "e2c6873",
+  "date": "2026-12-13T13:43:25+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Индекс: предпросмотр для всех файлов, которые браузер показывает",
+  "body": "PREVIEW_EXT: расширения, у которых наведение и клик открывают попап",
+  "parents": [],
+  "files": 1,
+  "insertions": 14,
+  "deletions": 4
+ },
+ {
   "hash": "9dd70546307dc3116116163bc63d98af15bc9a9a",
   "short": "9dd7054",
   "date": "2026-12-13T10:34:06+05:00",
