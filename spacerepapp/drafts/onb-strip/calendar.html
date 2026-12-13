@@ -9,9 +9,14 @@
  * The calendar and the piggy bank, in place of the onboarding strip: the copy
  * of the app in app/ at ?v=20..44. The earlier ideas are in onb-strip.html.
  */
-body { margin: 0; background: #07161f; color: #9bb4c1; font: 14px system-ui, sans-serif; padding: 28px 24px; }
-.row + .row { margin-top: 56px; }
-.row { display: flex; gap: 32px; width: max-content; margin: 0 auto; padding: 0 48px; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: #07161f; color: #9bb4c1; font: 14px system-ui, sans-serif; }
+/* Layout as in drafts/word-set-view: the rows are one stage, scaled down as a whole to the window's
+   width (see the script), so the phones stand side by side and the window scrolls down the rows. */
+#shell { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: auto; display: flex; }
+#scaler { position: relative; margin: auto; flex: none; overflow: hidden; }
+.stage { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; display: flex; flex-direction: column; align-items: center; gap: 56px; padding: 28px 24px; }
+.row { display: flex; gap: 32px; flex: none; }
 figure { margin: 0; }
 figcaption { margin-bottom: 14px; text-align: center; white-space: nowrap; }
 figcaption b { color: #eef6f7; margin-right: 6px; }
@@ -24,11 +29,13 @@ iframe { display: block; width: 100%; height: 100%; border: 0; padding-top: 54px
 </style>
 </head>
 <body>
+<div id="shell"><div id="scaler"><div class="stage" id="stage">
 <div class="row" id="row"></div>
 <div class="row" id="row2"></div>
 <div class="row" id="row3"></div>
 <div class="row" id="row4"></div>
 <div class="row" id="best"></div>
+</div></div></div>
 <script>
 // The ones being compared, side by side at the end
 const B = [
@@ -74,6 +81,21 @@ document.getElementById('row').innerHTML = draw(V);
 document.getElementById('row2').innerHTML = draw(C);
 document.getElementById('row3').innerHTML = draw(S);
 document.getElementById('row4').innerHTML = draw(N);
+// The stage is drawn at one scale for all its rows: the whole of it, as wide as the window, never
+// larger than its own size. The window scrolls down the rows, and nothing else is pinched.
+const shell = document.getElementById('shell');
+const scaler = document.getElementById('scaler');
+const stage = document.getElementById('stage');
+const apply = (s) => {
+    stage.style.transform = 'scale(' + s + ')';
+    scaler.style.width = stage.offsetWidth * s + 'px';
+    scaler.style.height = stage.offsetHeight * s + 'px';
+};
+let fitted = true;   // false while a phone is pressed up to the window
+// 20 px are given up to the vertical scroll bar, which the tall stage brings and which takes the width from the stage
+function fit() { if (fitted) apply(Math.min(1, (shell.clientWidth - 20) / stage.offsetWidth)); }
+addEventListener('resize', fit);
+fit();
 // One press, one zoom, so that the screen of this phone takes the screen of
 // the device; pressed again, back. Nothing is held: pinch and scroll work on.
 //
@@ -116,10 +138,15 @@ document.addEventListener('click', (event) => {
         return;
     }
 
-    const now = Number(document.body.style.zoom) || 1;
+    // A mouse: the phone is pressed up to the window (as far as its width and height let it), and the
+    // window is scrolled to it; pressed again, the whole stage comes back.
+    fitted = back;
+    if (back) { fit(); return; }
 
-    document.body.style.zoom = back ? 1 : now * view.height / screen.getBoundingClientRect().height;
-    show();
+    const phone = notch.parentElement;
+    apply(Math.min(shell.clientWidth / phone.offsetWidth, shell.clientHeight / phone.offsetHeight));
+    const r = phone.getBoundingClientRect(), b = shell.getBoundingClientRect();
+    shell.scrollBy(r.left - b.left - (shell.clientWidth - r.width) / 2, r.top - b.top);
 });
 </script>
 </body>

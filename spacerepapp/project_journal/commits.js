@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "9dd70546307dc3116116163bc63d98af15bc9a9a",
+  "short": "9dd7054",
+  "date": "2026-12-13T10:34:06+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Индекс: предпросмотр html по наведению и клику, макеты в ряд",
+  "body": "tree-index.py: клик или наведение на расширение .html открывает общий",
+  "parents": [],
+  "files": 3,
+  "insertions": 187,
+  "deletions": 17
+ },
+ {
   "hash": "9d6b907b24122e859099eab2203687867a0673a4",
   "short": "9d6b907",
   "date": "2026-12-12T23:58:13+05:00",
