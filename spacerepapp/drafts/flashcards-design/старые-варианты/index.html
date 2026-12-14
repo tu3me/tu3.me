@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" class="game-page">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=350">
+    <!-- Черновик: варианты Flashcards по истории git. Макет без сервера и без хранилища браузера:
+         localStorage/sessionStorage, IndexedDB, сеть и синхронизация заменены заглушками из stub/.
+         Ядро (core/) берётся из app/ текущей версии; игра — файл выбранного варианта. -->
+    <meta name="theme-color" content="#0f172a">
+    <title>Flashcards — варианты по дням</title>
+    <!-- Первым: подменяет localStorage и sessionStorage до того, как prepaint читает их. -->
+    <script src="stub/memory-storage.js"></script>
+    <script src="../../../app/core/prepaint.js"></script>
+    <link rel="stylesheet" href="../../../app/core/app.css">
+</head>
+
+<body>
+    <nav id="versions" style="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;gap:6px;align-items:center;padding:6px;background:#0f172a;font:12px sans-serif"></nav>
+    <script src="../../../app/core/tokens.js" defer></script>
+    <script src="../../../app/core/base.js" defer></script>
+    <script src="../../../app/core/track.js" defer></script>
+    <script src="../../../app/core/srs.js" defer></script>
+    <script src="test-set.js"></script>
+    <script src="stub/storage.js" defer></script>
+    <script src="../../../app/core/migrate.js" defer></script>
+    <script src="../../../app/core/speech.js" defer></script>
+    <script src="../../../app/core/store.js" defer></script>
+    <script src="stub/remote.js" defer></script>
+    <script src="stub/sync.js" defer></script>
+    <script src="../../../app/core/sfx.js" defer></script>
+    <script src="../../../app/core/game-page.js" defer></script>
+    <script src="versions.js"></script>
+    <script>
+        // Варианты игры: ключ — значение ?v=, путь — файл игры относительно этой страницы.
+        // Первый — до коробок (0ce90d8), дальше — каждый коммит из versions.js.
+        const VERSIONS = [['old', '0ce90d8 · до коробок', 'flashcards.js'],
+            ...COMMIT_VERSIONS.map(([hash, label, path]) => [hash, label, path])];
+
+        // Без ?set игра не стартует: адрес без набора и без сохранённой сессии
+        // игра отправляет на «домой» — то есть на эту же страницу, и получается цикл.
+        // Поэтому если набора нет, сразу добавляем тестовый.
+        const params = new URLSearchParams(location.search);
+        const set = params.get('set');
+        const last = VERSIONS[VERSIONS.length - 1][0];
+        const v = params.get('v') || last;
+        const file = (VERSIONS.find(([key]) => key === v) || VERSIONS[VERSIONS.length - 1])[2];
+
+        if (!set) {
+            location.replace(`?v=${v}&set=${TEST_SET_ID}`);
+        } else {
+            document.addEventListener('DOMContentLoaded', () => {
+                // Дропдаун со всеми вариантами и стрелки ◀ ▶ — по одному варианту назад и вперёд.
+                const nav = document.getElementById('versions');
+                const go = (key) => { location.href = `?v=${key}&set=${encodeURIComponent(set)}`; };
+                const found = VERSIONS.findIndex(([key]) => key === v);
+                const idx = found < 0 ? VERSIONS.length - 1 : found;
+                const arrow = (text, disabled, onClick) => {
+                    const b = document.createElement('button');
+                    b.textContent = text;
+                    b.disabled = disabled;
+                    b.style.cssText = 'padding:6px 10px;border-radius:6px;border:0;color:#fff;background:#334155;font:inherit';
+                    b.onclick = onClick;
+                    return b;
+                };
+                nav.appendChild(arrow('◀', idx <= 0, () => go(VERSIONS[idx - 1][0])));
+                const select = document.createElement('select');
+                select.style.cssText = 'flex:1;min-width:0;padding:6px;border-radius:6px;font:inherit';
+                VERSIONS.forEach(([key, label]) => {
+                    const o = document.createElement('option');
+                    o.value = key;
+                    o.textContent = label;
+                    if (key === VERSIONS[idx][0]) o.selected = true;
+                    select.appendChild(o);
+                });
+                select.onchange = () => go(select.value);
+                nav.appendChild(select);
+                nav.appendChild(arrow('▶', idx >= VERSIONS.length - 1, () => go(VERSIONS[idx + 1][0])));
+
+                const s = document.createElement('script');
+                s.src = file;
+                s.async = false;
+                document.body.appendChild(s);
+            });
+        }
+    </script>
+</body>
+
+</html>

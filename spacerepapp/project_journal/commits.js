@@ -1,5 +1,53 @@
 window.COMMITS = [
  {
+  "hash": "651488b8ead33cb19b607ffd9cb3839b55360130",
+  "short": "651488b",
+  "date": "2026-12-14T22:19:53+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик Flashcards: механики по коробкам, 3 карточки на коробку, вариант 8",
+  "body": "- Механика игры по коробке: 1 — карточка, 2 и 4 — тест, 3, 5, 7 — wordcraft, 6, 8, 9 — соты, 10–14 — случайная из тестов, wordcraft и сот",
+  "parents": [],
+  "files": 3,
+  "insertions": 103,
+  "deletions": 16
+ },
+ {
+  "hash": "0cd9d092387d659d32684e7285b7c6ff97f138ff",
+  "short": "0cd9d09",
+  "date": "2026-12-14T16:18:30+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик Flashcards: варианты значков 3–7, тема в адресе",
+  "body": "drafts/flashcards-design/:",
+  "parents": [],
+  "files": 3,
+  "insertions": 318,
+  "deletions": 6
+ },
+ {
+  "hash": "674affac7d6f1fc96a96f32d7394bece12002376",
+  "short": "674affa",
+  "date": "2026-12-14T11:22:19+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик: рабочий макет Flashcards и старые варианты отдельно",
+  "body": "drafts/flashcards-design/ теперь рабочая папка:",
+  "parents": [],
+  "files": 195,
+  "insertions": 4372,
+  "deletions": 15545
+ },
+ {
+  "hash": "e4434bc65a82b136781015563ca888822f4ff6bc",
+  "short": "e4434bc",
+  "date": "2026-12-13T21:01:47+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик: варианты Flashcards по истории git",
+  "body": "Папка drafts/flashcards-design для просмотра старых вариантов игры:",
+  "parents": [],
+  "files": 185,
+  "insertions": 243939,
+  "deletions": 0
+ },
+ {
   "hash": "e2c68738b3a45fd3bdad420d10fbee20542a1d0c",
   "short": "e2c6873",
   "date": "2026-12-13T13:43:25+05:00",

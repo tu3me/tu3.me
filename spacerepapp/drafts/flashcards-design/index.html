@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" class="game-page">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=350">
+    <!-- Рабочий макет Flashcards: последняя версия игры (коммит 06d4986, 26 ноября).
+         Без сервера и без хранилища браузера: stub/ подменяет localStorage, sessionStorage,
+         IndexedDB, сеть и синхронизацию. Ядро (core/) берётся из app/. -->
+    <meta name="theme-color" content="#0f172a">
+    <title>Flashcards — макет</title>
+    <script src="stub/memory-storage.js"></script>
+    <script src="../../app/core/prepaint.js"></script>
+    <link rel="stylesheet" href="../../app/core/app.css">
+    <style>
+        .sw { width: 22px; height: 22px; padding: 0; box-sizing: border-box; cursor: pointer; vertical-align: middle; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 12px/1 system-ui, sans-serif; }
+        .sw:hover { border-color: #27272a; }
+        .opt-label { cursor: pointer; border-bottom: 1px dotted #a1a1aa; }
+        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 150px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
+        .opt-tip button { display: flex; gap: 8px; width: 100%; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer; }
+        .opt-tip button:hover { background: #f4f4f5; }
+        .opt-tip button.on { font-weight: 700; background: #e4e4e7; }
+        .opt-tip b { flex: none; width: 16px; color: #71717a; font-weight: 700; }
+    </style>
+</head>
+
+<body>
+    <script src="../../app/core/tokens.js" defer></script>
+    <script src="../../app/core/base.js" defer></script>
+    <script src="../../app/core/track.js" defer></script>
+    <script src="../../app/core/srs.js" defer></script>
+    <script src="test-set.js"></script>
+    <script src="stub/storage.js" defer></script>
+    <script src="../../app/core/migrate.js" defer></script>
+    <script src="../../app/core/speech.js" defer></script>
+    <script src="../../app/core/store.js" defer></script>
+    <script src="stub/remote.js" defer></script>
+    <script src="stub/sync.js" defer></script>
+    <script src="../../app/core/sfx.js" defer></script>
+    <script src="../../app/core/game-page.js" defer></script>
+    <script>
+        // Без ?set игра не стартует (уйдёт «домой» — на эту же страницу), поэтому сразу
+        // добавляем тестовый набор. Игра грузится только когда набор есть.
+        const params = new URLSearchParams(location.search);
+        if (!params.get('set')) {
+            location.replace(`?set=${TEST_SET_ID}`);
+        } else {
+            // Значки на коробках (вариант 2). Коробка 1 не меняется. 2–3 Quiz, 4–5 Spell,
+            // 6–7 Honeycomb; дальше значок и цвет случайные, один раз на коробку за загрузку.
+            const MODE = Number(params.get('b')) || 1;
+            const BADGE_ON = MODE > 1;
+            const MEDAL = {
+                Quiz: `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x=".5" y="1.8" width="32" height="9.4" rx="2.6"/><rect x=".5" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x=".5" y=".5" width="32" height="9.4" rx="2.6" fill="#e3ad22"/><g fill="#f2cd62"><rect x=".5" y="13.2" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="13.2" width="15.2" height="8.6" rx="2.2"/></g></g><rect x="2.1" y="1.5" width="28.8" height="1.5" rx=".75" fill="#fff" opacity=".38"/></svg>`,
+                Spell: `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><circle cx="5.6" cy="8.3" r="5.2"/><circle cx="16.5" cy="8.3" r="5.2"/><circle cx="27.4" cy="8.3" r="5.2"/><circle cx="5.6" cy="7" r="5.2" fill="#9b72d4"/><circle cx="16.5" cy="7" r="5.2" fill="#b796e0"/><circle cx="27.4" cy="7" r="5.2" fill="#d6c6f0"/><g fill="#b796e0"><rect x="1.1" y="18.6" width="9" height="3" rx="1.5"/><rect x="12" y="18.6" width="9" height="3" rx="1.5"/><rect x="22.9" y="18.6" width="9" height="3" rx="1.5"/></g></g><g fill="#fff" opacity=".5"><ellipse cx="4" cy="4.6" rx="1.8" ry="1"/><ellipse cx="14.9" cy="4.6" rx="1.8" ry="1"/><ellipse cx="25.8" cy="4.6" rx="1.8" ry="1"/></g></svg>`,
+                Honeycomb: `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9" stroke-linejoin="round" transform="translate(.46 0)"><polygon points="10.84,10.75 5.65,13.75 0.45,10.75 0.45,4.75 5.65,1.75 10.84,4.75"/><polygon points="10.84,9.45 5.65,12.45 0.45,9.45 0.45,3.45 5.65,0.45 10.84,3.45" fill="#3d8bd4"/><ellipse cx="4.45" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="21.23,10.75 16.04,13.75 10.84,10.75 10.84,4.75 16.04,1.75 21.23,4.75"/><polygon points="21.23,9.45 16.04,12.45 10.84,9.45 10.84,3.45 16.04,0.45 21.23,3.45" fill="#6fb0ea"/><ellipse cx="14.84" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="31.63,10.75 26.43,13.75 21.23,10.75 21.23,4.75 26.43,1.75 31.63,4.75"/><polygon points="31.63,9.45 26.43,12.45 21.23,9.45 21.23,3.45 26.43,0.45 31.63,3.45" fill="#3d8bd4"/><ellipse cx="25.23" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="16.04,19.75 10.84,22.75 5.65,19.75 5.65,13.75 10.84,10.75 16.04,13.75"/><polygon points="16.04,18.45 10.84,21.45 5.65,18.45 5.65,12.45 10.84,9.45 16.04,12.45" fill="#559ee0"/><ellipse cx="9.64" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="26.43,19.75 21.23,22.75 16.04,19.75 16.04,13.75 21.23,10.75 26.43,13.75"/><polygon points="26.43,18.45 21.23,21.45 16.04,18.45 16.04,12.45 21.23,9.45 26.43,12.45" fill="#559ee0"/><ellipse cx="20.03" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/></g></svg>`
+            };
+            // Значки 4: у Quiz снизу три карточки (общая ширина та же)
+            const QUIZ4 = `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x=".5" y="1.8" width="32" height="9.4" rx="2.6"/><rect x=".5" y="14.5" width="9.67" height="8.6" rx="2.2"/><rect x="11.67" y="14.5" width="9.67" height="8.6" rx="2.2"/><rect x="22.83" y="14.5" width="9.67" height="8.6" rx="2.2"/><rect x=".5" y=".5" width="32" height="9.4" rx="2.6" fill="#e3ad22"/><g fill="#f2cd62"><rect x=".5" y="13.2" width="9.67" height="8.6" rx="2.2"/><rect x="11.67" y="13.2" width="9.67" height="8.6" rx="2.2"/><rect x="22.83" y="13.2" width="9.67" height="8.6" rx="2.2"/></g></g><rect x="2.1" y="1.5" width="28.8" height="1.5" rx=".75" fill="#fff" opacity=".38"/></svg>`;
+            // На второй коробке Quiz остаётся прежним, у остальных в варианте 4 — три карточки снизу
+            // Значки 4: на 4-й коробке Spell с двумя шариками, на 6-й — с четырьмя (5-я остаётся с тремя)
+            const SPELL2 = `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><circle cx="11" cy="8.3" r="5.2"/><circle cx="22" cy="8.3" r="5.2"/><circle cx="11" cy="7.000000000000001" r="5.2" fill="#9b72d4"/><circle cx="22" cy="7.000000000000001" r="5.2" fill="#b796e0"/><g fill="#b796e0"><rect x="6.5" y="18.6" width="9" height="3" rx="1.5"/><rect x="17.5" y="18.6" width="9" height="3" rx="1.5"/></g></g><g fill="#fff" opacity=".5"><ellipse cx="9.4" cy="4.6" rx="1.8" ry="1"/><ellipse cx="20.4" cy="4.6" rx="1.8" ry="1"/></g></svg>`;
+            const SPELL4 = `<svg viewBox="0 0 44 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><circle cx="5.6" cy="8.3" r="5.2"/><circle cx="16.5" cy="8.3" r="5.2"/><circle cx="27.4" cy="8.3" r="5.2"/><circle cx="38.3" cy="8.3" r="5.2"/><circle cx="5.6" cy="7.000000000000001" r="5.2" fill="#9b72d4"/><circle cx="16.5" cy="7.000000000000001" r="5.2" fill="#b796e0"/><circle cx="27.4" cy="7.000000000000001" r="5.2" fill="#d6c6f0"/><circle cx="38.3" cy="7.000000000000001" r="5.2" fill="#b796e0"/><g fill="#b796e0"><rect x="1.1" y="18.6" width="9" height="3" rx="1.5"/><rect x="12.0" y="18.6" width="9" height="3" rx="1.5"/><rect x="22.9" y="18.6" width="9" height="3" rx="1.5"/><rect x="33.8" y="18.6" width="9" height="3" rx="1.5"/></g></g><g fill="#fff" opacity=".5"><ellipse cx="4.0" cy="4.6" rx="1.8" ry="1"/><ellipse cx="14.9" cy="4.6" rx="1.8" ry="1"/><ellipse cx="25.8" cy="4.6" rx="1.8" ry="1"/><ellipse cx="36.7" cy="4.6" rx="1.8" ry="1"/></g></svg>`;
+            // Ширина значка: на 6-й коробке шире (шарики того же размера), высота та же
+            // Значки 4: местами поменяны 3↔4, 6↔7, 9↔12 (картинки переставлены, номера коробок те же)
+            const SWAP4 = { 3: 4, 4: 3, 6: 7, 7: 6 };
+            // Коробки 10–14 с карточкой и вопросительным знаком; цвет передней карточки пока случайный (один раз на коробку)
+            const CARD_BOXES = [10, 11, 12, 13, 14];
+            // Цвет от зелёного (самая лёгкая) к красному (самая сложная): растёт с номером коробки
+            const CARD_RAMP = { 10: '#a8c54a', 11: '#e3ad22', 12: '#e0733a', 13: '#d6453d', 14: '#e8141e' };
+            // На 14-й — огонь по нижней грани карточки и в углах: языки выступают из-под низа и рисуются поверх карточки
+            // Огонь обвивает карточку: снизу и с боков (по обеим сторонам, языки вверх и наружу).
+            // Холст для 14-й расширен (viewBox -5 -5 43 35), чтобы языки не резало рамкой svg; карточку сдвигаем обратно в applyCard
+            // Огонь: языки в три слоя (тёмно-красный край, оранжевое тело, жёлтое ядро у основания).
+            // Нижние основания чуть выше наклонного низа карточки, боковые языки — по её краям
+            const FLAME_COLS = ['#8f1208', '#ff6a00', '#ffd23f'];
+            // Язык: узкий у кончика, широкий у основания, края волнистые (как у настоящего пламени), кончик чуть заворачивает вбок.
+            // cx — центр основания, W — ширина у основания, by — основание (на нижней грани), H — высота, lean — смещение кончика, ph — фаза волны
+            const flame = (cx, W, by, H, lean, ph) => [1, 0.62, 0.3].map((k, i) => {
+                const N = 9, L = [], R = [];
+                for (let j = 0; j <= N; j++) {
+                    const t = j / N;
+                    const y = by - H * k * t;
+                    const xc = cx + lean * k * t * t + Math.sin(t * 6 + ph) * 0.7 * t * k;
+                    const hw = (W * k * Math.pow(1 - t, 0.7) * (1 + 0.2 * Math.sin(t * 8 + ph))) / 2 + 0.05;
+                    L.push(`${(xc - hw).toFixed(2)} ${y.toFixed(2)}`);
+                    R.push(`${(xc + hw).toFixed(2)} ${y.toFixed(2)}`);
+                }
+                // Низ языка не плоский срез, а закруглён: от правого края к левому дуга чуть вверх (основания остаются на месте)
+                return `<path d="M${L.join(' L')} L${R.reverse().join(' L')} Q${cx.toFixed(2)} ${(by - 1.4 * k).toFixed(2)} ${L[0]} Z" fill="${FLAME_COLS[i]}"/>`;
+            }).join('');
+            // Языки: по краям и по бокам высокие, в середине ниже — чтобы знак вопроса был виден
+            // Языки прежней формы, повёрнуты: левый — влево, правый — вправо, нижние — веером от центра
+            const FIRE = flame(0, 4.5, 22.8, 14, -3.5, 0.5) + flame(26, 4.5, 20.7, 13, 3.5, 5)
+                + flame(3.5, 6, 23.1, 19, -2.5, 2) + flame(10, 6, 22.5, 11, 0, 4)
+                + flame(16.5, 6.5, 21.8, 18, 2.5, 1) + flame(22.5, 6, 21.1, 13, 4, 3);
+            // CARD_Q объявлен ниже, поэтому собираем рисунок при вызове, а не здесь.
+            // Знак вопроса белый
+            const cardQ = (n) => {
+                let art = CARD_Q.replace('fill="#1d2f3d">?', 'fill="#fff">?');
+                if (n === 14) art = art.replace('</svg>', FIRE + '</svg>').replace('viewBox="0 0 33 24"', 'viewBox="-5 -5 43 35"');
+                return art.replace('fill="#e3ad22"', `fill="${CARD_RAMP[n]}"`);
+            };
+            // Пятая версия: значки крупнее (K), размер внутри svg задаём явно; overflow visible — чтобы контур у края не резало
+            const K = (MODE === 5 || MODE === 7 || MODE === 8) ? 1.4 : 1;
+            const fit = (art, w, h) => art.replace(/<svg(?: width="[^"]*")?(?: height="[^"]*")?/, `<svg width="${w}" height="${h}" overflow="visible"`);
+            const badgeW = (art) => art === SPELL4 ? 29.33 : art === HEX9_R ? 28 : art === SQ15 ? 26.67 : 22;
+            // Значки 4: шестигранники на 7-й (3), 8-й (5, как прежде на 7-й) и 9-й (7); на 9-й шире
+            const HEX3 = `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9" stroke-linejoin="round"><polygon points="21.24,10.75 16.04,13.75 10.84,10.75 10.84,4.75 16.04,1.75 21.24,4.75"/><polygon points="21.24,9.45 16.04,12.45 10.84,9.45 10.84,3.45 16.04,0.4500000000000002 21.24,3.45" fill="#6fb0ea"/><ellipse cx="14.84" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="16.04,19.75 10.84,22.75 5.64,19.75 5.64,13.75 10.84,10.75 16.04,13.75"/><polygon points="16.04,18.45 10.84,21.45 5.64,18.45 5.64,12.45 10.84,9.45 16.04,12.45" fill="#559ee0"/><ellipse cx="9.64" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="26.43,19.75 21.23,22.75 16.03,19.75 16.03,13.75 21.23,10.75 26.43,13.75"/><polygon points="26.43,18.45 21.23,21.45 16.03,18.45 16.03,12.45 21.23,9.45 26.43,12.45" fill="#559ee0"/><ellipse cx="20.03" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/></g></svg>`;
+            const HEX9 = `<svg viewBox="0 0 42 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9" stroke-linejoin="round"><g transform="translate(5 0)"><polygon points="10.850000000000001,10.75 5.65,13.75 0.4500000000000002,10.75 0.4500000000000002,4.75 5.65,1.75 10.850000000000001,4.75"/><polygon points="10.850000000000001,9.45 5.65,12.45 0.4500000000000002,9.45 0.4500000000000002,3.45 5.65,0.4500000000000002 10.850000000000001,3.45" fill="#3d8bd4"/><ellipse cx="4.45" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="21.24,10.75 16.04,13.75 10.84,10.75 10.84,4.75 16.04,1.75 21.24,4.75"/><polygon points="21.24,9.45 16.04,12.45 10.84,9.45 10.84,3.45 16.04,0.4500000000000002 21.24,3.45" fill="#6fb0ea"/><ellipse cx="14.84" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="31.63,10.75 26.43,13.75 21.23,10.75 21.23,4.75 26.43,1.75 31.63,4.75"/><polygon points="31.63,9.45 26.43,12.45 21.23,9.45 21.23,3.45 26.43,0.4500000000000002 31.63,3.45" fill="#3d8bd4"/><ellipse cx="25.23" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="5.65,19.75 0.45,22.75 -4.75,19.75 -4.75,13.75 0.45,10.75 5.65,13.75"/><polygon points="5.65,18.45 0.45,21.45 -4.75,18.45 -4.75,12.45 0.45,9.45 5.65,12.45" fill="#559ee0"/><ellipse cx="-0.75" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="16.04,19.75 10.84,22.75 5.64,19.75 5.64,13.75 10.84,10.75 16.04,13.75"/><polygon points="16.04,18.45 10.84,21.45 5.64,18.45 5.64,12.45 10.84,9.45 16.04,12.45" fill="#559ee0"/><ellipse cx="9.64" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="26.43,19.75 21.23,22.75 16.03,19.75 16.03,13.75 21.23,10.75 26.43,13.75"/><polygon points="26.43,18.45 21.23,21.45 16.03,18.45 16.03,12.45 21.23,9.45 26.43,12.45" fill="#559ee0"/><ellipse cx="20.03" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="36.83,19.75 31.63,22.75 26.43,19.75 26.43,13.75 31.63,10.75 36.83,13.75"/><polygon points="36.83,18.45 31.63,21.45 26.43,18.45 26.43,12.45 31.63,9.45 36.83,12.45" fill="#559ee0"/><ellipse cx="30.43" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/></g></g></svg>`;
+            // На 9-й два случайных шестигранника — тёмные (выбираются один раз при загрузке)
+            const HEX9_DARK = '#24384a';
+            const HEX9_R = (() => {
+                const pick = new Set();
+                const total = (HEX9.match(/fill="(#3d8bd4|#6fb0ea|#559ee0)"/g) || []).length;
+                while (pick.size < 2) pick.add(Math.floor(Math.random() * total));
+                let k = -1;
+                return HEX9.replace(/fill="(#3d8bd4|#6fb0ea|#559ee0)"/g, (m) => { k++; return pick.has(k) ? `fill="${HEX9_DARK}"` : m; });
+            })();
+            // Седьмая версия — зима: ледяные коробки, белые шапки; значки как в третьей
+            if (MODE === 6) {
+                const st = document.createElement('style');
+                st.textContent = `
+                    body, html { background: linear-gradient(180deg, #0c2339 0%, #1b4266 60%, #2a5b85 100%) !important; }
+                    nav { background: #0c2339 !important; }
+                    .flashcards-box-art { filter: hue-rotate(195deg) saturate(.4) brightness(1.3) contrast(.95); }
+                    .flashcards-box::after { content: ''; position: absolute; left: 8%; right: 8%; top: -4px; height: 16px; filter: drop-shadow(0 1px 1px rgba(20, 40, 60, .4)); z-index: 4; pointer-events: none; }
+                    .flashcards-box[data-box="1"]::after, .flashcards-box[data-box="5"]::after, .flashcards-box[data-box="9"]::after, .flashcards-box[data-box="13"]::after { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g0' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.55' stop-color='%23f2f7fc'/><stop offset='1' stop-color='%23aec6dc'/></linearGradient><filter id='b0' x='-5%' y='-10%' width='110%' height='130%'><feGaussianBlur stdDeviation='.25'/></filter></defs><path d='M0 11.50 Q2.89 6.66 5.79 8.36 Q9.25 4.46 12.72 6.44 Q18.03 4.34 23.33 5.60 Q26.58 3.33 29.83 5.33 Q35.68 4.32 41.53 6.26 Q45.23 4.42 48.93 6.64 Q51.70 2.70 54.47 3.44 Q58.79 1.69 63.12 3.29 Q66.46 1.43 69.79 6.46 Q72.58 2.88 75.36 4.25 Q79.10 3.15 82.84 6.98 Q87.24 5.22 91.64 8.13 Q95.07 6.39 98.50 8.91 Q99.25 7.31 100.00 11.50 Q50.00 20.00 0 11.50 Z' fill='url(%23g0)' filter='url(%23b0)'/><path d='M37.4 6.3 Q45.4 5.1 53.4 6.7' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M15.1 6.3 Q23.1 5.1 31.1 6.7' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M5.0 11.5 Q50.0 21.0 95.0 11.5' stroke='%237d98b3' stroke-width='1.00' fill='none' opacity='.35'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-box[data-box="2"]::after, .flashcards-box[data-box="6"]::after, .flashcards-box[data-box="10"]::after, .flashcards-box[data-box="14"]::after { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g1' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.55' stop-color='%23f2f7fc'/><stop offset='1' stop-color='%23aec6dc'/></linearGradient><filter id='b1' x='-5%' y='-10%' width='110%' height='130%'><feGaussianBlur stdDeviation='.25'/></filter></defs><path d='M0 11.50 Q4.78 5.50 9.56 6.83 Q14.98 3.47 20.40 4.16 Q23.21 3.02 26.01 4.56 Q31.95 2.01 37.89 2.91 Q42.92 1.96 47.94 6.69 Q53.04 3.66 58.14 4.92 Q63.94 3.49 69.74 4.24 Q73.72 1.22 77.69 2.97 Q83.32 2.17 88.96 8.02 Q94.15 7.42 99.34 9.01 Q99.67 7.69 100.00 11.50 Q50.00 20.00 0 11.50 Z' fill='url(%23g1)' filter='url(%23b1)'/><path d='M32.4 5.5 Q40.4 4.3 48.4 5.9' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M62.1 6.6 Q70.1 5.4 78.1 7.0' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M5.0 11.5 Q50.0 21.0 95.0 11.5' stroke='%237d98b3' stroke-width='1.00' fill='none' opacity='.35'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-box[data-box="3"]::after, .flashcards-box[data-box="7"]::after, .flashcards-box[data-box="11"]::after { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g2' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.55' stop-color='%23f2f7fc'/><stop offset='1' stop-color='%23aec6dc'/></linearGradient><filter id='b2' x='-5%' y='-10%' width='110%' height='130%'><feGaussianBlur stdDeviation='.25'/></filter></defs><path d='M0 11.50 Q5.56 5.38 11.12 6.84 Q14.70 4.15 18.28 5.99 Q22.12 4.71 25.97 5.83 Q28.80 1.52 31.63 2.89 Q35.17 1.39 38.71 5.47 Q44.13 3.89 49.55 5.25 Q53.88 3.87 58.21 4.58 Q61.21 3.70 64.21 5.46 Q67.00 3.34 69.78 4.44 Q75.92 3.82 82.05 5.06 Q85.03 4.42 88.02 5.79 Q92.53 4.23 97.04 9.10 Q98.52 7.31 100.00 11.50 Q50.00 20.00 0 11.50 Z' fill='url(%23g2)' filter='url(%23b2)'/><path d='M63.6 6.0 Q71.6 4.8 79.6 6.4' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M71.5 6.0 Q79.5 4.8 87.5 6.4' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M5.0 11.5 Q50.0 21.0 95.0 11.5' stroke='%237d98b3' stroke-width='1.00' fill='none' opacity='.35'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-box[data-box="4"]::after, .flashcards-box[data-box="8"]::after, .flashcards-box[data-box="12"]::after { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><defs><linearGradient id='g3' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.55' stop-color='%23f2f7fc'/><stop offset='1' stop-color='%23aec6dc'/></linearGradient><filter id='b3' x='-5%' y='-10%' width='110%' height='130%'><feGaussianBlur stdDeviation='.25'/></filter></defs><path d='M0 11.50 Q5.21 6.47 10.42 7.16 Q15.43 2.25 20.44 3.91 Q25.08 3.02 29.72 5.98 Q35.35 4.89 40.99 6.67 Q45.48 4.96 49.96 6.00 Q53.44 4.68 56.91 6.70 Q62.66 5.05 68.42 6.38 Q72.12 4.59 75.83 5.38 Q81.08 4.74 86.32 6.03 Q91.66 4.27 96.99 7.73 Q98.49 6.96 100.00 11.50 Q50.00 20.00 0 11.50 Z' fill='url(%23g3)' filter='url(%23b3)'/><path d='M37.5 7.0 Q45.5 5.8 53.5 7.4' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M21.5 5.2 Q29.5 4.0 37.5 5.6' stroke='%23ffffff' stroke-width='1.60' fill='none' opacity='.85' stroke-linecap='round'/><path d='M5.0 11.5 Q50.0 21.0 95.0 11.5' stroke='%237d98b3' stroke-width='1.00' fill='none' opacity='.35'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-box::before { content: ''; position: absolute; top: 3px; height: 13px; width: 24%; z-index: 4; pointer-events: none; display: none; }
+                    .flashcards-plank::before { content: ''; position: absolute; top: -4px; height: 7px; z-index: 6; pointer-events: none; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'><defs><linearGradient id='g40' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='1' stop-color='%23b9cfe3'/></linearGradient><filter id='b40' x='-2%' y='-10%' width='104%' height='130%'><feGaussianBlur stdDeviation='.2'/></filter></defs><path d='M0 5.50 Q3.09 2.02 6.19 2.79 Q9.59 1.83 12.99 3.67 Q15.64 2.25 18.30 2.80 Q20.31 1.83 22.32 2.74 Q25.33 1.64 28.35 2.49 Q30.60 1.97 32.85 2.33 Q35.95 1.06 39.06 2.21 Q41.23 1.15 43.41 3.43 Q46.06 2.42 48.70 3.62 Q51.78 3.08 54.86 3.71 Q56.40 2.35 57.94 3.35 Q60.10 2.73 62.26 3.61 Q64.55 2.81 66.85 3.16 Q68.94 1.85 71.03 2.96 Q74.37 2.03 77.71 3.72 Q79.34 2.55 80.98 3.08 Q83.38 1.76 85.78 2.48 Q87.89 2.02 90.01 3.12 Q91.77 2.02 93.54 3.60 Q95.27 2.81 97.01 3.41 Q98.50 2.35 100.00 5.50 L100 8 L0 8 Z' fill='url(%23g40)' filter='url(%23b40)'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-plank:nth-child(1)::before { left: 2%; right: 40%; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'><defs><linearGradient id='g40' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='1' stop-color='%23b9cfe3'/></linearGradient><filter id='b40' x='-2%' y='-10%' width='104%' height='130%'><feGaussianBlur stdDeviation='.2'/></filter></defs><path d='M0 5.50 Q3.09 2.02 6.19 2.79 Q9.59 1.83 12.99 3.67 Q15.64 2.25 18.30 2.80 Q20.31 1.83 22.32 2.74 Q25.33 1.64 28.35 2.49 Q30.60 1.97 32.85 2.33 Q35.95 1.06 39.06 2.21 Q41.23 1.15 43.41 3.43 Q46.06 2.42 48.70 3.62 Q51.78 3.08 54.86 3.71 Q56.40 2.35 57.94 3.35 Q60.10 2.73 62.26 3.61 Q64.55 2.81 66.85 3.16 Q68.94 1.85 71.03 2.96 Q74.37 2.03 77.71 3.72 Q79.34 2.55 80.98 3.08 Q83.38 1.76 85.78 2.48 Q87.89 2.02 90.01 3.12 Q91.77 2.02 93.54 3.60 Q95.27 2.81 97.01 3.41 Q98.50 2.35 100.00 5.50 L100 8 L0 8 Z' fill='url(%23g40)' filter='url(%23b40)'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-plank:nth-child(2)::before { left: 30%; right: 4%; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'><defs><linearGradient id='g41' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='1' stop-color='%23b9cfe3'/></linearGradient><filter id='b41' x='-2%' y='-10%' width='104%' height='130%'><feGaussianBlur stdDeviation='.2'/></filter></defs><path d='M0 5.50 Q2.91 1.79 5.82 2.92 Q9.15 2.26 12.48 2.99 Q14.40 2.07 16.32 3.19 Q18.15 2.09 19.98 3.41 Q21.75 2.74 23.52 3.80 Q26.18 1.83 28.85 2.53 Q31.47 1.47 34.09 3.09 Q36.97 1.57 39.86 2.47 Q42.68 1.58 45.50 2.27 Q47.62 1.24 49.74 2.47 Q51.85 1.57 53.97 2.70 Q57.26 1.66 60.55 3.33 Q63.24 2.54 65.92 3.66 Q67.47 1.73 69.01 2.81 Q71.14 2.35 73.27 3.33 Q75.21 2.04 77.15 2.78 Q79.50 2.16 81.85 2.56 Q83.90 1.99 85.94 2.55 Q87.50 1.91 89.06 3.62 Q90.89 1.45 92.71 2.56 Q95.21 1.64 97.71 3.12 Q98.86 2.19 100.00 5.50 L100 8 L0 8 Z' fill='url(%23g41)' filter='url(%23b41)'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-plank:nth-child(3)::before { left: 8%; right: 22%; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'><defs><linearGradient id='g42' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='1' stop-color='%23b9cfe3'/></linearGradient><filter id='b42' x='-2%' y='-10%' width='104%' height='130%'><feGaussianBlur stdDeviation='.2'/></filter></defs><path d='M0 5.50 Q3.38 3.23 6.76 3.76 Q9.91 1.64 13.06 2.41 Q15.60 1.27 18.14 2.51 Q20.15 1.82 22.16 2.96 Q24.18 1.54 26.19 2.46 Q29.27 1.52 32.35 3.34 Q35.64 2.79 38.93 3.59 Q41.89 1.20 44.84 2.39 Q47.94 1.73 51.03 3.70 Q54.15 1.50 57.27 2.47 Q58.80 1.36 60.34 2.83 Q62.73 1.99 65.12 3.07 Q68.51 1.65 71.91 2.49 Q74.10 1.85 76.29 2.59 Q78.07 1.36 79.84 2.49 Q81.72 2.06 83.60 3.59 Q86.17 1.61 88.74 2.27 Q91.12 1.40 93.50 3.14 Q96.51 2.43 99.52 3.29 Q99.76 2.18 100.00 5.50 L100 8 L0 8 Z' fill='url(%23g42)' filter='url(%23b42)'/></svg>") center / 100% 100% no-repeat; }
+                    .flashcards-plank:nth-child(4)::before { left: 55%; right: 2%; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'><defs><linearGradient id='g41' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='1' stop-color='%23b9cfe3'/></linearGradient><filter id='b41' x='-2%' y='-10%' width='104%' height='130%'><feGaussianBlur stdDeviation='.2'/></filter></defs><path d='M0 5.50 Q2.91 1.79 5.82 2.92 Q9.15 2.26 12.48 2.99 Q14.40 2.07 16.32 3.19 Q18.15 2.09 19.98 3.41 Q21.75 2.74 23.52 3.80 Q26.18 1.83 28.85 2.53 Q31.47 1.47 34.09 3.09 Q36.97 1.57 39.86 2.47 Q42.68 1.58 45.50 2.27 Q47.62 1.24 49.74 2.47 Q51.85 1.57 53.97 2.70 Q57.26 1.66 60.55 3.33 Q63.24 2.54 65.92 3.66 Q67.47 1.73 69.01 2.81 Q71.14 2.35 73.27 3.33 Q75.21 2.04 77.15 2.78 Q79.50 2.16 81.85 2.56 Q83.90 1.99 85.94 2.55 Q87.50 1.91 89.06 3.62 Q90.89 1.45 92.71 2.56 Q95.21 1.64 97.71 3.12 Q98.86 2.19 100.00 5.50 L100 8 L0 8 Z' fill='url(%23g41)' filter='url(%23b41)'/></svg>") center / 100% 100% no-repeat; }
+`;
+                document.head.appendChild(st);
+            }
+            // Седьмая: кучки снега у основания лампы и у основания коробок на переднем плане (места случайные, на каждой загрузке свои)
+            if (MODE === 6) {
+                // Кучки те же, что шапки на задних гранях: берём текстуру шапки этой коробки
+                const mound = (style, texture) => {
+                    const el = document.createElement('span');
+                    el.setAttribute('aria-hidden', 'true');
+                    el.style.cssText = 'position: absolute; pointer-events: none; z-index: 7; filter: drop-shadow(0 1px 1px rgba(20, 40, 60, .35)); background: ' + texture + ' center / 100% 100% no-repeat; ' + style;
+                    return el;
+                };
+                const placePiles = () => {
+                    document.querySelectorAll('.flashcards-box').forEach((box) => {
+                        if (box.dataset.piles) return;
+                        box.dataset.piles = '1';
+                        if (Math.random() < 0.3) return; // не у каждой коробки
+                        const texture = getComputedStyle(box, '::after').backgroundImage;
+                        const count = 1 + Math.floor(Math.random() * 2);
+                        for (let i = 0; i < count; i++) {
+                            const w = 26 + Math.random() * 14;
+                            box.appendChild(mound(`left: ${(Math.random() * 60).toFixed(1)}%; bottom: ${(-9 + Math.random() * 2).toFixed(1)}px; width: ${w.toFixed(1)}px; height: ${(9 + Math.random() * 3).toFixed(1)}px;`, texture));
+                        }
+                    });
+                    const lamp = document.querySelector('.flashcards-lamp');
+                    if (lamp && !lamp.dataset.piles && getComputedStyle(lamp).position !== 'static') {
+                        lamp.dataset.piles = '1';
+                        const texture = getComputedStyle(document.querySelector('.flashcards-box'), '::after').backgroundImage;
+                        const count = 2 + Math.floor(Math.random() * 2);
+                        for (let i = 0; i < count; i++) {
+                            lamp.appendChild(mound(`left: ${(15 + Math.random() * 60).toFixed(1)}%; bottom: ${(-9 + Math.random() * 2).toFixed(1)}px; width: ${(22 + Math.random() * 12).toFixed(1)}px; height: ${(8 + Math.random() * 3).toFixed(1)}px;`, texture));
+                        }
+                    }
+                };
+                new MutationObserver(placePiles).observe(document.body, { childList: true, subtree: true });
+                placePiles();
+            }
+            // Шестая версия — как третья, но значки крупнее и подписи внизу ещё ниже
+            if (MODE === 7 || MODE === 8) {
+                const st = document.createElement('style');
+                st.textContent = '.flashcards-box-foot { bottom: 1px !important; }'
+                    + ' .flashcards-box [style*="left: 50%"][style*="top: 37px"] { top: 38px !important; }';
+                document.head.appendChild(st);
+            }
+            if (MODE === 5) {
+                const st = document.createElement('style');
+                // Номер — в левом нижнем углу, время — в правом нижнем, счётчик карточек убран; значок чуть выше, чтобы не наложился
+                st.textContent = '.flashcards-box-foot { left: auto !important; right: 5px !important; bottom: 4px !important; top: auto !important; justify-content: flex-end !important; }'
+                    + ' .flashcards-box-foot > :nth-child(2) { display: none !important; }'
+                    + ' .flashcards-box > .box-corner { left: 5px !important; right: auto !important; top: auto !important; bottom: 4px !important; }'
+                    + ' .flashcards-box [style*="left: 50%"][style*="top: 37px"] { top: 40px !important; }';
+                document.head.appendChild(st);
+            }
+            // Значки 4: у flashcards-wash не нужна маска (mask-image): правило с !important перебивает инлайн-стиль игры
+            if (MODE === 4) {
+                const st = document.createElement('style');
+                st.textContent = '.flashcards-wash { mask-image: none !important; -webkit-mask-image: none !important; }';
+                document.head.appendChild(st);
+            }
+            // Значки 4: на 10-й — 6 квадратиков (2 ряда по 3), стиль как у значков
+            const SQ9 = `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x="3.65" y="3.55" width="8.1" height="8.1" rx="1.4"/><rect x="12.45" y="3.55" width="8.1" height="8.1" rx="1.4"/><rect x="21.25" y="3.55" width="8.1" height="8.1" rx="1.4"/><rect x="3.65" y="12.35" width="8.1" height="8.1" rx="1.4"/><rect x="12.45" y="12.35" width="8.1" height="8.1" rx="1.4"/><rect x="21.25" y="12.35" width="8.1" height="8.1" rx="1.4"/></g><rect x="4.1" y="4.0" width="7.2" height="7.2" rx="1.2" fill="#6fb0ea"/><rect x="12.9" y="4.0" width="7.2" height="7.2" rx="1.2" fill="#6fb0ea"/><rect x="21.7" y="4.0" width="7.2" height="7.2" rx="1.2" fill="#6fb0ea"/><rect x="4.1" y="12.8" width="7.2" height="7.2" rx="1.2" fill="#3d8bd4"/><rect x="12.9" y="12.8" width="7.2" height="7.2" rx="1.2" fill="#3d8bd4"/><rect x="21.7" y="12.8" width="7.2" height="7.2" rx="1.2" fill="#3d8bd4"/><rect x="5.2" y="5.0" width="5.0" height="1.1" rx=".55" fill="#fff" opacity=".38"/><rect x="14.0" y="5.0" width="5.0" height="1.1" rx=".55" fill="#fff" opacity=".38"/><rect x="22.8" y="5.0" width="5.0" height="1.1" rx=".55" fill="#fff" opacity=".38"/><rect x="5.2" y="13.8" width="5.0" height="1.1" rx=".55" fill="#fff" opacity=".38"/><rect x="14.0" y="13.8" width="5.0" height="1.1" rx=".55" fill="#fff" opacity=".38"/><rect x="22.8" y="13.8" width="5.0" height="1.1" rx=".55" fill="#fff" opacity=".38"/></svg>`;
+            // Значки 4: на 11-й — 5 × 3 квадратиков, стиль как у 10-й
+            const SQ15 = `<svg viewBox="0 0 40 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x="0.85" y="2.05" width="6.7" height="6.7" rx="1.2"/><rect x="8.75" y="2.05" width="6.7" height="6.7" rx="1.2"/><rect x="16.65" y="2.05" width="6.7" height="6.7" rx="1.2"/><rect x="24.55" y="2.05" width="6.7" height="6.7" rx="1.2"/><rect x="32.45" y="2.05" width="6.7" height="6.7" rx="1.2"/><rect x="0.85" y="9.95" width="6.7" height="6.7" rx="1.2"/><rect x="8.75" y="9.95" width="6.7" height="6.7" rx="1.2"/><rect x="16.65" y="9.95" width="6.7" height="6.7" rx="1.2"/><rect x="24.55" y="9.95" width="6.7" height="6.7" rx="1.2"/><rect x="32.45" y="9.95" width="6.7" height="6.7" rx="1.2"/><rect x="0.85" y="17.85" width="6.7" height="6.7" rx="1.2"/><rect x="8.75" y="17.85" width="6.7" height="6.7" rx="1.2"/><rect x="16.65" y="17.85" width="6.7" height="6.7" rx="1.2"/><rect x="24.55" y="17.85" width="6.7" height="6.7" rx="1.2"/><rect x="32.45" y="17.85" width="6.7" height="6.7" rx="1.2"/></g><rect x="0.85" y="0.75" width="6.7" height="6.7" rx="1.2" fill="#6fb0ea"/><rect x="8.75" y="0.75" width="6.7" height="6.7" rx="1.2" fill="#6fb0ea"/><rect x="16.65" y="0.75" width="6.7" height="6.7" rx="1.2" fill="#6fb0ea"/><rect x="24.55" y="0.75" width="6.7" height="6.7" rx="1.2" fill="#6fb0ea"/><rect x="32.45" y="0.75" width="6.7" height="6.7" rx="1.2" fill="#6fb0ea"/><rect x="0.85" y="8.65" width="6.7" height="6.7" rx="1.2" fill="#559ee0"/><rect x="8.75" y="8.65" width="6.7" height="6.7" rx="1.2" fill="#559ee0"/><rect x="16.65" y="8.65" width="6.7" height="6.7" rx="1.2" fill="#559ee0"/><rect x="24.55" y="8.65" width="6.7" height="6.7" rx="1.2" fill="#559ee0"/><rect x="32.45" y="8.65" width="6.7" height="6.7" rx="1.2" fill="#559ee0"/><rect x="0.85" y="16.55" width="6.7" height="6.7" rx="1.2" fill="#3d8bd4"/><rect x="8.75" y="16.55" width="6.7" height="6.7" rx="1.2" fill="#3d8bd4"/><rect x="16.65" y="16.55" width="6.7" height="6.7" rx="1.2" fill="#3d8bd4"/><rect x="24.55" y="16.55" width="6.7" height="6.7" rx="1.2" fill="#3d8bd4"/><rect x="32.45" y="16.55" width="6.7" height="6.7" rx="1.2" fill="#3d8bd4"/><rect x="1.75" y="1.55" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="9.65" y="1.55" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="17.55" y="1.55" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="25.45" y="1.55" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="33.35" y="1.55" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="1.75" y="9.45" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="9.65" y="9.45" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="17.55" y="9.45" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="25.45" y="9.45" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="33.35" y="9.45" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="1.75" y="17.35" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="9.65" y="17.35" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="17.55" y="17.35" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="25.45" y="17.35" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/><rect x="33.35" y="17.35" width="4.9" height="0.9" rx=".45" fill="#fff" opacity=".38"/></svg>`;
+            // Шестая версия: черточки под шариками толще (у Spell-значков). Меняем только в этом варианте
+            const thickDash = (s) => ((MODE === 7 || MODE === 8) ? s.replace(/height="3" rx="1.5"/g, 'height="4.4" rx="2.2"') : s);
+            const artOf = (kind, n) => {
+                if (MODE >= 3) {
+                    const slot = (MODE >= 3 && SWAP4[n]) ? SWAP4[n] : n;
+                    if (slot === 3) return QUIZ4;
+                    if (slot === 4) return thickDash(SPELL2);
+                    if (slot === 6) return thickDash(SPELL4);
+                    if (slot === 7) return HEX3;
+                    if (slot === 8) return MEDAL.Honeycomb;
+                    if (slot === 9) return HEX9_R;
+                    if (slot === 10) return SQ9;
+                    if (slot === 11) return SQ15;
+                    if (kind === 'Quiz' && slot !== 2) return QUIZ4;
+                }
+                return thickDash(MEDAL[kind]);
+            };
+            const FIXED = { 2: 'Quiz', 3: 'Quiz', 4: 'Spell', 5: 'Spell', 6: 'Honeycomb', 7: 'Honeycomb' };
+            const KINDS = ['Quiz', 'Spell', 'Honeycomb'];
+            const rolled = {};
+            function badgeFor(n) {
+                if (FIXED[n]) return { kind: FIXED[n], hue: 0 };
+                if (!rolled[n]) rolled[n] = { kind: KINDS[Math.floor(Math.random() * 3)], hue: Math.floor(Math.random() * 360) };
+                return rolled[n];
+            }
+            function applyBadges() {
+                document.querySelectorAll('.flashcards-box').forEach((box) => {
+                    const n = Number(box.dataset.box);
+                    if (n < 2 || box.dataset.medal || (MODE >= 3 && CARD_BOXES.includes(n))) return; // карточка с вопросом
+                    const { kind, hue } = badgeFor(n);
+                    // The plate with the number goes: the badge takes its place on the box
+                    const leaf = Array.from(box.querySelectorAll('span'))
+                        .find((el) => !el.children.length && !el.closest('.flashcards-box-foot') && !el.classList.contains('box-corner') && el.textContent.trim() === String(n));
+                    if (!leaf) return;
+                    let plate = leaf;
+                    while (plate.parentElement !== box) plate = plate.parentElement;
+                    box.dataset.medal = kind;
+                    const filters = [MODE >= 3 ? 'sepia(.25) saturate(.5) brightness(.95)' : '', FIXED[n] ? '' : `hue-rotate(${hue}deg)`].filter(Boolean).join(' ');
+                    const tint = filters ? `filter: ${filters};` : '';
+                    const art = artOf(kind, n);
+                    const w = badgeW(art) * K;
+                    plate.innerHTML = `<span style="display: inline-block; width: ${w}px; height: ${16 * K}px; ${tint}">${fit(art, w, 16 * K)}</span>`;
+                });
+            }
+            // Номер в правом верхнем углу передней грани: фронт начинается на 32px (frontTop), отступ 5px сверху от него и справа
+            function addCorners() {
+                document.querySelectorAll('.flashcards-box').forEach((box) => {
+                    if (box.dataset.corner) return;
+                    box.dataset.corner = '1';
+                    const corner = document.createElement('span');
+                    corner.className = 'box-corner';
+                    corner.textContent = box.dataset.box;
+                    corner.style.cssText = 'position: absolute; top: 37px; right: 5px; z-index: 5; font: 800 11px/1 system-ui, sans-serif; color: #4a3a28; text-shadow: 0 0 2px #f6e7c4, 0 0 1px #f6e7c4; pointer-events: none;';
+                    box.appendChild(corner);
+                });
+            }
+            // Значки 4: на первой коробке вместо номера на табличке — иконка карточки
+            // Карточка в стиле значков: та же сетка 33×24 и тот же размер 22×16, что у значков. Передняя цвета полоски Quiz, задняя белая
+            const CARD = `<svg width="22" height="16" viewBox="0 0 33 24" aria-hidden="true" style="display: block;"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x="10.2" y="0.2" width="21.6" height="16.6" rx="3" transform="rotate(8 21 8.5)"/></g><rect x="11" y="1" width="20" height="15" rx="2.5" fill="#fff" transform="rotate(8 21 8.5)"/><g transform="rotate(-8 11.5 15.5)"><rect x="0.8" y="6.8" width="21.4" height="16.4" rx="3" fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"/><rect x="1.5" y="8" width="20" height="15" rx="2.5" fill="#e3ad22"/><rect x="3.2" y="9" width="16.6" height="1.3" rx=".65" fill="#fff" opacity=".38"/></g></svg>`;
+            // Для 12-й: та же карточка со знаком вопроса на передней стороне
+            const CARD_Q = `<svg width="22" height="16" viewBox="0 0 33 24" aria-hidden="true" style="display: block;"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x="10.2" y="0.2" width="21.6" height="16.6" rx="3" transform="rotate(8 21 8.5)"/></g><rect x="11" y="1" width="20" height="15" rx="2.5" fill="#fff" transform="rotate(8 21 8.5)"/><g transform="rotate(-8 12.5 13.5)"><rect x="0.1" y="4.1" width="24.8" height="18.8" rx="3" fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"/><rect x="0.7" y="4.7" width="23.6" height="17.6" rx="2.5" fill="#e3ad22"/><rect x="2.6" y="5.6" width="19.8" height="1.2" rx=".6" fill="#fff" opacity=".38"/><text x="12.5" y="18.4" font-size="15" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif" fill="#1d2f3d">?</text></g></svg>`;
+            function applyCard() {
+                if (MODE < 3) return;
+                document.querySelectorAll(['1', ...CARD_BOXES].map((n) => `.flashcards-box[data-box="${n}"]`).join(', ')).forEach((box) => {
+                    if (box.dataset.card) return;
+                    const leaf = Array.from(box.querySelectorAll('span'))
+                        .find((el) => !el.children.length && !el.closest('.flashcards-box-foot') && !el.classList.contains('box-corner') && el.textContent.trim() === box.dataset.box);
+                    const core = box.dataset.box === '1' ? CARD : cardQ(Number(box.dataset.box));
+                    // В шестом варианте первая коробка чуть меньше: верх на месте, низ подтягивается
+                    const ck = ((MODE === 7 || MODE === 8) && box.dataset.box === '1') ? 1.25 : K;
+                    // На 14-й холст шире и выше (огонь с боков и снизу), масштаб тот же; сдвиг назад, чтобы карточка стояла на месте
+                    const is14 = box.dataset.box === '14';
+                    const S = (22 * ck) / 33;
+                    // Огонь поверх подписи времени внизу коробки (иначе низ языков закрывает подпись)
+                    const shift = is14 ? `margin: -${(5 * S).toFixed(2)}px 0 0 -${(5 * S).toFixed(2)}px; position: relative; z-index: 9; ` : '';
+                    const svg = fit(core, is14 ? 43 * S : 22 * ck, is14 ? 35 * S : 16 * ck).replace('display: block;', `${shift}display: block;`);
+                    const art = `<span style="display: inline-block; width: ${22 * ck}px; height: ${16 * ck}px; filter: sepia(.25) saturate(.5) brightness(.95);">${svg}</span>`;
+                    box.dataset.card = box.dataset.box;
+                    if (leaf) {
+                        let plate = leaf;
+                        while (plate.parentElement !== box) plate = plate.parentElement;
+                        plate.innerHTML = art;
+                    } else {
+                        // На 12-й табличек с номером нет: карточку ставим на то же место, что табличку (top 37px)
+                        const spot = document.createElement('span');
+                        spot.style.cssText = 'position: absolute; left: 50%; top: 37px; transform: translateX(-50%); display: flex;';
+                        spot.innerHTML = art;
+                        box.appendChild(spot);
+                    }
+                });
+            }
+
+            // Значки 3: номер в стиле меток времени внизу коробки (цвет и размер берём у них, так и в светлой и в тёмной теме)
+            function styleCorners() {
+                if (MODE < 3) return;
+                document.querySelectorAll('.flashcards-box').forEach((box) => {
+                    const corner = box.querySelector('.box-corner');
+                    const stamp = box.querySelector('.flashcards-box-foot > span');
+                    if (!corner || !stamp) return;
+                    const cs = getComputedStyle(stamp);
+                    corner.style.color = cs.color;
+                    corner.style.fontSize = MODE === 4 ? `${parseFloat(cs.fontSize) * 1.4}px` : cs.fontSize;
+                    corner.style.fontWeight = cs.fontWeight;
+                    corner.style.fontFamily = cs.fontFamily;
+                    corner.style.textShadow = 'none';
+                });
+            }
+            let queued = false;
+            new MutationObserver(() => {
+                if (queued) return;
+                queued = true;
+                requestAnimationFrame(() => { queued = false; addCorners(); if (BADGE_ON) applyBadges(); applyCard(); styleCorners(); });
+            }).observe(document.body, { childList: true, subtree: true });
+            addCorners();
+            if (BADGE_ON) applyBadges();
+            applyCard();
+            styleCorners();
+
+            // Переключатель как в catalog-3.html: квадрат с цифрой, подпись со списком значений
+            const VARIANTS = ['с прода, с номерами без значков', 'со значками', 'со значками, приглушённые цвета в стиле коробок', 'со значками, приглушённые цвета, крупные цифры', 'со значками, крупные по центру, цифры и подписи по углам', 'Зима: ледяные коробки, белые шапки', 'со значками, приглушённые, крупнее, подписи ниже', 'со значками, приглушённые, крупнее, подписи ниже; все карточки в первой коробке'];
+            const cur = MODE;
+            // Тема переходит вместе с вариантом: берём текущую из памяти страницы (ключ 'dark': '0' — светлая)
+            const themeQ = () => (localStorage.getItem('dark') === '0' ? '&theme=light' : '&theme=dark');
+            const pick = (k) => { location.href = `?set=${encodeURIComponent(params.get('set'))}` + (k > 1 ? `&b=${k}` : '') + themeQ(); };
+            const nav = document.createElement('nav');
+            nav.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 6px; background: #0f172a; font: 12px sans-serif;';
+            document.body.prepend(nav);
+            const label = document.createElement('span');
+            label.className = 'opt-label';
+            label.textContent = 'Вариант';
+            const sw = document.createElement('button');
+            sw.type = 'button';
+            sw.className = 'sw';
+            sw.title = 'Переключить вид';
+            sw.textContent = cur;
+            sw.addEventListener('click', () => pick(cur % VARIANTS.length + 1));
+            sw.addEventListener('contextmenu', (e) => { e.preventDefault(); pick((cur + VARIANTS.length - 2) % VARIANTS.length + 1); });
+            const opt = document.createElement('span');
+            opt.className = 'opt';
+            opt.style.cssText = 'color: #fff; margin-left: 4px;';
+            opt.append(label, ' ', sw);
+            nav.append(opt);
+
+            let tip = null;
+            const closeTip = () => { if (tip) { tip.remove(); tip = null; } };
+            label.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const open = !!tip;
+                closeTip();
+                if (open) return;
+                tip = document.createElement('div');
+                tip.className = 'opt-tip';
+                VARIANTS.forEach((name, i) => {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = cur === i + 1 ? 'on' : '';
+                    item.innerHTML = '<b></b><span></span>';
+                    item.firstChild.textContent = i + 1;
+                    item.lastChild.textContent = name;
+                    item.addEventListener('click', (ev) => { ev.stopPropagation(); pick(i + 1); });
+                    tip.appendChild(item);
+                });
+                document.body.appendChild(tip);
+                const at = label.getBoundingClientRect();
+                tip.style.left = at.left + 'px';
+                tip.style.top = at.bottom + 4 + 'px';
+            });
+            document.addEventListener('click', closeTip);
+
+            const s = document.createElement('script');
+            s.src = 'flashcards.js';
+            s.async = false;
+            document.body.appendChild(s);
+        }
+    </script>
+</body>
+
+</html>
