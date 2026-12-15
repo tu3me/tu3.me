@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "bd75e02d282464578a80371cb377014a9d5e4418",
+  "short": "bd75e02",
+  "date": "2026-12-15T19:02:42+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Flashcards: сначала звук ответа, потом слово; карточка по-прежнему ждёт слово",
+  "body": "- при ответе звон или звук ошибки звучат сразу, а слово — когда звук отзвучал",
+  "parents": [],
+  "files": 4,
+  "insertions": 55,
+  "deletions": 42
+ },
+ {
   "hash": "fa02b07ca108fe5f3a4c9d0aea065dd1c4755a20",
   "short": "fa02b07",
   "date": "2026-12-15T19:00:13+05:00",

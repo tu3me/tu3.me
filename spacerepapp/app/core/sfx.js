@@ -165,7 +165,11 @@ function sfx() {
      * sounds right in all of them.
      */
 
-    // Right: two notes a major third apart, a semitone higher every two stages
+    // Right: two notes a major third apart, a semitone higher every two stages.
+    // RING is how long it sounds, the second note's start and its length: what
+    // a word said after it waits for (Flashcards' word said on an answer)
+    sfx.RING = 90 + 550;
+
     sfx.chime = (stage, delay) => {
         const later = delay || 0;
         const base = 660 * Math.pow(2, Math.min(stage || 0, 14) / 24);

@@ -2638,29 +2638,32 @@ function flashcards(container) {
     window.addEventListener('pointercancel', () => { pressing = false; }, true);
 
     /*
-     * The verdict heard: the word said first, then the sound of the verdict
-     * -- the chime of the stage the word comes to, or the mistake's tone --
-     * as the word ends (the owner, 15 December 2026). The word itself, in its
+     * The verdict heard: its sound first -- the chime of the stage the word
+     * comes to, or the mistake's tone -- and the word said as the sound ends
+     * (sfx.RING, sfx.SPOIL), so that the two do not sound over each other;
+     * with the sound effects off, the word at once. The word itself, in its
      * own language, whichever side of the card was asked: after a quiz the
      * other way round, a spelling or the hexagons it is the answer, heard.
-     * Seen at once, though: the card's dot in the header takes the colour of
-     * the verdict as it is given (pendingAnswer).
+     * Seen at once: the card's dot in the header takes the colour of the
+     * verdict as it is given (pendingAnswer).
      *
-     * Resolves once the word has been said and its sound has started, which
-     * is when a card answered right may go (see settle, answerOutright): the
-     * word is said over the card it belongs to, not over the next one. The
-     * hour before, the word came after the sound and alongside the flight,
-     * and a card from box 1, which flew home the moment its button was
-     * pressed, had its word said over the next card on the table (the owner).
-     * No word -- the line switched off, the app's sound off, no voice for the
-     * language -- and the sound plays at once. Never longer than SAY_WAIT:
-     * a voice still loading is not waited for past that.
+     * Resolves once the word has been said, which is when a card answered
+     * right may go (see settle, answerOutright): the word is said over the
+     * card it belongs to, not over the next one -- the first evening's word
+     * ran alongside the flight, and a card from box 1, which flew home the
+     * moment its button was pressed, had its word said over the next card on
+     * the table (the owner, 15 December 2026). For an hour after that the
+     * word came first and the sound after it; the owner put the sound back
+     * in front. No word -- the line switched off, the app's sound off, no
+     * voice for the language -- and nothing is waited for past the sound.
+     * Never longer than SAY_WAIT: a voice still loading is not waited for
+     * past that.
      *
      * The word is a line of the game's settings, on to begin with, with its
      * loudness (`flashcardsSay`, `flashcardsSayVolume`; see settingsLines),
      * and under the app's sound switch as every word said by itself is. A
-     * redraw before the word is done (the theme switched) lays the card out
-     * afresh, and its sound is not played.
+     * redraw before its time (the theme switched) lays the card out afresh,
+     * and the word is not said.
      */
     const sayOn = () => page.setting('flashcardsSay', true);
     const sayHow = () => Math.max(0.05, page.setting('flashcardsSayVolume', 1));
@@ -2679,22 +2682,24 @@ function flashcards(container) {
             ? spacedRepetitions.getWordProgress({ ...item.word, repetitions: [...(item.word.repetitions || []), { timestamp: now, result: 1, game: 'flashcards' }] }, now).stage || 0
             : 0;
 
+        if (result === 1) sfx.chime(stage);
+        else sfx.lose(0);
+
+        const ring = sfx.on() && sfx.volume() > 0 ? (result === 1 ? sfx.RING : sfx.SPOIL) : 0;
+
         return new Promise(heard => {
             let over = false;
-            const after = () => {
+            const done = () => {
                 if (over) return;
                 over = true;
-
-                if (token === drawn && held === item) {
-                    if (result === 1) sfx.chime(stage);
-                    else sfx.lose(0);
-                }
-
                 heard();
             };
 
-            if (!sayOn() || !speech.say(item.word.original, item.originalLang, after, false, sayHow())) return after();
-            setTimeout(after, SAY_WAIT);
+            setTimeout(() => {
+                if (token !== drawn || held !== item) return done();
+                if (!sayOn() || !speech.say(item.word.original, item.originalLang, done, false, sayHow())) return done();
+                setTimeout(done, SAY_WAIT);
+            }, ring);
         });
     }
 
