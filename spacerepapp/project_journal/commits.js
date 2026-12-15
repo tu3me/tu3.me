@@ -1,5 +1,29 @@
 window.COMMITS = [
  {
+  "hash": "fa02b07ca108fe5f3a4c9d0aea065dd1c4755a20",
+  "short": "fa02b07",
+  "date": "2026-12-15T19:00:13+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Flashcards: сначала слово, потом звук ответа; карточка ждёт, пока слово сказано",
+  "body": "- при ответе точка в шапке красится сразу, затем звучит само слово, а звон или",
+  "parents": [],
+  "files": 4,
+  "insertions": 105,
+  "deletions": 75
+ },
+ {
+  "hash": "48cfedc45523864ae7c75dbe18948b142e4aba78",
+  "short": "48cfedc",
+  "date": "2026-12-15T18:56:57+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Flashcards по черновику: значки способов, точки в шапке, лёгкая ночь, слово голосом",
+  "body": "Игра перенесена из drafts/flashcards-design/ (вариант 8, Band 3, Полосы 2,",
+  "parents": [],
+  "files": 4,
+  "insertions": 1289,
+  "deletions": 818
+ },
+ {
   "hash": "eed4ff5cf4631fbf21e5ec77c246aeed2371e58b",
   "short": "eed4ff5",
   "date": "2026-12-15T14:34:14+05:00",

@@ -2289,8 +2289,8 @@ function flashcards(container) {
         press(dunnoBtn, palette.flipEdge);
         press(knowBtn, palette.knowEdge);
 
-        dunnoBtn.addEventListener('click', () => answer(0));
-        knowBtn.addEventListener('click', () => answer(1));
+        dunnoBtn.addEventListener('click', () => answerOutright(0));
+        knowBtn.addEventListener('click', () => answerOutright(1));
 
         return overlay;
     }
@@ -2638,6 +2638,98 @@ function flashcards(container) {
     window.addEventListener('pointercancel', () => { pressing = false; }, true);
 
     /*
+     * The verdict heard: the word said first, then the sound of the verdict
+     * -- the chime of the stage the word comes to, or the mistake's tone --
+     * as the word ends (the owner, 15 December 2026). The word itself, in its
+     * own language, whichever side of the card was asked: after a quiz the
+     * other way round, a spelling or the hexagons it is the answer, heard.
+     * Seen at once, though: the card's dot in the header takes the colour of
+     * the verdict as it is given (pendingAnswer).
+     *
+     * Resolves once the word has been said and its sound has started, which
+     * is when a card answered right may go (see settle, answerOutright): the
+     * word is said over the card it belongs to, not over the next one. The
+     * hour before, the word came after the sound and alongside the flight,
+     * and a card from box 1, which flew home the moment its button was
+     * pressed, had its word said over the next card on the table (the owner).
+     * No word -- the line switched off, the app's sound off, no voice for the
+     * language -- and the sound plays at once. Never longer than SAY_WAIT:
+     * a voice still loading is not waited for past that.
+     *
+     * The word is a line of the game's settings, on to begin with, with its
+     * loudness (`flashcardsSay`, `flashcardsSayVolume`; see settingsLines),
+     * and under the app's sound switch as every word said by itself is. A
+     * redraw before the word is done (the theme switched) lays the card out
+     * afresh, and its sound is not played.
+     */
+    const sayOn = () => page.setting('flashcardsSay', true);
+    const sayHow = () => Math.max(0.05, page.setting('flashcardsSayVolume', 1));
+    const SAY_WAIT = 4000;
+
+    function verdict(result) {
+        const item = held;
+        const token = drawn;
+
+        pendingAnswer = { i: state.view, result };
+        syncHeader();
+
+        // The chime of the stage the word comes to, worked out by srs.js from its history with this answer in it
+        const now = Date.now();
+        const stage = result === 1
+            ? spacedRepetitions.getWordProgress({ ...item.word, repetitions: [...(item.word.repetitions || []), { timestamp: now, result: 1, game: 'flashcards' }] }, now).stage || 0
+            : 0;
+
+        return new Promise(heard => {
+            let over = false;
+            const after = () => {
+                if (over) return;
+                over = true;
+
+                if (token === drawn && held === item) {
+                    if (result === 1) sfx.chime(stage);
+                    else sfx.lose(0);
+                }
+
+                heard();
+            };
+
+            if (!sayOn() || !speech.say(item.word.original, item.originalLang, after, false, sayHow())) return after();
+            setTimeout(after, SAY_WAIT);
+        });
+    }
+
+    // Know or don't know, said outright with the buttons or the keys: the verdict heard, and the card on the table
+    // until its word is said; nothing else is taken meanwhile (busy)
+    function answerOutright(result) {
+        if (busy || !held || state.answers[state.view]) return;
+
+        const token = drawn;
+        const item = held;
+        busy = true;
+
+        verdict(result).then(() => {
+            if (token !== drawn || held !== item) return;
+            busy = false;
+            answer(result);
+        });
+    }
+
+    // The game's own line in the settings behind the gear, under the sound effects (see page.settingsButton)
+    function settingsLines() {
+        return [{
+            name: 'say_answer',
+            label: 'Say the word',
+            sound: true,
+            on: sayOn,
+            set: (value) => page.saveSetting('flashcardsSay', value),
+            volume: {
+                get: sayHow,
+                set: (value) => page.saveSetting('flashcardsSayVolume', value)
+            }
+        }];
+    }
+
+    /*
      * The way's verdict, and what follows it.
      *
      * Right: the card goes on its own once the answer has been seen a moment.
@@ -2652,11 +2744,11 @@ function flashcards(container) {
      * letter of the hexagons is taken on the way down, with the finger still
      * on the glass, and its click would go on at once.
      *
-     * The verdict is heard and seen as it is given, in every way alike: the
-     * chime of the stage or the mistake's tone, and the card's dot in the
-     * header in its colour (pendingAnswer). In the draft of December 2026 the
-     * quiz gave them at the click, the hexagons at a mistake only, and
-     * spelling when the card was gone.
+     * The verdict is heard and seen as it is given, in every way alike (see
+     * verdict). In the draft of December 2026 the quiz gave it at the click,
+     * the hexagons at a mistake only, and spelling when the card was gone. A
+     * card answered right goes once it has been seen a moment and its word
+     * has been said, whichever is later.
      *
      * The answer is written when the player goes on, by answer() as ever. A
      * redraw before that (the theme switched) lays the card out afresh, to be
@@ -2665,25 +2757,13 @@ function flashcards(container) {
     function settle(result, wait) {
         asking = false;
 
-        pendingAnswer = { i: state.view, result };
-        syncHeader();
-
-        // The chime of the stage the word comes to, as with the buttons, where answer() chimes once the answer is
-        // written: worked out by srs.js from the history with this answer in it
-        if (result === 1) {
-            const now = Date.now();
-            const word = { ...held.word, repetitions: [...(held.word.repetitions || []), { timestamp: now, result: 1, game: 'flashcards' }] };
-            sfx.chime(spacedRepetitions.getWordProgress(word, now).stage || 0);
-        } else {
-            sfx.lose(0);
-        }
-
         const token = drawn;
         const item = held;
         const live = () => token === drawn && held === item;
+        const heard = verdict(result);
 
         if (result === 1) {
-            setTimeout(() => { if (live()) answer(result); }, dur(wait));
+            Promise.all([heard, new Promise(seen => setTimeout(seen, dur(wait)))]).then(() => { if (live()) answer(result); });
             return;
         }
 
@@ -3655,7 +3735,9 @@ function flashcards(container) {
     }
 
     /*
-     * Know (1) or don't know (0), said outright with the buttons.
+     * Know (1) or don't know (0) written, its verdict heard (see verdict):
+     * said outright with the buttons (answerOutright), or given by the way
+     * the card was asked (settle).
      *
      * A card is answered once: one gone back to with ‹ comes out with its
      * answer shown (layCard) and is not answered again, so the history of the
@@ -3675,20 +3757,12 @@ function flashcards(container) {
         // Answered once, the answer stands: a card back to with ‹ is only looked at (see layCard)
         if (state.answers[i]) return;
 
-        // The sound of a verdict already played as it was given (see settle)
-        const soundPlayed = !!(pendingAnswer && pendingAnswer.i === i);
+        // Its verdict was heard before it came here (see verdict)
         pendingAnswer = null;
 
         const entry = store.recordRepetition(item, result, 'flashcards', { at: state.sessionAt, size: state.sessionPool.length });
         state.answers[i] = { result, at: entry.timestamp };
         syncHeader();
-
-        // Known: the chime of the stage the word has come to; not known, the
-        // mistake's falling tone -- see sfx
-        if (!soundPlayed) {
-            if (result === 1) sfx.chime(stageOf(item.word));
-            else sfx.lose(0);
-        }
 
         if (i === state.currentIndex) state.currentIndex += 1;
         state.view = i + 1;
@@ -3866,7 +3940,7 @@ function flashcards(container) {
             page.home();
         });
 
-        page.settingsButton(header, p.backBtn, p.chromeBorder);
+        page.settingsButton(header, p.backBtn, p.chromeBorder, settingsLines());
 
         stageEl = $(container, `<div class="flashcards-stage" style="position: relative;">${cabinetHtml()}</div>`);
         drawNight();
