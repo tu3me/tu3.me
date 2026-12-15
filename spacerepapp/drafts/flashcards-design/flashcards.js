@@ -446,6 +446,14 @@ function flashcards(container) {
 
     let idleTimer = null;
 
+    // The soft rustle of a box's hop, and of the lamp's joint: one continuous breath of wind, swelling and fading,
+    // a little different each time. Not cut into short pieces
+    function rustle(delay, length, loud) {
+        const len = length || 300 + Math.random() * 120;
+        const vol = loud || 0.012 + Math.random() * 0.006;
+        sfx.gust(delay, len, vol);
+    }
+
     // Waiting, with no run and no card on the table: a box hops now and then, at no fixed beat. A box with cards due
     // hops twice, calling to be opened. Stops with the render it started in (token), and while a run is on
     function idleHops(token) {
@@ -463,14 +471,8 @@ function flashcards(container) {
                     // A soft, short rustle on each landing of the double hop (its squashes at 30% and 72% of 700 ms).
                     // Each one differs a little: its length and loudness, and whether it is a breath of wind or a
                     // low breath of noise, so the two taps and the next hop never sound quite alike
-                    const rustle = (delay) => {
-                        const length = 60 + Math.random() * 40;
-                        const loud = 0.012 + Math.random() * 0.006;
-                        if (Math.random() < 0.5) sfx.gust(delay, length, loud);
-                        else sfx.pop(delay, loud, length / 1000);
-                    };
-                    rustle(210);
-                    rustle(504);
+                    // One rustle across both landings of the double hop (30% and 72% of 700 ms)
+                    rustle(210, 320);
                 }
             }
 
@@ -1902,7 +1904,7 @@ function flashcards(container) {
     function overlayHtml() {
         const p = palette;
 
-        return `<div name="flashcards-overlay" class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px;">
+        return `<div name="flashcards-overlay" class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">
             <div name="flashcards-wash" class="flashcards-wash" data-press style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 10px; background: ${p.wash}; cursor: pointer;"></div>
             <div name="flashcards-nav" class="flashcards-nav" style="position: absolute; top: 8px; left: 8px; z-index: 5; display: flex; align-items: center; gap: 2px; height: 30px; box-sizing: border-box; padding: 0 4px; border-radius: 15px; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3);">${navHtml('flashcards-prev', 'Previous card', 'M15 5l-7 7 7 7')}${navHtml('flashcards-next', 'Next card', 'M9 5l7 7-7 7')}</div>
             <div name="flashcards-progress" class="flashcards-progress" style="position: absolute; top: 8px; left: 72px; right: 46px; z-index: 5; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden;"></div>
@@ -2014,8 +2016,22 @@ function flashcards(container) {
         const dy = e.clientY - lampDrag.y;
         if (!lampDrag.moved && Math.abs(dy) < 6) return;
 
+        // The joint lets go: a short rustle as the swipe starts, both when folding and when opening, a little
+        // different each time, like the hop's rustle
+        // The very sound of a box's hop (the same rustle, the same length)
+        if (!lampDrag.moved) rustle(0, 320);
+
         lampDrag.moved = true;
         lampMoved = true;
+
+        // A small creak of the joint every 18 px of the swipe: the pitch falls as the lamp folds and rises as it opens,
+        // and a little random so that no two creaks are the same
+        if (lampDrag.last === undefined || Math.abs(e.clientY - lampDrag.last) >= 18) {
+            lampDrag.last = e.clientY;
+            const folding = dy > 0;
+            const from = (folding ? 260 : 210) * (0.92 + Math.random() * 0.16);
+            sfx.note(0, from, from * (folding ? 0.72 : 1.25), 0.07, 0.014, 'sawtooth');
+        }
         // Past the lit pose upwards too, a little: the lamp opens further than it is drawn (-0.35 of a fold)
         lampFold = Math.max(-0.35, Math.min(1, lampDrag.t + dy / 120));
         poseLamp(poseAt(lampFold, layoutOf()));
@@ -2821,7 +2837,8 @@ function flashcards(container) {
                 <text x="${points[k][0].toFixed(2)}" y="${points[k][1].toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${(HEX * 0.88).toFixed(1)}" font-weight="800" fill="${p.labelInk}" style="pointer-events: none;">${escapeText(cell.ch)}</text>
             </g>`).join('');
 
-        const svg = $(ask, `<svg class="flashcards-hexes" viewBox="${minX.toFixed(2)} ${minY.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" style="display: block; touch-action: none; cursor: pointer; overflow: visible;">${tiles}</svg>`);
+        // No text selection on a long press (mobile Safari selects the letters otherwise), nor the callout of one
+        const svg = $(ask, `<svg class="flashcards-hexes" viewBox="${minX.toFixed(2)} ${minY.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" style="display: block; touch-action: none; cursor: pointer; overflow: visible; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">${tiles}</svg>`);
 
         // The word as it is traced, on the card itself (as spell lays it out): one slot per letter of the word,
         // filled with the letters of the path in order
