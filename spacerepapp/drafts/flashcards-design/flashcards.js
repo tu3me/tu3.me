@@ -2042,6 +2042,30 @@ function flashcards(container) {
         lampDrag = null;
     }
 
+    /*
+     * A tab out of sight plays nothing: its sounds are dropped and its animations paused, and on coming back they
+     * go on, the waiting boxes hop again
+     */
+    (function quietWhenHidden() {
+        const keep = new Set(['on', 'enable', 'volume', 'setVolume']);
+        Object.keys(sfx).forEach(name => {
+            if (typeof sfx[name] !== 'function' || keep.has(name)) return;
+            const play = sfx[name];
+            sfx[name] = (...args) => (document.hidden ? undefined : play(...args));
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                clearTimeout(idleTimer);
+                document.getAnimations().forEach(a => a.pause());
+                return;
+            }
+
+            document.getAnimations().forEach(a => a.play());
+            if (!state.sessionPool && !tableUp) idleHops(drawn);
+        });
+    })();
+
     window.addEventListener('pointermove', onLampMove);
     window.addEventListener('pointerup', onLampUp);
     window.addEventListener('pointercancel', onLampUp);

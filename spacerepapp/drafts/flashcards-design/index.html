@@ -352,6 +352,17 @@
             // Inline, not flex: a flex row copies as one line per item, an inline row as one line
             nav.style.cssText = 'display: block; text-align: center; white-space: nowrap; line-height: 20px; padding: 4px; background: #0f172a; font: 11px sans-serif; user-select: text;';
             document.body.prepend(nav);
+
+            // The time of this version, above the page: the file's own last change, so a new version shows at a glance
+            const stamp = document.createElement('div');
+            stamp.style.cssText = 'font: 11px sans-serif; color: #71717a; text-align: center; padding: 2px 0; background: #0f172a;';
+            const shown = (d) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            stamp.textContent = 'загружено ' + shown(new Date());
+            document.body.prepend(stamp);
+            fetch(location.pathname, { method: 'HEAD', cache: 'no-store' })
+                .then(r => r.headers.get('last-modified'))
+                .then(lm => { if (lm) stamp.textContent = 'обновлено ' + shown(new Date(lm)); })
+                .catch(() => { /* the load time stays */ });
             const label = document.createElement('span');
             label.className = 'opt-label';
             label.textContent = 'Вариант';
