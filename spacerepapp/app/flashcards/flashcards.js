@@ -20,10 +20,11 @@ function flashcards(container) {
      *
      * `currentIndex` is how many of them have been answered, so the first not
      * yet answered; `view` the card on the table, which is that one or, gone
-     * back to with the arrows on the card, one answered before it; `answers`
+     * back to with the arrows in the header, one answered before it; `answers`
      * what each was answered, by its place in the run, with the moment the
-     * answer was written -- what store.forgetRepetition needs to take it back
-     * if the player answers it the other way.
+     * answer was written. A card is answered once: one gone back to is only
+     * shown with its answer (see layCard), so the word's history is never
+     * rewritten here.
      */
     function getEmptyState() {
         return { selectedSetId: null, currentIndex: 0, view: 0, answers: [], rounds: [], isFlipped: false, sessionPool: null, sessionAt: null, allowEarly: false };
@@ -126,9 +127,7 @@ function flashcards(container) {
      * A pixel at a time, downwards, because the answer is usually one or two
      * steps away and a search would cost more reflows than the walk does.
      *
-     * The room is the whole of the face, less its padding -- and the padding
-     * at the top is where the card's coloured band is, so the band is kept
-     * clear without a measurement of its own.
+     * The room is the whole of the face, less its padding.
      */
     function fitWord(face) {
         const text = face && face.querySelector('.flashcards-word-text');
@@ -203,16 +202,23 @@ function flashcards(container) {
      *                       front -- the side walls running away from the eye
      *   layers, raise       how many cards at most stand in view, and how much
      *                       higher a card ready to be repeated stands
-     *   plate*, foot*       the label holder, and the line of figures under it
+     *   badgeTop, foot*     the badge saying how the box asks (see boxBadge),
+     *                       below the front's top edge, and the line of
+     *                       figures at the foot of the front -- low, a pixel
+     *                       off the bottom (5.5 under the label it replaced),
+     *                       to leave the badge its room
      *   aim                 where the night's desk lamp points from the free
-     *                       place, in radians: at the middle of the cabinet,
-     *                       where the card is laid
+     *                       place, in radians: up and to the left, 50 degrees
+     *                       above the level (the owner, 15 December 2026; it
+     *                       pointed at the middle of the cabinet, about 68)
+     *   badge*              the timer a box shows when pressed with nothing
+     *                       ready in it (see refuse)
      */
     const SHELF = {
         name: 'all', cols: 3, count: LAST, padX: 14, gap: 13, rowGap: 10, plank: 8, boxH: 76,
         rimTop: 3, frontTop: 32, inset: 9, round: 2.5, layers: 4, band: 3.4, raise: 3.6,
-        plateTop: 5, plateH: 17, platePad: 6, plateFont: 9.2, ear: 2.6, aim: -1.95,
-        footBottom: 5.5, footFont: 8.4, footIcon: 8.4, footGap: 3.5,
+        badgeTop: 6, aim: -130 * Math.PI / 180,
+        footBottom: 1, footFont: 8.4, footIcon: 8.4, footGap: 3.5,
         badgeFont: 9.6, badgeIcon: 11
     };
 
@@ -246,6 +252,10 @@ function flashcards(container) {
      */
     let held = null;
 
+    // The verdict on the card asked another way, from the moment it is given until answer() writes it -- a wrong
+    // one waits on the table for a press (see verdict, settle). Its progress dot and its sound go with the verdict
+    let pendingAnswer = null;
+
     // Which box the run is being played out of, for the cheer when it is done
     let openNumber = null;
 
@@ -258,24 +268,6 @@ function flashcards(container) {
     // Bumped by every full redraw: a flight that lands on a screen drawn since
     // it took off has nothing left to land on
     let drawn = 0;
-
-    /*
-     * The run up the shelf (introHops) plays when the player comes into the
-     * game from the catalog, and on no other loading of the page (the owner,
-     * 23 November 2026): not on a reload, Back or Forward, the popup opened
-     * again, the catalog's Continue -- all of which carry a session on, and
-     * so never call flashcards.start -- nor on another set picked from the
-     * header's menu, which is a fresh start but from inside the game (see
-     * switchSet). Until then it played whenever the page loaded.
-     */
-    let playIntro = false;
-    let introduced = false;
-
-    // Set for the next page by a set picked from the header's menu, read
-    // and cleared by flashcards.start. sessionStorage, as a note from one
-    // page to the next in the same tab or popup and to nothing else; a
-    // browser that refuses it plays the run, as it did before
-    const SWITCHED = 'flashcards-switched-set';
 
     let stageEl = null;
     let refreshTimer = null;
@@ -366,7 +358,9 @@ function flashcards(container) {
     const CLOCK = (size, colour) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${colour}" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" style="display: block; flex: none;"><circle cx="12" cy="12" r="8.6" /><path d="M12 7.4V12l3 2" /></svg>`;
 
     /*
-     * The colour of a card: the band across its top, in the colour the
+     * The colour of a stage, which a box takes once a card has got as far as
+     * it (see boxTone) -- until December 2026 the colour of the band across
+     * the top of a card, too: the colour the
      * bubbles wear on its stage -- softened, mixed a quarter of the way towards
      * the kraft and taken down a little, because the owner's pictures are in
      * the soft colours of a painted storybook, and the ramp's pastels are lit
@@ -400,29 +394,26 @@ function flashcards(container) {
 
     /*
      * The boxes with a card ready in them hop now and then, one at a time and
-     * at no fixed beat -- a double hop, the owner's call the same evening, of
-     * the hop they give in the run up the shelf --
-     * the owner's call, 20 November 2026, in place of the cards inside them
-     * hopping as the catalog's bubbles do. Not until the run is done (or cut
-     * short), not while a card is on the table, and not at all with the
-     * set's Bounce switched off in its view menu, the same switch that stills
-     * the bubbles. No sound: the run's pops are a greeting, and this would
-     * be a noise that never stops.
+     * at no fixed beat -- a double hop, two in a row, the second a little
+     * lower: the owner's call, 20 November 2026, in place of the cards inside
+     * them hopping as the catalog's bubbles do. Not while a card is on the
+     * table, and not at all with the set's Bounce switched off in its view
+     * menu, the same switch that stills the bubbles.
+     *
+     * With a soft rustle as a box lands (the owner, December 2026), but only
+     * for the first HOP_SOUNDS hops after the player last did anything: then
+     * the hops go on without a sound until the next press or key (the owner,
+     * 15 December 2026), so that a shelf left open is not a noise that never
+     * stops. A tab out of sight neither hops nor rustles.
+     *
+     * The draft of 13-14 December hopped every three to six seconds in hard
+     * steps (step-end keyframes); the owner kept the app's beat and smooth hop.
+     * The run up the shelf when the page opened (arrows from box to box, a
+     * box hopping after each with a rising pop) was taken out on 15 December
+     * 2026, by the owner's decision.
      */
-    // One hop for a box's turn in the run up the shelf; two in a row, the
-    // second a little lower, for a box calling to be opened (the owner)
-    function hopBox(box, twice) {
+    function hopBox(box) {
         if (!box) return;
-
-        if (!twice) {
-            box.animate([
-                { transform: 'translateY(0) scale(1)' },
-                { transform: 'translateY(-3px) scale(1.04, 0.97)', offset: 0.3 },
-                { transform: 'translateY(0) scale(0.99, 1.02)', offset: 0.65 },
-                { transform: 'translateY(0) scale(1)' }
-            ], { duration: 380, easing: 'ease-out' });
-            return;
-        }
 
         box.animate([
             { transform: 'translateY(0) scale(1)' },
@@ -442,15 +433,32 @@ function flashcards(container) {
 
     let idleTimer = null;
 
+    const HOP_SOUNDS = 9;
+    let hopsHeard = 0;
+
+    // Anything the player does gives the hops their sound back. In the capture phase, so that nothing on the page
+    // can keep it from being seen
+    ['pointerdown', 'keydown'].forEach(type => window.addEventListener(type, () => { hopsHeard = 0; }, true));
+
     function idleHops(token) {
         clearTimeout(idleTimer);
 
         idleTimer = setTimeout(() => {
             if (token !== drawn || !stageEl) return;
 
-            if (!busy && !held && bouncing()) {
+            if (!busy && !held && !tableUp && !document.hidden && bouncing()) {
                 const ready = Array.from(stageEl.querySelectorAll('.flashcards-box')).filter(box => /^\d+$/.test(box.dataset.press));
-                if (ready.length) hopBox(ready[Math.floor(Math.random() * ready.length)], true);
+
+                if (ready.length) {
+                    hopBox(ready[Math.floor(Math.random() * ready.length)]);
+
+                    // A very short, quiet breath of noise as the box first lands (32% of the 700 ms hop), a little
+                    // different in loudness every time
+                    if (hopsHeard < HOP_SOUNDS) {
+                        hopsHeard += 1;
+                        sfx.gust(220, 25, 0.012 + Math.random() * 0.006);
+                    }
+                }
             }
 
             idleHops(token);
@@ -815,7 +823,7 @@ function flashcards(container) {
 
         // The box warmed by its lights, and a band of light along the wire
         const front = `x="0.55" y="${L.frontTop}" width="${f(W - 1.1)}" height="${f(L.boxH - L.frontTop - 0.55)}" rx="${L.round}"`;
-        const warm = `<rect ${front} fill="url(#fc-box-lit)" style="mix-blend-mode: screen;" />`;
+        const warm = `<rect ${front} fill="url(#fc-box-lit)" />`;
 
         /*
          * And the light the bulbs throw on the box itself, in patches rather
@@ -837,7 +845,7 @@ function flashcards(container) {
             const ry = L.boxH * (0.24 + rnd() * 0.26);
             const cx = Math.max(-W * 0.1, Math.min(W * 1.1, pt.x + (rnd() - 0.5) * 10));
             const cy = Math.max(L.rimTop, Math.min(L.boxH, pt.y + 4 + rnd() * 10));
-            return `<ellipse class="flashcards-box-glow" cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#fc-box-spot)" fill-opacity="${f(0.45 + rnd() * 0.45)}" style="mix-blend-mode: screen;" />`;
+            return `<ellipse class="flashcards-box-glow" cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#fc-box-spot)" fill-opacity="${f(0.45 + rnd() * 0.45)}" />`;
         }).join('');
 
         const patches = `<defs>${clip}</defs><g clip-path="url(#${clipId})">${pools}</g>`;
@@ -848,16 +856,20 @@ function flashcards(container) {
          * old phones stuttered (21 November 2026). Four steps of a faint
          * orange read as the blur did.
          */
-        const spill = `<g fill="none" stroke="#ff9a35" stroke-linecap="round" style="mix-blend-mode: screen;">${[34, 26, 16, 6].map(w => `<path d="${d}" stroke-opacity="0.04" stroke-width="${w}" />`).join('')}</g>`;
+        const spill = `<g fill="none" stroke="#ff9a35" stroke-linecap="round">${[34, 26, 16, 6].map(w => `<path d="${d}" stroke-opacity="0.04" stroke-width="${w}" />`).join('')}</g>`;
 
         /*
          * `art` goes into the box's drawing and is drawn once; `lights` --
          * the wire, the bulbs, the sparks, which twinkle -- over it, in a
          * drawing of its own. Inside the box's drawing every twinkle drew the
          * box again at every frame, its drop shadow and all while it had one
-         * (until 22 November 2026). The light stays with the box
-         * because it is screened over the cardboard, which a separate drawing
-         * cannot do.
+         * (until 22 November 2026).
+         *
+         * Laid over the cardboard as it is, not screened over it: until 15
+         * December 2026 the warm light, the pools and the band were each
+         * `mix-blend-mode: screen`, and old Safari blended them afresh under
+         * every card that flew past. On the dark cardboard of the night the
+         * two come out nearly the same.
          */
         return {
             art: `<g class="flashcards-garland-light">${warm}${patches}${spill}</g>`,
@@ -918,54 +930,22 @@ function flashcards(container) {
      * on the boxes and the band along the wire used to breathe too, the band
      * under a blur, the whole under each box's drop shadow.
      *
-     * `root` is the stage, or a box drawn again. While a card is on the
-     * table the twinkling is held -- the shelf is under the wash then, and
-     * nobody looks at it -- see showTable; and while the run up the shelf
-     * plays as the page opens, which nothing is to move alongside (the
-     * owner), see introHops.
+     * `root` is the stage, or a box drawn again. While the wash is over the
+     * shelf -- a card on the table, or flying between two cards of a run --
+     * the twinkling is held: nobody looks at the shelf then, and what twinkles
+     * under a flying card is drawn again at every frame of its flight (see
+     * showTable, putAway).
+     *
+     * Once to an element: a bulb already twinkling is left as it is. The draft
+     * of December 2026 drew the night again at every move of a finger folding
+     * the lamp, and every redraw set every bulb twinkling once more on top of
+     * what it had -- a second of the swipe, hundreds of endless animations.
      */
     let twinkling = [];
     let tableUp = false;
+    let twinkled = new WeakSet();
 
-    // While the run up the shelf plays as the page opens -- nothing else
-    // moves with it (the owner, 22 November 2026), see introHops
-    let introUp = false;
-
-    /*
-     * At night the run plays in the dark: the lamp and the fairy lights off
-     * as the page opens, and on once the arrows have gone, as they come on
-     * when the lamp is pressed -- the lamp's light with its tremble, the
-     * strings each at its own moment (the owner, 23 November 2026). Held as
-     * the first frame of the animations that bring them on, and played at
-     * the run's end (lightsOn).
-     */
-    let introLights = [];
-
-    function lightsOff() {
-        if (!isNight || !MOTION || !stageEl) return [];
-
-        const set = Array.from(stageEl.querySelectorAll('.flashcards-lamp-glow, .flashcards-lamplight')).map(el => el.animate(FLICKER, { duration: 380, easing: 'linear', fill: 'backwards' }));
-        set.push(...lightUp());
-        set.forEach(a => a.pause());
-        return set;
-    }
-
-    // The lights on, if they were held off, and the twinkling once the last
-    // string is lit -- or at once, by day
-    function lightsOn() {
-        const lights = introLights;
-        introLights = [];
-        lights.forEach(a => a.play());
-
-        if (!lights.length) {
-            if (!tableUp) holdTwinkle(false);
-            return;
-        }
-
-        setTimeout(() => {
-            if (!tableUp && !introUp) holdTwinkle(false);
-        }, LIT_UP);
-    }
+    const shelfHidden = () => !!overlayEl();
 
     function twinkle(root) {
         if (!isNight || !MOTION || !root) return;
@@ -974,19 +954,23 @@ function flashcards(container) {
 
         // Each box its own rhythms, not the same pattern again in every box
         const k = root.dataset && root.dataset.box ? +root.dataset.box * 5 : 0;
-        const add = (a) => {
-            if (tableUp || introUp) a.pause();
+        const add = (el, frames, timing) => {
+            if (twinkled.has(el)) return;
+            twinkled.add(el);
+
+            const a = el.animate(frames, { ...timing, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+            if (shelfHidden()) a.pause();
             twinkling.push(a);
         };
 
         root.querySelectorAll('.flashcards-bulb-glow').forEach((el, j) => {
             const i = j + k;
-            add(el.animate([{ opacity: 1 }, { opacity: 0.6 + (i % 3) * 0.1 }], { duration: 1100 + (i * 337) % 1300, delay: (i * 211) % 900, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
+            add(el, [{ opacity: 1 }, { opacity: 0.6 + (i % 3) * 0.1 }], { duration: 1100 + (i * 337) % 1300, delay: (i * 211) % 900 });
         });
 
         root.querySelectorAll('.flashcards-spark').forEach((el, j) => {
             const i = j + k;
-            add(el.animate([{ opacity: 0.1 }, { opacity: 1 }], { duration: 700 + (i * 271) % 900, delay: (i * 157) % 1200, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
+            add(el, [{ opacity: 0.1 }, { opacity: 1 }], { duration: 700 + (i * 271) % 900, delay: (i * 157) % 1200 });
         });
     }
 
@@ -1000,24 +984,6 @@ function flashcards(container) {
         const y = parseInt(b.slice(1), 16);
         const ch = (v, s) => (v >> s) & 255;
         return '#' + [16, 8, 0].map(s => Math.round(ch(x, s) + (ch(y, s) - ch(x, s)) * share).toString(16).padStart(2, '0')).join('');
-    }
-
-    // The label holder of a card file: a frame with a round ear at each end
-    // and a slip of paper in it
-    // `tone` for a plate in colours of its own -- the set's name in the header,
-    // dark wood with pale letters at night (the owner, who tried it a shade
-    // darker with its own letters and came back to this) -- the boxes'
-    // labels taking the palette's
-    function plateHtml(text, size, pad, height, ear, tone) {
-        const p = { ...palette, ...(tone || {}) };
-        const earCss = (side) => `position: absolute; ${side}: 0; top: 50%; width: ${ear * 2}px; height: ${ear * 2}px; margin-top: -${ear}px; box-sizing: border-box; border-radius: 50%; background: ${p.brass}; border: 1px solid ${p.line};`;
-
-        return `<span style="position: relative; display: inline-flex; align-items: center; height: ${height}px; padding: 0 ${ear}px; box-sizing: border-box; filter: drop-shadow(0 1px 1px rgba(40, 24, 10, 0.3));">
-            <span style="${earCss('left')}"></span><span style="${earCss('right')}"></span>
-            <span style="position: relative; display: flex; align-items: center; height: 100%; min-width: 0; padding: 1.6px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(180deg, ${p.brassLight}, ${p.brass}); border: 1px solid ${p.line};">
-                <span style="display: block; height: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 ${pad}px; box-sizing: border-box; border-radius: 1.6px; background: ${p.labelPaper}; box-shadow: inset 0 1px 1.5px rgba(84, 64, 47, 0.35); font-size: ${size}px; line-height: ${height - 5.2}px; font-weight: 700; color: ${p.labelInk}; white-space: nowrap;">${text}</span>
-            </span>
-        </span>`;
     }
 
     /*
@@ -1048,48 +1014,160 @@ function flashcards(container) {
     }
 
     /*
-     * A box's label: the shape of the label holders the boxes had first (see
-     * plateHtml, which the set's name in the header still is) -- a plate
-     * with its corners a little rounded and a round ear at each end, the
-     * ears behind it -- drawn round with one wide even grey line, the face
-     * light card, the box's plain kraft lightened whatever colour the box
-     * itself is, and the number on it in the labels' ink (the owner, 22
-     * November 2026).
+     * ---- What a box asks with ----
      *
-     * The grey line and the face with no white slip are the labels of the
-     * owner's picture of the shelf: the brass holder with a cream slip in
-     * it, all in the shelf's dark ink, was what made the boxes look drawn
-     * for children. The same day the label was in between a frame with its
-     * corners cut, a plate pointed at both ends as the picture's are, and a
-     * plain rounded one, the line first double and then darker and thinner
-     * (2.6 pixels; the owner wanted it a little wider and lighter).
+     * Each box asks its cards one way (see waysOf), and the front of the box
+     * says which, in a badge where the label with its number was (the owner's
+     * draft of December 2026, its variant 8): two cards for box 1, answer
+     * tiles under a word for a quiz, balls over the slots they fill for
+     * Wordcraft's spelling, a honeycomb for the hexagons, and a card with a
+     * question mark on 10 to 14, which ask any of the three -- green to red as
+     * they climb, and on fire on the last.
+     *
+     * Symbols, which grow with the box, not counts: two tiles under the word
+     * on box 2, whose quiz has four answers, three on box 4, which has six.
+     * For an afternoon of 15 December 2026 the badges counted what the box
+     * asks with -- every answer, piece and stranger -- and the owner put the
+     * draft's drawings back. Of the honeycomb's cells one is dark on boxes 6
+     * and 8 and two on box 9, in places of their own (the draft darkened two
+     * cells of box 9 at random at every load).
+     *
+     * In the muted colours of the draft, which laid a CSS filter over each
+     * badge (sepia .25, saturate .5, brightness .95) and turned boxes 8 and 9
+     * a random hue at every load: the colours are worked out through that
+     * filter once and written here (MUTED), so that no badge carries a filter
+     * -- a filter under a box that hops is the box drawn again at every frame
+     * -- and boxes 8 and 9 are the blue of 6 (the owner). The balls' slots
+     * thicker than at first, as the draft's variant had them.
      */
-    function labelHtml(text, L, p) {
-        const h = L.plateH;
-        const LINE = 3;
-        // As wide as the line and no more, so that an ear is all line: at 5
-        // pixels each had a light hole in it, a ring (the owner)
-        const EAR = LINE;
-        // How far an ear stands out past the plate's end: by the line's own
-        // width (the owner, who had it at 1.6 pixels for a moment)
-        const OUT = LINE;
-        const face = mixHex(palette.kraft, palette.labelPaper, 0.5);
-        const grey = mixHex(p.kraftLow, isNight ? '#3d3a36' : '#77736e', 0.7);
+    const BADGE_UNIT = 22.4 / 24;
+    const BADGE_INK = '#262c30';
+    const BADGE_GLEAM = '#f2f2f0';
+    const CARD_FRONT = '#c2ab75';
+    const QUESTION_RAMP = { 10: '#b0b886', 11: '#c2ab75', 12: '#aa8067', 13: '#915b55', 14: '#833637' };
+    const FLAME_TONES = ['#522520', '#b27a50', '#e0cf94'];
+    const edge = `stroke="${BADGE_INK}" stroke-width=".9" stroke-linejoin="round"`;
 
-        const ear = (side) => `<span style="position: absolute; ${side}: 0; top: 50%; width: ${EAR * 2}px; height: ${EAR * 2}px; margin-top: -${EAR}px; box-sizing: border-box; border-radius: 50%; border: ${LINE}px solid ${grey}; background: ${face};"></span>`;
+    // The draft's colours, and what its filter made of them
+    const MUTED = {
+        '#1d2f3d': BADGE_INK, '#fff': BADGE_GLEAM, '#e3ad22': '#c2ab75', '#f2cd62': '#dccc9f',
+        '#9b72d4': '#907f9d', '#b796e0': '#ae9fb5', '#d6c6f0': '#d4cbd3',
+        '#3d8bd4': '#698398', '#6fb0ea': '#95a9b9', '#559ee0': '#7f97a9', '#24384a': '#2f363a'
+    };
 
-        // As long as the picture's labels at the least, whose "Box 2" a lone
-        // figure is not: a short plate comes out nearly square
-        return `<span style="position: relative; display: inline-flex; padding: 0 ${OUT}px;">${ear('left')}${ear('right')}`
-            + `<span style="position: relative; display: flex; align-items: center; justify-content: center; height: ${h}px; min-width: ${Math.round(h * 1.9)}px; padding: 0 ${L.platePad}px; box-sizing: border-box; border: ${LINE}px solid ${grey}; border-radius: 4px; background: ${face}; font-size: ${L.plateFont}px; line-height: 1; font-weight: 700; color: ${p.labelInk}; white-space: nowrap;">${text}</span>`
-            + `</span>`;
+    const u2 = (v) => Math.round(v * 100) / 100;
+    const badgeSvg = (w, h, art, unit = BADGE_UNIT, from = [0, 0]) => `<svg width="${u2(w * unit)}" height="${u2(h * unit)}" viewBox="${from[0]} ${from[1]} ${u2(w)} ${h}" overflow="visible" aria-hidden="true" style="display: block;">${art}</svg>`;
+
+    // The draft's drawings, each in its own width of units, 24 tall: a word over two answers and over three; two,
+    // three and four balls over their slots; a honeycomb of three cells, of five, of seven
+    const DRAWN = {
+        quiz2: [33, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x=".5" y="1.8" width="32" height="9.4" rx="2.6"/><rect x=".5" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x=".5" y=".5" width="32" height="9.4" rx="2.6" fill="#e3ad22"/><g fill="#f2cd62"><rect x=".5" y="13.2" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="13.2" width="15.2" height="8.6" rx="2.2"/></g></g><rect x="2.1" y="1.5" width="28.8" height="1.5" rx=".75" fill="#fff" opacity=".38"/>`],
+        quiz3: [33, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x=".5" y="1.8" width="32" height="9.4" rx="2.6"/><rect x=".5" y="14.5" width="9.67" height="8.6" rx="2.2"/><rect x="11.67" y="14.5" width="9.67" height="8.6" rx="2.2"/><rect x="22.83" y="14.5" width="9.67" height="8.6" rx="2.2"/><rect x=".5" y=".5" width="32" height="9.4" rx="2.6" fill="#e3ad22"/><g fill="#f2cd62"><rect x=".5" y="13.2" width="9.67" height="8.6" rx="2.2"/><rect x="11.67" y="13.2" width="9.67" height="8.6" rx="2.2"/><rect x="22.83" y="13.2" width="9.67" height="8.6" rx="2.2"/></g></g><rect x="2.1" y="1.5" width="28.8" height="1.5" rx=".75" fill="#fff" opacity=".38"/>`],
+        spell2: [33, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><circle cx="11" cy="8.3" r="5.2"/><circle cx="22" cy="8.3" r="5.2"/><circle cx="11" cy="7" r="5.2" fill="#9b72d4"/><circle cx="22" cy="7" r="5.2" fill="#b796e0"/><g fill="#b796e0"><rect x="6.5" y="18.6" width="9" height="3" rx="1.5"/><rect x="17.5" y="18.6" width="9" height="3" rx="1.5"/></g></g><g fill="#fff" opacity=".5"><ellipse cx="9.4" cy="4.6" rx="1.8" ry="1"/><ellipse cx="20.4" cy="4.6" rx="1.8" ry="1"/></g>`],
+        spell3: [33, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><circle cx="5.6" cy="8.3" r="5.2"/><circle cx="16.5" cy="8.3" r="5.2"/><circle cx="27.4" cy="8.3" r="5.2"/><circle cx="5.6" cy="7" r="5.2" fill="#9b72d4"/><circle cx="16.5" cy="7" r="5.2" fill="#b796e0"/><circle cx="27.4" cy="7" r="5.2" fill="#d6c6f0"/><g fill="#b796e0"><rect x="1.1" y="18.6" width="9" height="3" rx="1.5"/><rect x="12" y="18.6" width="9" height="3" rx="1.5"/><rect x="22.9" y="18.6" width="9" height="3" rx="1.5"/></g></g><g fill="#fff" opacity=".5"><ellipse cx="4" cy="4.6" rx="1.8" ry="1"/><ellipse cx="14.9" cy="4.6" rx="1.8" ry="1"/><ellipse cx="25.8" cy="4.6" rx="1.8" ry="1"/></g>`],
+        spell4: [44, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><circle cx="5.6" cy="8.3" r="5.2"/><circle cx="16.5" cy="8.3" r="5.2"/><circle cx="27.4" cy="8.3" r="5.2"/><circle cx="38.3" cy="8.3" r="5.2"/><circle cx="5.6" cy="7" r="5.2" fill="#9b72d4"/><circle cx="16.5" cy="7" r="5.2" fill="#b796e0"/><circle cx="27.4" cy="7" r="5.2" fill="#d6c6f0"/><circle cx="38.3" cy="7" r="5.2" fill="#b796e0"/><g fill="#b796e0"><rect x="1.1" y="18.6" width="9" height="3" rx="1.5"/><rect x="12.0" y="18.6" width="9" height="3" rx="1.5"/><rect x="22.9" y="18.6" width="9" height="3" rx="1.5"/><rect x="33.8" y="18.6" width="9" height="3" rx="1.5"/></g></g><g fill="#fff" opacity=".5"><ellipse cx="4.0" cy="4.6" rx="1.8" ry="1"/><ellipse cx="14.9" cy="4.6" rx="1.8" ry="1"/><ellipse cx="25.8" cy="4.6" rx="1.8" ry="1"/><ellipse cx="36.7" cy="4.6" rx="1.8" ry="1"/></g>`],
+        hex3: [33, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9" stroke-linejoin="round"><polygon points="21.24,10.75 16.04,13.75 10.84,10.75 10.84,4.75 16.04,1.75 21.24,4.75"/><polygon points="21.24,9.45 16.04,12.45 10.84,9.45 10.84,3.45 16.04,0.45 21.24,3.45" fill="#6fb0ea"/><ellipse cx="14.84" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="16.04,19.75 10.84,22.75 5.64,19.75 5.64,13.75 10.84,10.75 16.04,13.75"/><polygon points="16.04,18.45 10.84,21.45 5.64,18.45 5.64,12.45 10.84,9.45 16.04,12.45" fill="#559ee0"/><ellipse cx="9.64" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="26.43,19.75 21.23,22.75 16.03,19.75 16.03,13.75 21.23,10.75 26.43,13.75"/><polygon points="26.43,18.45 21.23,21.45 16.03,18.45 16.03,12.45 21.23,9.45 26.43,12.45" fill="#559ee0"/><ellipse cx="20.03" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/></g>`],
+        hex5: [33, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9" stroke-linejoin="round" transform="translate(.46 0)"><polygon points="10.84,10.75 5.65,13.75 0.45,10.75 0.45,4.75 5.65,1.75 10.84,4.75"/><polygon points="10.84,9.45 5.65,12.45 0.45,9.45 0.45,3.45 5.65,0.45 10.84,3.45" fill="#3d8bd4"/><ellipse cx="4.45" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="21.23,10.75 16.04,13.75 10.84,10.75 10.84,4.75 16.04,1.75 21.23,4.75"/><polygon points="21.23,9.45 16.04,12.45 10.84,9.45 10.84,3.45 16.04,0.45 21.23,3.45" fill="#6fb0ea"/><ellipse cx="14.84" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="31.63,10.75 26.43,13.75 21.23,10.75 21.23,4.75 26.43,1.75 31.63,4.75"/><polygon points="31.63,9.45 26.43,12.45 21.23,9.45 21.23,3.45 26.43,0.45 31.63,3.45" fill="#3d8bd4"/><ellipse cx="25.23" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="16.04,19.75 10.84,22.75 5.65,19.75 5.65,13.75 10.84,10.75 16.04,13.75"/><polygon points="16.04,18.45 10.84,21.45 5.65,18.45 5.65,12.45 10.84,9.45 16.04,12.45" fill="#559ee0"/><ellipse cx="9.64" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="26.43,19.75 21.23,22.75 16.04,19.75 16.04,13.75 21.23,10.75 26.43,13.75"/><polygon points="26.43,18.45 21.23,21.45 16.04,18.45 16.04,12.45 21.23,9.45 26.43,12.45" fill="#559ee0"/><ellipse cx="20.03" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/></g>`],
+        hex7: [42, `<g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9" stroke-linejoin="round"><g transform="translate(5 0)"><polygon points="10.85,10.75 5.65,13.75 0.45,10.75 0.45,4.75 5.65,1.75 10.85,4.75"/><polygon points="10.85,9.45 5.65,12.45 0.45,9.45 0.45,3.45 5.65,0.45 10.85,3.45" fill="#3d8bd4"/><ellipse cx="4.45" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="21.24,10.75 16.04,13.75 10.84,10.75 10.84,4.75 16.04,1.75 21.24,4.75"/><polygon points="21.24,9.45 16.04,12.45 10.84,9.45 10.84,3.45 16.04,0.45 21.24,3.45" fill="#6fb0ea"/><ellipse cx="14.84" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="31.63,10.75 26.43,13.75 21.23,10.75 21.23,4.75 26.43,1.75 31.63,4.75"/><polygon points="31.63,9.45 26.43,12.45 21.23,9.45 21.23,3.45 26.43,0.45 31.63,3.45" fill="#3d8bd4"/><ellipse cx="25.23" cy="3.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="5.65,19.75 0.45,22.75 -4.75,19.75 -4.75,13.75 0.45,10.75 5.65,13.75"/><polygon points="5.65,18.45 0.45,21.45 -4.75,18.45 -4.75,12.45 0.45,9.45 5.65,12.45" fill="#559ee0"/><ellipse cx="-0.75" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="16.04,19.75 10.84,22.75 5.64,19.75 5.64,13.75 10.84,10.75 16.04,13.75"/><polygon points="16.04,18.45 10.84,21.45 5.64,18.45 5.64,12.45 10.84,9.45 16.04,12.45" fill="#559ee0"/><ellipse cx="9.64" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="26.43,19.75 21.23,22.75 16.03,19.75 16.03,13.75 21.23,10.75 26.43,13.75"/><polygon points="26.43,18.45 21.23,21.45 16.03,18.45 16.03,12.45 21.23,9.45 26.43,12.45" fill="#559ee0"/><ellipse cx="20.03" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/><polygon points="36.83,19.75 31.63,22.75 26.43,19.75 26.43,13.75 31.63,10.75 36.83,13.75"/><polygon points="36.83,18.45 31.63,21.45 26.43,18.45 26.43,12.45 31.63,9.45 36.83,12.45" fill="#559ee0"/><ellipse cx="30.43" cy="12.15" rx="2.7" ry="1" fill="#fff" opacity=".28" stroke="none"/></g></g>`]
+    };
+
+    // Which drawing each box wears, and which of its honeycomb's cells are dark (by their order in the drawing:
+    // the upper row left to right, then the lower)
+    const BADGES = {
+        2: { art: 'quiz2' }, 3: { art: 'spell2' }, 4: { art: 'quiz3' }, 5: { art: 'spell3' },
+        6: { art: 'hex3', dark: [2] }, 7: { art: 'spell4' }, 8: { art: 'hex5', dark: [2] }, 9: { art: 'hex7', dark: [2, 3] }
+    };
+
+    function drawnBadge(n) {
+        const { art, dark = [] } = BADGES[n];
+        const [w, inner] = DRAWN[art];
+
+        let cell = -1;
+        const marked = inner
+            .replace(/fill="#(3d8bd4|6fb0ea|559ee0)"/g, (m) => (dark.includes(++cell) ? 'fill="#24384a"' : m))
+            .replace(/height="3" rx="1.5"/g, 'height="4.4" rx="2.2"');
+
+        return badgeSvg(w, 24, marked.replace(/#(?:[0-9a-f]{6}|fff)\b/g, (c) => MUTED[c] || c));
+    }
+
+    // The ways a box asks its cards in (the owner's draft, December 2026): box 1 the card and its two buttons; 2 and
+    // 4 the quiz either way round; 3, 5 and 7 spelling; 6, 8 and 9 the hexagons; 10 to 14 any of these but the card.
+    // Where none of them can ask a word (a set of one word has no other answers), roundFor takes whatever can
+    function waysOf(box) {
+        if (box === 1) return ['card'];
+        if (box === 2 || box === 4) return ['quiz', 'quizFlipped'];
+        if (box === 3 || box === 5 || box === 7) return ['spell'];
+        if (box === 6 || box === 8 || box === 9) return ['hex'];
+        return ['quiz', 'quizFlipped', 'spell', 'hex'];
+    }
+
+    // Two cards, one leaning on the other: the card turned over and answered with the buttons
+    function cardBadge() {
+        const art = `<g fill="${BADGE_INK}" ${edge}><rect x="10.2" y="0.2" width="21.6" height="16.6" rx="3" transform="rotate(8 21 8.5)" /></g>`
+            + `<rect x="11" y="1" width="20" height="15" rx="2.5" fill="${BADGE_GLEAM}" transform="rotate(8 21 8.5)" />`
+            + `<g transform="rotate(-8 11.5 15.5)"><rect x="0.8" y="6.8" width="21.4" height="16.4" rx="3" fill="${BADGE_INK}" ${edge} /><rect x="1.5" y="8" width="20" height="15" rx="2.5" fill="${CARD_FRONT}" /><rect x="3.2" y="9" width="16.6" height="1.3" rx=".65" fill="${BADGE_GLEAM}" opacity=".38" /></g>`;
+
+        // A little smaller than the other badges, its top where theirs is (the draft's)
+        return badgeSvg(33, 24, art, 27.5 / 33);
+    }
+
+    /*
+     * The flames round the card of box 14: tongues narrow at the tip and wide at the foot, their edges wavering,
+     * the tip curling to one side, each in three layers -- a dark red rim, an orange body, a yellow heart. `cx`
+     * the middle of the foot, `W` its width, `by` the foot, `H` the height, `lean` how far the tip leans, `ph` the
+     * phase of the waver
+     */
+    function flame(cx, W, by, H, lean, ph) {
+        return [1, 0.62, 0.3].map((k, i) => {
+            const N = 9;
+            const left = [];
+            const right = [];
+            for (let j = 0; j <= N; j++) {
+                const t = j / N;
+                const y = by - H * k * t;
+                const xc = cx + lean * k * t * t + Math.sin(t * 6 + ph) * 0.7 * t * k;
+                const hw = (W * k * Math.pow(1 - t, 0.7) * (1 + 0.2 * Math.sin(t * 8 + ph))) / 2 + 0.05;
+                left.push(`${(xc - hw).toFixed(2)} ${y.toFixed(2)}`);
+                right.push(`${(xc + hw).toFixed(2)} ${y.toFixed(2)}`);
+            }
+
+            // The foot rounded, an arc a little up from the right edge to the left
+            return `<path d="M${left.join(' L')} L${right.reverse().join(' L')} Q${cx.toFixed(2)} ${(by - 1.4 * k).toFixed(2)} ${left[0]} Z" fill="${FLAME_TONES[i]}" />`;
+        }).join('');
+    }
+
+    // The card with a question mark of boxes 10 to 14, which ask any way at all: green on 10 to red on 14, and on
+    // 14 on fire, the tongues over the card's foot and sides, taller at the ends so that the mark shows
+    function questionBadge(n) {
+        const art = `<g fill="${BADGE_INK}" ${edge}><rect x="10.2" y="0.2" width="21.6" height="16.6" rx="3" transform="rotate(8 21 8.5)" /></g>`
+            + `<rect x="11" y="1" width="20" height="15" rx="2.5" fill="${BADGE_GLEAM}" transform="rotate(8 21 8.5)" />`
+            + `<g transform="rotate(-8 12.5 13.5)"><rect x="0.1" y="4.1" width="24.8" height="18.8" rx="3" fill="${BADGE_INK}" ${edge} /><rect x="0.7" y="4.7" width="23.6" height="17.6" rx="2.5" fill="${QUESTION_RAMP[n]}" /><rect x="2.6" y="5.6" width="19.8" height="1.2" rx=".6" fill="${BADGE_GLEAM}" opacity=".38" /><text x="12.5" y="18.4" font-size="15" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif" fill="${BADGE_GLEAM}">?</text></g>`;
+
+        if (n !== LAST) return badgeSvg(33, 24, art);
+
+        const fire = flame(0, 4.5, 22.8, 14, -3.5, 0.5) + flame(26, 4.5, 20.7, 13, 3.5, 5)
+            + flame(3.5, 6, 23.1, 19, -2.5, 2) + flame(10, 6, 22.5, 11, 0, 4)
+            + flame(16.5, 6.5, 21.8, 18, 2.5, 1) + flame(22.5, 6, 21.1, 13, 4, 3);
+
+        // The canvas wider and taller than the card, for the tongues, and the card where the others' is
+        return `<span style="display: block; width: ${u2(33 * BADGE_UNIT)}px; height: ${u2(24 * BADGE_UNIT)}px;"><span style="display: block; margin: -${u2(5 * BADGE_UNIT)}px 0 0 -${u2(5 * BADGE_UNIT)}px;">${badgeSvg(43, 35, art + fire, BADGE_UNIT, [-5, -5])}</span></span>`;
+    }
+
+    // A box's badge, by its number -- the same whatever is in the box, so drawn once
+    const badges = new Map();
+
+    function boxBadge(n) {
+        if (!badges.has(n)) badges.set(n, n === 1 ? cardBadge() : BADGES[n] ? drawnBadge(n) : questionBadge(n));
+        return badges.get(n);
     }
 
     function boxParts(n, info, L) {
         const p = palette;
         const ready = info.ready > 0;
 
-        const plate = `<span style="position: absolute; left: 50%; top: ${L.frontTop + L.plateTop}px; transform: translateX(-50%); display: flex;">${labelHtml(`${n}`, L, boxTone(n, info))}</span>`;
+        // The badge, and the box's number small in the top right corner of the front, in the figures' type
+        const plate = `<span class="flashcards-badge" style="position: absolute; left: 50%; top: ${L.frontTop + L.badgeTop}px; transform: translateX(-50%); display: flex;">${boxBadge(n)}</span>`
+            + `<span class="flashcards-box-number" style="position: absolute; top: ${L.frontTop + 5}px; right: 5px; font-size: ${L.footFont}px; font-weight: 700; line-height: 1; color: ${p.stampInk};">${n}</span>`;
 
         const span = `<span style="display: inline-flex; align-items: center; gap: 2px; color: ${p.stampInk}; white-space: nowrap;">${CLOCK(L.footIcon, p.stampInk)}${spanText(n)}</span>`;
 
@@ -1159,13 +1237,13 @@ function flashcards(container) {
      */
     function spareHtml(L) {
         const label = isNight ? 'Turn the lamp off' : 'Turn the lamp on';
-        return `<button class="flashcards-lamp flashcards-spare" aria-label="${label}" title="${label}" style="position: relative; display: block; width: ${L.w}px; height: ${L.boxH}px; padding: 0; margin: 0; border: none; outline: none; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;">${deskLampSvg(L)}</button>`;
+        return `<button class="flashcards-lamp flashcards-spare" aria-label="${label}" title="${label}" style="position: relative; display: block; width: ${L.w}px; height: ${L.boxH}px; padding: 0; margin: 0; border: none; outline: none; background: transparent; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;">${deskLampSvg(L)}</button>`;
     }
 
     /*
      * The desk lamp: a heavy base, two brass arms, and a head turned up and
-     * to the left, where the table is -- so that when a card is out, the
-     * light falls on it (see beam). Its geometry in the place's own pixels,
+     * to the left, 50 degrees above the level, towards the table -- its light
+     * goes the way the head points (see coneOf). Its geometry in the place's own pixels,
      * scaled with the shelf; where its light comes out is what lampSpot
      * reads back.
      */
@@ -1198,31 +1276,54 @@ function flashcards(container) {
         return on ? { arm: 0, head: L.aim * 180 / Math.PI } : { arm: ARM_DOWN, head: HEAD_DOWN - ARM_DOWN };
     }
 
+    /*
+     * The fold of the lamp, 0 lit as drawn and 1 folded down, and the pose at a fold. A swipe on the lamp sets it
+     * (see onLampMove); null means the lamp is as the day or the night has it. The arm turns about the elbow and
+     * the head about its joint, as poseOf says at 0 and at 1, and in between both turn together with the fold.
+     */
+    let lampFold = null;
+
+    function lampFoldNow() {
+        return lampFold === null ? (isNight ? 0 : 1) : lampFold;
+    }
+
+    // The head's own turn goes the short way round, down through the left, from its lit aim to hanging (HEAD_DOWN is
+    // its angle in the room, 360 degrees less than that going the other way round)
+    function poseAt(t, L) {
+        const aim = L.aim * 180 / Math.PI;
+        const world = aim + (HEAD_DOWN - 360 - aim) * t;
+        return { arm: ARM_DOWN * t, head: world - ARM_DOWN * t };
+    }
+
     function deskLampSvg(L) {
         const p = palette;
         const g = lampGeometry(L);
-        const { s, base, knee, pivot, mouth } = g;
+        const { s, base, knee, pivot } = g;
         const f = (v) => Math.round(v * 10) / 10;
-        const pose = poseOf(isNight, L);
+        const pose = poseAt(lampFoldNow(), L);
         // Heavy, as the owner asked: thick arms, a broad base, a big shade --
         // in the same place, about the same size overall. The lower arm
         // starts inside the base, which is drawn over it: from the base's foot
         // its round end showed under the base (the owner)
         const arm = (a, b) => `<path d="M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}" stroke="${p.line}" stroke-width="${f(7.4 * s + 1)}" stroke-linecap="round" /><path d="M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}" stroke="${p.lampArm}" stroke-width="${f(4.6 * s + 0.4)}" stroke-linecap="round" /><path d="M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}" stroke="rgba(255, 240, 210, 0.35)" stroke-width="${f(1.2 * s)}" stroke-linecap="round" transform="translate(-0.6 -0.6)" />`;
 
-        // Lit: a glow round the head and a warm patch on the shelf under it,
-        // the bulb bright in the mouth. Off: the bulb a dull glass, and the
-        // lamp casts a shadow like the boxes beside it.
-        const lit = isNight
-            ? `<defs><radialGradient id="fc-lamp-glow"><stop offset="0" stop-color="#ffdc96" stop-opacity="0.7" /><stop offset="0.45" stop-color="#ffc56e" stop-opacity="0.22" /><stop offset="1" stop-color="#ffc56e" stop-opacity="0" /></radialGradient></defs>
-            <circle class="flashcards-lamp-glow" cx="${f(mouth.x)}" cy="${f(mouth.y)}" r="${f(46 * s)}" fill="url(#fc-lamp-glow)" />
-            <ellipse class="flashcards-lamp-glow" cx="${f(base.x)}" cy="${f(base.y + 2.6 * s)}" rx="${f(18 * s)}" ry="${f(3 * s)}" fill="rgba(255, 205, 135, 0.18)" />`
-            : `<ellipse cx="${f(base.x + 2)}" cy="${f(base.y + 3 * s)}" rx="${f(17 * s)}" ry="${f(2.8 * s)}" fill="${p.boxShadow}" />`;
-
         // The head, drawn pointing to the right of its joint and turned from
         // there
         const hx = (dx) => f(pivot.x + dx * s);
         const hy = (dy) => f(pivot.y + dy * s);
+
+        // Lit: a glow round the head and a warm patch on the shelf under it,
+        // the bulb bright in the mouth. Off: the bulb a dull glass, and the
+        // lamp casts a shadow like the boxes beside it. The glow is the
+        // head's, and turns with it: a lamp folded by a swipe left it
+        // hanging in the air where the head had been
+        const lit = isNight
+            ? `<ellipse class="flashcards-lamp-glow" cx="${f(base.x)}" cy="${f(base.y + 2.6 * s)}" rx="${f(18 * s)}" ry="${f(3 * s)}" fill="rgba(255, 205, 135, 0.18)" />`
+            : `<ellipse cx="${f(base.x + 2)}" cy="${f(base.y + 3 * s)}" rx="${f(17 * s)}" ry="${f(2.8 * s)}" fill="${p.boxShadow}" />`;
+        const glow = isNight
+            ? `<defs><radialGradient id="fc-lamp-glow"><stop offset="0" stop-color="#ffdc96" stop-opacity="0.7" /><stop offset="0.45" stop-color="#ffc56e" stop-opacity="0.22" /><stop offset="1" stop-color="#ffc56e" stop-opacity="0" /></radialGradient></defs>
+            <circle class="flashcards-lamp-glow" cx="${hx(24)}" cy="${hy(0)}" r="${f(46 * s)}" fill="url(#fc-lamp-glow)" />`
+            : '';
 
         /*
          * In layers (21 November 2026, a weak phone): what stands still -- the
@@ -1239,7 +1340,7 @@ function flashcards(container) {
         const layer = (inner) => `<svg width="${L.w}" height="${L.boxH}" viewBox="0 0 ${L.w} ${L.boxH}" style="position: absolute; left: 0; top: 0; overflow: visible;">${inner}</svg>`;
         const turning = (cls, deg, at, inner) => `<span class="${cls}" style="position: absolute; left: 0; top: 0; display: block; width: ${L.w}px; height: ${L.boxH}px; transform-origin: ${f(at.x)}px ${f(at.y)}px; transform: rotate(${f(deg)}deg);">${inner}</span>`;
 
-        const headArt = layer(`
+        const headArt = layer(`${glow}
                     <path d="M${hx(-6)} ${hy(-7.5)}L${hx(24)} ${hy(-16.5)}A${f(2.4 * s)} ${f(16.5 * s)} 0 0 1 ${hx(24)} ${hy(16.5)}L${hx(-6)} ${hy(7.5)}Z" fill="${p.lampHead}" stroke="${p.line}" stroke-width="1.3" stroke-linejoin="round" />
                     <path d="M${hx(-6)} ${hy(3)}L${hx(24)} ${hy(7)}L${hx(24)} ${hy(16.5)}L${hx(-6)} ${hy(7.5)}Z" fill="rgba(20, 30, 28, 0.18)" />
                     <path d="M${hx(3)} ${hy(-9)}L${hx(21)} ${hy(-14.4)}" stroke="rgba(255, 255, 255, 0.38)" stroke-width="${f(2.2 * s)}" stroke-linecap="round" />
@@ -1322,7 +1423,9 @@ function flashcards(container) {
         }));
         const how = { duration: ms, easing: 'linear', fill: 'forwards' };
 
+        // By day without its drop shadow while it moves, as in a swipe (see lampShadow)
         parts.forEach(el => { el.style.willChange = 'transform'; });
+        lampShadow(false);
         const moves = [armEl.animate(frames(from.arm, goal.arm), how), headEl.animate(frames(from.head, goal.head), how)];
 
         return new Promise(done => {
@@ -1330,6 +1433,7 @@ function flashcards(container) {
                 poseLamp(to, parts);
                 moves.forEach(m => m.cancel());
                 parts.forEach(el => { el.style.willChange = ''; });
+                if (parts[0].isConnected) lampShadow(true);
                 done();
             }, ms + 40);
         });
@@ -1353,9 +1457,9 @@ function flashcards(container) {
      * The boxes in order, left to right along each shelf and shelf after
      * shelf, the free place last -- as the boxes of the pictures are
      * numbered. They stood as a snake for an afternoon (6 5 4 on the second
-     * shelf), so that the arrows from box to box would never cross; the
-     * owner put them back in rows the same evening, and the arrows are shown
-     * one after another instead, and only along a shelf (see introHops).
+     * shelf), so that the arrows of the run up the shelf (taken out on 15
+     * December 2026) would never cross; the owner put them back in rows the
+     * same evening.
      */
     function rowsOf(L) {
         const rows = [];
@@ -1437,15 +1541,58 @@ function flashcards(container) {
      */
     let isNight = false;
 
-    // Where the lamp's light comes out, in the stage's pixels
+    // Where the lamp's light comes out, in the stage's pixels: the middle of the
+    // shade's mouth, half its height (`half`), and the way the shade points
+    // (`angle`, radians), which is the way its light goes
     function lampSpot() {
         const spare = stageEl && stageEl.querySelector('.flashcards-spare');
         if (!spare) return null;
 
         const at = offsetIn(spare);
-        const { mouth } = lampGeometry(layoutOf());
+        const L = layoutOf();
+        const { s, pivot, knee } = lampGeometry(L);
+        const pose = poseAt(lampFoldNow(), L);
 
-        return { x: at.x + mouth.x, y: at.y + mouth.y };
+        // Where the light comes out at this fold: the head's mouth turned about the pivot by the head's turn, then
+        // the whole arm turned about the elbow by the arm's turn
+        const a = pose.head * Math.PI / 180;
+        const headMouth = { x: pivot.x + Math.cos(a) * 24 * s, y: pivot.y + Math.sin(a) * 24 * s };
+        const b = pose.arm * Math.PI / 180;
+        const dx = headMouth.x - knee.x;
+        const dy = headMouth.y - knee.y;
+        const mouth = { x: knee.x + dx * Math.cos(b) - dy * Math.sin(b), y: knee.y + dx * Math.sin(b) + dy * Math.cos(b) };
+
+        return { x: at.x + mouth.x, y: at.y + mouth.y, half: 16.5 * s, angle: (pose.arm + pose.head) * Math.PI / 180 };
+    }
+
+    /*
+     * The two layers over the cabinet, where the lamp is now: the shade,
+     * deepest in the corner farthest from the lamp, and the warm pool round
+     * the lamp.
+     *
+     * Plain see-through colour since 15 December 2026, where the shade was
+     * multiplied into the cabinet and the pool screened onto it: on an old
+     * iPhone every card that flew or turned under the blended layers
+     * stuttered at night, and so did the lamp folded by a swipe (the
+     * owner). The colours stand for the blends they replace -- the shade's
+     * 0.66 of a dark blue multiplied takes the cabinet to about 0.39 of
+     * itself, which 0.61 of near black laid over it does too; the warm pool
+     * on dark wood comes out the same either way.
+     */
+    function nightPools() {
+        const cabinet = stageEl.querySelector('.flashcards-cabinet');
+        const top = cabinet.offsetTop;
+        const W = cabinet.offsetWidth;
+        const H = cabinet.offsetHeight;
+        const lamp = lampSpot() || { x: W * 0.75, y: top + H * 0.85 };
+        const lx = Math.round(lamp.x / W * 100);
+        const ly = Math.round((lamp.y - top) / H * 100);
+
+        return {
+            top, W, H,
+            shade: `radial-gradient(ellipse 120% 95% at ${lx}% ${ly}%, rgba(2, 3, 12, 0) 18%, rgba(2, 3, 12, 0.61) 100%)`,
+            pool: `radial-gradient(ellipse 46% 28% at ${lx}% ${ly}%, rgba(255, 176, 95, 0.34), rgba(255, 176, 95, 0) 100%)`
+        };
     }
 
     function drawNight() {
@@ -1454,21 +1601,11 @@ function flashcards(container) {
         stageEl.querySelectorAll('.flashcards-night').forEach(el => el.remove());
         if (!isNight) return;
 
-        const cabinet = stageEl.querySelector('.flashcards-cabinet');
-        const top = cabinet.offsetTop;
-        const W = cabinet.offsetWidth;
-        const H = cabinet.offsetHeight;
-        const lamp = lampSpot() || { x: W * 0.75, y: top + H * 0.85 };
-        const lx = Math.round(lamp.x / W * 100);
-        const ly = Math.round((lamp.y - top) / H * 100);
+        const { top, W, H, shade, pool } = nightPools();
         const place = `position: absolute; left: 0; top: ${top}px; width: ${W}px; height: ${H}px; border-radius: 10px; pointer-events: none;`;
 
-        // The shade: deepest in the corner farthest from the lamp
-        $(stageEl, `<div class="flashcards-night" style="${place} z-index: 1; mix-blend-mode: multiply; background: radial-gradient(ellipse 120% 95% at ${lx}% ${ly}%, rgba(255, 255, 255, 0) 18%, rgba(18, 20, 40, 0.66) 100%);"></div>`);
-
-        // The light: a warm pool round the lamp, and a glow along the side
-        // the fairy lights hang down
-        $(stageEl, `<div class="flashcards-night flashcards-lamplight" style="${place} z-index: 1; mix-blend-mode: screen; background: radial-gradient(ellipse 46% 28% at ${lx}% ${ly}%, rgba(255, 176, 95, 0.34), rgba(255, 176, 95, 0) 100%);"></div>`);
+        $(stageEl, `<div class="flashcards-night flashcards-night-shade" style="${place} z-index: 1; background: ${shade};"></div>`);
+        $(stageEl, `<div class="flashcards-night flashcards-lamplight flashcards-night-pool" style="${place} z-index: 1; background: ${pool};"></div>`);
 
         // The lamp's cone, over the boxes: above the shelves, which stand
         // above the two layers -- see coneOf
@@ -1479,6 +1616,32 @@ function flashcards(container) {
         $(stageEl, `<svg class="flashcards-night" aria-hidden="true" width="0" height="0" style="position: absolute;"><defs>${BULBS.map((c, i) => `<radialGradient id="fc-bulb-${i}"><stop offset="0" stop-color="#fff3c2" stop-opacity="1" /><stop offset="0.14" stop-color="#ffd067" stop-opacity="0.95" /><stop offset="0.32" stop-color="${c}" stop-opacity="0.62" /><stop offset="0.6" stop-color="#ff8a24" stop-opacity="0.2" /><stop offset="1" stop-color="#ff8a24" stop-opacity="0" /></radialGradient>`).join('')}<radialGradient id="fc-bloom"><stop offset="0" stop-color="#ff9a3a" stop-opacity="0.16" /><stop offset="0.5" stop-color="#ff9a3a" stop-opacity="0.06" /><stop offset="1" stop-color="#ff9a3a" stop-opacity="0" /></radialGradient><radialGradient id="fc-box-lit" cx="0.5" cy="0.15" r="0.85"><stop offset="0" stop-color="#ffa840" stop-opacity="0.36" /><stop offset="1" stop-color="#ffa840" stop-opacity="0.06" /></radialGradient><radialGradient id="fc-box-spot"><stop offset="0" stop-color="#ffbe62" stop-opacity="0.62" /><stop offset="0.45" stop-color="#ffa646" stop-opacity="0.3" /><stop offset="1" stop-color="#ff9a3a" stop-opacity="0" /></radialGradient></defs></svg>`);
 
         twinkle(stageEl);
+    }
+
+    /*
+     * The night's light turned to where the lamp points now, in place: the
+     * shade and the pool, the cone over the shelf, and over the table its
+     * cone and the shade round it. For a lamp folded by a swipe, at every
+     * frame of it. The draft
+     * of December 2026 drew all of the night anew at every move of the
+     * finger instead.
+     */
+    function aimLight() {
+        if (!stageEl || !isNight) return;
+
+        const { shade, pool } = nightPools();
+        const shadeEl = stageEl.querySelector('.flashcards-night-shade');
+        const poolEl = stageEl.querySelector('.flashcards-night-pool');
+        if (shadeEl) shadeEl.style.background = shade;
+        if (poolEl) poolEl.style.background = pool;
+
+        const cone = coneOf();
+        if (!cone) return;
+
+        stageEl.querySelectorAll('.flashcards-shelf-cone, .flashcards-beam').forEach(svg => aimCone(svg, cone));
+
+        const fall = stageEl.querySelector('.flashcards-shade');
+        if (fall) aimShade(fall, cone);
     }
 
     function boxEl(n) {
@@ -1558,207 +1721,28 @@ function flashcards(container) {
     }
 
     /*
-     * ---- The run up the shelf ----
-     *
-     * When the shelf opens, the boxes hop one after another, 1 to the last,
-     * each with a soft pop a step higher than the one before -- the way a
-     * card travels when it is answered right, which is the whole of the game
-     * in one look, heard as a rising run (the owner, 20 November 2026). Light,
-     * and under the sound effects' switch, as every sound of the games is
-     * (see sfx). Gathering speed as it goes (the owner, 22 November 2026):
-     * the first step at an easy pace, each after it quicker by a sixth, down
-     * to a floor -- at one pace all the way the run took six and a half
-     * seconds and dragged at its end; so it takes under three.
-     *
-     * Along a shelf a dotted arrow marks each step, an arc over the gap from
-     * one box to the next, as in the pictures; not from the end of a shelf
-     * to the start of the next, which crossed the shelf (the owner, 22
-     * November 2026). In three parts, one after another, and nothing else on
-     * the shelf moving meanwhile -- the garlands' twinkling and the boxes'
-     * own hops wait for the end: the arrows come on, top to bottom, with a
-     * soft tone gliding up; the boxes hop; and when the last box is down the
-     * arrows go, top to bottom again, the tone gliding down (the owner, 22
-     * and 23 November 2026).
-     *
-     * All the arrows are one drawing, shown and wiped by the edge of its
-     * clip travelling down it -- one moving edge, and on a layer of its own
-     * (will-change), so that at worst that layer is painted again, never
-     * the shelf under it. That evening the arrows were each drawn through an
-     * SVG mask, a dash as long as the path slid along it: a mask is worked
-     * out afresh at every frame, the arrows' layer lay over the whole shelf
-     * and was painted again with everything under it, and the drawing
-     * stuttered. Then came a window sliding one way with the drawing sliding
-     * back, which shook; a clip-path edge along each arrow; the first arrow
-     * alone; none; each arrow on and off with its step; all of them coming
-     * on one by one every 40 ms.
-     *
-     * Only for a player come in from the catalog (see playIntro), once and
-     * not on every redraw, and not under a card already on the table. A
-     * press anywhere ends it at once.
-     */
-    function introHops(token) {
-        // No run after all: the twinkling and the boxes' hops start without it
-        const skip = () => {
-            introUp = false;
-            lightsOn();
-            if (token === drawn) idleHops(token);
-        };
-
-        if (!MOTION || token !== drawn || held || !stageEl) return skip();
-
-        const L = layoutOf();
-        const p = palette;
-        const f = (v) => Math.round(v * 10) / 10;
-
-        // In the order of their numbers
-        const boxes = Array.from(stageEl.querySelectorAll('.flashcards-box')).sort((a, b) => a.dataset.box - b.dataset.box);
-        if (boxes.length < 2) return skip();
-
-        const spots = boxes.map(box => ({ ...offsetIn(box), w: box.offsetWidth, h: box.offsetHeight }));
-
-        const FIRST = 420;
-        const SPEED_UP = 0.84;
-        const FASTEST = 90;
-
-        // The steps from each box to the next: each a sixth quicker than the
-        // last, with a short breath between them
-        const steps = [];
-        let begin = 0;
-        spots.slice(1).forEach((_, i) => {
-            const length = Math.max(FASTEST, FIRST * Math.pow(SPEED_UP, i));
-            steps.push({ begin, length });
-            begin += length + 60 * Math.pow(SPEED_UP, i);
-        });
-
-        // The arrows: along a shelf only, an arc over the gap from just in
-        // from the near corner of one box to the same of the next
-        const routes = [];
-        steps.forEach((_, i) => {
-            const a = spots[i];
-            const b = spots[i + 1];
-            if (Math.abs(a.y - b.y) >= 2) return;
-
-            const way = b.x > a.x ? 1 : -1;
-            const from = { x: a.x + a.w * (way > 0 ? 0.72 : 0.28), y: a.y + L.rimTop + 2 };
-            const to = { x: b.x + b.w * (way > 0 ? 0.28 : 0.72), y: b.y + L.rimTop + 2 };
-            routes.push({ from, to, c1: { x: from.x + way * 6, y: a.y - L.rowGap - 4 }, c2: { x: to.x - way * 6, y: b.y - L.rowGap - 4 } });
-        });
-
-        // The drawing as tall as the arrows and no taller, so that its edge
-        // takes all its time over them: from the top of the highest arc to
-        // the foot of the lowest head, with the dots' round caps
-        const PAD = 8;
-        const ys = routes.flatMap(r => [r.from.y, r.c1.y, r.c2.y, r.to.y]);
-        const top = routes.length ? Math.min(...ys) - PAD : 0;
-        const tall = routes.length ? Math.max(...ys) + PAD - top : 0;
-        const W = stageEl.offsetWidth;
-        const q = (pt) => `${f(pt.x)} ${f(pt.y - top)}`;
-
-        // A line of round dots, with no shadow (the owner): dashes of no
-        // length, the round caps making each one a dot; the head points the
-        // way the curve arrives
-        const art = routes.map(({ from, to, c1, c2 }) => {
-            const ang = Math.atan2(to.y - c2.y, to.x - c2.x);
-            const wing = (turn) => q({ x: to.x - Math.cos(ang + turn) * 6.5, y: to.y - Math.sin(ang + turn) * 6.5 });
-            return `<path d="M${q(from)}C${q(c1)} ${q(c2)} ${q(to)}" fill="none" stroke="${p.arrow}" stroke-width="2.6" stroke-dasharray="0 5.4" stroke-linecap="round" />`
-                + `<path d="M${wing(0.5)}L${q(to)}L${wing(-0.5)}" fill="none" stroke="${p.arrow}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />`;
-        }).join('');
-
-        // Shut to begin with: all of it cut away from below
-        const SHUT_BELOW = 'inset(0 0 100% 0)';
-        const OPEN = 'inset(0 0 0 0)';
-        const SHUT_ABOVE = 'inset(100% 0 0 0)';
-        const layer = $(stageEl, `<svg class="flashcards-arrows" aria-hidden="true" width="${W}" height="${f(tall)}" viewBox="0 0 ${W} ${f(tall)}" style="position: absolute; left: 0; top: ${f(top)}px; z-index: 2; pointer-events: none; overflow: visible; will-change: transform; clip-path: ${SHUT_BELOW};">${art}</svg>`);
-
-        // How long the edge takes down the drawing, each way, and the tone
-        // with it; the hops after it, the first box at once and each after
-        // it near the end of the step to it; and the wiping once the last
-        // box is down (a hop takes 380 ms, see hopBox)
-        const WIPE = 360;
-        const HOP = 380;
-        const hopsFrom = routes.length ? WIPE : 0;
-        const at = [0, ...steps.map(st => st.begin + st.length * 0.9)].map(ms => hopsFrom + ms);
-        const offFrom = at[at.length - 1] + HOP;
-
-        /*
-         * Everything by the same clock, the timers: each sweep of the edge
-         * started by one, and each box's hop and pop. An animation keeps the
-         * page's time while timers wait for a busy page -- the arrows switched
-         * by animations ran a second ahead of the hops just after the page
-         * opened -- so an animation here is only ever a sweep a timer starts.
-         */
-        let over = false;
-        const timers = [];
-        const after = (ms, fn) => timers.push(setTimeout(() => {
-            if (!over && token === drawn) fn();
-        }, ms));
-
-        // One sound for the arrows coming on and one for their going, not
-        // one an arrow (the owner, 22 November 2026): a soft tone gliding up
-        // as the edge goes down showing them, and down as it wipes them
-        if (routes.length) {
-            after(0, () => {
-                layer.animate([{ clipPath: SHUT_BELOW }, { clipPath: OPEN }], { duration: WIPE, easing: 'linear', fill: 'forwards' });
-                sfx.note(0, 620, 1240, WIPE / 1000, 0.05);
-            });
-            after(offFrom, () => {
-                layer.animate([{ clipPath: OPEN }, { clipPath: SHUT_ABOVE }], { duration: WIPE, easing: 'linear', fill: 'forwards' });
-                sfx.note(0, 1240, 620, WIPE / 1000, 0.05);
-            });
-        }
-
-        at.forEach((ms, i) => after(ms, () => {
-            hopBox(boxes[i]);
-            sfx.bubble(i, 0, true);
-        }));
-
-        // The garlands' twinkling waits for the run (see twinkle)
-        introUp = true;
-        holdTwinkle(true);
-
-        // Done, or cut short by a press: the arrows gone at once, the night's
-        // lights on, and the twinkling and the boxes' own hops begin. Done,
-        // the lights wait a breath after the arrows are wiped, so that the
-        // one does not run into the other (the owner, 23 November 2026); cut
-        // short, they come on with the press
-        const PAUSE = 300;
-        const end = (done) => {
-            if (over) return;
-            over = true;
-            timers.forEach(clearTimeout);
-            layer.remove();
-            introUp = false;
-            if (done) setTimeout(lightsOn, PAUSE);
-            else lightsOn();
-            idleHops(token);
-        };
-
-        timers.push(setTimeout(() => end(true), offFrom + (routes.length ? WIPE : 0)));
-        stageEl.addEventListener('pointerdown', () => end(false), { once: true });
-    }
-
-    /*
      * ---- The card on the table ----
      */
     const CARD_W = 268;
     const CARD_H = 158;
-    const BAND = 22;
 
     // The card lies a little askew, as a card put down by hand does
     const TILT = -1.2;
     const REST = `rotate(${TILT}deg)`;
 
     /*
-     * An index card: cream paper drawn round in the shelf's ink, a band
-     * across the top in the soft colour of its stage on the front and plain
-     * kraft on the back -- so the two sides are told apart before a word of
-     * either is read -- a faint red rule under the band and faint blue ones
-     * down the rest.
+     * An index card: cream paper drawn round in the shelf's ink, plain on
+     * both sides, the back a little warmer than the front (the owner's
+     * draft, December 2026: Band 3, Stripes 2). Until then a band across the
+     * top in the soft colour of the card's stage named its box and held how
+     * it was answered and the arrows ‹ ›, with a faint red rule under the
+     * band and faint blue ones down the rest. The box is the badge's to say
+     * now, the answer and the arrows the header's (see syncHeader).
      */
-    function faceStyle(paper, band, rotate) {
+    function faceStyle(paper, rotate) {
         const p = palette;
 
-        return `position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; ${rotate ? 'transform: rotateX(180deg);' : ''} box-sizing: border-box; border-radius: 10px; border: 1.3px solid ${p.line}; background: linear-gradient(180deg, ${band} 0, ${band} ${BAND}px, ${p.line} ${BAND}px, ${p.line} ${BAND + 1}px, ${p.margin} ${BAND + 1}px, ${p.margin} ${BAND + 2}px, transparent ${BAND + 2}px), repeating-linear-gradient(180deg, transparent 0 19px, ${p.rule} 19px 20px), ${paper}; box-shadow: ${p.cardHalo}; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: ${BAND + 9}px 14px 10px; cursor: pointer;`;
+        return `position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; ${rotate ? 'transform: rotateX(180deg);' : ''} box-sizing: border-box; border-radius: 10px; border: 1.3px solid ${p.line}; background: ${paper}; box-shadow: ${p.cardHalo}; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 10px 14px; cursor: pointer;`;
     }
 
     /*
@@ -1772,44 +1756,18 @@ function flashcards(container) {
 
     const NAV_ICON = (path) => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block;"><path d="${path}" /></svg>`;
 
-    // The band across the top of a card: its box, how it was answered if it
-    // was, and ‹ › -- the same on a card that turns and on one that does not
-    function bandHtml(stage) {
-        const p = palette;
-        const i = state.view;
-        const given = state.answers[i];
-
-        // ‹ and › in the band: back to the card before and on to the next --
-        // see step -- each switched off where there is nowhere to go
-        const nav = (cls, label, path, ok) => `<button class="${cls}" aria-label="${label}" title="${label}" ${ok ? '' : 'disabled'} style="display: flex; align-items: center; justify-content: center; width: 22px; height: 18px; padding: 0; border: none; border-radius: 5px; background: transparent; color: ${p.labelInk}; opacity: ${ok ? 0.85 : 0.25}; cursor: ${ok ? 'pointer' : 'default'};">${NAV_ICON(path)}</button>`;
-
-        // A card answered before shows how: a tick or a cross in its band
-        const mark = given ? `<span title="${given.result === 1 ? 'Answered: know' : 'Answered: don\'t know'}" style="display: flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-right: 4px; border-radius: 50%; background: ${given.result === 1 ? p.know : p.flip}; border: 1px solid ${p.line}; color: #ffffff;">${NAV_ICON(given.result === 1 ? 'M6 12.5l4 4L18 8' : 'M7.5 7.5l9 9M16.5 7.5l-9 9')}</span>` : '';
-
-        const band = `<span class="flashcards-band" style="position: absolute; left: 12px; right: 6px; top: 0; height: ${BAND}px; display: flex; align-items: center; justify-content: space-between;">
-            <span style="font-size: 10.2px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${p.labelInk}; pointer-events: none;">Box ${boxOf(stage)}</span>
-            <span style="display: flex; align-items: center; gap: 2px;">${mark}${nav('flashcards-prev', 'Previous card', 'M15 5l-7 7 7 7', canStep(-1))}${nav('flashcards-next', 'Next card', 'M9 5l7 7-7 7', canStep(1))}</span>
-        </span>`;
-
-        return band;
-    }
-
     const wordStyle = () => `font-size: ${WORD_SIZE}px; font-weight: 700; line-height: 1.15; color: ${palette.ink}; text-align: center; word-break: break-word;`;
 
     function cardHtml(item) {
         const p = palette;
-        const stage = stageOf(item.word);
-        const band = bandHtml(stage);
         const word = wordStyle();
 
         return `<div class="flashcards-card" style="position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${CARD_H}px; perspective: 1000px; transform: ${REST};">
             <div class="flashcards-flipper-inner" id="card-inner" style="width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1); transform: ${state.isFlipped ? TURNED : UNTURNED};">
-                <div class="card-face-front" data-press title="Turn the card over" style="${faceStyle(p.tablePaper, bandOf(stage), false)}">
-                    ${band}
+                <div class="card-face-front" data-press title="Turn the card over" style="${faceStyle(p.tablePaper, false)}">
                     <div class="flashcards-word-text" style="${word}">${speech.speakerHtml(item.word.original, item.originalLang, p.sayIcon, SAY_LEAD)}${escapeText(item.word.original)}</div>
                 </div>
-                <div class="card-face-back" data-press title="Turn the card over" style="${faceStyle(p.tablePaperBack, p.backBand, true)}">
-                    ${band}
+                <div class="card-face-back" data-press title="Turn the card over" style="${faceStyle(p.tablePaperBack, true)}">
                     <div class="flashcards-word-text" style="${word}">${speech.speakerHtml(item.word.translation, item.translationLang, p.sayIcon, SAY_LEAD)}${item.word.translation ? escapeText(item.word.translation) : '—'}</div>
                 </div>
             </div>
@@ -1855,7 +1813,6 @@ function flashcards(container) {
     const KEY_LEFT = `<svg ${ICON} width="16" height="16" stroke-width="2.4" style="opacity: 0.8;"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>`;
     const KEY_RIGHT = `<svg ${ICON} width="16" height="16" stroke-width="2.4" style="opacity: 0.8;"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`;
 
-    const CLOSE_ICON = `<svg ${ICON} width="14" height="14" stroke-width="2.6"><path d="M6 6l12 12M18 6L6 18" /></svg>`;
 
     const BUTTON = 'flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 8px; box-sizing: border-box; border-radius: 13px; cursor: pointer; color: #ffffff; transition: transform 0.08s, box-shadow 0.08s;';
 
@@ -1879,20 +1836,78 @@ function flashcards(container) {
     }
 
     /*
-     * The table: the cabinet dimmed under a wash, the card on it and the two
-     * buttons under the card -- the card alone, with nothing showing under
-     * it: cards come out of a box one at a time (the owner). A press on the
-     * wash -- or on the cross in its corner -- puts the card back in its box
-     * and leaves the run, which is the way back to the shelf: a run is every
-     * ready card in a box, forty of them in a box of new words, and nobody
-     * should have to answer forty to choose another box.
+     * The table: the cabinet dimmed under a wash, the card on it, and under
+     * the card its two buttons or what it is asked with -- the card alone,
+     * with nothing showing under it: cards come out of a box one at a time
+     * (the owner). A press on the wash puts the card back in its box and
+     * leaves the run, which is the way back to the shelf.
+     *
+     * Nothing else on it since the owner's draft of December 2026 (its Header
+     * 2): the cross in the corner and the arrows ‹ › over the card went, and
+     * the dots of the run went up into the header (see syncHeader).
      */
+
+    /*
+     * The header while a run is open: the set's name gives way to the run --
+     * the arrows ‹ › back to a card answered before and on again (see step),
+     * and between them a dot for each card, coloured once it is answered: the
+     * dots of quiz-dots-group, colour only, 8 px and 13 for the card in view,
+     * 4.5 apart. Answered dots and the card in view are outlined, a colour
+     * alone being lost on the light theme's header. A dot takes its colour
+     * as the verdict is given (pendingAnswer), not when the card has gone.
+     *
+     * Nine dots at most: a run is nine cards (RUN_MOST), which is what fits.
+     */
+    function dotHtml(i) {
+        const p = palette;
+        const r = state.answers[i] || (pendingAnswer && pendingAnswer.i === i ? pendingAnswer : null);
+        const current = i === state.view;
+        const size = current ? 13 : 8;
+        const outline = r || current ? `outline: 1px solid ${p.labelInk};` : '';
+
+        return `<span style="display: flex; flex: none; align-items: center; justify-content: center; width: 13px; height: 13px;"><span title="Card ${i + 1}" style="display: block; flex: none; box-sizing: border-box; width: ${size}px; height: ${size}px; border-radius: 50%; background: ${r ? (r.result === 1 ? p.know : p.flip) : p.labelPaper}; ${outline}"></span></span>`;
+    }
+
+    /*
+     * The title as things stand: a plain rounded plate in the cabinet's
+     * colour with light type (the brass label holder it was went with the
+     * draft), the set's name and the chevron of the set list on the shelf,
+     * the run with a run open. No wider than it was, the name cut short with
+     * an ellipsis: the draft let a long name push the gear off the page.
+     *
+     * The arrows are as tall as the plate and wider than they look, for a
+     * finger: in the draft they were 12 pixels square.
+     */
+    function syncHeader() {
+        const title = container.querySelector('.flashcards-title');
+        if (!title) return;
+
+        const set = store.sets().find(s => s.id === state.selectedSetId);
+        const p = palette;
+        const run = !!state.sessionPool;
+
+        title.setAttribute('style', `position: relative; display: flex; flex: 0 1 auto; min-width: 0; max-width: 214px; align-items: center; justify-content: center; height: 29px; box-sizing: border-box; padding: 0 ${run ? 0 : 18}px; border: 1.3px solid ${p.frameLow}; border-radius: 12px; background: ${p.frame}; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), ${p.cabinetShadow}; color: #f5ecdf; cursor: ${run ? 'default' : 'pointer'}; font-family: inherit;`);
+        title.title = run ? '' : 'Choose a set';
+
+        const arrow = (cls, label, path, by) => {
+            const ok = canStep(by);
+            return `<button class="${cls}" aria-label="${label}" title="${label}" ${ok ? '' : 'disabled'} style="display: flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 100%; padding: 0; border: none; background: none; color: #f5ecdf; opacity: ${ok ? 0.9 : 0.3}; cursor: ${ok ? 'pointer' : 'default'};">${NAV_ICON(path).replace('width="13" height="13"', 'width="11" height="11"')}</button>`;
+        };
+
+        title.innerHTML = run
+            ? `${arrow('flashcards-prev', 'Previous card', 'M15 5l-7 7 7 7', -1)}<span class="flashcards-progress" style="display: flex; align-items: center; justify-content: center; gap: 4.5px; margin: 0 2px;">${state.sessionPool.map((_, i) => dotHtml(i)).join('')}</span>${arrow('flashcards-next', 'Next card', 'M9 5l7 7-7 7', 1)}`
+            : `<span style="min-width: 0; font-size: 12.3px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeText((set && set.title) || 'Flashcards')}</span>${CHEVRON}`;
+
+        title.querySelectorAll('.flashcards-prev, .flashcards-next').forEach(btn => {
+            btn.addEventListener('click', () => step(btn.classList.contains('flashcards-prev') ? -1 : 1));
+        });
+    }
+
     function overlayHtml() {
         const p = palette;
 
-        return `<div class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px;">
+        return `<div class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">
             <div class="flashcards-wash" data-press style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 10px; background: ${p.wash}; cursor: pointer;"></div>
-            <button class="flashcards-close" aria-label="Back to the shelf" title="Back to the shelf" style="position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; box-sizing: border-box; border-radius: 50%; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: inset 0 0 0 2px ${p.brass}, 0 2px 4px rgba(30, 18, 8, 0.3); color: ${p.labelInk}; cursor: pointer;">${CLOSE_ICON}</button>
             <div class="flashcards-card-slot" style="position: relative; width: ${CARD_W}px; height: ${CARD_H}px; flex: none;"></div>
             <div class="flashcards-buttons-row" style="position: relative; display: flex; gap: 10px; width: ${CARD_W}px; flex: none;">
                 <button class="flashcards-btn-dunno" id="btn-dunno" aria-label="Don't know" title="I don't know it" style="${BUTTON} border: 1.3px solid ${p.line}; background: ${p.flip}; ${raised(p.flipEdge)}">${KEY_LEFT}${DUNNO_ICON}</button>
@@ -1906,7 +1921,7 @@ function flashcards(container) {
     const cardEl = () => (stageEl ? stageEl.querySelector('.flashcards-card') : null);
 
     // The table's furniture, which comes and goes with the card on it
-    const TABLE = ['.flashcards-wash', '.flashcards-shade', '.flashcards-beam', '.flashcards-buttons-row', '.flashcards-ask', '.flashcards-close'];
+    const TABLE = ['.flashcards-wash', '.flashcards-shade', '.flashcards-beam', '.flashcards-buttons-row', '.flashcards-ask'];
 
     /*
      * The lamp pressed: the light on or off, which is the theme -- the panel's
@@ -1928,6 +1943,9 @@ function flashcards(container) {
         sfx.note(28, 900, 650, 0.035, 0.05);
 
         page.switchTheme();
+
+        // A switch puts the lamp back where the day or the night has it
+        lampFold = null;
 
         if (!stageEl) return;
 
@@ -1978,6 +1996,66 @@ function flashcards(container) {
         });
     }
 
+    /*
+     * A swipe on the lamp folds it (down) and unfolds it (up): a drag of 120
+     * px is the whole fold, and the light's cone turns with the head. A press
+     * of under 6 px is still a press, which switches the lamp; a drag is not.
+     * Silent (the owner).
+     *
+     * Once a frame, and only what moves: the arm and the head turned as the
+     * layers they are (readyLamp), the light aimed again in place (aimLight).
+     * By day the lamp's drop shadow comes off while it moves and back when it
+     * stops -- a filter over a moving drawing is worked out afresh at every
+     * frame. The draft of December 2026 drew the whole night again at every
+     * move of the finger, and the swipe stuttered on an old iPhone (the
+     * owner, 15 December 2026).
+     */
+    let lampDrag = null;
+    let lampMoved = false;
+    let lampFrame = 0;
+
+    function lampShadow(on) {
+        const art = stageEl && stageEl.querySelector('.flashcards-lamp-art');
+        if (art) art.style.filter = on && !isNight ? `drop-shadow(${palette.drop})` : 'none';
+    }
+
+    function onLampMove(e) {
+        if (!lampDrag) return;
+
+        const dy = e.clientY - lampDrag.y;
+        if (!lampDrag.moved && Math.abs(dy) < 6) return;
+
+        if (!lampDrag.moved) {
+            lampDrag.moved = true;
+            lampMoved = true;
+            readyLamp(true);
+            lampShadow(false);
+        }
+
+        // Past the lit pose upwards too, a little: the lamp opens further than it is drawn (-0.35 of a fold)
+        lampFold = Math.max(-0.35, Math.min(1, lampDrag.t + dy / 120));
+
+        if (lampFrame) return;
+        lampFrame = requestAnimationFrame(() => {
+            lampFrame = 0;
+            poseLamp(poseAt(lampFold, layoutOf()));
+            aimLight();
+        });
+    }
+
+    function onLampUp() {
+        if (lampDrag && lampDrag.moved) {
+            readyLamp(false);
+            lampShadow(true);
+        }
+
+        lampDrag = null;
+    }
+
+    window.addEventListener('pointermove', onLampMove);
+    window.addEventListener('pointerup', onLampUp);
+    window.addEventListener('pointercancel', onLampUp);
+
     function onLamp(e) {
         const lamp = stageEl && stageEl.querySelector('.flashcards-lamp');
         if (!lamp) return false;
@@ -1987,12 +2065,13 @@ function flashcards(container) {
     }
 
     /*
-     * Where the card and its buttons stand: in the middle of the cabinet, or
-     * higher if the middle would put the buttons over the lamp -- on the
-     * narrow shelf it would, the lamp standing on the bottom shelf, under the
-     * Know button. The lamp is a switch with a card out as well (the owner),
-     * so it has to be there to press: clear of the table, and seen through a
-     * hole in the wash round it.
+     * Where the card and what lies under it stand: in the middle of the
+     * stage, by the block's real height -- a question with hexagons or with
+     * the slots of a spelling is taller than a card with its two buttons (the
+     * owner's draft, December 2026). Until then the table stood higher than
+     * the middle wherever the middle put the buttons over the lamp; now the
+     * lamp may be under them, and stays a switch wherever the wash is over it
+     * (see onLamp). By day the wash has a hole round it, so that it is seen.
      */
     // The table's height, which is the card's and what lies under it: the two
     // buttons, or what the card is asked with -- see layCard
@@ -2001,47 +2080,65 @@ function flashcards(container) {
 
     // How far down the stage the card stands, for a stage this tall
     function tableTop(height) {
-        const lamp = stageEl.querySelector('.flashcards-spare');
-        const middle = (height - tableH) / 2;
-        const clear = lamp ? offsetIn(lamp).y - tableH - 6 : middle;
+        return Math.max(10, Math.round((height - tableH) / 2));
+    }
 
-        return Math.round(Math.max(10, Math.min(middle, clear)));
+    // The block measured as it lies and put in the middle: at once as a card is laid, before it flies out to its
+    // place, and again whenever the block grows or shrinks
+    function centerTable(overlay) {
+        const slot = overlay.querySelector('.flashcards-card-slot');
+        if (!slot) return;
+
+        const under = ['.flashcards-buttons-row', '.flashcards-ask']
+            .map(sel => overlay.querySelector(sel))
+            .filter(el => el && el.style.display !== 'none' && el.offsetHeight);
+        tableH = slot.offsetHeight + under.reduce((h, el) => h + 13 + el.offsetHeight, 0);
+
+        overlay.style.paddingTop = `${tableTop(overlay.offsetHeight)}px`;
     }
 
     function placeTable(overlay) {
-        overlay.style.paddingTop = `${tableTop(overlay.offsetHeight)}px`;
+        centerTable(overlay);
 
         const lamp = stageEl.querySelector('.flashcards-spare');
-        if (!lamp) return;
+        const wash = overlay.querySelector('.flashcards-wash');
+
+        // In the dark theme the wash has no hole for the lamp: no mask at all
+        if (!lamp || isNight) {
+            wash.style.webkitMaskImage = 'none';
+            wash.style.maskImage = 'none';
+            return;
+        }
 
         const at = offsetIn(lamp);
         const f = (v) => Math.round(v * 10) / 10;
         const h = lamp.offsetHeight;
         const hole = `radial-gradient(circle at ${f(at.x + lamp.offsetWidth * 0.55)}px ${f(at.y + h * 0.55)}px, transparent ${f(h * 0.34)}px, #000 ${f(h * 0.62)}px)`;
-        const wash = overlay.querySelector('.flashcards-wash');
 
         wash.style.webkitMaskImage = hole;
         wash.style.maskImage = hole;
     }
 
     /*
-     * At night, the lamp's light: a cone from the lamp's head, in the free
-     * place at the end of the shelf, towards where the card is laid and on
-     * past it, fading as it goes -- wide, so that most of the card is in it.
+     * At night, the lamp's light: a cone out of the lamp's shade, straight
+     * along the way the shade points, 120 degrees wide, fading as it goes
+     * (the owner, 15 December 2026). The lamp points 50 degrees above the
+     * level (`aim`), and a lamp folded by a swipe takes its light with it:
+     * the cone goes where the shade does, and nothing else decides it.
+     *
+     * Until then the cone was aimed at where the card is laid, turned ten
+     * degrees off that line and wider below than above, so that it came out
+     * of the shade at an angle to it, and moved with the table. And it ended
+     * in a line now and then: it faded along its own axis, and its far side,
+     * cut straight across, at some aims lay where the light had not faded
+     * yet. Now it fades with the distance from the lamp, to nothing by the
+     * stage's corner farthest from it, and its far side lies well past that,
+     * outside the stage.
      *
      * There whether a card is out or not (the owner): over the boxes on the
-     * shelf -- see drawNight -- and, with a card out, over the table as well.
-     * Both are worked out here, the same cone, aimed at where the card stands
-     * whether it is there yet or not, so that the one lies exactly on the
-     * other when the card comes.
-     *
-     * Wider on its lower side than on its upper (the owner): the lower edge
-     * runs low enough for more than half of the Flip button to be in the
-     * light. Turned ten degrees clockwise from the line to the card's middle
-     * (the owner, five and five more; the lamp's head with it, see `aim`). Long, and fading slowly
-     * all the way to the cabinet's edge, so that it never stops at a line. Its
-     * sides are near enough sharp -- the light of a lamp with a shade on it;
-     * blurred further, they were a glow and not a beam (the owner).
+     * shelf -- see drawNight -- and, with a card out, over the table as well,
+     * the same cone, so that the one lies exactly on the other when the card
+     * comes.
      *
      * Over the table, two layers over everything on it -- the wash, the card,
      * the buttons (the owner) -- so that the cone shows across all three:
@@ -2049,20 +2146,27 @@ function flashcards(container) {
      *   the shade   darkens what is outside the cone a little, more the
      *               farther it is from the lamp -- a little: at first it went
      *               nearly black, which was too much (the owner)
-     *   the light   lightens what is inside it (screen), warmest near the lamp
+     *   the light   lightens what is inside it, warmest near the lamp
      *
      * The card is paper a shade darker at night for the light to show on
-     * (tablePaper). The cross in the corner is laid over both, to stay seen.
-     * Neither takes a press, see showTable.
+     * (tablePaper). Neither takes a press, see showTable.
+     *
+     * Both plain see-through colour and sharp-sided since 15 December 2026:
+     * the light was screened over what was under it, its edge blurred a
+     * little (feGaussianBlur), and the shade cut round the cone by a mask
+     * holding a blurred copy of it -- and every card that flew or turned
+     * under them stuttered at night on an old iPhone (the owner). The cone is
+     * cut out of the shade by the even-odd rule instead of a mask. Each is
+     * aimed again in place when the lamp folds (aimCone, aimShade), not drawn
+     * anew.
      */
     // How strong the light is, the same over the shelf and over the table:
     // with a card out the cone over the shelf goes, the one over the table
     // comes, and the light is no brighter for it (the owner)
     const BEAM_STRENGTH = 0.45;
 
-    const BEAM_UP = 0.5;
-    const BEAM_DOWN = 0.95;
-    const BEAM_TURN = 10 * Math.PI / 180;
+    // Half the cone's width, either side of the way the shade points
+    const BEAM_SPREAD = 60 * Math.PI / 180;
 
     function coneOf() {
         const lamp = lampSpot();
@@ -2071,42 +2175,61 @@ function flashcards(container) {
         const f = (v) => Math.round(v * 10) / 10;
         const W = stageEl.offsetWidth;
         const H = stageEl.offsetHeight;
+        const axis = lamp.angle;
 
-        const centre = { x: W / 2, y: tableTop(H) + cardH / 2 };
-        const axis = Math.atan2(centre.y - lamp.y, centre.x - lamp.x) + BEAM_TURN;
-        const near = Math.hypot(centre.x - lamp.x, centre.y - lamp.y);
-        const reach = near * 3.2;
+        // Faded out by the stage's corner farthest from the lamp; the cone's far side three times as far
+        const fade = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - lamp.x, y - lamp.y)));
+        const reach = fade * 3;
         const ray = (turn) => [lamp.x + Math.cos(axis + turn) * reach, lamp.y + Math.sin(axis + turn) * reach];
-        const side = [-Math.sin(axis) * 4, Math.cos(axis) * 4];
+
+        // Out of the whole of the mouth, its two ends square to the way it points
+        const side = [-Math.sin(axis) * lamp.half, Math.cos(axis) * lamp.half];
 
         const points = [
             [lamp.x + side[0], lamp.y + side[1]],
-            ray(BEAM_UP),
-            ray(-BEAM_DOWN),
+            ray(BEAM_SPREAD),
+            ray(0),
+            ray(-BEAM_SPREAD),
             [lamp.x - side[0], lamp.y - side[1]]
         ].map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
 
-        // Where the light has faded out: a good way past the card
-        const end = { x: lamp.x + Math.cos(axis) * near * 2.2, y: lamp.y + Math.sin(axis) * near * 2.2 };
-
-        return { lamp, near, points, end, W, H };
+        return { lamp, fade, points, W, H };
     }
 
-    // The light of the cone, screened over whatever is under it, clipped to
-    // the cabinet: the light falls inside it, not on the page
+    const f1 = (v) => Math.round(v * 10) / 10;
+
+    // The light of the cone, laid over whatever is under it, clipped to the
+    // cabinet: the light falls inside it, not on the page
     function lightSvg(cone, cls, id, css, strength) {
-        const f = (v) => Math.round(v * 10) / 10;
-        const { lamp, end, points, W, H } = cone;
         const k = strength || 1;
         const stop = (at, alpha) => `<stop offset="${at}" stop-color="#ffd38c" stop-opacity="${Math.round(alpha * k * 1000) / 1000}" />`;
 
-        return `<svg class="${cls}" aria-hidden="true" width="${W}" height="${H}" style="position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 10px; pointer-events: none; mix-blend-mode: screen; ${css || ''}">
+        return `<svg class="${cls}" aria-hidden="true" width="${cone.W}" height="${cone.H}" style="position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 10px; pointer-events: none; ${css || ''}">
             <defs>
-                <linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(lamp.x)}" y1="${f(lamp.y)}" x2="${f(end.x)}" y2="${f(end.y)}">${stop(0, 0.58)}${stop(0.2, 0.38)}${stop(0.45, 0.2)}${stop(0.72, 0.08)}${stop(1, 0)}</linearGradient>
-                <filter id="${id}-edge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.2" /></filter>
+                <radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${f1(cone.lamp.x)}" cy="${f1(cone.lamp.y)}" r="${f1(cone.fade)}">${stop(0, 0.58)}${stop(0.2, 0.38)}${stop(0.45, 0.2)}${stop(0.72, 0.08)}${stop(1, 0)}</radialGradient>
             </defs>
-            <polygon points="${points}" fill="url(#${id})" filter="url(#${id}-edge)" />
+            <polygon points="${cone.points}" fill="url(#${id})" />
         </svg>`;
+    }
+
+    // A light gradient or a shade one, centred on the lamp again
+    function aimFall(fall, cone) {
+        fall.setAttribute('cx', f1(cone.lamp.x));
+        fall.setAttribute('cy', f1(cone.lamp.y));
+        fall.setAttribute('r', f1(cone.fade));
+    }
+
+    function aimCone(svg, cone) {
+        svg.querySelector('polygon').setAttribute('points', cone.points);
+        aimFall(svg.querySelector('radialGradient'), cone);
+    }
+
+    // The whole stage, and the cone in it, which the even-odd rule leaves out
+    const shadePath = (cone) => `M0 0H${cone.W}V${cone.H}H0Z M${cone.points.split(' ').join(' L')}Z`;
+
+    function aimShade(svg, cone) {
+        svg.querySelector('path').setAttribute('d', shadePath(cone));
+        aimFall(svg.querySelector('radialGradient'), cone);
     }
 
     function beam(overlay) {
@@ -2115,22 +2238,17 @@ function flashcards(container) {
         const cone = coneOf();
         if (!cone) return;
 
-        const f = (v) => Math.round(v * 10) / 10;
-        const { lamp, near, points, W, H } = cone;
+        const { lamp, fade, W, H } = cone;
 
         // The last things on the table, so that they lie over all the rest
         $(overlay, `<svg class="flashcards-shade" aria-hidden="true" width="${W}" height="${H}" style="position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 10px; pointer-events: none;">
             <defs>
-                <filter id="fc-cone-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5" /></filter>
-                <mask id="fc-cone-cut" maskUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}"><rect x="-40" y="-40" width="${W + 80}" height="${H + 80}" fill="#ffffff" /><polygon points="${points}" fill="#000000" filter="url(#fc-cone-soft)" /></mask>
-                <radialGradient id="fc-shade-fall" gradientUnits="userSpaceOnUse" cx="${f(lamp.x)}" cy="${f(lamp.y)}" r="${f(near * 2.2)}"><stop offset="0" stop-color="#04050d" stop-opacity="0" /><stop offset="0.25" stop-color="#04050d" stop-opacity="0.1" /><stop offset="0.6" stop-color="#04050d" stop-opacity="0.2" /><stop offset="1" stop-color="#04050d" stop-opacity="0.3" /></radialGradient>
+                <radialGradient id="fc-shade-fall" gradientUnits="userSpaceOnUse" cx="${f1(lamp.x)}" cy="${f1(lamp.y)}" r="${f1(fade)}"><stop offset="0" stop-color="#04050d" stop-opacity="0" /><stop offset="0.25" stop-color="#04050d" stop-opacity="0.1" /><stop offset="0.6" stop-color="#04050d" stop-opacity="0.2" /><stop offset="1" stop-color="#04050d" stop-opacity="0.3" /></radialGradient>
             </defs>
-            <rect x="0" y="0" width="${W}" height="${H}" rx="10" fill="url(#fc-shade-fall)" mask="url(#fc-cone-cut)" />
+            <path d="${shadePath(cone)}" fill="url(#fc-shade-fall)" fill-rule="evenodd" />
         </svg>`);
 
         $(overlay, lightSvg(cone, 'flashcards-beam', 'fc-beam', '', BEAM_STRENGTH));
-
-        overlay.appendChild(overlay.querySelector('.flashcards-close'));
     }
 
     function ensureOverlay() {
@@ -2157,7 +2275,13 @@ function flashcards(container) {
         // through the wash, the bare class the card put away
         wash.addEventListener('pointerdown', (e) => { wash.dataset.press = onLamp(e) ? 'lamp' : ''; });
         wash.addEventListener('click', (e) => (onLamp(e) ? switchLamp() : putBack()));
-        overlay.querySelector('.flashcards-close').addEventListener('click', putBack);
+
+        // Whatever grows or shrinks on the table later (the hexagons laid out to their room, a question taking the
+        // buttons' place), the block is centred again
+        if (window.ResizeObserver) {
+            const again = new ResizeObserver(() => centerTable(overlay));
+            ['.flashcards-card-slot', '.flashcards-buttons-row', '.flashcards-ask'].forEach(sel => again.observe(overlay.querySelector(sel)));
+        }
 
         const dunnoBtn = overlay.querySelector('#btn-dunno');
         const knowBtn = overlay.querySelector('#btn-know');
@@ -2175,8 +2299,10 @@ function flashcards(container) {
      * ---- Four ways of asking ----
      *
      * A card of a run is asked in one of four ways, picked at random as it
-     * comes out of its box, and nothing on the table names the way: what lies
-     * under the card says what to do (the owner, 26 November 2026).
+     * comes out of its box among the ways its box asks in (waysOf, the
+     * owner's draft of December 2026), and nothing on the table names the
+     * way: what lies under the card says what to do (the owner, 26 November
+     * 2026); the box's badge says it before the box is opened.
      *
      *   card   as it always was: turned over, and know or don't know said
      *          outright with the two buttons
@@ -2190,8 +2316,9 @@ function flashcards(container) {
      *          word's -- spelled out on the card itself, under the translation
      *   hex    the translation, and the word's letters one to a hexagon,
      *          folded into a shape as a phrase lies in Word search 2, traced
-     *          from its first letter to its last; past stage 4 one letter per
-     *          stage that is not the word's, six at most
+     *          from its first letter to its last into slots on the card;
+     *          past stage 4 one letter per stage that is not the word's, six
+     *          at most
      *
      * Only a way the word can be asked in: quiz needs another translation in
      * the set, quizFlipped another word, spell two letters, hex two to
@@ -2201,11 +2328,13 @@ function flashcards(container) {
      * card comes back the same way after a redraw, a reload or ‹ -- and the
      * answers, the pieces and the letters in the same places.
      *
-     * In the three, the first mistake is the answer: don't know, with the right
-     * answer shown, and the card goes as one answered don't know with the
-     * button does. Done without a mistake, know. answer() writes it either way,
-     * so a card gone back to and asked again keeps one answer, as with the
-     * buttons.
+     * In the quiz and in spelling the first mistake is the answer: don't
+     * know, with the right answer shown, and the card goes as one answered
+     * don't know with the button does. Done without a mistake, know. The
+     * hexagons are judged once the slots are full (the owner's draft, December
+     * 2026): letters go in and come out freely until then, and the question
+     * mark gives up and shows the word. answer() writes it every way; a card
+     * gone back to is shown with its answer, not asked again.
      */
     const QUIZ_LEAST = 2;
     const QUIZ_MOST = 6;
@@ -2214,6 +2343,15 @@ function flashcards(container) {
     const HEX_LEAST = 2;
     const HEX_MOST = 14;
     const HEX_STRANGERS_MOST = 6;
+
+    /*
+     * Most cards in one run, one box out at a time (the owner's draft,
+     * December 2026): the header has a dot for each card of the run, and
+     * nine is what fits. A box with more ready opens again for the rest.
+     * Until then a run was every ready card in the box, forty in a box of
+     * new words.
+     */
+    const RUN_MOST = 9;
 
     // The card over a question asked another way: its band and its word and no
     // more, the room is for what lies under it
@@ -2257,7 +2395,13 @@ function flashcards(container) {
         const hex = hexRound(item, stage);
         if (hex) ways.push({ mode: 'hex', ...hex });
 
-        return ways[Math.floor(Math.random() * ways.length)];
+        // The ways the card's box asks in, which its badge shows; any other way only where none of those can ask
+        // this word
+        const allowed = waysOf(boxOf(stage));
+        const fits = ways.filter(w => allowed.includes(w.mode));
+        const pool = fits.length ? fits : ways;
+
+        return pool[Math.floor(Math.random() * pool.length)];
     }
 
     // Quiz's answers: the side asked for -- the translation, or for
@@ -2508,12 +2652,31 @@ function flashcards(container) {
      * letter of the hexagons is taken on the way down, with the finger still
      * on the glass, and its click would go on at once.
      *
+     * The verdict is heard and seen as it is given, in every way alike: the
+     * chime of the stage or the mistake's tone, and the card's dot in the
+     * header in its colour (pendingAnswer). In the draft of December 2026 the
+     * quiz gave them at the click, the hexagons at a mistake only, and
+     * spelling when the card was gone.
+     *
      * The answer is written when the player goes on, by answer() as ever. A
      * redraw before that (the theme switched) lays the card out afresh, to be
      * answered again.
      */
     function settle(result, wait) {
         asking = false;
+
+        pendingAnswer = { i: state.view, result };
+        syncHeader();
+
+        // The chime of the stage the word comes to, as with the buttons, where answer() chimes once the answer is
+        // written: worked out by srs.js from the history with this answer in it
+        if (result === 1) {
+            const now = Date.now();
+            const word = { ...held.word, repetitions: [...(held.word.repetitions || []), { timestamp: now, result: 1, game: 'flashcards' }] };
+            sfx.chime(spacedRepetitions.getWordProgress(word, now).stage || 0);
+        } else {
+            sfx.lose(0);
+        }
 
         const token = drawn;
         const item = held;
@@ -2554,13 +2717,19 @@ function flashcards(container) {
         el.style.color = tone ? '#ffffff' : p.labelInk;
     }
 
-    function quizAsk(ask, item, round) {
+    function quizAsk(ask, item, round, shown) {
         const right = round.mode === 'quizFlipped' ? item.word.original : item.word.translation;
 
         const list = $(ask, `<div class="flashcards-options" style="display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%;"></div>`);
 
         round.options.forEach(text => {
             const btn = $(list, `<button class="flashcards-option" style="${labelStyle()} min-height: 40px; padding: 6px 8px; border-radius: 11px; font-size: 14.5px; line-height: 1.15; overflow-wrap: anywhere;">${escapeText(text)}</button>`);
+
+            // Answered before: the right one is shown in green, and nothing is pressed
+            if (shown !== undefined) {
+                if (alike(text, right)) paintLabel(btn, 'right');
+                return;
+            }
 
             press(btn, palette.brass);
 
@@ -2576,10 +2745,6 @@ function flashcards(container) {
                     });
                 }
 
-                list.querySelectorAll('.flashcards-option').forEach(other => {
-                    if (other !== btn && !alike(other.textContent, right)) other.style.opacity = '0.45';
-                });
-
                 settle(ok ? 1 : 0, SEEN_RIGHT);
             });
         });
@@ -2588,7 +2753,7 @@ function flashcards(container) {
     // The slots on the card itself, under the translation (the owner, the same
     // day): for an hour they stood on a strip of paper of their own under the
     // card, which was one paper too many
-    function spellAsk(ask, item, round, face) {
+    function spellAsk(ask, item, round, face, shown) {
         const p = palette;
         const want = speech.letters(item.word.original).filter(ch => !BLANK.test(ch));
         const total = want.length;
@@ -2605,6 +2770,17 @@ function flashcards(container) {
         const line = $(face, `<div class="flashcards-spelled" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.12em 0.45em; max-width: 100%; margin-top: 0.25em; flex: none; font-size: ${SLOT_MOST}px; line-height: 1;">
             ${groups.map(cells => `<span style="display: flex; gap: 0.1em;">${cells.map(k => `<span class="flashcards-slot" data-k="${k}" style="display: flex; align-items: flex-end; justify-content: center; width: 0.72em; height: 1.08em; border-bottom: 2px solid ${p.labelInk}; font-weight: 800; color: ${p.ink};"></span>`).join('')}</span>`).join('')}
         </div>`);
+
+        // Answered before: the word as it was spelled, in the colour of the answer, and no pieces to press
+        if (shown !== undefined) {
+            const tone = shown === 1 ? p.know : p.flip;
+            line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                slot.textContent = want[i];
+                slot.style.color = tone;
+                if (shown === 1) slot.style.borderColor = p.know;
+            });
+            return;
+        }
 
         const tray = $(ask, `<div class="flashcards-tray" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%;"></div>`);
 
@@ -2691,7 +2867,7 @@ function flashcards(container) {
         }).join('') + 'Z';
     }
 
-    function hexAsk(ask, item, round) {
+    function hexAsk(ask, item, round, face, shown) {
         const p = palette;
         const cells = round.cells;
         const length = speech.letters(item.word.original || '').filter(ch => IS_LETTER.test(ch)).length;
@@ -2711,25 +2887,122 @@ function flashcards(container) {
         const w = maxX - minX;
         const h = maxY - minY;
 
+        // In three layers: the cells, the lines of the word traced through them (see drawLinks), the letters over both
         const tiles = cells.map((cell, k) => `<g class="flashcards-hex" data-k="${k}">
                 <path d="${hexPath([points[k][0], points[k][1] + HEX * 0.09], HEX - 1.4, HEX * 0.18)}" fill="${p.brass}" />
                 <path class="flashcards-hex-face" d="${hexPath(points[k], HEX - 1.4, HEX * 0.18)}" fill="${p.labelPaper}" stroke="${p.line}" stroke-width="1.3" />
-                <text x="${points[k][0].toFixed(2)}" y="${points[k][1].toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${(HEX * 0.88).toFixed(1)}" font-weight="800" fill="${p.labelInk}" style="pointer-events: none;">${escapeText(cell.ch)}</text>
             </g>`).join('');
+        const letters = cells.map((cell, k) => `<text data-k="${k}" x="${points[k][0].toFixed(2)}" y="${points[k][1].toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${(HEX * 0.88).toFixed(1)}" font-weight="800" fill="${p.labelInk}" style="pointer-events: none;">${escapeText(cell.ch)}</text>`).join('');
 
-        const svg = $(ask, `<svg class="flashcards-hexes" viewBox="${minX.toFixed(2)} ${minY.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" style="display: block; touch-action: none; cursor: pointer; overflow: visible;">${tiles}</svg>`);
+        // No text selection on a long press (mobile Safari selects the letters otherwise), nor the callout of one
+        const svg = $(ask, `<svg class="flashcards-hexes" viewBox="${minX.toFixed(2)} ${minY.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" style="display: block; touch-action: none; cursor: pointer; overflow: visible; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">${tiles}<g class="flashcards-hex-links"></g>${letters}</svg>`);
+        const links = svg.querySelector('.flashcards-hex-links');
+
+        // The word as it is traced, on the card itself (as spell lays it out): one slot per letter of the word,
+        // filled with the letters of the path in order
+        // One group of slots per word, so the spaces of the phrase show between the groups (as in spell's line)
+        let slotNo = 0;
+        const groupsHtml = (item.word.original || '').split(/\s+/).filter(Boolean).map(part => {
+            const n = [...part].filter(ch => IS_LETTER.test(ch)).length;
+            const slots = [];
+            for (let i = 0; i < n; i++) slots.push(slotNo++);
+            return `<span style="display: flex; gap: 0.1em;">${slots.map(k => `<span class="flashcards-slot" data-k="${k}" style="display: flex; align-items: flex-end; justify-content: center; width: 0.72em; height: 1.08em; border-bottom: 2px solid ${p.labelInk}; font-weight: 800; color: ${p.ink};"></span>`).join('')}</span>`;
+        }).join('');
+
+        const line = $(face, `<div class="flashcards-spelled" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.12em 0.45em; max-width: 100%; margin-top: 0.25em; flex: none; font-size: ${SLOT_MOST}px; line-height: 1;">${groupsHtml}</div>`);
 
         let path = [];
         let down = false;
 
+        // The cell a press has just erased: the same press must not put it back, so the pointer has to leave it first
+        let erased = null;
+
+        // The letters typed so far fill the slots, in the order typed. No check while typing: the word is judged only
+        // once every slot is full (see judge)
+        const showPath = () => line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+            slot.textContent = path[i] !== undefined ? cells[path[i]].ch : '';
+            slot.style.color = p.ink;
+        });
+
+        // The round button in the bottom right corner, half out over the foot of the card: a question mark that checks
+        // the word; once checked it takes the colour of the result and turns into an arrow, and the next press goes on.
+        // A word put together by the player turns it into the arrow at once
+        const next = $(face, `<button class="flashcards-hex-next" aria-label="Check" title="Check" style="position: absolute; right: 8px; bottom: -16px; z-index: 6; width: 32px; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3); color: ${p.labelInk}; cursor: pointer; font: 800 16px/1 system-ui, sans-serif;">?</button>`);
+
+        // The question mark turns into the arrow: its colour says the result, its outline stays as it is
+        const toArrow = (tone) => {
+            next.setAttribute('aria-label', 'Next card');
+            next.title = 'Next card';
+            next.style.background = tone;
+            next.style.color = '#ffffff';
+            next.innerHTML = NAV_ICON('M9 5l7 7-7 7');
+        };
+
+        /*
+         * The word judged: right when the slots hold it, or wrong. A press on the question mark before the slots are
+         * full is a mistake with the whole word shown (reveal). A right word goes on by itself, a wrong one waits for
+         * a press -- the arrow, or anywhere (see settle)
+         */
+        const judge = (right, reveal) => {
+            next.dataset.checked = '1';
+            cells.forEach((_, k) => paint(k, null));
+
+            if (reveal) {
+                for (let k = 0; k < length; k++) paint(k, 'wrong');
+                drawLinks(Array.from({ length }, (_, k) => k), p.flip);
+                line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                    slot.textContent = want[i];
+                    slot.style.color = p.flip;
+                });
+            } else {
+                path.forEach(k => paint(k, right ? 'right' : 'wrong'));
+                drawLinks(path, right ? p.know : p.flip);
+                line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                    slot.style.color = right ? p.know : p.flip;
+                });
+            }
+
+            toArrow(right ? p.know : p.flip);
+            settle(right ? 1 : 0, SEEN_RIGHT);
+        };
+
+        // The question mark before the slots are full: a mistake, the word shown
+        next.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!asking || busy) return;
+            if (next.dataset.checked !== '1') judge(false, true);
+        });
+
         const paint = (k, tone) => {
             const face = svg.querySelector(`[data-k="${k}"] .flashcards-hex-face`);
-            const text = svg.querySelector(`[data-k="${k}"] text`);
+            const text = svg.querySelector(`text[data-k="${k}"]`);
             face.setAttribute('fill', tone === 'right' ? p.know : tone === 'wrong' ? p.flip : tone === 'picked' ? p.brassLight : p.labelPaper);
             text.setAttribute('fill', tone === 'right' || tone === 'wrong' ? '#ffffff' : p.labelInk);
         };
 
-        const repaint = () => cells.forEach((_, k) => paint(k, path.includes(k) ? 'picked' : null));
+        /*
+         * The word's way through the shape, so that its direction can be followed: a line from the middle of each
+         * cell to the next, over the cells and under the letters, in the colour of the cells it joins -- picked while
+         * typing, right or wrong once judged. Drawn into its own layer between the two: the draft moved every letter
+         * of the shape to the end of the drawing at every move of the finger, to keep them over the lines
+         */
+        const drawLinks = (order, colour) => {
+            const width = (HEX * 0.42).toFixed(2);
+            let art = '';
+            for (let i = 0; i + 1 < order.length; i++) {
+                const [x1, y1] = points[order[i]];
+                const [x2, y2] = points[order[i + 1]];
+                art += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" />`;
+            }
+            links.innerHTML = art;
+        };
+
+        // The typed cells and the lines between them, drawn as they are typed (in the picked colour)
+        const repaint = () => {
+            cells.forEach((_, k) => paint(k, path.includes(k) ? 'picked' : null));
+            showPath();
+            drawLinks(path, p.brassLight);
+        };
 
         const cellAt = (e, reach) => {
             const box = svg.getBoundingClientRect();
@@ -2747,44 +3020,58 @@ function flashcards(container) {
             return best;
         };
 
-        const finish = (ok, wrongAt) => {
-            if (ok) {
-                path.forEach(k => paint(k, 'right'));
-                return settle(1, SEEN_RIGHT);
-            }
-
-            // The first wrong letter is the answer: it goes red, and the word
-            // lights up in its order for the player to see
-            cells.forEach((_, k) => paint(k, null));
-            paint(wrongAt, 'wrong');
-            for (let k = 0; k < length; k++) paint(k, 'right');
-            settle(0);
-        };
-
-        // A cell taken: next to the last one it goes on the path, back on the
-        // path it cuts the path there, anywhere else it starts it again --
-        // Word search 2's taps. A letter that is not the next one ends the round.
+        // A cell taken: a cell tapped again on the path cuts the word back to it; a new cell goes on the path only
+        // next to the last one (any other tap is not a letter). Each letter fills its slot as it is typed, with no
+        // check on the way; the slots full, the word is judged (see judge)
         const take = (k) => {
             if (k < 0) return;
 
+            // A typed cell tapped again erases itself and the letters after it, so the letters go back in reverse order
             if (path.includes(k)) {
-                path = path.slice(0, path.indexOf(k) + 1);
+                erased = k;
+                path = path.slice(0, path.indexOf(k));
                 return repaint();
             }
 
-            if (path.length && !nextTo([cells[path[path.length - 1]].r, cells[path[path.length - 1]].c], [cells[k].r, cells[k].c])) path = [];
-
-            if (!alike(cells[k].ch, want[path.length])) return finish(false, k);
+            if (path.length >= length) return;
+            if (path.length && !nextTo([cells[path[path.length - 1]].r, cells[path[path.length - 1]].c], [cells[k].r, cells[k].c])) return;
 
             path.push(k);
             repaint();
             sfx.pop(0, 0.12, 0.06);
 
-            if (path.length === length) finish(true);
+            if (path.length === length) judge(alike(path.map(c => cells[c].ch).join(''), want.join('')), false);
         };
+
+        // Answered before: the word and its way are shown in the colour of the answer, the strangers left plain, and
+        // the shape takes no presses
+        if (shown !== undefined) {
+            const tone = shown === 1 ? p.know : p.flip;
+            for (let k = 0; k < length; k++) paint(k, shown === 1 ? 'right' : 'wrong');
+            drawLinks(Array.from({ length }, (_, k) => k), tone);
+            line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                slot.textContent = want[i];
+                slot.style.color = tone;
+            });
+            toArrow(tone);
+            next.dataset.checked = '1';
+            // The arrow here goes back to the card in hand, as the round button of the other ways does
+            next.addEventListener('click', (e) => {
+                e.stopPropagation();
+                backToCurrent();
+            });
+            svg.addEventListener('pointerdown', (e) => {
+                if (!busy && cellAt(e, HEX) < 0) putBack();
+            });
+            return;
+        }
 
         svg.addEventListener('pointerdown', (e) => {
             if (!asking || busy) return;
+
+            // A press on the empty room about the cells puts the card back, as a press on the wash does
+            if (cellAt(e, HEX) < 0) return putBack();
+
             down = true;
 
             // Held on to, so a drag that leaves the shape still reports; a
@@ -2794,13 +3081,17 @@ function flashcards(container) {
                 svg.setPointerCapture(e.pointerId);
             } catch (err) { /* see above */ }
 
+            erased = null;
             take(cellAt(e, HEX));
         });
 
         svg.addEventListener('pointermove', (e) => {
             if (!down || !asking || busy) return;
 
+            // Still on the cell just erased by this press: nothing goes back on. Any other cell, or the gap, releases it
             const k = cellAt(e, HEX * 0.7);
+            if (k === erased) return;
+            erased = null;
             if (k < 0 || k === path[path.length - 1]) return;
 
             // Dragged back onto the cell before: the last step undone
@@ -2820,16 +3111,27 @@ function flashcards(container) {
     /*
      * The type on a card over its question, as big as the card has room for.
      *
-     * The word alone is brought down from WORD_SIZE until the face holds it.
-     * With the slots of spell on the face too, both are fitted together (the
-     * owner, 26 November 2026): the slots start at SLOT_MOST, so a short word
-     * is spelled out large -- it was 22 at most, and small on a card with room
-     * to spare -- and a long phrase comes down until every word of it is on the
-     * card, where at a fixed size the last rows ran off its foot. A step at a
-     * time off whichever of the two is the larger, so neither shrinks alone
-     * while the other stays big; a word too long for a row of the card is the
-     * width check, as the face's height is the other.
+     * The word starts at ASKED_WORD_MOST, larger than a turning card's 30 --
+     * the owner, 15 December 2026: on the quiz's card and the hexagons' it
+     * came out too small -- and comes down until the face holds it. With the
+     * slots of a spelling or of the hexagons on the face too, both are fitted
+     * together (the owner, 26 November 2026): the slots start at SLOT_MOST,
+     * so a short word is spelled out large -- it was 22 at most, and small on
+     * a card with room to spare -- and a long phrase comes down until every
+     * word of it is on the card, where at a fixed size the last rows ran off
+     * its foot. A step at a time off whichever of the two is the larger, so
+     * neither shrinks alone while the other stays big.
+     *
+     * Measured in the layout's own pixels (offsets). The draft of December
+     * 2026 measured the content in the screen's (rectangles) against the
+     * card's height in the layout's: inside the app's zoom (see app.css) the
+     * two differ, and at a phone's zoom every word was brought down further
+     * than its card needed. And no word is broken to fit: while fitting, a
+     * word longer than a row of the card is too big, as the height is the
+     * other check -- the word is let break only if it is too long even at
+     * the smallest size.
      */
+    const ASKED_WORD_MOST = 40;
     const SLOT_MOST = 32;
     const SLOT_LEAST = 11;
 
@@ -2837,7 +3139,7 @@ function flashcards(container) {
         const word = face.querySelector('.flashcards-word-text');
         const line = face.querySelector('.flashcards-spelled');
 
-        let wordSize = WORD_SIZE;
+        let wordSize = ASKED_WORD_MOST;
         let slotSize = SLOT_MOST;
 
         const apply = () => {
@@ -2845,8 +3147,14 @@ function flashcards(container) {
             if (line) line.style.fontSize = `${slotSize}px`;
         };
 
-        const fits = () => face.scrollHeight <= face.clientHeight
+        // 14 pixels clear of the card's foot, 4 more than its padding: the hexagons' round button stands half over it
+        const foot = (el) => el.offsetTop + el.offsetHeight;
+        const fits = () => Math.max(foot(word), line ? foot(line) : 0) <= face.clientHeight - 14
+            && word.scrollWidth <= word.clientWidth + 0.5
             && (!line || line.scrollWidth <= line.clientWidth + 0.5);
+
+        const breaks = word.style.wordBreak;
+        word.style.wordBreak = 'normal';
 
         apply();
 
@@ -2860,44 +3168,43 @@ function flashcards(container) {
 
             apply();
         }
+
+        word.style.wordBreak = breaks;
     }
 
     // A card over its question: one face, not turned, with the word asked --
     // the original over a quiz, the translation over the pieces and the
     // hexagons -- and under it what it is asked with
-    function layAsked(item, round, slot, ask) {
+    function layAsked(item, round, slot, ask, shown) {
         const p = palette;
-        const stage = stageOf(item.word);
         const original = round.mode === 'quiz';
         const text = original ? item.word.original : item.word.translation;
         const lang = original ? item.originalLang : item.translationLang;
 
-        // Taller with the word to be spelled out on it as well
-        cardH = round.mode === 'spell' ? SPELL_CARD_H : ASKED_CARD_H;
+        // Taller with the word to be spelled out on it as well: in spelling, and in the hexagons, whose slots the
+        // draft of December 2026 laid on a card of the quiz's height, where both lines came out small
+        cardH = round.mode === 'spell' || round.mode === 'hex' ? SPELL_CARD_H : ASKED_CARD_H;
         slot.style.height = `${cardH}px`;
 
         const card = $(slot, `<div class="flashcards-card" style="position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${cardH}px; transform: ${REST};">
-            <div class="card-face-front" style="${faceStyle(original ? p.tablePaper : p.tablePaperBack, original ? bandOf(stage) : p.backBand, false)} cursor: default;">
-                ${bandHtml(stage)}
+            <div class="card-face-front" style="${faceStyle(original ? p.tablePaper : p.tablePaperBack, false)} cursor: default;">
                 <div class="flashcards-word-text" style="${wordStyle()}">${speech.speakerHtml(text, lang, p.sayIcon, SAY_LEAD)}${text ? escapeText(text) : '—'}</div>
             </div>
         </div>`);
 
         card.querySelector('.card-face-front').addEventListener('click', (e) => {
-            if (e.target.closest('.flashcards-prev')) return step(-1);
-            if (e.target.closest('.flashcards-next')) return step(1);
-
             const speaker = e.target.closest('.say-all');
             if (speaker) sayFrom(speaker, text, lang);
         });
 
         const face = card.querySelector('.card-face-front');
 
-        asking = true;
+        // Answered before: the ask is only shown, as it was answered (the ask functions take `shown` for that)
+        asking = shown === undefined;
 
-        if (round.mode === 'quiz' || round.mode === 'quizFlipped') quizAsk(ask, item, round);
-        else if (round.mode === 'spell') spellAsk(ask, item, round, face);
-        else hexAsk(ask, item, round);
+        if (round.mode === 'quiz' || round.mode === 'quizFlipped') quizAsk(ask, item, round, shown);
+        else if (round.mode === 'spell') spellAsk(ask, item, round, face, shown);
+        else hexAsk(ask, item, round, face, shown);
 
         fitAsked(face);
 
@@ -2908,24 +3215,43 @@ function flashcards(container) {
 
     // The card for the item, laid in the slot and wired: a press on a face
     // turns the card over, except on its speaker, which says the word in that
-    // face's language, and on the arrows in its band
+    // face's language. The block on the table is centred at once, as it lies
+    // -- before the card flies out to it (see flyOut), which a block centred
+    // a frame later moved out from under it -- and the header's dots follow
+    // the card in view
     function layCard(item) {
         const overlay = ensureOverlay();
-        const slot = overlay.querySelector('.flashcards-card-slot');
+        const card = layOn(overlay, item);
 
+        centerTable(overlay);
+        syncHeader();
+
+        return card;
+    }
+
+    function layOn(overlay, item) {
+        const slot = overlay.querySelector('.flashcards-card-slot');
         const was = slot.querySelector('.flashcards-card');
         if (was) was.remove();
 
         const round = roundNow();
         const asked = round.mode !== 'card';
 
-        overlay.querySelector('.flashcards-buttons-row').style.display = asked ? 'none' : 'flex';
+        // A card answered before -- back to with ‹ -- comes out with its answer on it, and cannot be answered again
+        const done = state.answers[state.view];
+        const shown = done ? done.result : undefined;
+
+        overlay.querySelector('.flashcards-buttons-row').style.display = asked || done ? 'none' : 'flex';
 
         const ask = overlay.querySelector('.flashcards-ask');
         ask.style.display = asked ? 'flex' : 'none';
         ask.innerHTML = '';
 
-        if (asked) return layAsked(item, round, slot, ask);
+        if (asked) {
+            const askedCard = layAsked(item, round, slot, ask, shown);
+            if (done && round.mode !== 'hex') backToCurrentButton(askedCard, shown);
+            return askedCard;
+        }
 
         cardH = CARD_H;
         slot.style.height = `${cardH}px`;
@@ -2936,9 +3262,6 @@ function flashcards(container) {
 
         [['.card-face-front', item.word.original, item.originalLang], ['.card-face-back', item.word.translation, item.translationLang]].forEach(([sel, text, lang]) => {
             card.querySelector(sel).addEventListener('click', (e) => {
-                if (e.target.closest('.flashcards-prev')) return step(-1);
-                if (e.target.closest('.flashcards-next')) return step(1);
-
                 const speaker = e.target.closest('.say-all');
                 if (speaker) return sayFrom(speaker, text, lang);
 
@@ -2952,26 +3275,62 @@ function flashcards(container) {
         fitWord(card.querySelector('.card-face-front'));
         fitWord(card.querySelector('.card-face-back'));
 
+        if (done) backToCurrentButton(card, shown);
+
         return card;
     }
 
-    // The table's furniture in and out: the wash, the buttons, the cross, and
-    // at night the lamp's beam, drawn again each time -- the shelf may have
-    // grown under the table since it was last shown. `instant` for a table
-    // that was up already and is only drawn again (the theme switched, the
-    // voices came): faded in anew, the buttons went out and came back while
-    // the lamp was switched (the owner)
-    function showTable(on, instant) {
+    // Back to the card in hand, from an answered one: the round button of hex, in the colour of the answer
+    // (see backToCurrent). Laid on the card as hex lays its own
+    function backToCurrentButton(card, shown) {
+        const tone = shown === 1 ? palette.know : palette.flip;
+        const btn = $(card, `<button class="flashcards-back-current" aria-label="Back to the current card" title="Back to the current card" style="position: absolute; right: 8px; bottom: -16px; z-index: 6; width: 32px; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; background: ${tone}; border: 1.3px solid ${palette.line}; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3); color: #ffffff; cursor: pointer;">${NAV_ICON('M9 5l7 7-7 7')}</button>`);
+
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            backToCurrent();
+        });
+    }
+
+    // From an answered card one step on, the way › takes it (step never goes past the card in hand)
+    function backToCurrent() {
+        if (busy || !held || !state.sessionPool || state.view >= state.currentIndex) return;
+        step(1);
+    }
+
+    /*
+     * The table's furniture in and out: the wash, the buttons or the question,
+     * and at night the lamp's light over the table. `instant` for a table
+     * that was up already and is only drawn again (the theme switched, the
+     * voices came): faded in anew, the buttons went out and came back while
+     * the lamp was switched (the owner).
+     *
+     * `keep` for a card flying back into its box with the next one to come
+     * out after it: the wash and the light stay where they are, and only what
+     * lay under the card goes (the owner's draft, December 2026) -- the table
+     * no longer goes dark and light again between two cards, and at night
+     * nothing the size of the stage is faded out and in under the flight.
+     * The shelf stays under the wash meanwhile, its twinkling held. The last
+     * card of a run, or one put back, flies home with the wash going, so that
+     * the box it lands in is seen as it lands.
+     */
+    let lightKept = false;
+
+    function showTable(on, instant, keep) {
         const overlay = overlayEl();
         if (!overlay) return;
 
         tableUp = on;
-        holdTwinkle(on);
+        holdTwinkle(on || keep);
+
+        const kept = lightKept;
+        lightKept = !on && !!keep;
 
         if (on) {
             placeTable(overlay);
 
-            if (isNight) {
+            // The light over the table: drawn as the table comes up, or left as it is if it stayed between two cards
+            if (isNight && !(kept && overlay.querySelector('.flashcards-beam'))) {
                 beam(overlay);
                 overlay.querySelectorAll('.flashcards-beam, .flashcards-shade').forEach(el => { el.style.opacity = '0'; });
             }
@@ -2987,11 +3346,15 @@ function flashcards(container) {
             el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: to }], { duration: instant ? 0 : dur(220), easing: 'ease-out', fill: 'forwards' });
         };
 
-        TABLE.forEach(sel => fade(overlay.querySelector(sel), on ? 1 : 0));
+        const STAYS = ['.flashcards-wash', '.flashcards-beam', '.flashcards-shade'];
+        TABLE.forEach(sel => {
+            if ((keep || kept) && STAYS.includes(sel)) return;
+            fade(overlay.querySelector(sel), on ? 1 : 0);
+        });
 
-        // The cone over the shelf gives way to the one over the table
+        // The cone over the shelf gives way to the one over the table, and comes back when the wash goes
         const shelfCone = stageEl.querySelector('.flashcards-shelf-cone');
-        if (shelfCone) shelfCone.animate([{ opacity: getComputedStyle(shelfCone).opacity }, { opacity: on ? 0 : 1 }], { duration: instant ? 0 : dur(220), easing: 'ease-out', fill: 'forwards' });
+        if (shelfCone && !keep && !kept) shelfCone.animate([{ opacity: getComputedStyle(shelfCone).opacity }, { opacity: on ? 0 : 1 }], { duration: instant ? 0 : dur(220), easing: 'ease-out', fill: 'forwards' });
     }
 
     /*
@@ -3038,8 +3401,7 @@ function flashcards(container) {
      * the one it goes to, touching each on the way -- a tick, a step lower
      * each time, and the box nods under it -- and into the last. Three boxes
      * for a mistake, the penalty in srs.js; fewer near box 1, which nothing
-     * goes below; four for an answer changed from know to don't know, which
-     * takes back the step up as well (see answer). One animation for the
+     * goes below. One animation for the
      * whole way, its hops written out as keyframes, so that it is the
      * browser's to run like any other flight; the ticks are timed alongside
      * it, and dropped if the shelf is drawn again meanwhile.
@@ -3197,9 +3559,9 @@ function flashcards(container) {
     /*
      * ---- The run ----
      *
-     * Choosing a box deals a run: its ready cards, shuffled, one after the
-     * other until none is left -- which is the goal the owner set, every card
-     * out of one box and into another. A new run on the same page after the
+     * Choosing a box deals a run: its ready cards, shuffled, nine at most,
+     * one after the other until none is left -- which is the goal the owner
+     * set, every card out of one box and into another. A new run on the same page after the
      * last was played out goes the way snake's "Grow more" does: the session
      * the last one ended is opened again (page.reopen), so that the run is
      * written, saved and offered by the catalog like any other.
@@ -3225,8 +3587,9 @@ function flashcards(container) {
         }
 
         // Ahead of the timers, everything the box holds -- duePool's own
-        // answer when nothing is due, shuffled as it shuffles
-        const pool = due.length ? due : store.duePool(setId, true).filter(item => boxOf(stageOf(item.word)) === n);
+        // answer when nothing is due, shuffled as it shuffles. Nine of them
+        // at most (RUN_MOST)
+        const pool = (due.length ? due : store.duePool(setId, true).filter(item => boxOf(stageOf(item.word)) === n)).slice(0, RUN_MOST);
 
         if (closed) {
             page.reopen();
@@ -3294,13 +3657,11 @@ function flashcards(container) {
     /*
      * Know (1) or don't know (0), said outright with the buttons.
      *
-     * A card answered before -- gone back to with ‹ -- answered the same way
-     * again is only moved on from; answered the other way, the first answer
-     * is taken out of the word's history (store.forgetRepetition) and the new
-     * one written in its place, and the card goes to the box the new one puts
-     * it in.
+     * A card is answered once: one gone back to with ‹ comes out with its
+     * answer shown (layCard) and is not answered again, so the history of the
+     * word is never rewritten here.
      *
-     * Either way the card then goes to the box of the stage it is on now,
+     * The card then goes to the box of the stage it is on now,
      * which srs.js decides: up one for a right answer on time, nowhere for a
      * right answer ahead of the timer, and down by the penalty for a wrong one
      * (three stages, never below box 1). The game draws where it goes and has
@@ -3311,19 +3672,23 @@ function flashcards(container) {
 
         const item = held;
         const i = state.view;
-        const was = state.answers[i];
+        // Answered once, the answer stands: a card back to with ‹ is only looked at (see layCard)
+        if (state.answers[i]) return;
 
-        if (!was || was.result !== result) {
-            if (was) store.forgetRepetition(item, was.at);
+        // The sound of a verdict already played as it was given (see settle)
+        const soundPlayed = !!(pendingAnswer && pendingAnswer.i === i);
+        pendingAnswer = null;
 
-            const entry = store.recordRepetition(item, result, 'flashcards', { at: state.sessionAt, size: state.sessionPool.length });
-            state.answers[i] = { result, at: entry.timestamp };
-        }
+        const entry = store.recordRepetition(item, result, 'flashcards', { at: state.sessionAt, size: state.sessionPool.length });
+        state.answers[i] = { result, at: entry.timestamp };
+        syncHeader();
 
         // Known: the chime of the stage the word has come to; not known, the
         // mistake's falling tone -- see sfx
-        if (result === 1) sfx.chime(stageOf(item.word));
-        else sfx.lose(0);
+        if (!soundPlayed) {
+            if (result === 1) sfx.chime(stageOf(item.word));
+            else sfx.lose(0);
+        }
 
         if (i === state.currentIndex) state.currentIndex += 1;
         state.view = i + 1;
@@ -3342,11 +3707,13 @@ function flashcards(container) {
     }
 
     /*
-     * ‹ and › on the card (the owner's call, 20 November 2026): back to the
-     * card answered before this one, to look again or answer it the other
-     * way, and on again towards the first card not yet answered -- never past
-     * it. The card on the table goes back into its box and the other comes
-     * out of its own.
+     * ‹ and › (the owner's call, 20 November 2026; in the header since the
+     * draft of December 2026): back to the card answered before this one, to
+     * look at it again with its answer, and on again towards the first card
+     * not yet answered -- never past it. The card on the table goes back into
+     * its box and the other comes out of its own. Until then a card gone back
+     * to could be answered the other way, its first answer taken out of the
+     * word's history.
      */
     function canStep(by) {
         const to = state.view + by;
@@ -3390,6 +3757,7 @@ function flashcards(container) {
 
         closed = true;
         store.save();
+        syncHeader();
 
         // `why` for the analytics: `done`, every card of the run answered;
         // `shelf`, put back half way; `set`, left for another set -- see
@@ -3406,7 +3774,8 @@ function flashcards(container) {
         const from = openNumber;
         const dest = boxOf(stageOf(item.word));
 
-        showTable(false);
+        // The wash and the light stay while the card flies, if another comes out after it (see showTable)
+        showTable(false, false, then === 'next');
 
         const box = boxEl(dest);
         const card = cardEl();
@@ -3450,6 +3819,10 @@ function flashcards(container) {
         container.innerHTML = '';
         twinkling = [];
         tableUp = false;
+        lightKept = false;
+
+        // A verdict not yet written belongs to the card as it was laid; laid again, it is asked again (see settle)
+        pendingAnswer = null;
 
         // Whatever was in the air belongs to the screen that is gone
         drawn += 1;
@@ -3467,18 +3840,23 @@ function flashcards(container) {
         held = state.sessionPool ? state.sessionPool[state.view] : null;
         openNumber = held ? boxOf(stageOf(held.word)) : null;
 
-        const set = store.sets().find(s => s.id === state.selectedSetId);
         const p = palette;
 
         const header = $(container, `<div class="flashcards-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
             <div class="flashcards-header-info" style="display: flex; flex: 1; align-items: center; gap: 6.8px;">
                 <a class="back-btn" href="index.html" title="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${p.chromeBorder}; border-radius: 10.2px; color: ${p.backBtn}; cursor: pointer; padding: 0; text-decoration: none;"><svg viewBox="0 0 24 24" width="18.8" height="18.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5" /><path d="M11 6l-6 6 6 6" /></svg></a>
             </div>
-            <button class="flashcards-title" aria-haspopup="listbox" aria-expanded="false" title="Choose a set" style="position: relative; display: flex; flex: 0 1 auto; min-width: 0; max-width: 214px; justify-content: center; padding: 0; border: none; background: transparent; cursor: pointer; font-family: inherit;">${plateHtml(`${escapeText((set && set.title) || 'Flashcards')}${CHEVRON}`, 12.3, 11, 26, 4, p.titleTone)}</button>
+            <button class="flashcards-title" aria-haspopup="listbox" aria-expanded="false"></button>
         </div>`);
 
         header.style.position = 'relative';
-        header.querySelector('.flashcards-title').addEventListener('click', () => toggleSetMenu(header));
+
+        // With a run open the title holds the run, and the list of sets stays shut: picking another set there ends
+        // the run, and the draft opened it on a press between two dots
+        header.querySelector('.flashcards-title').addEventListener('click', () => {
+            if (!state.sessionPool) toggleSetMenu(header);
+        });
+        syncHeader();
 
         header.querySelector('.back-btn').addEventListener('click', (e) => {
             e.preventDefault();
@@ -3493,8 +3871,22 @@ function flashcards(container) {
         stageEl = $(container, `<div class="flashcards-stage" style="position: relative;">${cabinetHtml()}</div>`);
         drawNight();
 
+        stageEl.addEventListener('pointerdown', (e) => {
+            if (!e.target.closest('.flashcards-lamp') || busy) return;
+
+            lampMoved = false;
+            lampDrag = { y: e.clientY, t: lampFoldNow(), moved: false };
+        });
+
         stageEl.addEventListener('click', (e) => {
-            if (e.target.closest('.flashcards-lamp')) return switchLamp();
+            if (e.target.closest('.flashcards-lamp')) {
+                // The swipe that folded the lamp is not a press on it
+                if (lampMoved) {
+                    lampMoved = false;
+                    return;
+                }
+                return switchLamp();
+            }
 
             const box = e.target.closest('.flashcards-box');
             if (!box || e.target.closest('.flashcards-overlay')) return;
@@ -3509,22 +3901,7 @@ function flashcards(container) {
             showTable(true, true);
         }
 
-        // The run up the shelf for a player come from the catalog, once, on
-        // the shelf they arrive at, and the boxes' own hops after it -- or at
-        // once, with no run to wait for (see playIntro)
-        if (playIntro && !introduced && !held) {
-            introduced = true;
-            const token = drawn;
-
-            // Held from the first frame, not from the run's start: the
-            // twinkling began with the shelf and stopped for the run
-            introUp = true;
-            holdTwinkle(true);
-            introLights = lightsOff();
-            setTimeout(() => introHops(token), 350);
-        } else {
-            idleHops(drawn);
-        }
+        idleHops(drawn);
 
         // ← and → the two answers, ↑ ↓ and space turning the card: clicked
         // rather than called, so that a key is counted as the press it stands
@@ -3623,9 +4000,6 @@ function flashcards(container) {
 
         await storage.set('active_session', { game: 'flashcards', setId: id, startedAt: Date.now() });
 
-        // Another set from inside the game: the next page plays no run
-        try { sessionStorage.setItem(SWITCHED, '1'); } catch (e) { /* plays the run */ }
-
         await nav.game({ id: 'flashcards' }, id, false);
     }
 
@@ -3673,7 +4047,6 @@ function flashcards(container) {
             tag: ['#f8edd4', '#ead9b6'], tagInk: '#5a4331', tagReady: ['#e4c068', '#d2a84b'], tagReadyInk: '#4a3410',
             flip: '#dc9470', flipEdge: '#ae6c4d', know: '#90bd99', knowEdge: '#679773',
             wash: 'rgba(72, 50, 30, 0.42)',
-            arrow: '#fff7e6',
             upRay: '#a8d4a2', downRay: '#eda083',
             lampArm: '#c09a6b', lampBase: '#5d4636', lampHead: '#8fb2a5', bulbOff: '#d8d2c2', menuBg: '#f3e8d2'
         };
@@ -3697,8 +4070,7 @@ function flashcards(container) {
             tag: ['#a99879', '#968566'], tagInk: '#251a11', tagReady: ['#b48e3e', '#9a7832'], tagReadyInk: '#1f1606',
             flip: '#c98466', flipEdge: '#94573f', know: '#7ea888', knowEdge: '#557a5e',
             wash: 'rgba(6, 8, 18, 0.55)',
-            arrow: '#fff1d2', menuBg: '#e3d6ba',
-            titleTone: { labelPaper: '#4a3b2f', labelInk: '#eadcc0', brass: '#6e5841', brassLight: '#806849', line: '#1c140e' }
+            menuBg: '#e3d6ba'
         };
 
         palette = {
@@ -3716,9 +4088,6 @@ function flashcards(container) {
 
             // Ink on cream paper whichever the theme: the card is paper in both
             ink: '#3a2a1c',
-            rule: 'rgba(110, 145, 170, 0.18)',
-            margin: 'rgba(214, 120, 100, 0.35)',
-            backBand: isDark ? '#dcc39b' : '#e3cfaa',
 
             // The speaker beside the word is an offer rather than the thing to
             // press, so it sits quiet until it answers -- a faded brown on the
@@ -3730,15 +4099,6 @@ function flashcards(container) {
     flashcards.start = (setId, allowEarly) => {
         state.selectedSetId = setId;
         state.allowEarly = allowEarly;
-
-        // A fresh start: from the catalog, unless the last page left word
-        // that it picked this set from its menu
-        let switched = false;
-        try {
-            switched = sessionStorage.getItem(SWITCHED) === '1';
-            sessionStorage.removeItem(SWITCHED);
-        } catch (e) { /* from the catalog, then */ }
-        playIntro = !switched;
     };
 
     flashcards.getState = () => ({
