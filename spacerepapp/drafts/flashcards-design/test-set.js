@@ -2,7 +2,25 @@
 // никуда не пишутся. Набор с id 1001 есть при каждой загрузке.
 const TEST_SET_ID = '1001';
 
-// По 3 слова на каждую коробку (14 коробок): слова с 1–3 идут в коробку 1, 4–6 в коробку 2 и т. д.
+// Длинное выражение на каждую коробку: оно первым в своей коробке (коробка 1…14 — по порядку)
+const TEST_SET_PHRASES = [
+    ['good morning to you', 'доброе утро тебе'],
+    ['see you again soon', 'увидимся снова скоро'],
+    ['once upon a time', 'жили-были однажды'],
+    ['at the very end', 'в самом конце'],
+    ['in the middle of', 'посреди чего-то'],
+    ['get up early in', 'вставать рано утром'],
+    ['a cup of hot tea', 'чашка горячего чая'],
+    ['the best day ever', 'лучший день вообще'],
+    ['happy birthday', 'с днём рождения'],
+    ['make a wish and blow', 'загадать желание и дунуть'],
+    ['look after your health', 'беречь своё здоровье'],
+    ['bread and butter for', 'хлеб с маслом для'],
+    ['rain or shine we go', 'дождь или солнце мы идём'],
+    ['by the way thanks', 'кстати, спасибо']
+];
+
+// Короткие слова: по три на каждую коробку (слова 1–3 идут в коробку 1, 4–6 в коробку 2 и т. д.)
 const TEST_SET_WORDS = [
     ['apple', 'яблоко'], ['house', 'дом'], ['water', 'вода'], ['book', 'книга'], ['sun', 'солнце'],
     ['tree', 'дерево'], ['river', 'река'], ['bread', 'хлеб'], ['cat', 'кошка'], ['door', 'дверь'],
@@ -39,17 +57,22 @@ const ALL_IN_FIRST_BOX = new URLSearchParams(location.search).get('b') === '8';
 
 function buildTestSet() {
     const now = Date.now();
+    const words = [];
+    for (let box = 1; box <= 14; box++) {
+        // В каждой коробке сначала выражение, потом три коротких слова
+        const items = [TEST_SET_PHRASES[box - 1], ...TEST_SET_WORDS.slice((box - 1) * 3, box * 3)];
+        // Восьмой вариант (?b=8): все слова в первой коробке, стадия 0
+        const stage = (box === 1 || ALL_IN_FIRST_BOX) ? 0 : box;
+        items.forEach(([original, translation]) => {
+            words.push({ original, translation, srs: true, missed: false, repetitions: repetitionsForStage(stage, now) });
+        });
+    }
     return {
         id: TEST_SET_ID,
         name: 'Тестовый набор',
         originalLang: 'en',
         translationLang: 'ru',
-        words: TEST_SET_WORDS.map(([original, translation], i) => {
-            const box = Math.floor(i / 3) + 1;          // коробка 1…14
-            // Восьмой вариант (?b=8): все слова в первой коробке, стадия 0
-            const stage = (box === 1 || ALL_IN_FIRST_BOX) ? 0 : box;
-            return { original, translation, srs: true, missed: false, repetitions: repetitionsForStage(stage, now) };
-        }),
+        words,
         createdAt: now,
         changedAt: now
     };

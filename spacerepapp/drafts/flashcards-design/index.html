@@ -13,7 +13,7 @@
     <script src="../../app/core/prepaint.js"></script>
     <link rel="stylesheet" href="../../app/core/app.css">
     <style>
-        .sw { width: 22px; height: 22px; padding: 0; box-sizing: border-box; cursor: pointer; vertical-align: middle; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 12px/1 system-ui, sans-serif; }
+        .sw { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; box-sizing: border-box; cursor: pointer; vertical-align: middle; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 11px/1 system-ui, sans-serif; user-select: text; }
         .sw:hover { border-color: #27272a; }
         .opt-label { cursor: pointer; border-bottom: 1px dotted #a1a1aa; }
         .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 150px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
@@ -48,6 +48,18 @@
             // Значки на коробках (вариант 2). Коробка 1 не меняется. 2–3 Quiz, 4–5 Spell,
             // 6–7 Honeycomb; дальше значок и цвет случайные, один раз на коробку за загрузку.
             const MODE = Number(params.get('b')) || 1;
+            // Вид карточки (?c=1|2|3) — читает flashcards.js в bandHtml
+            const CARD_VIEW = Number(params.get('c')) || 1;
+            window.CARD_STYLE = CARD_VIEW;
+            // Полосы на карточке (?s=1|2) — читает flashcards.js в faceStyle
+            const STRIPES_VIEW = Number(params.get('s')) || 1;
+            window.STRIPES_STYLE = STRIPES_VIEW;
+            // Перемешивание (?sh=1|2) — читает flashcards.js в openBox
+            const SHUFFLE_VIEW = Number(params.get('sh')) || 1;
+            window.SHUFFLE_STYLE = SHUFFLE_VIEW;
+            // Точки прогресса (?hd=1|2) — читает flashcards.js в dotHtml
+            const HEADER_VIEW = Number(params.get('hd')) || 1;
+            window.HEADER_STYLE = HEADER_VIEW;
             const BADGE_ON = MODE > 1;
             const MEDAL = {
                 Quiz: `<svg viewBox="0 0 33 24" aria-hidden="true"><g fill="#1d2f3d" stroke="#1d2f3d" stroke-width=".9"><rect x=".5" y="1.8" width="32" height="9.4" rx="2.6"/><rect x=".5" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="14.5" width="15.2" height="8.6" rx="2.2"/><rect x=".5" y=".5" width="32" height="9.4" rx="2.6" fill="#e3ad22"/><g fill="#f2cd62"><rect x=".5" y="13.2" width="15.2" height="8.6" rx="2.2"/><rect x="17.3" y="13.2" width="15.2" height="8.6" rx="2.2"/></g></g><rect x="2.1" y="1.5" width="28.8" height="1.5" rx=".75" fill="#fff" opacity=".38"/></svg>`,
@@ -225,7 +237,8 @@
             function applyBadges() {
                 document.querySelectorAll('.flashcards-box').forEach((box) => {
                     const n = Number(box.dataset.box);
-                    if (n < 2 || box.dataset.medal || (MODE >= 3 && CARD_BOXES.includes(n))) return; // карточка с вопросом
+                    // Без проверки на уже поставленный значок: когда коробку перерисовывают, табличка с номером возвращается и её заменяем заново
+                    if (n < 2 || (MODE >= 3 && CARD_BOXES.includes(n))) return; // карточка с вопросом
                     const { kind, hue } = badgeFor(n);
                     // The plate with the number goes: the badge takes its place on the box
                     const leaf = Array.from(box.querySelectorAll('span'))
@@ -244,7 +257,8 @@
             // Номер в правом верхнем углу передней грани: фронт начинается на 32px (frontTop), отступ 5px сверху от него и справа
             function addCorners() {
                 document.querySelectorAll('.flashcards-box').forEach((box) => {
-                    if (box.dataset.corner) return;
+                    // Проверяем сам номер, а не отметку: когда коробку перерисовывают, номер пропадает и его ставим заново
+                    if (box.querySelector('.box-corner')) return;
                     box.dataset.corner = '1';
                     const corner = document.createElement('span');
                     corner.className = 'box-corner';
@@ -261,7 +275,6 @@
             function applyCard() {
                 if (MODE < 3) return;
                 document.querySelectorAll(['1', ...CARD_BOXES].map((n) => `.flashcards-box[data-box="${n}"]`).join(', ')).forEach((box) => {
-                    if (box.dataset.card) return;
                     const leaf = Array.from(box.querySelectorAll('span'))
                         .find((el) => !el.children.length && !el.closest('.flashcards-box-foot') && !el.classList.contains('box-corner') && el.textContent.trim() === box.dataset.box);
                     const core = box.dataset.box === '1' ? CARD : cardQ(Number(box.dataset.box));
@@ -283,6 +296,9 @@
                         // На 12-й табличек с номером нет: карточку ставим на то же место, что табличку (top 37px)
                         const spot = document.createElement('span');
                         spot.style.cssText = 'position: absolute; left: 50%; top: 37px; transform: translateX(-50%); display: flex;';
+                        // Одна карточка на коробку: если она уже стоит, второй не ставим
+                        if (box.querySelector('[data-card-spot]')) return;
+                        spot.setAttribute('data-card-spot', '1');
                         spot.innerHTML = art;
                         box.appendChild(spot);
                     }
@@ -320,15 +336,26 @@
             const cur = MODE;
             // Тема переходит вместе с вариантом: берём текущую из памяти страницы (ключ 'dark': '0' — светлая)
             const themeQ = () => (localStorage.getItem('dark') === '0' ? '&theme=light' : '&theme=dark');
-            const pick = (k) => { location.href = `?set=${encodeURIComponent(params.get('set'))}` + (k > 1 ? `&b=${k}` : '') + themeQ(); };
+            // Хедер (?c=): 1 — длинная полоса с номером, 2 — круглый значок в углу, 3 — без полосы
+            const CARDS = ['длинная полоса с номером', 'круглый значок с номером в углу', 'без полосы'];
+            // Полосы на карточке (?s=): 1 — с линейками, 2 — без линеек
+            const STRIPES = ['с полосками', 'без полосок'];
+            // Адрес со всеми переключателями: вариант, хедер, полосы и тема
+            // Перемешивание карточек в коробке (?sh=2 — по порядку набора)
+            const SHUFFLE = ['перемешивать', 'по порядку набора'];
+            // Точки прогресса над карточкой (?hd=2 — как точки quiz-dots-group, только цвет)
+            const HEADER = ['точки крупнее, с пометками', 'точки как в quiz-dots-group'];
+            const link = (b, c, s, sh = window.SHUFFLE_STYLE, hd = window.HEADER_STYLE) => `?set=${encodeURIComponent(params.get('set'))}` + (b > 1 ? `&b=${b}` : '') + (c > 1 ? `&c=${c}` : '') + (s > 1 ? `&s=${s}` : '') + (sh > 1 ? `&sh=${sh}` : '') + (hd > 1 ? `&hd=${hd}` : '') + themeQ();
+            const pick = (k) => { location.href = link(k, CARD_VIEW, STRIPES_VIEW); };
             const nav = document.createElement('nav');
-            nav.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 6px; background: #0f172a; font: 12px sans-serif;';
+            // Every control is plain text (spans, not buttons), so the whole row can be selected and copied
+            // Inline, not flex: a flex row copies as one line per item, an inline row as one line
+            nav.style.cssText = 'display: block; text-align: center; white-space: nowrap; line-height: 20px; padding: 4px; background: #0f172a; font: 11px sans-serif; user-select: text;';
             document.body.prepend(nav);
             const label = document.createElement('span');
             label.className = 'opt-label';
             label.textContent = 'Вариант';
-            const sw = document.createElement('button');
-            sw.type = 'button';
+            const sw = document.createElement('span');
             sw.className = 'sw';
             sw.title = 'Переключить вид';
             sw.textContent = cur;
@@ -365,6 +392,70 @@
                 tip.style.top = at.bottom + 4 + 'px';
             });
             document.addEventListener('click', closeTip);
+
+            // Переключатель с выпадающим списком, как «Вариант»: квадрат с цифрой (левый клик — дальше, правый — назад),
+            // подпись — список с номерами и названиями (клик по подписи)
+            const dropOpt = (labelText, names, cur, onPick) => {
+                let value = cur;
+                const set = (k) => {
+                    value = k;
+                    sw.textContent = k;
+                    sw.title = names[k - 1];
+                    onPick(k);
+                };
+                const lab = document.createElement('span');
+                lab.className = 'opt-label';
+                lab.textContent = labelText;
+                const sw = document.createElement('span');
+                sw.className = 'sw';
+                sw.title = names[cur - 1];
+                sw.textContent = cur;
+                sw.addEventListener('click', () => set(value % names.length + 1));
+                sw.addEventListener('contextmenu', (e) => { e.preventDefault(); set((value + names.length - 2) % names.length + 1); });
+                lab.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const open = !!tip;
+                    closeTip();
+                    if (open) return;
+                    tip = document.createElement('div');
+                    tip.className = 'opt-tip';
+                    names.forEach((name, i) => {
+                        const item = document.createElement('button');
+                        item.type = 'button';
+                        item.className = value === i + 1 ? 'on' : '';
+                        item.innerHTML = '<b></b><span></span>';
+                        item.firstChild.textContent = i + 1;
+                        item.lastChild.textContent = name;
+                        item.addEventListener('click', (ev) => { ev.stopPropagation(); closeTip(); set(i + 1); });
+                        tip.appendChild(item);
+                    });
+                    document.body.appendChild(tip);
+                    const at = lab.getBoundingClientRect();
+                    tip.style.left = at.left + 'px';
+                    tip.style.top = at.bottom + 4 + 'px';
+                });
+                const o = document.createElement('span');
+                o.className = 'opt';
+                o.style.cssText = 'color: #fff; margin-left: 10px; white-space: nowrap;';
+                o.append(lab, ' ', sw);
+                return o;
+            };
+            // Хедер и полосы меняются на месте: карточка остаётся на столе, адрес обновляется без перезагрузки
+            const applyLook = () => {
+                history.replaceState(null, '', link(MODE, window.CARD_STYLE, window.STRIPES_STYLE));
+                if (window.refreshCardLook) window.refreshCardLook();
+            };
+            nav.append(dropOpt('Band', CARDS, CARD_VIEW, (k) => { window.CARD_STYLE = k; applyLook(); }));
+            nav.append(dropOpt('Полосы', STRIPES, STRIPES_VIEW, (k) => { window.STRIPES_STYLE = k; applyLook(); }));
+            nav.append(dropOpt('Shuffle', SHUFFLE, SHUFFLE_VIEW, (k) => { window.SHUFFLE_STYLE = k; history.replaceState(null, '', link(MODE, window.CARD_STYLE, window.STRIPES_STYLE, k)); }));
+            nav.append(dropOpt('Header', HEADER, HEADER_VIEW, (k) => {
+                window.HEADER_STYLE = k;
+                history.replaceState(null, '', link(MODE, window.CARD_STYLE, window.STRIPES_STYLE, window.SHUFFLE_STYLE, k));
+                if (window.refreshHeader) window.refreshHeader();
+            }));
+
+            // A space between the controls, so a copy reads them one after another in a single line
+            [...nav.children].forEach((el, i) => { if (i) el.before(' '); });
 
             const s = document.createElement('script');
             s.src = 'flashcards.js';

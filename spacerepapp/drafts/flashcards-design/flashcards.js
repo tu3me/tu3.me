@@ -245,6 +245,8 @@ function flashcards(container) {
      * leaves, and the box it goes to one more only when it lands.
      */
     let held = null;
+    // An asked card's answer as soon as its option is clicked, before the card is settled (see quizAsk)
+    let pendingAnswer = null;
 
     // Which box the run is being played out of, for the cheer when it is done
     let openNumber = null;
@@ -414,25 +416,27 @@ function flashcards(container) {
     function hopBox(box, twice) {
         if (!box) return;
 
+        // Key frames only, no in-betweens: each pose holds until the next one (step-end), so the hop is sharp, at a low
+        // frame rate. The durations stay
         if (!twice) {
             box.animate([
-                { transform: 'translateY(0) scale(1)' },
-                { transform: 'translateY(-3px) scale(1.04, 0.97)', offset: 0.3 },
-                { transform: 'translateY(0) scale(0.99, 1.02)', offset: 0.65 },
-                { transform: 'translateY(0) scale(1)' }
-            ], { duration: 380, easing: 'ease-out' });
+                { transform: 'translateY(0px) scale(1)', easing: 'step-end' },
+                { transform: 'translateY(-3px) scale(1.04, 0.97)', offset: 0.33, easing: 'step-end' },
+                { transform: 'translateY(0px) scale(0.99, 1.02)', offset: 0.66, easing: 'step-end' },
+                { transform: 'translateY(0px) scale(1)', offset: 1 }
+            ], { duration: 380 });
             return;
         }
 
         box.animate([
-            { transform: 'translateY(0) scale(1)' },
-            { transform: 'translateY(-3px) scale(1.04, 0.97)', offset: 0.15 },
-            { transform: 'translateY(0) scale(0.99, 1.02)', offset: 0.32 },
-            { transform: 'translateY(0) scale(1)', offset: 0.46 },
-            { transform: 'translateY(-2.4px) scale(1.03, 0.975)', offset: 0.6 },
-            { transform: 'translateY(0) scale(0.995, 1.015)', offset: 0.78 },
-            { transform: 'translateY(0) scale(1)' }
-        ], { duration: 700, easing: 'ease-out' });
+            { transform: 'translateY(0px) scale(1)', easing: 'step-end' },
+            { transform: 'translateY(-3px) scale(1.04, 0.97)', offset: 0.15, easing: 'step-end' },
+            { transform: 'translateY(0px) scale(0.99, 1.02)', offset: 0.3, easing: 'step-end' },
+            { transform: 'translateY(0px) scale(1)', offset: 0.42, easing: 'step-end' },
+            { transform: 'translateY(-2px) scale(1.03, 0.975)', offset: 0.56, easing: 'step-end' },
+            { transform: 'translateY(0px) scale(0.995, 1.015)', offset: 0.72, easing: 'step-end' },
+            { transform: 'translateY(0px) scale(1)', offset: 1 }
+        ], { duration: 700 });
     }
 
     function bouncing() {
@@ -442,8 +446,39 @@ function flashcards(container) {
 
     let idleTimer = null;
 
-    // Idle box hops are taken out of this draft: the boxes stay still
-    function idleHops(token) { }
+    // Waiting, with no run and no card on the table: a box hops now and then, at no fixed beat. A box with cards due
+    // hops twice, calling to be opened. Stops with the render it started in (token), and while a run is on
+    function idleHops(token) {
+        clearTimeout(idleTimer);
+
+        const tick = () => {
+            if (token !== drawn) return;
+
+            if (bouncing() && !tableUp && !state.sessionPool && !busy) {
+                // Only the boxes with cards ready to be repeated hop
+                const ready = [...new Set(store.duePool(state.selectedSetId, false).map(item => boxOf(stageOf(item.word))))];
+                if (ready.length) {
+                    hopBox(boxEl(ready[Math.floor(Math.random() * ready.length)]), true);
+
+                    // A soft, short rustle on each landing of the double hop (its squashes at 30% and 72% of 700 ms).
+                    // Each one differs a little: its length and loudness, and whether it is a breath of wind or a
+                    // low breath of noise, so the two taps and the next hop never sound quite alike
+                    const rustle = (delay) => {
+                        const length = 60 + Math.random() * 40;
+                        const loud = 0.012 + Math.random() * 0.006;
+                        if (Math.random() < 0.5) sfx.gust(delay, length, loud);
+                        else sfx.pop(delay, loud, length / 1000);
+                    };
+                    rustle(210);
+                    rustle(504);
+                }
+            }
+
+            idleTimer = setTimeout(tick, 3000 + Math.random() * 3000);
+        };
+
+        idleTimer = setTimeout(tick, 1500);
+    }
 
     /*
      * A box, drawn: an open cardboard box seen a little from above, as in the
@@ -1147,7 +1182,7 @@ function flashcards(container) {
      */
     function spareHtml(L) {
         const label = isNight ? 'Turn the lamp off' : 'Turn the lamp on';
-        return `<button class="flashcards-lamp flashcards-spare" aria-label="${label}" title="${label}" style="position: relative; display: block; width: ${L.w}px; height: ${L.boxH}px; padding: 0; margin: 0; border: none; outline: none; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;">${deskLampSvg(L)}</button>`;
+        return `<button class="flashcards-lamp flashcards-spare" aria-label="${label}" title="${label}" style="position: relative; display: block; width: ${L.w}px; height: ${L.boxH}px; padding: 0; margin: 0; border: none; outline: none; background: transparent; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;">${deskLampSvg(L)}</button>`;
     }
 
     /*
@@ -1186,12 +1221,31 @@ function flashcards(container) {
         return on ? { arm: 0, head: L.aim * 180 / Math.PI } : { arm: ARM_DOWN, head: HEAD_DOWN - ARM_DOWN };
     }
 
+    /*
+     * The fold of the lamp, 0 lit as drawn and 1 folded down, and the pose at a fold. A swipe on the lamp sets it
+     * (see onLampMove); null means the lamp is as the day or the night has it. The arm turns about the elbow and
+     * the head about its joint, as poseOf says at 0 and at 1, and in between both turn together with the fold.
+     */
+    let lampFold = null;
+
+    function lampFoldNow() {
+        return lampFold === null ? (isNight ? 0 : 1) : lampFold;
+    }
+
+    // The head's own turn goes the short way round, down through the left, from its lit aim to hanging (HEAD_DOWN is
+    // its angle in the room, 360 degrees less than that going the other way round)
+    function poseAt(t, L) {
+        const aim = L.aim * 180 / Math.PI;
+        const world = aim + (HEAD_DOWN - 360 - aim) * t;
+        return { arm: ARM_DOWN * t, head: world - ARM_DOWN * t };
+    }
+
     function deskLampSvg(L) {
         const p = palette;
         const g = lampGeometry(L);
         const { s, base, knee, pivot, mouth } = g;
         const f = (v) => Math.round(v * 10) / 10;
-        const pose = poseOf(isNight, L);
+        const pose = poseAt(lampFoldNow(), L);
         // Heavy, as the owner asked: thick arms, a broad base, a big shade --
         // in the same place, about the same size overall. The lower arm
         // starts inside the base, which is drawn over it: from the base's foot
@@ -1431,7 +1485,18 @@ function flashcards(container) {
         if (!spare) return null;
 
         const at = offsetIn(spare);
-        const { mouth } = lampGeometry(layoutOf());
+        const L = layoutOf();
+        const { s, pivot, knee } = lampGeometry(L);
+        const pose = poseAt(lampFoldNow(), L);
+
+        // Where the light comes out at this fold: the head's mouth turned about the pivot by the head's turn, then
+        // the whole arm turned about the elbow by the arm's turn
+        const a = pose.head * Math.PI / 180;
+        const headMouth = { x: pivot.x + Math.cos(a) * 24 * s, y: pivot.y + Math.sin(a) * 24 * s };
+        const b = pose.arm * Math.PI / 180;
+        const dx = headMouth.x - knee.x;
+        const dy = headMouth.y - knee.y;
+        const mouth = { x: knee.x + dx * Math.cos(b) - dy * Math.sin(b), y: knee.y + dx * Math.sin(b) + dy * Math.cos(b) };
 
         return { x: at.x + mouth.x, y: at.y + mouth.y };
     }
@@ -1554,6 +1619,9 @@ function flashcards(container) {
     function introHops(token) {
         introUp = false;
         lightsOn();
+
+        // The shelf is waiting from here on: its boxes hop now and then (see idleHops)
+        idleHops(token);
     }
 
     /*
@@ -1577,7 +1645,14 @@ function flashcards(container) {
     function faceStyle(paper, band, rotate) {
         const p = palette;
 
-        return `position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; ${rotate ? 'transform: rotateX(180deg);' : ''} box-sizing: border-box; border-radius: 10px; border: 1.3px solid ${p.line}; background: linear-gradient(180deg, ${band} 0, ${band} ${BAND}px, ${p.line} ${BAND}px, ${p.line} ${BAND + 1}px, ${p.margin} ${BAND + 1}px, ${p.margin} ${BAND + 2}px, transparent ${BAND + 2}px), repeating-linear-gradient(180deg, transparent 0 19px, ${p.rule} 19px 20px), ${paper}; box-shadow: ${p.cardHalo}; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: ${BAND + 9}px 14px 10px; cursor: pointer;`;
+        // Вид карточки 2 и 3 (index.html, ?c=): полоса сверху не нужна — только бумага и линейки
+        const view = window.CARD_STYLE || 1;
+        const strip = view > 1 ? '' : `linear-gradient(180deg, ${band} 0, ${band} ${BAND}px, ${p.line} ${BAND}px, ${p.line} ${BAND + 1}px, ${p.margin} ${BAND + 1}px, ${p.margin} ${BAND + 2}px, transparent ${BAND + 2}px), `;
+        const padTop = view > 1 ? 10 : BAND + 9;
+        // Полосы на карточке (index.html, ?s=): 2 — без линеек
+        const rules = (window.STRIPES_STYLE || 1) === 2 ? '' : `repeating-linear-gradient(180deg, transparent 0 19px, ${p.rule} 19px 20px), `;
+
+        return `position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; ${rotate ? 'transform: rotateX(180deg);' : ''} box-sizing: border-box; border-radius: 10px; border: 1.3px solid ${p.line}; background: ${strip}${rules}${paper}; box-shadow: ${p.cardHalo}; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: ${padTop}px 14px 10px; cursor: pointer;`;
     }
 
     /*
@@ -1598,17 +1673,27 @@ function flashcards(container) {
         const i = state.view;
         const given = state.answers[i];
 
-        // ‹ and › in the band: back to the card before and on to the next --
-        // see step -- each switched off where there is nowhere to go
-        const nav = (cls, label, path, ok) => `<button class="${cls}" aria-label="${label}" title="${label}" ${ok ? '' : 'disabled'} style="display: flex; align-items: center; justify-content: center; width: 22px; height: 18px; padding: 0; border: none; border-radius: 5px; background: transparent; color: ${p.labelInk}; opacity: ${ok ? 0.85 : 0.25}; cursor: ${ok ? 'pointer' : 'default'};">${NAV_ICON(path)}</button>`;
-
         // A card answered before shows how: a tick or a cross in its band
-        const mark = given ? `<span title="${given.result === 1 ? 'Answered: know' : 'Answered: don\'t know'}" style="display: flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-right: 4px; border-radius: 50%; background: ${given.result === 1 ? p.know : p.flip}; border: 1px solid ${p.line}; color: #ffffff;">${NAV_ICON(given.result === 1 ? 'M6 12.5l4 4L18 8' : 'M7.5 7.5l9 9M16.5 7.5l-9 9')}</span>` : '';
+        const mark = given ? `<span name="flashcards-mark" title="${given.result === 1 ? 'Answered: know' : 'Answered: don\'t know'}" style="display: flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-right: 4px; border-radius: 50%; background: ${given.result === 1 ? p.know : p.flip}; border: 1px solid ${p.line}; color: #ffffff;">${NAV_ICON(given.result === 1 ? 'M6 12.5l4 4L18 8' : 'M7.5 7.5l9 9M16.5 7.5l-9 9')}</span>` : '';
 
-        const band = `<span class="flashcards-band" style="position: absolute; left: 12px; right: 6px; top: 0; height: ${BAND}px; display: flex; align-items: center; justify-content: space-between;">
-            <span style="font-size: 10.2px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${p.labelInk}; pointer-events: none;">Box ${boxOf(stage)}</span>
-            <span style="display: flex; align-items: center; gap: 2px;">${mark}${nav('flashcards-prev', 'Previous card', 'M15 5l-7 7 7 7', canStep(-1))}${nav('flashcards-next', 'Next card', 'M9 5l7 7-7 7', canStep(1))}</span>
+        // Вид карточки (index.html, ?c=): 2 — круглый значок с номером в углу, 3 — без полосы совсем
+        const view = window.CARD_STYLE || 1;
+        if (view === 3) {
+            syncTable();
+            return '';
+        }
+        if (view === 2) {
+            syncTable();
+            return `<span name="flashcards-band" class="flashcards-band" style="position: absolute; left: 8px; top: 8px; width: 22px; height: 22px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; font-size: 10.2px; font-weight: 700; color: ${p.labelInk}; pointer-events: none;">${boxOf(stage)}</span>`;
+        }
+
+        const band = `<span name="flashcards-band" class="flashcards-band"style="position: absolute; left: 12px; right: 6px; top: 0; height: ${BAND}px; display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 10.2px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${p.labelInk}; pointer-events: none;">${boxOf(stage)}</span>
+            <span style="display: flex; align-items: center; gap: 2px;">${mark}</span>
         </span>`;
+
+        // The arrows live in the table's header now (see overlayHtml); this card is the one in view
+        syncTable();
 
         return band;
     }
@@ -1621,7 +1706,7 @@ function flashcards(container) {
         const band = bandHtml(stage);
         const word = wordStyle();
 
-        return `<div class="flashcards-card" style="position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${CARD_H}px; perspective: 1000px; transform: ${REST};">
+        return `<div name="flashcards-card" class="flashcards-card" style="position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${CARD_H}px; perspective: 1000px; transform: ${REST};">
             <div class="flashcards-flipper-inner" id="card-inner" style="width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1); transform: ${state.isFlipped ? TURNED : UNTURNED};">
                 <div class="card-face-front" data-press title="Turn the card over" style="${faceStyle(p.tablePaper, bandOf(stage), false)}">
                     ${band}
@@ -1706,18 +1791,128 @@ function flashcards(container) {
      * ready card in a box, forty of them in a box of new words, and nobody
      * should have to answer forty to choose another box.
      */
+    // ‹ and › beside the cross: back to the card before and on to the next -- see step.
+    // Each is switched off where there is nowhere to go (syncTable)
+    function navHtml(cls, label, path) {
+        return `<button name="${cls}" class="${cls}" aria-label="${label}" title="${label}" style="display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: none; border-radius: 5px; background: transparent; color: ${palette.labelInk}; cursor: pointer;">${NAV_ICON(path)}</button>`;
+    }
+
+    // One circle per card of the run, drawn like the mark in the band: a tick or a cross once answered,
+    // the card in view ringed
+    function dotHtml(i) {
+        const p = palette;
+        const r = state.answers[i] || (pendingAnswer && pendingAnswer.i === i ? pendingAnswer : null);
+        const current = i === state.view;
+        const fill = r ? (r.result === 1 ? p.know : p.flip) : p.labelPaper;
+        // The card in view is the biggest circle; every other one is the same size, answered or not.
+        // Each sits in a 19px slot, so a bigger circle does not move its neighbours
+        // Header 2 (index.html, ?hd=2): the dots of the quiz's header, colour only -- 8px, 13px for the card in view,
+        // 4.5px apart, no tick or cross
+        if (window.HEADER_STYLE === 2) {
+            const small = current ? 13 : 8;
+            // Answered dots and the card in view get a contour: a colour alone is lost on the light theme's header
+            const outline = r || current ? `outline: 1px solid ${p.labelInk};` : '';
+            return `<span style="display: flex; flex: none; align-items: center; justify-content: center; width: 13px; height: 13px;"><span name="flashcards-dot" title="Card ${i + 1}" style="display: block; flex: none; box-sizing: border-box; width: ${small}px; height: ${small}px; border-radius: 50%; background: ${r ? fill : p.labelPaper}; ${outline}"></span></span>`;
+        }
+
+        const size = current ? 19 : 15;
+        const icon = r ? NAV_ICON(r.result === 1 ? 'M6 12.5l4 4L18 8' : 'M7.5 7.5l9 9M16.5 7.5l-9 9').replace('width="13" height="13"', 'width="11" height="11"') : '';
+        const ring = current ? `2px solid ${p.labelInk}` : `1px solid ${p.line}`;
+
+        return `<span style="display: flex; flex: none; align-items: center; justify-content: center; width: 19px; height: 19px;"><span name="flashcards-dot" title="Card ${i + 1}" style="display: flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: ${size}px; height: ${size}px; border-radius: 50%; background: ${fill}; border: ${ring}; color: #ffffff;">${icon}</span></span>`;
+    }
+
+    // The arrows and the progress circles follow the card in view -- see bandHtml, ensureOverlay
+    function syncTable() {
+        syncHeader(false);
+
+        const overlay = overlayEl();
+        if (!overlay) return;
+
+        [['.flashcards-prev', -1], ['.flashcards-next', 1]].forEach(([sel, by]) => {
+            const btn = overlay.querySelector(sel);
+            if (!btn) return;
+            const ok = canStep(by);
+            btn.disabled = !ok;
+            btn.style.opacity = ok ? '0.85' : '0.25';
+            btn.style.cursor = ok ? 'pointer' : 'default';
+        });
+
+        const bar = overlay.querySelector('.flashcards-progress');
+        if (bar) {
+            bar.style.gap = (window.HEADER_STYLE === 2 ? 4.5 : 4) + 'px';
+            // Shown as a flex row again (its own display), not with the display left empty, which would drop the flex
+            bar.style.display = window.HEADER_STYLE === 2 ? 'none' : 'flex';
+            bar.innerHTML = state.sessionPool ? state.sessionPool.map((_, i) => dotHtml(i)).join('') : '';
+        }
+    }
+
+    // Header 2 (index.html, ?hd=2): while a run is open, the page header's title turns over and the dots of the run
+    // take its place (the table's own dots go); with no run open the title is there again
+    function syncHeader() {
+        const title = container.querySelector('.flashcards-title');
+        if (!title || !title.dataset.plate) return;
+
+        const set = store.sets().find(s => s.id === state.selectedSetId);
+        const p = palette;
+        const header2 = window.HEADER_STYLE === 2;
+
+        if (header2) {
+            // A plain rounded rectangle in the cabinet's colour, light type: the set's name, or with a run open its dots in
+            // place of the name (the way the table's dots were, bigger type does not fit nine of them)
+            title.setAttribute('style', `position: relative; display: flex; flex: 0 0 auto; align-items: center; justify-content: center; width: auto; height: 29px; box-sizing: border-box; padding: 0 ${state.sessionPool ? 6 : 18}px; border: 1.3px solid ${p.frameLow}; border-radius: 12px; background: ${p.frame}; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), ${p.cabinetShadow}; color: #f5ecdf; cursor: pointer; font-family: inherit;`);
+
+            // With a run open: the previous and next arrows at the ends of the dots, which are the header's progress
+            const arrow = (cls, label, path, ok) => `<button class="${cls}" aria-label="${label}" title="${label}" ${ok ? '' : 'disabled'} style="display: flex; align-items: center; justify-content: center; flex: none; width: 12px; height: 12px; padding: 0; border: none; background: none; color: #f5ecdf; opacity: ${ok ? 0.9 : 0.3}; cursor: ${ok ? 'pointer' : 'default'};">${NAV_ICON(path).replace('width="13" height="13"', 'width="11" height="11"')}</button>`;
+            title.innerHTML = state.sessionPool
+                ? `${arrow('flashcards-prev', 'Previous card', 'M15 5l-7 7 7 7', canStep(-1))}<span name="flashcards-progress" class="flashcards-progress" style="display: flex; align-items: center; justify-content: center; gap: 4.5px; margin: 0 2px;">${state.sessionPool.map((_, i) => dotHtml(i)).join('')}</span>${arrow('flashcards-next', 'Next card', 'M9 5l7 7-7 7', canStep(1))}`
+                : `<span style="font-size: 12.3px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeText((set && set.title) || 'Flashcards')}</span>${CHEVRON}`;
+
+            // The arrows do not open the set list the title opens
+            title.querySelectorAll('.flashcards-prev, .flashcards-next').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    step(btn.classList.contains('flashcards-prev') ? -1 : 1);
+                });
+            });
+        } else {
+            title.setAttribute('style', title.dataset.plateStyle || '');
+            title.innerHTML = title.dataset.plate;
+        }
+
+        // The table's own dots are the header's now (header 2), or back on the table (header 1)
+        // Header 2 has no nav pill on the table: its arrows are in the header's progress
+        const overlay = overlayEl();
+        const bar = overlay && overlay.querySelector('.flashcards-progress');
+        if (bar) bar.style.display = header2 ? 'none' : 'flex';
+        const nav = overlay && overlay.querySelector('.flashcards-nav');
+        if (nav) nav.style.display = header2 ? 'none' : 'flex';
+
+        // The cross is header 1's; header 2 closes the card by a press on the table's wash
+        const cross = overlay && overlay.querySelector('.flashcards-close');
+        if (cross) cross.style.display = header2 ? 'none' : 'flex';
+    }
+
+    // index.html's Header control: the header and the table draw their dots in the style it asks for
+    window.refreshHeader = () => {
+        syncHeader();
+        syncTable();
+    };
+
     function overlayHtml() {
         const p = palette;
 
-        return `<div class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px;">
-            <div class="flashcards-wash" data-press style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 10px; background: ${p.wash}; cursor: pointer;"></div>
-            <button class="flashcards-close" aria-label="Back to the shelf" title="Back to the shelf" style="position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; box-sizing: border-box; border-radius: 50%; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: inset 0 0 0 2px ${p.brass}, 0 2px 4px rgba(30, 18, 8, 0.3); color: ${p.labelInk}; cursor: pointer;">${CLOSE_ICON}</button>
+        return `<div name="flashcards-overlay" class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px;">
+            <div name="flashcards-wash" class="flashcards-wash" data-press style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 10px; background: ${p.wash}; cursor: pointer;"></div>
+            <div name="flashcards-nav" class="flashcards-nav" style="position: absolute; top: 8px; left: 8px; z-index: 5; display: flex; align-items: center; gap: 2px; height: 30px; box-sizing: border-box; padding: 0 4px; border-radius: 15px; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3);">${navHtml('flashcards-prev', 'Previous card', 'M15 5l-7 7 7 7')}${navHtml('flashcards-next', 'Next card', 'M9 5l7 7-7 7')}</div>
+            <div name="flashcards-progress" class="flashcards-progress" style="position: absolute; top: 8px; left: 72px; right: 46px; z-index: 5; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden;"></div>
+            <button name="flashcards-close" class="flashcards-close" aria-label="Back to the shelf" title="Back to the shelf" style="position: absolute; top: 8px; right: 8px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; box-sizing: border-box; border-radius: 50%; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: inset 0 0 0 2px ${p.brass}, 0 2px 4px rgba(30, 18, 8, 0.3); color: ${p.labelInk}; cursor: pointer;">${CLOSE_ICON}</button>
             <div class="flashcards-card-slot" style="position: relative; width: ${CARD_W}px; height: ${CARD_H}px; flex: none;"></div>
-            <div class="flashcards-buttons-row" style="position: relative; display: flex; gap: 10px; width: ${CARD_W}px; flex: none;">
-                <button class="flashcards-btn-dunno" id="btn-dunno" aria-label="Don't know" title="I don't know it" style="${BUTTON} border: 1.3px solid ${p.line}; background: ${p.flip}; ${raised(p.flipEdge)}">${KEY_LEFT}${DUNNO_ICON}</button>
-                <button class="flashcards-btn-know" id="btn-know" aria-label="Know" title="I know it" style="${BUTTON} border: 1.3px solid ${p.line}; background: ${p.know}; ${raised(p.knowEdge)}">${KNOW_ICON}${KEY_RIGHT}</button>
+            <div name="flashcards-buttons-row" class="flashcards-buttons-row" style="position: relative; display: flex; gap: 10px; width: ${CARD_W}px; flex: none;">
+                <button name="flashcards-btn-dunno" class="flashcards-btn-dunno" id="btn-dunno" aria-label="Don't know" title="I don't know it" style="${BUTTON} border: 1.3px solid ${p.line}; background: ${p.flip}; ${raised(p.flipEdge)}">${KEY_LEFT}${DUNNO_ICON}</button>
+                <button name="flashcards-btn-know" class="flashcards-btn-know" id="btn-know" aria-label="Know" title="I know it" style="${BUTTON} border: 1.3px solid ${p.line}; background: ${p.know}; ${raised(p.knowEdge)}">${KNOW_ICON}${KEY_RIGHT}</button>
             </div>
-            <div class="flashcards-ask" style="position: relative; display: none; flex-direction: column; align-items: center; gap: 10px; width: ${CARD_W}px; flex: none;"></div>
+            <div name="flashcards-ask" class="flashcards-ask" style="position: relative; display: none; flex-direction: column; align-items: center; gap: 10px; width: ${CARD_W}px; flex: none;"></div>
         </div>`;
     }
 
@@ -1725,7 +1920,7 @@ function flashcards(container) {
     const cardEl = () => (stageEl ? stageEl.querySelector('.flashcards-card') : null);
 
     // The table's furniture, which comes and goes with the card on it
-    const TABLE = ['.flashcards-wash', '.flashcards-shade', '.flashcards-beam', '.flashcards-buttons-row', '.flashcards-ask', '.flashcards-close'];
+    const TABLE = ['.flashcards-wash', '.flashcards-shade', '.flashcards-beam', '.flashcards-buttons-row', '.flashcards-ask', '.flashcards-nav', '.flashcards-close'];
 
     /*
      * The lamp pressed: the light on or off, which is the theme -- the panel's
@@ -1747,6 +1942,9 @@ function flashcards(container) {
         sfx.note(28, 900, 650, 0.035, 0.05);
 
         page.switchTheme();
+
+        // A switch puts the lamp back where the day or the night has it
+        lampFold = null;
 
         if (!stageEl) return;
 
@@ -1797,6 +1995,41 @@ function flashcards(container) {
         });
     }
 
+    /*
+     * A swipe on the lamp folds it (down) and unfolds it (up): a drag of 120 px is the whole fold, and the light's
+     * cone turns with the head. A press of under 6 px is still a press, which switches the lamp; a drag is not
+     */
+    let lampDrag = null;
+    let lampMoved = false;
+
+    function redrawLight() {
+        drawNight();
+        const overlay = overlayEl();
+        if (overlay && isNight) beam(overlay);
+    }
+
+    function onLampMove(e) {
+        if (!lampDrag) return;
+
+        const dy = e.clientY - lampDrag.y;
+        if (!lampDrag.moved && Math.abs(dy) < 6) return;
+
+        lampDrag.moved = true;
+        lampMoved = true;
+        // Past the lit pose upwards too, a little: the lamp opens further than it is drawn (-0.35 of a fold)
+        lampFold = Math.max(-0.35, Math.min(1, lampDrag.t + dy / 120));
+        poseLamp(poseAt(lampFold, layoutOf()));
+        redrawLight();
+    }
+
+    function onLampUp() {
+        lampDrag = null;
+    }
+
+    window.addEventListener('pointermove', onLampMove);
+    window.addEventListener('pointerup', onLampUp);
+    window.addEventListener('pointercancel', onLampUp);
+
     function onLamp(e) {
         const lamp = stageEl && stageEl.querySelector('.flashcards-lamp');
         if (!lamp) return false;
@@ -1827,17 +2060,36 @@ function flashcards(container) {
         return Math.round(Math.max(10, Math.min(middle, clear)));
     }
 
+    // The block on the table (the card, then the buttons or the question under it) is centred by its real height:
+    // a question with hexes or spelled-out slots is taller than a card with buttons
+    function centerTable(overlay) {
+        const slot = overlay.querySelector('.flashcards-card-slot');
+        if (!slot) return;
+        const under = ['.flashcards-buttons-row', '.flashcards-ask']
+            .map(sel => overlay.querySelector(sel))
+            .filter(el => el && getComputedStyle(el).display !== 'none');
+        tableH = slot.offsetHeight + under.reduce((h, el) => h + 13 + el.offsetHeight, 0);
+        // Straight to the middle of the stage: the lamp's clearance (tableTop) would push a tall question up
+        overlay.style.paddingTop = `${Math.max(10, Math.round((overlay.offsetHeight - tableH) / 2))}px`;
+    }
+
     function placeTable(overlay) {
         overlay.style.paddingTop = `${tableTop(overlay.offsetHeight)}px`;
 
         const lamp = stageEl.querySelector('.flashcards-spare');
-        if (!lamp) return;
+        const wash = overlay.querySelector('.flashcards-wash');
+
+        // In the dark theme the wash has no hole for the lamp: no mask at all
+        if (!lamp || isNight) {
+            wash.style.webkitMaskImage = 'none';
+            wash.style.maskImage = 'none';
+            return;
+        }
 
         const at = offsetIn(lamp);
         const f = (v) => Math.round(v * 10) / 10;
         const h = lamp.offsetHeight;
         const hole = `radial-gradient(circle at ${f(at.x + lamp.offsetWidth * 0.55)}px ${f(at.y + h * 0.55)}px, transparent ${f(h * 0.34)}px, #000 ${f(h * 0.62)}px)`;
-        const wash = overlay.querySelector('.flashcards-wash');
 
         wash.style.webkitMaskImage = hole;
         wash.style.maskImage = hole;
@@ -1892,7 +2144,11 @@ function flashcards(container) {
         const H = stageEl.offsetHeight;
 
         const centre = { x: W / 2, y: tableTop(H) + cardH / 2 };
-        const axis = Math.atan2(centre.y - lamp.y, centre.x - lamp.x) + BEAM_TURN;
+        // The light turns with the head: the head's turn from its lit aim is added to the cone's aim at the card
+        const L = layoutOf();
+        const pose = poseAt(lampFoldNow(), L);
+        const foldTurn = (pose.arm + pose.head - L.aim * 180 / Math.PI) * Math.PI / 180;
+        const axis = Math.atan2(centre.y - lamp.y, centre.x - lamp.x) + BEAM_TURN + foldTurn;
         const near = Math.hypot(centre.x - lamp.x, centre.y - lamp.y);
         const reach = near * 3.2;
         const ray = (turn) => [lamp.x + Math.cos(axis + turn) * reach, lamp.y + Math.sin(axis + turn) * reach];
@@ -1949,7 +2205,10 @@ function flashcards(container) {
 
         $(overlay, lightSvg(cone, 'flashcards-beam', 'fc-beam', '', BEAM_STRENGTH));
 
-        overlay.appendChild(overlay.querySelector('.flashcards-close'));
+        // The cross stays over the beam
+        const cross = overlay.querySelector('.flashcards-close');
+        if (cross) overlay.appendChild(cross);
+
     }
 
     function ensureOverlay() {
@@ -1970,13 +2229,23 @@ function flashcards(container) {
         });
 
         const wash = overlay.querySelector('.flashcards-wash');
+        overlay.querySelector('.flashcards-close').addEventListener('click', putBack);
 
         // Marked before the click is counted (the analytics listen in the
         // capture phase): `flashcards-wash|||lamp` is the lamp switched
         // through the wash, the bare class the card put away
         wash.addEventListener('pointerdown', (e) => { wash.dataset.press = onLamp(e) ? 'lamp' : ''; });
         wash.addEventListener('click', (e) => (onLamp(e) ? switchLamp() : putBack()));
-        overlay.querySelector('.flashcards-close').addEventListener('click', putBack);
+        overlay.querySelector('.flashcards-prev').addEventListener('click', () => step(-1));
+        overlay.querySelector('.flashcards-next').addEventListener('click', () => step(1));
+        syncTable();
+
+        // Whatever grows or shrinks on the table (a hexagon question laid out late, a question replacing the buttons),
+        // the block is centred again on the stage
+        if (window.ResizeObserver) {
+            const again = new ResizeObserver(() => centerTable(overlay));
+            ['.flashcards-card-slot', '.flashcards-buttons-row', '.flashcards-ask'].forEach(sel => again.observe(overlay.querySelector(sel)));
+        }
 
         const dunnoBtn = overlay.querySelector('#btn-dunno');
         const knowBtn = overlay.querySelector('#btn-know');
@@ -2033,6 +2302,9 @@ function flashcards(container) {
     const HEX_LEAST = 2;
     const HEX_MOST = 14;
     const HEX_STRANGERS_MOST = 6;
+
+    // Most cards in one run (one box out at a time)
+    const RUN_MOST = 9;
 
     // The card over a question asked another way: its band and its word and no
     // more, the room is for what lies under it
@@ -2406,9 +2678,11 @@ function flashcards(container) {
                     });
                 }
 
-                list.querySelectorAll('.flashcards-option').forEach(other => {
-                    if (other !== btn && !alike(other.textContent, right)) other.style.opacity = '0.45';
-                });
+                // The circle takes the colour now, at the click, not when the card is settled
+                pendingAnswer = { i: state.view, result: ok ? 1 : 0 };
+                syncTable();
+                if (ok) sfx.chime(stageOf(item.word));
+                else sfx.lose(0);
 
                 settle(ok ? 1 : 0, SEEN_RIGHT);
             });
@@ -2521,7 +2795,7 @@ function flashcards(container) {
         }).join('') + 'Z';
     }
 
-    function hexAsk(ask, item, round) {
+    function hexAsk(ask, item, round, face) {
         const p = palette;
         const cells = round.cells;
         const length = speech.letters(item.word.original || '').filter(ch => IS_LETTER.test(ch)).length;
@@ -2549,8 +2823,83 @@ function flashcards(container) {
 
         const svg = $(ask, `<svg class="flashcards-hexes" viewBox="${minX.toFixed(2)} ${minY.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" style="display: block; touch-action: none; cursor: pointer; overflow: visible;">${tiles}</svg>`);
 
+        // The word as it is traced, on the card itself (as spell lays it out): one slot per letter of the word,
+        // filled with the letters of the path in order
+        // One group of slots per word, so the spaces of the phrase show between the groups (as in spell's line)
+        let slotNo = 0;
+        const groupsHtml = (item.word.original || '').split(/\s+/).filter(Boolean).map(part => {
+            const n = [...part].filter(ch => IS_LETTER.test(ch)).length;
+            const slots = [];
+            for (let i = 0; i < n; i++) slots.push(slotNo++);
+            return `<span style="display: flex; gap: 0.1em;">${slots.map(k => `<span class="flashcards-slot" data-k="${k}" style="display: flex; align-items: flex-end; justify-content: center; width: 0.72em; height: 1.08em; border-bottom: 2px solid ${p.labelInk}; font-weight: 800; color: ${p.ink};"></span>`).join('')}</span>`;
+        }).join('');
+
+        const line = $(face, `<div class="flashcards-spelled" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.12em 0.45em; max-width: 100%; margin-top: 0.25em; flex: none; font-size: ${SLOT_MOST}px; line-height: 1;">${groupsHtml}</div>`);
+
         let path = [];
         let down = false;
+
+        // A letter traced wrong shows in its slot in the mistake's colour, until the next right letter or a cut replaces it
+        let wrong = null;
+
+        const showPath = () => line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+            if (path[i] !== undefined) {
+                slot.textContent = cells[path[i]].ch;
+                slot.style.color = p.ink;
+            } else if (wrong && wrong.i === i) {
+                slot.textContent = wrong.ch;
+                slot.style.color = p.flip;
+            } else {
+                slot.textContent = '';
+                slot.style.color = p.ink;
+            }
+        });
+
+        // The round button in the bottom right corner, half out over the foot of the card: a question mark that checks
+        // the word; once checked it takes the colour of the result and turns into an arrow, and the next press goes on.
+        // A word put together by the player turns it into the arrow at once
+        const next = $(face, `<button class="flashcards-hex-next" aria-label="Check" title="Check" style="position: absolute; right: 8px; bottom: -16px; z-index: 6; width: 32px; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3); color: ${p.labelInk}; cursor: pointer; font: 800 16px/1 system-ui, sans-serif;">?</button>`);
+
+        const toArrow = (tone) => {
+            next.setAttribute('aria-label', 'Next card');
+            next.title = 'Next card';
+            next.style.background = tone;
+            next.style.color = '#ffffff';
+            next.style.borderColor = tone;
+            next.innerHTML = NAV_ICON('M9 5l7 7-7 7');
+        };
+
+        // The check: the word as the player put it is right or not; the word is written in for the player to see
+        const check = () => {
+            const right = path.length === length;
+            cells.forEach((_, k) => paint(k, null));
+            for (let k = 0; k < length; k++) paint(k, 'right');
+            drawLinks(Array.from({ length }, (_, k) => k));
+            line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                const ok = i < path.length;
+                const tone = ok ? p.know : p.flip;
+                slot.textContent = ok ? want[i] : (wrong && wrong.i === i ? wrong.ch : want[i]);
+                slot.style.color = tone;
+                slot.style.borderColor = tone;
+            });
+            toArrow(right ? p.know : p.flip);
+
+            // A press on the question mark is the mistake: its circle turns red and its sound plays now
+            if (right) return;
+            pendingAnswer = { i: state.view, result: 0 };
+            syncTable();
+            sfx.lose(0);
+            settle(0);
+        };
+
+        next.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!asking || busy) return;
+            if (next.dataset.checked !== '1') {
+                next.dataset.checked = '1';
+                check();
+            }
+        });
 
         const paint = (k, tone) => {
             const face = svg.querySelector(`[data-k="${k}"] .flashcards-hex-face`);
@@ -2559,7 +2908,35 @@ function flashcards(container) {
             text.setAttribute('fill', tone === 'right' || tone === 'wrong' ? '#ffffff' : p.labelInk);
         };
 
-        const repaint = () => cells.forEach((_, k) => paint(k, path.includes(k) ? 'picked' : null));
+        // The right word's way through the shape: a line between each two cells in order, under the cells, so the
+        // direction can be followed (drawn when the word is shown in green)
+        const drawLinks = (order) => {
+            svg.querySelectorAll('.flashcards-hex-link').forEach(el => el.remove());
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('class', 'flashcards-hex-link');
+            for (let i = 0; i + 1 < order.length; i++) {
+                const [x1, y1] = points[order[i]];
+                const [x2, y2] = points[order[i + 1]];
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', x1.toFixed(2));
+                line.setAttribute('y1', y1.toFixed(2));
+                line.setAttribute('x2', x2.toFixed(2));
+                line.setAttribute('y2', y2.toFixed(2));
+                line.setAttribute('stroke', p.know);
+                line.setAttribute('stroke-width', (HEX * 0.42).toFixed(2));
+                line.setAttribute('stroke-linecap', 'round');
+                g.appendChild(line);
+            }
+            // Over the faces, so the cells cannot hide it (the line runs between the cell centres), and the letters
+            // are lifted back over the line
+            svg.appendChild(g);
+            svg.querySelectorAll('text').forEach(t => svg.appendChild(t));
+        };
+
+        const repaint = () => {
+            cells.forEach((_, k) => paint(k, path.includes(k) ? 'picked' : null));
+            showPath();
+        };
 
         const cellAt = (e, reach) => {
             const box = svg.getBoundingClientRect();
@@ -2577,18 +2954,13 @@ function flashcards(container) {
             return best;
         };
 
-        const finish = (ok, wrongAt) => {
-            if (ok) {
-                path.forEach(k => paint(k, 'right'));
-                return settle(1, SEEN_RIGHT);
-            }
-
-            // The first wrong letter is the answer: it goes red, and the word
-            // lights up in its order for the player to see
-            cells.forEach((_, k) => paint(k, null));
-            paint(wrongAt, 'wrong');
-            for (let k = 0; k < length; k++) paint(k, 'right');
-            settle(0);
+        // The word put together: right, and the card goes on
+        const finish = () => {
+            next.dataset.checked = '1';
+            toArrow(p.know);
+            path.forEach(k => paint(k, 'right'));
+            drawLinks(path);
+            settle(1, SEEN_RIGHT);
         };
 
         // A cell taken: next to the last one it goes on the path, back on the
@@ -2599,18 +2971,31 @@ function flashcards(container) {
 
             if (path.includes(k)) {
                 path = path.slice(0, path.indexOf(k) + 1);
+                wrong = null;
                 return repaint();
             }
 
-            if (path.length && !nextTo([cells[path[path.length - 1]].r, cells[path[path.length - 1]].c], [cells[k].r, cells[k].c])) path = [];
+            if (path.length && !nextTo([cells[path[path.length - 1]].r, cells[path[path.length - 1]].c], [cells[k].r, cells[k].c])) {
+                path = [];
+                wrong = null;
+            }
 
-            if (!alike(cells[k].ch, want[path.length])) return finish(false, k);
+            // A letter that is not the next one does not end the round: the cell flashes, the letter goes into its
+            // slot in red, and the player tries again
+            if (!alike(cells[k].ch, want[path.length])) {
+                wrong = { i: path.length, ch: cells[k].ch };
+                showPath();
+                paint(k, 'wrong');
+                setTimeout(() => { if (!path.includes(k)) paint(k, null); }, 350);
+                return;
+            }
 
             path.push(k);
+            wrong = null;
             repaint();
             sfx.pop(0, 0.12, 0.06);
 
-            if (path.length === length) finish(true);
+            if (path.length === length) finish();
         };
 
         svg.addEventListener('pointerdown', (e) => {
@@ -2675,8 +3060,14 @@ function flashcards(container) {
             if (line) line.style.fontSize = `${slotSize}px`;
         };
 
-        const fits = () => face.scrollHeight <= face.clientHeight
-            && (!line || line.scrollWidth <= line.clientWidth + 0.5);
+        // The content keeps a margin from the card's foot and from its sides, not just a fit into the face
+        // (scrollHeight counts the bottom padding of 10px, so 4px more keeps the content 14px above the edge)
+        // (scrollHeight does not help here: it is never less than the face's own height)
+        const fits = () => {
+            const limit = face.getBoundingClientRect().top + face.clientHeight - 14;
+            const low = Math.max(word.getBoundingClientRect().bottom, line ? line.getBoundingClientRect().bottom : 0);
+            return low <= limit && (!line || line.scrollWidth <= line.clientWidth + 0.5);
+        };
 
         apply();
 
@@ -2706,7 +3097,7 @@ function flashcards(container) {
         cardH = round.mode === 'spell' ? SPELL_CARD_H : ASKED_CARD_H;
         slot.style.height = `${cardH}px`;
 
-        const card = $(slot, `<div class="flashcards-card" style="position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${cardH}px; transform: ${REST};">
+        const card = $(slot, `<div name="flashcards-card" class="flashcards-card" style="position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${cardH}px; transform: ${REST};">
             <div class="card-face-front" style="${faceStyle(original ? p.tablePaper : p.tablePaperBack, original ? bandOf(stage) : p.backBand, false)} cursor: default;">
                 ${bandHtml(stage)}
                 <div class="flashcards-word-text" style="${wordStyle()}">${speech.speakerHtml(text, lang, p.sayIcon, SAY_LEAD)}${text ? escapeText(text) : '—'}</div>
@@ -2714,9 +3105,6 @@ function flashcards(container) {
         </div>`);
 
         card.querySelector('.card-face-front').addEventListener('click', (e) => {
-            if (e.target.closest('.flashcards-prev')) return step(-1);
-            if (e.target.closest('.flashcards-next')) return step(1);
-
             const speaker = e.target.closest('.say-all');
             if (speaker) sayFrom(speaker, text, lang);
         });
@@ -2727,7 +3115,7 @@ function flashcards(container) {
 
         if (round.mode === 'quiz' || round.mode === 'quizFlipped') quizAsk(ask, item, round);
         else if (round.mode === 'spell') spellAsk(ask, item, round, face);
-        else hexAsk(ask, item, round);
+        else hexAsk(ask, item, round, face);
 
         fitAsked(face);
 
@@ -2736,12 +3124,22 @@ function flashcards(container) {
         return card;
     }
 
+    // The card on the table laid again, with the look the page now asks for (index.html: Хедер, Полосы),
+    // without taking it out of the run: the same item, the same way of asking, the same answers
+    window.refreshCardLook = () => {
+        if (busy || !held || !state.sessionPool || !overlayEl()) return;
+        layCard(held);
+    };
+
     // The card for the item, laid in the slot and wired: a press on a face
     // turns the card over, except on its speaker, which says the word in that
     // face's language, and on the arrows in its band
     function layCard(item) {
         const overlay = ensureOverlay();
         const slot = overlay.querySelector('.flashcards-card-slot');
+
+        // Once the question is laid out (its height is known), the block is centred again
+        requestAnimationFrame(() => centerTable(overlay));
 
         const was = slot.querySelector('.flashcards-card');
         if (was) was.remove();
@@ -2766,9 +3164,6 @@ function flashcards(container) {
 
         [['.card-face-front', item.word.original, item.originalLang], ['.card-face-back', item.word.translation, item.translationLang]].forEach(([sel, text, lang]) => {
             card.querySelector(sel).addEventListener('click', (e) => {
-                if (e.target.closest('.flashcards-prev')) return step(-1);
-                if (e.target.closest('.flashcards-next')) return step(1);
-
                 const speaker = e.target.closest('.say-all');
                 if (speaker) return sayFrom(speaker, text, lang);
 
@@ -2791,7 +3186,8 @@ function flashcards(container) {
     // that was up already and is only drawn again (the theme switched, the
     // voices came): faded in anew, the buttons went out and came back while
     // the lamp was switched (the owner)
-    function showTable(on, instant) {
+    // keepWash: the wash stays as it is -- a card flying into its box does not clear the table under it
+    function showTable(on, instant, keepWash) {
         const overlay = overlayEl();
         if (!overlay) return;
 
@@ -2817,7 +3213,12 @@ function flashcards(container) {
             el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: to }], { duration: instant ? 0 : dur(220), easing: 'ease-out', fill: 'forwards' });
         };
 
-        TABLE.forEach(sel => fade(overlay.querySelector(sel), on ? 1 : 0));
+        // While a card flies, the wash, the arrows and the cross stay (the progress circles never leave)
+        const STAYS = ['.flashcards-wash', '.flashcards-nav', '.flashcards-close'];
+        TABLE.forEach(sel => {
+            if (keepWash && STAYS.includes(sel)) return;
+            fade(overlay.querySelector(sel), on ? 1 : 0);
+        });
 
         // The cone over the shelf gives way to the one over the table
         const shelfCone = stageEl.querySelector('.flashcards-shelf-cone');
@@ -3056,7 +3457,16 @@ function flashcards(container) {
 
         // Ahead of the timers, everything the box holds -- duePool's own
         // answer when nothing is due, shuffled as it shuffles
-        const pool = due.length ? due : store.duePool(setId, true).filter(item => boxOf(stageOf(item.word)) === n);
+        // A run is at most RUN_MOST cards: the progress circles above the card are one per card, and nine fit the table
+        let pool = due.length ? due : store.duePool(setId, true).filter(item => boxOf(stageOf(item.word)) === n);
+
+        // Shuffle off (index.html, ?sh=2): the run goes in the order the set keeps its words in
+        if (window.SHUFFLE_STYLE === 2) {
+            const seq = inBox.map(item => item.word.original);
+            pool = pool.slice().sort((a, b) => seq.indexOf(a.word.original) - seq.indexOf(b.word.original));
+        }
+
+        pool = pool.slice(0, RUN_MOST);
 
         if (closed) {
             page.reopen();
@@ -3142,18 +3552,24 @@ function flashcards(container) {
         const item = held;
         const i = state.view;
         const was = state.answers[i];
+        // The sound of this answer already played at the click (see quizAsk)
+        const soundPlayed = !!(pendingAnswer && pendingAnswer.i === i);
+        pendingAnswer = null;
 
         if (!was || was.result !== result) {
             if (was) store.forgetRepetition(item, was.at);
 
             const entry = store.recordRepetition(item, result, 'flashcards', { at: state.sessionAt, size: state.sessionPool.length });
             state.answers[i] = { result, at: entry.timestamp };
+            syncTable();
         }
 
         // Known: the chime of the stage the word has come to; not known, the
         // mistake's falling tone -- see sfx
-        if (result === 1) sfx.chime(stageOf(item.word));
-        else sfx.lose(0);
+        if (!soundPlayed) {
+            if (result === 1) sfx.chime(stageOf(item.word));
+            else sfx.lose(0);
+        }
 
         if (i === state.currentIndex) state.currentIndex += 1;
         state.view = i + 1;
@@ -3220,6 +3636,7 @@ function flashcards(container) {
 
         closed = true;
         store.save();
+        syncHeader();
 
         // `why` for the analytics: `done`, every card of the run answered;
         // `shelf`, put back half way; `set`, left for another set -- see
@@ -3236,7 +3653,8 @@ function flashcards(container) {
         const from = openNumber;
         const dest = boxOf(stageOf(item.word));
 
-        showTable(false);
+        // The wash stays while the card flies: it goes only with the overlay, when the run is over
+        showTable(false, false, true);
 
         const box = boxEl(dest);
         const card = cardEl();
@@ -3310,6 +3728,12 @@ function flashcards(container) {
         header.style.position = 'relative';
         header.querySelector('.flashcards-title').addEventListener('click', () => toggleSetMenu(header));
 
+        // The plate as the header draws it, kept so the header 1 look comes back when the Header control asks for it
+        const titlePlate = header.querySelector('.flashcards-title');
+        titlePlate.dataset.plate = titlePlate.innerHTML;
+        titlePlate.dataset.plateStyle = titlePlate.getAttribute('style');
+        syncHeader();
+
         header.querySelector('.back-btn').addEventListener('click', (e) => {
             e.preventDefault();
 
@@ -3323,8 +3747,22 @@ function flashcards(container) {
         stageEl = $(container, `<div class="flashcards-stage" style="position: relative;">${cabinetHtml()}</div>`);
         drawNight();
 
+        stageEl.addEventListener('pointerdown', (e) => {
+            if (!e.target.closest('.flashcards-lamp') || busy) return;
+
+            lampMoved = false;
+            lampDrag = { y: e.clientY, t: lampFoldNow(), moved: false };
+        });
+
         stageEl.addEventListener('click', (e) => {
-            if (e.target.closest('.flashcards-lamp')) return switchLamp();
+            if (e.target.closest('.flashcards-lamp')) {
+                // The swipe that folded the lamp is not a press on it
+                if (lampMoved) {
+                    lampMoved = false;
+                    return;
+                }
+                return switchLamp();
+            }
 
             const box = e.target.closest('.flashcards-box');
             if (!box || e.target.closest('.flashcards-overlay')) return;
