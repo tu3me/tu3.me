@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "3d81f3ff11b2aa8ed1c2502eb2b0dede44be78a1",
+  "short": "3d81f3f",
+  "date": "2026-12-15T13:11:22+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Черновик Flashcards: тише звуки лампы и коробок",
+  "body": "- Лампа: свайп без звука",
+  "parents": [],
+  "files": 1,
+  "insertions": 3,
+  "deletions": 15
+ },
+ {
   "hash": "3b42ff2928f179aee274c17648b71df7d9f06f13",
   "short": "3b42ff2",
   "date": "2026-12-15T12:56:33+05:00",

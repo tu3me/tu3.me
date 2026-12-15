@@ -471,8 +471,8 @@ function flashcards(container) {
                     // A soft, short rustle on each landing of the double hop (its squashes at 30% and 72% of 700 ms).
                     // Each one differs a little: its length and loudness, and whether it is a breath of wind or a
                     // low breath of noise, so the two taps and the next hop never sound quite alike
-                    // One rustle across both landings of the double hop (30% and 72% of 700 ms)
-                    rustle(210, 320);
+                    // A very short rustle with the double hop's first landing (30% of 700 ms)
+                    rustle(210, 25);
                 }
             }
 
@@ -2016,22 +2016,10 @@ function flashcards(container) {
         const dy = e.clientY - lampDrag.y;
         if (!lampDrag.moved && Math.abs(dy) < 6) return;
 
-        // The joint lets go: a short rustle as the swipe starts, both when folding and when opening, a little
-        // different each time, like the hop's rustle
-        // The very sound of a box's hop (the same rustle, the same length)
-        if (!lampDrag.moved) rustle(0, 320);
-
+        // The lamp moves silently: no sound of its swipe, folding or opening
         lampDrag.moved = true;
         lampMoved = true;
 
-        // A small creak of the joint every 18 px of the swipe: the pitch falls as the lamp folds and rises as it opens,
-        // and a little random so that no two creaks are the same
-        if (lampDrag.last === undefined || Math.abs(e.clientY - lampDrag.last) >= 18) {
-            lampDrag.last = e.clientY;
-            const folding = dy > 0;
-            const from = (folding ? 260 : 210) * (0.92 + Math.random() * 0.16);
-            sfx.note(0, from, from * (folding ? 0.72 : 1.25), 0.07, 0.014, 'sawtooth');
-        }
         // Past the lit pose upwards too, a little: the lamp opens further than it is drawn (-0.35 of a fold)
         lampFold = Math.max(-0.35, Math.min(1, lampDrag.t + dy / 120));
         poseLamp(poseAt(lampFold, layoutOf()));
