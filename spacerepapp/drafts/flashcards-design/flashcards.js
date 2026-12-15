@@ -2684,13 +2684,19 @@ function flashcards(container) {
         el.style.color = tone ? '#ffffff' : p.labelInk;
     }
 
-    function quizAsk(ask, item, round) {
+    function quizAsk(ask, item, round, shown) {
         const right = round.mode === 'quizFlipped' ? item.word.original : item.word.translation;
 
         const list = $(ask, `<div class="flashcards-options" style="display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%;"></div>`);
 
         round.options.forEach(text => {
             const btn = $(list, `<button class="flashcards-option" style="${labelStyle()} min-height: 40px; padding: 6px 8px; border-radius: 11px; font-size: 14.5px; line-height: 1.15; overflow-wrap: anywhere;">${escapeText(text)}</button>`);
+
+            // Answered before: the right one is shown in green, and nothing is pressed
+            if (shown !== undefined) {
+                if (alike(text, right)) paintLabel(btn, 'right');
+                return;
+            }
 
             press(btn, palette.brass);
 
@@ -2720,7 +2726,7 @@ function flashcards(container) {
     // The slots on the card itself, under the translation (the owner, the same
     // day): for an hour they stood on a strip of paper of their own under the
     // card, which was one paper too many
-    function spellAsk(ask, item, round, face) {
+    function spellAsk(ask, item, round, face, shown) {
         const p = palette;
         const want = speech.letters(item.word.original).filter(ch => !BLANK.test(ch));
         const total = want.length;
@@ -2737,6 +2743,17 @@ function flashcards(container) {
         const line = $(face, `<div class="flashcards-spelled" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.12em 0.45em; max-width: 100%; margin-top: 0.25em; flex: none; font-size: ${SLOT_MOST}px; line-height: 1;">
             ${groups.map(cells => `<span style="display: flex; gap: 0.1em;">${cells.map(k => `<span class="flashcards-slot" data-k="${k}" style="display: flex; align-items: flex-end; justify-content: center; width: 0.72em; height: 1.08em; border-bottom: 2px solid ${p.labelInk}; font-weight: 800; color: ${p.ink};"></span>`).join('')}</span>`).join('')}
         </div>`);
+
+        // Answered before: the word as it was spelled, in the colour of the answer, and no pieces to press
+        if (shown !== undefined) {
+            const tone = shown === 1 ? p.know : p.flip;
+            line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                slot.textContent = want[i];
+                slot.style.color = tone;
+                if (shown === 1) slot.style.borderColor = p.know;
+            });
+            return;
+        }
 
         const tray = $(ask, `<div class="flashcards-tray" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%;"></div>`);
 
@@ -2823,7 +2840,7 @@ function flashcards(container) {
         }).join('') + 'Z';
     }
 
-    function hexAsk(ask, item, round, face) {
+    function hexAsk(ask, item, round, face, shown) {
         const p = palette;
         const cells = round.cells;
         const length = speech.letters(item.word.original || '').filter(ch => IS_LETTER.test(ch)).length;
@@ -2846,7 +2863,7 @@ function flashcards(container) {
         const tiles = cells.map((cell, k) => `<g class="flashcards-hex" data-k="${k}">
                 <path d="${hexPath([points[k][0], points[k][1] + HEX * 0.09], HEX - 1.4, HEX * 0.18)}" fill="${p.brass}" />
                 <path class="flashcards-hex-face" d="${hexPath(points[k], HEX - 1.4, HEX * 0.18)}" fill="${p.labelPaper}" stroke="${p.line}" stroke-width="1.3" />
-                <text x="${points[k][0].toFixed(2)}" y="${points[k][1].toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${(HEX * 0.88).toFixed(1)}" font-weight="800" fill="${p.labelInk}" style="pointer-events: none;">${escapeText(cell.ch)}</text>
+                <text data-k="${k}" x="${points[k][0].toFixed(2)}" y="${points[k][1].toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${(HEX * 0.88).toFixed(1)}" font-weight="800" fill="${p.labelInk}" style="pointer-events: none;">${escapeText(cell.ch)}</text>
             </g>`).join('');
 
         // No text selection on a long press (mobile Safari selects the letters otherwise), nor the callout of one
@@ -2868,20 +2885,14 @@ function flashcards(container) {
         let path = [];
         let down = false;
 
-        // A letter traced wrong shows in its slot in the mistake's colour, until the next right letter or a cut replaces it
-        let wrong = null;
+        // The cell a press has just erased: the same press must not put it back, so the pointer has to leave it first
+        let held = null;
 
+        // The letters typed so far fill the slots, in the order typed. No check while typing: the word is judged only
+        // once every slot is full (see judge)
         const showPath = () => line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
-            if (path[i] !== undefined) {
-                slot.textContent = cells[path[i]].ch;
-                slot.style.color = p.ink;
-            } else if (wrong && wrong.i === i) {
-                slot.textContent = wrong.ch;
-                slot.style.color = p.flip;
-            } else {
-                slot.textContent = '';
-                slot.style.color = p.ink;
-            }
+            slot.textContent = path[i] !== undefined ? cells[path[i]].ch : '';
+            slot.style.color = p.ink;
         });
 
         // The round button in the bottom right corner, half out over the foot of the card: a question mark that checks
@@ -2889,57 +2900,67 @@ function flashcards(container) {
         // A word put together by the player turns it into the arrow at once
         const next = $(face, `<button class="flashcards-hex-next" aria-label="Check" title="Check" style="position: absolute; right: 8px; bottom: -16px; z-index: 6; width: 32px; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; background: ${p.labelPaper}; border: 1.3px solid ${p.line}; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3); color: ${p.labelInk}; cursor: pointer; font: 800 16px/1 system-ui, sans-serif;">?</button>`);
 
+        // The question mark turns into the arrow: its colour says the result, its outline stays as it is
         const toArrow = (tone) => {
             next.setAttribute('aria-label', 'Next card');
             next.title = 'Next card';
             next.style.background = tone;
             next.style.color = '#ffffff';
-            next.style.borderColor = tone;
             next.innerHTML = NAV_ICON('M9 5l7 7-7 7');
         };
 
-        // The check: the word as the player put it is right or not; the word is written in for the player to see
-        const check = () => {
-            const right = path.length === length;
+        /*
+         * The word judged: right when the slots hold it, or wrong. A press on the question mark before the slots are
+         * full is a mistake with the whole word shown (reveal). The result is recorded as the answer, and the sound of
+         * it plays now: a right word goes on by itself, a wrong one waits for the arrow
+         */
+        const judge = (right, reveal) => {
+            next.dataset.checked = '1';
             cells.forEach((_, k) => paint(k, null));
-            for (let k = 0; k < length; k++) paint(k, 'right');
-            drawLinks(Array.from({ length }, (_, k) => k));
-            line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
-                const ok = i < path.length;
-                const tone = ok ? p.know : p.flip;
-                slot.textContent = ok ? want[i] : (wrong && wrong.i === i ? wrong.ch : want[i]);
-                slot.style.color = tone;
-                slot.style.borderColor = tone;
-            });
+
+            if (reveal) {
+                for (let k = 0; k < length; k++) paint(k, 'wrong');
+                drawLinks(Array.from({ length }, (_, k) => k), p.flip);
+                line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                    slot.textContent = want[i];
+                    slot.style.color = p.flip;
+                });
+            } else {
+                path.forEach(k => paint(k, right ? 'right' : 'wrong'));
+                drawLinks(path, right ? p.know : p.flip);
+                line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                    slot.style.color = right ? p.know : p.flip;
+                });
+            }
+
             toArrow(right ? p.know : p.flip);
 
-            // A press on the question mark is the mistake: its circle turns red and its sound plays now
-            if (right) return;
+            if (right) return settle(1, SEEN_RIGHT);
             pendingAnswer = { i: state.view, result: 0 };
             syncTable();
             sfx.lose(0);
             settle(0);
         };
 
+        // The question mark before the slots are full: a mistake, the word shown
         next.addEventListener('click', (e) => {
             e.stopPropagation();
             if (!asking || busy) return;
-            if (next.dataset.checked !== '1') {
-                next.dataset.checked = '1';
-                check();
-            }
+            if (next.dataset.checked !== '1') judge(false, true);
         });
 
         const paint = (k, tone) => {
             const face = svg.querySelector(`[data-k="${k}"] .flashcards-hex-face`);
-            const text = svg.querySelector(`[data-k="${k}"] text`);
+            // The letters are lifted above the lines (see drawLinks), so they are found by their own number
+            const text = svg.querySelector(`text[data-k="${k}"]`);
             face.setAttribute('fill', tone === 'right' ? p.know : tone === 'wrong' ? p.flip : tone === 'picked' ? p.brassLight : p.labelPaper);
             text.setAttribute('fill', tone === 'right' || tone === 'wrong' ? '#ffffff' : p.labelInk);
         };
 
         // The right word's way through the shape: a line between each two cells in order, under the cells, so the
         // direction can be followed (drawn when the word is shown in green)
-        const drawLinks = (order) => {
+        // In the colour of the cells it joins: picked while typing, right or wrong once judged
+        const drawLinks = (order, colour) => {
             svg.querySelectorAll('.flashcards-hex-link').forEach(el => el.remove());
             const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
             g.setAttribute('class', 'flashcards-hex-link');
@@ -2951,7 +2972,7 @@ function flashcards(container) {
                 line.setAttribute('y1', y1.toFixed(2));
                 line.setAttribute('x2', x2.toFixed(2));
                 line.setAttribute('y2', y2.toFixed(2));
-                line.setAttribute('stroke', p.know);
+                line.setAttribute('stroke', colour);
                 line.setAttribute('stroke-width', (HEX * 0.42).toFixed(2));
                 line.setAttribute('stroke-linecap', 'round');
                 g.appendChild(line);
@@ -2962,9 +2983,11 @@ function flashcards(container) {
             svg.querySelectorAll('text').forEach(t => svg.appendChild(t));
         };
 
+        // The typed cells and the lines between them, drawn as they are typed (in the picked colour)
         const repaint = () => {
             cells.forEach((_, k) => paint(k, path.includes(k) ? 'picked' : null));
             showPath();
+            drawLinks(path, p.brassLight);
         };
 
         const cellAt = (e, reach) => {
@@ -2983,52 +3006,57 @@ function flashcards(container) {
             return best;
         };
 
-        // The word put together: right, and the card goes on
-        const finish = () => {
-            next.dataset.checked = '1';
-            toArrow(p.know);
-            path.forEach(k => paint(k, 'right'));
-            drawLinks(path);
-            settle(1, SEEN_RIGHT);
-        };
-
-        // A cell taken: next to the last one it goes on the path, back on the
-        // path it cuts the path there, anywhere else it starts it again --
-        // Word search 2's taps. A letter that is not the next one ends the round.
+        // A cell taken: a cell tapped again on the path cuts the word back to it; a new cell goes on the path only
+        // next to the last one (any other tap is not a letter). Each letter fills its slot as it is typed, with no
+        // check on the way; the slots full, the word is judged (see judge)
         const take = (k) => {
             if (k < 0) return;
 
+            // A typed cell tapped again erases itself and the letters after it, so the letters go back in reverse order
             if (path.includes(k)) {
-                path = path.slice(0, path.indexOf(k) + 1);
-                wrong = null;
+                held = k;
+                path = path.slice(0, path.indexOf(k));
                 return repaint();
             }
 
-            if (path.length && !nextTo([cells[path[path.length - 1]].r, cells[path[path.length - 1]].c], [cells[k].r, cells[k].c])) {
-                path = [];
-                wrong = null;
-            }
-
-            // A letter that is not the next one does not end the round: the cell flashes, the letter goes into its
-            // slot in red, and the player tries again
-            if (!alike(cells[k].ch, want[path.length])) {
-                wrong = { i: path.length, ch: cells[k].ch };
-                showPath();
-                paint(k, 'wrong');
-                setTimeout(() => { if (!path.includes(k)) paint(k, null); }, 350);
-                return;
-            }
+            if (path.length >= length) return;
+            if (path.length && !nextTo([cells[path[path.length - 1]].r, cells[path[path.length - 1]].c], [cells[k].r, cells[k].c])) return;
 
             path.push(k);
-            wrong = null;
             repaint();
             sfx.pop(0, 0.12, 0.06);
 
-            if (path.length === length) finish();
+            if (path.length === length) judge(alike(path.map(c => cells[c].ch).join(''), want.join('')), false);
         };
+
+        // Answered before: the word and its way are shown in the colour of the answer, and the shape takes no presses
+        if (shown !== undefined) {
+            const tone = shown === 1 ? p.know : p.flip;
+            cells.forEach((_, k) => paint(k, shown === 1 ? 'right' : 'wrong'));
+            drawLinks(Array.from({ length }, (_, k) => k), tone);
+            line.querySelectorAll('.flashcards-slot').forEach((slot, i) => {
+                slot.textContent = want[i];
+                slot.style.color = tone;
+            });
+            toArrow(tone);
+            next.dataset.checked = '1';
+            // The arrow here goes back to the card in hand, as the round button of the other ways does
+            next.addEventListener('click', (e) => {
+                e.stopPropagation();
+                backToCurrent();
+            });
+            svg.addEventListener('pointerdown', (e) => {
+                if (!busy && cellAt(e, HEX) < 0) putBack();
+            });
+            return;
+        }
 
         svg.addEventListener('pointerdown', (e) => {
             if (!asking || busy) return;
+
+            // A press on the empty room about the cells puts the card back, as a press on the wash does
+            if (cellAt(e, HEX) < 0) return putBack();
+
             down = true;
 
             // Held on to, so a drag that leaves the shape still reports; a
@@ -3038,13 +3066,17 @@ function flashcards(container) {
                 svg.setPointerCapture(e.pointerId);
             } catch (err) { /* see above */ }
 
+            held = null;
             take(cellAt(e, HEX));
         });
 
         svg.addEventListener('pointermove', (e) => {
             if (!down || !asking || busy) return;
 
+            // Still on the cell just erased by this press: nothing goes back on. Any other cell, or the gap, releases it
             const k = cellAt(e, HEX * 0.7);
+            if (k === held) return;
+            held = null;
             if (k < 0 || k === path[path.length - 1]) return;
 
             // Dragged back onto the cell before: the last step undone
@@ -3115,7 +3147,7 @@ function flashcards(container) {
     // A card over its question: one face, not turned, with the word asked --
     // the original over a quiz, the translation over the pieces and the
     // hexagons -- and under it what it is asked with
-    function layAsked(item, round, slot, ask) {
+    function layAsked(item, round, slot, ask, shown) {
         const p = palette;
         const stage = stageOf(item.word);
         const original = round.mode === 'quiz';
@@ -3140,11 +3172,12 @@ function flashcards(container) {
 
         const face = card.querySelector('.card-face-front');
 
-        asking = true;
+        // Answered before: the ask is only shown, as it was answered (the ask functions take `shown` for that)
+        asking = shown === undefined;
 
-        if (round.mode === 'quiz' || round.mode === 'quizFlipped') quizAsk(ask, item, round);
-        else if (round.mode === 'spell') spellAsk(ask, item, round, face);
-        else hexAsk(ask, item, round, face);
+        if (round.mode === 'quiz' || round.mode === 'quizFlipped') quizAsk(ask, item, round, shown);
+        else if (round.mode === 'spell') spellAsk(ask, item, round, face, shown);
+        else hexAsk(ask, item, round, face, shown);
 
         fitAsked(face);
 
@@ -3176,13 +3209,21 @@ function flashcards(container) {
         const round = roundNow();
         const asked = round.mode !== 'card';
 
-        overlay.querySelector('.flashcards-buttons-row').style.display = asked ? 'none' : 'flex';
+        // A card answered before -- back to with ‹ -- comes out with its answer on it, and cannot be answered again
+        const done = state.answers[state.view];
+        const shown = done ? done.result : undefined;
+
+        overlay.querySelector('.flashcards-buttons-row').style.display = asked || done ? 'none' : 'flex';
 
         const ask = overlay.querySelector('.flashcards-ask');
         ask.style.display = asked ? 'flex' : 'none';
         ask.innerHTML = '';
 
-        if (asked) return layAsked(item, round, slot, ask);
+        if (asked) {
+            const askedCard = layAsked(item, round, slot, ask, shown);
+            if (done && round.mode !== 'hex') backToCurrentButton(askedCard, shown);
+            return askedCard;
+        }
 
         cardH = CARD_H;
         slot.style.height = `${cardH}px`;
@@ -3206,7 +3247,27 @@ function flashcards(container) {
         fitWord(card.querySelector('.card-face-front'));
         fitWord(card.querySelector('.card-face-back'));
 
+        if (done) backToCurrentButton(card, shown);
+
         return card;
+    }
+
+    // Back to the card in hand, from an answered one: the round button of hex, in the colour of the answer
+    // (see backToCurrent). Laid on the card as hex lays its own
+    function backToCurrentButton(card, shown) {
+        const tone = shown === 1 ? palette.know : palette.flip;
+        const btn = $(card, `<button class="flashcards-back-current" aria-label="Back to the current card" title="Back to the current card" style="position: absolute; right: 8px; bottom: -16px; z-index: 6; width: 32px; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; background: ${tone}; border: 1.3px solid ${palette.line}; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3); color: #ffffff; cursor: pointer;">${NAV_ICON('M9 5l7 7-7 7')}</button>`);
+
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            backToCurrent();
+        });
+    }
+
+    // From an answered card one step on, the way › takes it (step never goes past the card in hand)
+    function backToCurrent() {
+        if (busy || !held || !state.sessionPool || state.view >= state.currentIndex) return;
+        step(1);
     }
 
     // The table's furniture in and out: the wash, the buttons, the cross, and
@@ -3563,13 +3624,11 @@ function flashcards(container) {
     /*
      * Know (1) or don't know (0), said outright with the buttons.
      *
-     * A card answered before -- gone back to with ‹ -- answered the same way
-     * again is only moved on from; answered the other way, the first answer
-     * is taken out of the word's history (store.forgetRepetition) and the new
-     * one written in its place, and the card goes to the box the new one puts
-     * it in.
+     * A card is answered once: one gone back to with ‹ comes out with its
+     * answer shown (layCard) and is not answered again, so the history of the
+     * word is never rewritten here.
      *
-     * Either way the card then goes to the box of the stage it is on now,
+     * The card then goes to the box of the stage it is on now,
      * which srs.js decides: up one for a right answer on time, nowhere for a
      * right answer ahead of the timer, and down by the penalty for a wrong one
      * (three stages, never below box 1). The game draws where it goes and has
@@ -3580,18 +3639,16 @@ function flashcards(container) {
 
         const item = held;
         const i = state.view;
-        const was = state.answers[i];
+        // Answered once, the answer stands: a card back to with ‹ is only looked at (see layCard)
+        if (state.answers[i]) return;
+
         // The sound of this answer already played at the click (see quizAsk)
         const soundPlayed = !!(pendingAnswer && pendingAnswer.i === i);
         pendingAnswer = null;
 
-        if (!was || was.result !== result) {
-            if (was) store.forgetRepetition(item, was.at);
-
-            const entry = store.recordRepetition(item, result, 'flashcards', { at: state.sessionAt, size: state.sessionPool.length });
-            state.answers[i] = { result, at: entry.timestamp };
-            syncTable();
-        }
+        const entry = store.recordRepetition(item, result, 'flashcards', { at: state.sessionAt, size: state.sessionPool.length });
+        state.answers[i] = { result, at: entry.timestamp };
+        syncTable();
 
         // Known: the chime of the stage the word has come to; not known, the
         // mistake's falling tone -- see sfx
@@ -3755,7 +3812,12 @@ function flashcards(container) {
         </div>`);
 
         header.style.position = 'relative';
-        header.querySelector('.flashcards-title').addEventListener('click', () => toggleSetMenu(header));
+        // With a run open the title holds the run's dots (header 2): a press on them is not a press on the set name, so the
+        // list of sets stays shut
+        header.querySelector('.flashcards-title').addEventListener('click', (e) => {
+            if (e.target.closest('.flashcards-progress')) return;
+            toggleSetMenu(header);
+        });
 
         // The plate as the header draws it, kept so the header 1 look comes back when the Header control asks for it
         const titlePlate = header.querySelector('.flashcards-title');
