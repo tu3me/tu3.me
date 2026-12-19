@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "dcd8339d8c2d5716107998b3b2399f5464ed8337",
+  "short": "dcd8339",
+  "date": "2026-12-19T20:32:25+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Flashcards: круг со стрелкой не просвечивает в Safari",
+  "body": "В мобильном Safari после пары переворотов круг с оборота был виден сверху",
+  "parents": [],
+  "files": 3,
+  "insertions": 43,
+  "deletions": 4
+ },
+ {
   "hash": "de5ada285999da0b69701f9fc9b6139ae593dcd0",
   "short": "de5ada2",
   "date": "2026-12-19T20:07:12+05:00",

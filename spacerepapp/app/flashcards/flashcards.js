@@ -2925,11 +2925,32 @@ function flashcards(container) {
      * card and is there whichever side is up (the owner, 19 December 2026: for an hour it lay over the card, and stood
      * still while the card turned under it). `cls` and `label` name it, `then` is what a press does
      */
-    const ROUND_BUTTON = 'position: absolute; right: 8px; bottom: -16px; z-index: 6; width: 32px; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3); color: #ffffff; cursor: pointer;';
+    const ROUND_BUTTON = 'position: absolute; right: 8px; bottom: -16px; z-index: 6; width: 32px; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; box-shadow: 0 2px 4px rgba(30, 18, 8, 0.3); color: #ffffff; cursor: pointer; backface-visibility: hidden; -webkit-backface-visibility: hidden;';
+
+    /*
+     * Which side of the card is up, as far as its round buttons go: a button on the side turned away is hidden
+     * outright, and the two change over at the middle of a turn (TURN_MS), when the card stands edge on.
+     *
+     * On mobile Safari, after a turn or two, the back's button showed through over the head of the card and the
+     * face's under it (the owner, 19 December 2026): a button with a layer of its own -- its z-index, the animation
+     * it grows in with -- is not hidden with the side it is on there, whatever that side's backface-visibility says.
+     * It carries its own as well, and is hidden by hand besides, which every browser honours.
+     */
+    const TURN_MS = 450;
+    let upSide = 'front';
+    let turnNo = 0;
+
+    const sideUp = (face) => face.classList.contains(upSide === 'back' ? 'card-face-back' : 'card-face-front');
+
+    function showSideButtons(card) {
+        card.querySelectorAll('.flashcards-go-on, .flashcards-back-current').forEach(btn => {
+            btn.style.visibility = sideUp(btn.parentElement) ? '' : 'hidden';
+        });
+    }
 
     function roundButtons(card, cls, label, tone, then, grow, faces = '.card-face-front, .card-face-back') {
         card.querySelectorAll(faces).forEach(face => {
-            const btn = $(face, `<button class="${cls}" aria-label="${label}" style="${ROUND_BUTTON} background: ${tone}; border: 1.3px solid ${palette.line};">${NAV_ICON('M9 5l7 7-7 7')}</button>`);
+            const btn = $(face, `<button class="${cls}" aria-label="${label}" style="${ROUND_BUTTON} background: ${tone}; border: 1.3px solid ${palette.line};${sideUp(face) ? '' : ' visibility: hidden;'}">${NAV_ICON('M9 5l7 7-7 7')}</button>`);
 
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -3519,6 +3540,9 @@ function flashcards(container) {
         const was = slot.querySelector('.flashcards-card');
         if (was) was.remove();
 
+        upSide = state.isFlipped ? 'back' : 'front';
+        turnNo += 1;
+
         const round = roundNow();
         const asked = round.mode !== 'card';
 
@@ -3946,6 +3970,14 @@ function flashcards(container) {
         const card = cardEl();
         const inner = card && card.querySelector('.flashcards-flipper-inner');
         if (inner) inner.style.transform = state.isFlipped ? TURNED : UNTURNED;
+
+        // The round buttons change sides as the card stands edge on (see showSideButtons)
+        const turn = ++turnNo;
+        setTimeout(() => {
+            if (turn !== turnNo || !card || !card.isConnected) return;
+            upSide = state.isFlipped ? 'back' : 'front';
+            showSideButtons(card);
+        }, TURN_MS / 2);
 
         if (round.mode !== 'card' && asking && state.isFlipped && !round.peeked) {
             round.peeked = true;
