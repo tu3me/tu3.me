@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "bef01229dcc1ca68c0d3e7340343f4c6e6c38fcb",
+  "short": "bef0122",
+  "date": "2026-12-19T20:44:39+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Flashcards: круг со стрелкой не мелькает при перевороте; отступ под карточкой",
+  "body": "В Safari круг уходящей стороны мелькал сверху: переворот замедляется к концу,",
+  "parents": [],
+  "files": 3,
+  "insertions": 41,
+  "deletions": 15
+ },
+ {
   "hash": "dcd8339d8c2d5716107998b3b2399f5464ed8337",
   "short": "dcd8339",
   "date": "2026-12-19T20:32:25+05:00",

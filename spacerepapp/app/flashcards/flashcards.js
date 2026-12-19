@@ -2029,17 +2029,25 @@ function flashcards(container) {
         });
     }
 
+    /*
+     * The air between the card and what lies under it: TABLE_GAP, and more under a card asked another way, ASK_GAP --
+     * the round button of an answer hangs 16 pixels off its foot, and at 13 it sat on the answers, the pieces or the
+     * hexagons (the owner, 19 December 2026); 24 for an hour, which was too much (the owner)
+     */
+    const TABLE_GAP = 13;
+    const ASK_GAP = 19;
+
     function overlayHtml() {
         const p = palette;
 
-        return `<div class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 13px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">
+        return `<div class="flashcards-overlay" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: ${TABLE_GAP}px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">
             <div class="flashcards-wash" data-press style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 10px; background: ${p.wash}; cursor: pointer;"></div>
             <div class="flashcards-card-slot" style="position: relative; width: ${CARD_W}px; height: ${CARD_H}px; flex: none;"></div>
             <div class="flashcards-buttons-row" style="position: relative; display: flex; gap: 10px; width: ${CARD_W}px; flex: none;">
                 <button class="flashcards-btn-dunno" id="btn-dunno" aria-label="Don't know" style="${BUTTON} border: 1.3px solid ${p.line}; background: ${p.flip}; ${raised(p.flipEdge)}">${DUNNO_ICON}</button>
                 <button class="flashcards-btn-know" id="btn-know" aria-label="Know" style="${BUTTON} border: 1.3px solid ${p.line}; background: ${p.know}; ${raised(p.knowEdge)}">${KNOW_ICON}</button>
             </div>
-            <div class="flashcards-ask" style="position: relative; display: none; flex-direction: column; align-items: center; gap: 10px; width: ${CARD_W}px; flex: none;"></div>
+            <div class="flashcards-ask" style="position: relative; display: none; flex-direction: column; align-items: center; gap: 10px; width: ${CARD_W}px; flex: none; margin-top: ${ASK_GAP - TABLE_GAP}px;"></div>
         </div>`;
     }
 
@@ -2245,7 +2253,7 @@ function flashcards(container) {
         const under = ['.flashcards-buttons-row', '.flashcards-ask']
             .map(sel => overlay.querySelector(sel))
             .filter(el => el && el.style.display !== 'none' && el.offsetHeight);
-        tableH = slot.offsetHeight + under.reduce((h, el) => h + 13 + el.offsetHeight, 0);
+        tableH = slot.offsetHeight + under.reduce((h, el) => h + (el.classList.contains('flashcards-ask') ? ASK_GAP : TABLE_GAP) + el.offsetHeight, 0);
 
         overlay.style.paddingTop = `${tableTop(overlay.offsetHeight)}px`;
     }
@@ -2929,18 +2937,23 @@ function flashcards(container) {
 
     /*
      * Which side of the card is up, as far as its round buttons go: a button on the side turned away is hidden
-     * outright, and the two change over at the middle of a turn (TURN_MS), when the card stands edge on.
+     * outright. In a turn the leaving side's goes early (TURN_HIDE), while that side still faces the player, and the
+     * coming side's shows late (TURN_SHOW), once that side faces the player: the turn eases out, and stands edge on
+     * at about a third of its time, 157 ms of its 450. Changed over at the middle of the time (225 ms) for an hour,
+     * the leaving button flashed over the card's head between the two in Safari (the owner, the same day).
      *
      * On mobile Safari, after a turn or two, the back's button showed through over the head of the card and the
      * face's under it (the owner, 19 December 2026): a button with a layer of its own -- its z-index, the animation
      * it grows in with -- is not hidden with the side it is on there, whatever that side's backface-visibility says.
      * It carries its own as well, and is hidden by hand besides, which every browser honours.
      */
-    const TURN_MS = 450;
+    const TURN_HIDE = 90;
+    const TURN_SHOW = 230;
     let upSide = 'front';
     let turnNo = 0;
 
-    const sideUp = (face) => face.classList.contains(upSide === 'back' ? 'card-face-back' : 'card-face-front');
+    // null in the middle of a turn: no side is up, and no button shows
+    const sideUp = (face) => !!upSide && face.classList.contains(upSide === 'back' ? 'card-face-back' : 'card-face-front');
 
     function showSideButtons(card) {
         card.querySelectorAll('.flashcards-go-on, .flashcards-back-current').forEach(btn => {
@@ -3165,7 +3178,7 @@ function flashcards(container) {
         const lamp = stageEl.querySelector('.flashcards-spare');
         const foot = lamp ? offsetIn(lamp).y - 6 : overlay.clientHeight - 10;
 
-        return foot - 10 - cardH - 13;
+        return foot - 10 - cardH - ASK_GAP;
     }
 
     // A hexagon flat at top and bottom, its corners turned with a curve
@@ -3514,7 +3527,7 @@ function flashcards(container) {
 
         if (round.peeked && shown === undefined) peekedVerdict(card, false);
 
-        tableH = cardH + 13 + ask.offsetHeight;
+        tableH = cardH + ASK_GAP + ask.offsetHeight;
 
         return card;
     }
@@ -3971,13 +3984,17 @@ function flashcards(container) {
         const inner = card && card.querySelector('.flashcards-flipper-inner');
         if (inner) inner.style.transform = state.isFlipped ? TURNED : UNTURNED;
 
-        // The round buttons change sides as the card stands edge on (see showSideButtons)
+        // The round buttons change sides about the card standing edge on: the leaving one gone early, the coming one
+        // up late (see showSideButtons)
         const turn = ++turnNo;
-        setTimeout(() => {
+        const side = state.isFlipped ? 'back' : 'front';
+        const change = (to) => {
             if (turn !== turnNo || !card || !card.isConnected) return;
-            upSide = state.isFlipped ? 'back' : 'front';
+            upSide = to;
             showSideButtons(card);
-        }, TURN_MS / 2);
+        };
+        setTimeout(() => change(null), TURN_HIDE);
+        setTimeout(() => change(side), TURN_SHOW);
 
         if (round.mode !== 'card' && asking && state.isFlipped && !round.peeked) {
             round.peeked = true;
