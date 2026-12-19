@@ -18,7 +18,9 @@
  * page.settingsButton in game-page.js. Until then Word search's sounds went
  * off with the voice.
  *
- * Loaded on the game pages only; the catalog plays none.
+ * Loaded on the game pages, and since 19 December 2026 in the catalog too, for
+ * the card a word is answered on there (see openWordCard in catalog.js), under
+ * the same switch and loudness as in the games.
  */
 function sfx() {
     let on = true;

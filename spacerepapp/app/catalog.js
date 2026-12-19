@@ -2919,7 +2919,10 @@ function catalog(container) {
      * the time and not by the way (the owner, the same day: larger at first and smaller as it goes; it was 1.7
      * times its size and shrank with the way, which was most of it in the first moment). The same day the flight
      * was slowed to 1.15 s and put back to the speed it had; and it went past its place by 15% of the way, which
-     * took it up onto the word above the marks (the owner), and goes 4% now.
+     * took it up onto the word above the marks (the owner), and goes 4% now. Its arc bowed out by 22% of the way
+     * at the middle of the throw, and the mark came level with its place still a good way out to the right of it
+     * (the owner: too far out sideways as well): 9% now, the most of it in the first third of the throw (`bow`), so
+     * that it comes in from the right close by.
      */
     const MARK_FLY = 820;
     const MARK_FLY_FIRST = 40;
@@ -2929,7 +2932,7 @@ function catalog(container) {
     const MARK_ROOM = 380;
     const MARK_THROW = 0.45;
     const MARK_PAST = 0.04;
-    const MARK_ARC = 0.22;
+    const MARK_ARC = 0.09;
 
     // How far along the way (1 is the place), how far out on the arc, and how large, at each of 41 steps of the
     // flight. Settling, the size swings a little against the way: a mark that comes back squashes, and stretches
@@ -2938,7 +2941,7 @@ function catalog(container) {
         if (i === 40) return { way: 1, bow: 0, scale: 1 };
         if (t <= MARK_THROW) {
             const u = t / MARK_THROW;
-            return { way: (1 + MARK_PAST) * (1 - Math.pow(1 - u, 3)), bow: Math.sin(Math.PI * u), scale: MARK_FLY_SIZE - (MARK_FLY_SIZE - 1) * u };
+            return { way: (1 + MARK_PAST) * (1 - Math.pow(1 - u, 3)), bow: 6.75 * u * (1 - u) * (1 - u), scale: MARK_FLY_SIZE - (MARK_FLY_SIZE - 1) * u };
         }
         const u = (t - MARK_THROW) / (1 - MARK_THROW);
         const way = 1 + MARK_PAST * Math.exp(-5 * u) * Math.cos(3 * Math.PI * u);
@@ -2973,7 +2976,8 @@ function catalog(container) {
 
     const CARD_ICON = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 
-    // A cross and a tick, each over a card cut round them -- Flashcards' icons, with masks of their own ids
+    // A cross and a tick, each over a card cut round them -- Flashcards' icons, with masks of their own ids. No
+    // arrows beside them for the keys, as in Flashcards since 19 December 2026 (the owner): ← and → still answer
     const onIconCard = (gap, over) => `<svg ${CARD_ICON} width="28" height="28">`
         + `<defs><mask id="${gap}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">`
         + `<rect width="24" height="24" fill="white" />${over.replace(/<path /g, '<path stroke="black" ').replace(/stroke-width="([\d.]+)"/g, (_, w) => `stroke-width="${+w + 2.8}"`)}`
@@ -2983,8 +2987,6 @@ function catalog(container) {
 
     const CARD_DUNNO_ICON = onIconCard('word-card-dunno-gap', '<path d="M8 8l10 10M18 8L8 18" stroke-width="3" />');
     const CARD_KNOW_ICON = onIconCard('word-card-know-gap', '<path d="M6.5 12.5l4 4L20.5 6" stroke-width="3" />');
-    const CARD_KEY_LEFT = `<svg ${CARD_ICON} width="16" height="16" stroke-width="2.4" style="opacity: 0.8;"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>`;
-    const CARD_KEY_RIGHT = `<svg ${CARD_ICON} width="16" height="16" stroke-width="2.4" style="opacity: 0.8;"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`;
 
     const CARD_BUTTON = 'flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 8px; box-sizing: border-box; border-radius: 13px; cursor: pointer; color: #ffffff; font-family: inherit; transition: transform 0.08s, box-shadow 0.08s; -webkit-tap-highlight-color: transparent;';
     const cardLifted = (edge) => `0 3px 0 ${edge}, 0 6px 12px rgba(40, 25, 12, 0.22)`;
@@ -3073,8 +3075,8 @@ function catalog(container) {
                     </span>
                 </button>
                 <div class="word-card-buttons" style="display: flex; gap: 10px; width: ${WORD_CARD_W}px;">
-                    <button type="button" class="word-card-dunno" aria-label="${escapeText(tr('cardDunno'))}" style="${CARD_BUTTON} border: 1.3px solid ${tones.line}; background: ${tones.dunno}; box-shadow: ${cardLifted(tones.dunnoEdge)};">${CARD_KEY_LEFT}${CARD_DUNNO_ICON}</button>
-                    <button type="button" class="word-card-know" aria-label="${escapeText(tr('cardKnow'))}" style="${CARD_BUTTON} border: 1.3px solid ${tones.line}; background: ${tones.know}; box-shadow: ${cardLifted(tones.knowEdge)};">${CARD_KNOW_ICON}${CARD_KEY_RIGHT}</button>
+                    <button type="button" class="word-card-dunno" aria-label="${escapeText(tr('cardDunno'))}" style="${CARD_BUTTON} border: 1.3px solid ${tones.line}; background: ${tones.dunno}; box-shadow: ${cardLifted(tones.dunnoEdge)};">${CARD_DUNNO_ICON}</button>
+                    <button type="button" class="word-card-know" aria-label="${escapeText(tr('cardKnow'))}" style="${CARD_BUTTON} border: 1.3px solid ${tones.line}; background: ${tones.know}; box-shadow: ${cardLifted(tones.knowEdge)};">${CARD_KNOW_ICON}</button>
                 </div>
             </div>
         </div>`);
@@ -3099,6 +3101,18 @@ function catalog(container) {
         const from = still ? null : cardOnto(cardEl, bubble);
         if (bubble) bubble.style.visibility = 'hidden';
 
+        /*
+         * Its sounds (the owner, 19 December 2026): the soft rustle of a box hopping in Flashcards as the card comes
+         * out, as it turns and as it goes back unanswered; the verdict's chime or mistake as it is answered (see
+         * answer); and the word said once it is out, unless switched off -- see soundRows
+         */
+        const rustle = () => sfx.gust(0, 25, 0.012 + Math.random() * 0.006);
+
+        rustle();
+        setTimeout(() => {
+            if (!gone && sayWord) speech.say(word.original, lang, () => {}, false, Math.max(SOUND_LEAST, sayLevel));
+        }, still ? 0 : CARD_GROW);
+
         if (from) {
             cardEl.animate([{ transform: from }, { transform: 'none' }], { duration: CARD_GROW, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
             buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: CARD_GROW, delay: CARD_GROW * 0.4, easing: 'ease-out', fill: 'backwards' });
@@ -3108,6 +3122,7 @@ function catalog(container) {
 
         function turn() {
             if (busy) return;
+            rustle();
             turned = !turned;
             inner.style.transform = turned ? CARD_TURNED : '';
         }
@@ -3137,6 +3152,10 @@ function catalog(container) {
             const before = look.marks || [];
             store.recordRepetition({ setId: set.id, word }, result, 'catalog', { at: Date.now(), size: 1 });
             const now = wordLook(word);
+
+            // Flashcards' verdict: the chime of the stage the word has come to, or the mistake's tone
+            if (result) sfx.chime(spacedRepetitions.getWordProgress(word).stage || 0);
+            else sfx.lose(0);
 
             let same = 0;
             while (same < before.length && same < now.marks.length && before[same] === now.marks[same]) same++;
@@ -3300,6 +3319,8 @@ function catalog(container) {
             gone = true;
             busy = true;
             document.removeEventListener('keydown', keys);
+
+            if (!answered) rustle();
 
             if (answered) render();
 
@@ -4772,6 +4793,187 @@ function catalog(container) {
     }
 
     /*
+     * The sounds of a word's card (see openWordCard), the owner's call, 19
+     * December 2026: the sound effects -- the one switch and loudness the
+     * games have, `effects` and `effectsVolume`, so that sounds switched off
+     * in a game are off here too, and the other way round -- and the word said
+     * as its card comes out, a setting of the catalog's own (`catalogSay`,
+     * `catalogSayVolume`; on, at full, until somebody chooses).
+     *
+     * Each a line as the games' panel draws it (lineHtml in game-page.js),
+     * written again here, since the catalog does not load that file: its
+     * name, a switch, and the line itself a slider for the loudness, its
+     * ground in two colours up to a rule before the switch, never under 5%.
+     * A line of sound is off under all the app's sound off (the speaker in
+     * the head of this panel), and switched on, it switches that back on.
+     */
+    let sayWord = true;
+    let sayLevel = 1;
+
+    catalog.setSounds = (value) => {
+        sfx.enable(!(value && value.effects === false));
+        sfx.setVolume(value && typeof value.effectsVolume === 'number' ? value.effectsVolume : sfx.VOLUME);
+        sayWord = !(value && value.catalogSay === false);
+        sayLevel = value && typeof value.catalogSayVolume === 'number' ? value.catalogSayVolume : 1;
+    };
+
+    const SOUND_LEAST = 0.05;
+    const SOUND_SWITCH_AIR = 8.5;
+    const soundLevelIn = (level) => Math.max(SOUND_LEAST, Math.min(1, level));
+    const soundShownOn = (line) => !speech.muted() && !!line.on();
+
+    function soundLines() {
+        return [{
+            name: 'effects',
+            label: tr('soundEffects'),
+            on: () => sfx.on(),
+            set: (value) => {
+                sfx.enable(value);
+                saveSetting('effects', value);
+
+                // Heard, switched on: the switch answers in the voice it is for
+                if (value) sfx.chime(0);
+            },
+            level: () => sfx.volume(),
+            setLevel: (value) => {
+                sfx.setVolume(value);
+                saveSetting('effectsVolume', sfx.volume());
+
+                // And heard at the loudness it was left at
+                sfx.chime(0);
+            }
+        }, {
+            name: 'catalogSay',
+            label: tr('sayWord'),
+            on: () => sayWord,
+            set: (value) => {
+                sayWord = value;
+                saveSetting('catalogSay', value);
+            },
+            level: () => sayLevel,
+            setLevel: (value) => {
+                sayLevel = value;
+                saveSetting('catalogSayVolume', value);
+            }
+        }];
+    }
+
+    function soundColours() {
+        const t = tokens.of(theme.isDark());
+        return { ink: palette.dialogText, quiet: t.muted, edge: palette.softBorder, track: t.border, lit: theme.isDark() ? t.progress : t.progressFill };
+    }
+
+    // A track with the knob at the end it stands at
+    const soundSwitchHtml = (on, c) => `<span aria-hidden="true" style="position: relative; display: block; flex: none; width: 29px; height: 17px; border-radius: 8.5px; background: ${on ? c.lit : c.track}; transition: background 0.15s;">
+            <span style="position: absolute; top: 2px; left: ${on ? 14 : 2}px; width: 13px; height: 13px; border-radius: 50%; background: #ffffff; transition: left 0.15s;"></span>
+        </span>`;
+
+    function soundRows() {
+        const c = soundColours();
+
+        return `<div style="margin-top: 3.4px;">${soundLines().map(line => {
+            const on = soundShownOn(line);
+            const level = Math.round(soundLevelIn(line.level()) * 100);
+
+            return `<div class="dict-volume" data-name="${line.name}" role="slider" tabindex="0" aria-label="${escapeText(line.label)}, ${escapeText(tr('volume'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${level}" style="position: relative; display: flex; align-items: center; width: 100%; box-sizing: border-box; margin-top: 5.1px; padding: 6.8px 8.5px; border: 1px solid ${c.edge}; border-radius: 10.2px; font-size: 12.8px; font-weight: 600; color: ${c.ink}; cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none;">
+                    <span style="flex: 1; min-width: 0; pointer-events: none;">${line.label}</span>
+                    <span class="dict-volume-rule" aria-hidden="true" style="align-self: stretch; flex: none; width: 1px; margin: -6.8px ${SOUND_SWITCH_AIR}px -6.8px 10.2px; background: ${c.edge}; pointer-events: none;"></span>
+                    <button class="dict-sound-switch" type="button" data-name="${line.name}" aria-pressed="${on}" aria-label="${escapeText(line.label)}" style="display: block; flex: none; padding: 0; background: transparent; border: none; cursor: pointer;">${soundSwitchHtml(on, c)}</button>
+                </div>`;
+        }).join('')}</div>`;
+    }
+
+    /*
+     * The switches pressed, and the sliders dragged, pressed, or moved by the
+     * arrows a tenth at a time -- told to the line once let go. The panel is
+     * drawn again by render(), as for every other switch in it
+     */
+    function wireSounds(panel) {
+        const lines = soundLines();
+
+        panel.querySelectorAll('.dict-sound-switch').forEach(btn => {
+            const line = lines.find(l => l.name === btn.dataset.name);
+
+            btn.addEventListener('click', async () => {
+                const value = !soundShownOn(line);
+
+                // Written before the line's own setting and not beside it: two writes of the one record at once, and
+                // the second puts back what the first took out (see saveSetting)
+                if (value && speech.muted()) {
+                    speech.mute(false);
+                    await saveSetting('muted', false);
+                }
+
+                line.set(value);
+                render();
+            });
+        });
+
+        panel.querySelectorAll('.dict-volume').forEach(slider => {
+            const line = lines.find(l => l.name === slider.dataset.name);
+            const rule = slider.querySelector('.dict-volume-rule');
+            let level = soundLevelIn(line.level());
+
+            const paint = () => {
+                const c = soundColours();
+                const x = Math.round(level * rule.offsetLeft * 10) / 10;
+                const fill = soundShownOn(line) ? fade(c.lit, 0.3) : fade(c.quiet, 0.22);
+
+                slider.style.background = `linear-gradient(to right, ${fill} ${x}px, transparent ${x}px)`;
+                slider.setAttribute('aria-valuenow', Math.round(level * 100));
+            };
+
+            // From the inside of the line's border, where its ground starts
+            const at = (x) => {
+                const box = slider.getBoundingClientRect();
+                const from = box.left + slider.clientLeft * (box.width / slider.offsetWidth);
+                const end = rule.getBoundingClientRect().left - from;
+                return soundLevelIn((x - from) / Math.max(1, end));
+            };
+
+            paint();
+
+            slider.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('.dict-sound-switch')) return;
+
+                e.preventDefault();
+                try { slider.setPointerCapture(e.pointerId); } catch (err) { }
+
+                level = at(e.clientX);
+                paint();
+
+                const move = (ev) => {
+                    if (ev.pointerId !== e.pointerId) return;
+                    level = at(ev.clientX);
+                    paint();
+                };
+
+                const up = (ev) => {
+                    if (ev.pointerId !== e.pointerId) return;
+                    slider.removeEventListener('pointermove', move);
+                    slider.removeEventListener('pointerup', up);
+                    slider.removeEventListener('pointercancel', up);
+                    line.setLevel(level);
+                };
+
+                slider.addEventListener('pointermove', move);
+                slider.addEventListener('pointerup', up);
+                slider.addEventListener('pointercancel', up);
+            });
+
+            slider.addEventListener('keydown', (e) => {
+                const by = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.1 : 0;
+                if (!by) return;
+
+                e.preventDefault();
+                level = soundLevelIn(Math.round((level + by) * 10) / 10);
+                paint();
+                line.setLevel(level);
+            });
+        });
+    }
+
+    /*
      * The profile's code, and the way to take on another device's.
      *
      * Typed by hand on the second device -- copied here, pasted or typed
@@ -4963,6 +5165,7 @@ function catalog(container) {
                 ${languageRows()}
                 ${sizeRow()}
                 ${weekRow()}
+                ${soundRows()}
                 ${syncRows()}
                 <button class="dict-advanced-line" aria-expanded="${advancedOpen}" style="display: flex; align-items: center; gap: 5.1px; width: 100%; box-sizing: border-box; margin-top: 3.4px; padding: 5.1px 2px; background: transparent; border: none; font-family: inherit; font-size: 10.2px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: ${palette.hint}; cursor: pointer;">
                     <span class="dict-advanced-chevron" style="display: block; flex: none; transform: rotate(${advancedOpen ? 90 : 0}deg); transition: transform 0.18s ease-out;">${CHEVRON_SMALL}</span>
@@ -4986,6 +5189,8 @@ function catalog(container) {
 
         const panel = overlay.querySelector('.dict-settings-panel');
         const body = panel.querySelector('.dict-settings-body');
+
+        wireSounds(panel);
 
         // The model the new set form asks -- see aiModel.
         panel.querySelector('.dict-ai-model').addEventListener('change', (e) => {
@@ -8161,6 +8366,7 @@ async function bootCatalog() {
     onboarding.setSaved(settings);
 
     catalog.setLangs(settings);
+    catalog.setSounds(settings);
 
     await refreshCatalog();
     if (!returnTo(takePlace())) showFromTop();

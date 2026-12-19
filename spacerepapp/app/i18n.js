@@ -101,6 +101,9 @@ const UI_STRINGS = {
         save: 'Save',
         cancel: 'Cancel',
         cardKnow: 'I know it',
+        soundEffects: 'Sound effects',
+        sayWord: 'Say the word',
+        volume: 'volume',
         cardDunno: 'I don\'t know it',
 
         edit: 'Edit',
@@ -286,6 +289,9 @@ const UI_STRINGS = {
         save: 'Сохранить',
         cancel: 'Отмена',
         cardKnow: 'Знаю',
+        soundEffects: 'Звуковые эффекты',
+        sayWord: 'Произносить слово',
+        volume: 'громкость',
         cardDunno: 'Не знаю',
 
         edit: 'Изменить',
@@ -478,6 +484,9 @@ const UI_STRINGS = {
         save: 'Зберегти',
         cancel: 'Скасувати',
         cardKnow: 'Знаю',
+        soundEffects: 'Звукові ефекти',
+        sayWord: 'Вимовляти слово',
+        volume: 'гучність',
         cardDunno: 'Не знаю',
 
         edit: 'Змінити',
@@ -670,6 +679,9 @@ const UI_STRINGS = {
         save: 'Guardar',
         cancel: 'Cancelar',
         cardKnow: 'Lo sé',
+        soundEffects: 'Efectos de sonido',
+        sayWord: 'Pronunciar la palabra',
+        volume: 'volumen',
         cardDunno: 'No lo sé',
 
         edit: 'Editar',
@@ -862,6 +874,9 @@ const UI_STRINGS = {
         save: 'Enregistrer',
         cancel: 'Annuler',
         cardKnow: 'Je sais',
+        soundEffects: 'Effets sonores',
+        sayWord: 'Prononcer le mot',
+        volume: 'volume',
         cardDunno: 'Je ne sais pas',
 
         edit: 'Modifier',
@@ -1054,6 +1069,9 @@ const UI_STRINGS = {
         save: 'Speichern',
         cancel: 'Abbrechen',
         cardKnow: 'Weiß ich',
+        soundEffects: 'Soundeffekte',
+        sayWord: 'Wort vorlesen',
+        volume: 'Lautstärke',
         cardDunno: 'Weiß ich nicht',
 
         edit: 'Bearbeiten',
@@ -1246,6 +1264,9 @@ const UI_STRINGS = {
         save: 'Salva',
         cancel: 'Annulla',
         cardKnow: 'Lo so',
+        soundEffects: 'Effetti sonori',
+        sayWord: 'Pronuncia la parola',
+        volume: 'volume',
         cardDunno: 'Non lo so',
 
         edit: 'Modifica',
@@ -1438,6 +1459,9 @@ const UI_STRINGS = {
         save: 'Salvar',
         cancel: 'Cancelar',
         cardKnow: 'Sei',
+        soundEffects: 'Efeitos sonoros',
+        sayWord: 'Pronunciar a palavra',
+        volume: 'volume',
         cardDunno: 'Não sei',
 
         edit: 'Editar',
@@ -1630,6 +1654,9 @@ const UI_STRINGS = {
         save: 'Opslaan',
         cancel: 'Annuleren',
         cardKnow: 'Weet ik',
+        soundEffects: 'Geluidseffecten',
+        sayWord: 'Woord uitspreken',
+        volume: 'volume',
         cardDunno: 'Weet ik niet',
 
         edit: 'Bewerken',
@@ -1822,6 +1849,9 @@ const UI_STRINGS = {
         save: 'Zapisz',
         cancel: 'Anuluj',
         cardKnow: 'Znam',
+        soundEffects: 'Efekty dźwiękowe',
+        sayWord: 'Wymawiaj słowo',
+        volume: 'głośność',
         cardDunno: 'Nie znam',
 
         edit: 'Edytuj',
@@ -2014,6 +2044,9 @@ const UI_STRINGS = {
         save: 'Kaydet',
         cancel: 'İptal',
         cardKnow: 'Biliyorum',
+        soundEffects: 'Ses efektleri',
+        sayWord: 'Kelimeyi seslendir',
+        volume: 'ses düzeyi',
         cardDunno: 'Bilmiyorum',
 
         edit: 'Düzenle',
@@ -2206,6 +2239,9 @@ const UI_STRINGS = {
         save: '保存',
         cancel: 'キャンセル',
         cardKnow: '知っている',
+        soundEffects: '効果音',
+        sayWord: '単語を読み上げる',
+        volume: '音量',
         cardDunno: '知らない',
 
         edit: '編集',
@@ -2398,6 +2434,9 @@ const UI_STRINGS = {
         save: '저장',
         cancel: '취소',
         cardKnow: '알아요',
+        soundEffects: '효과음',
+        sayWord: '단어 읽어 주기',
+        volume: '음량',
         cardDunno: '몰라요',
 
         edit: '편집',
@@ -2590,6 +2629,9 @@ const UI_STRINGS = {
         save: '保存',
         cancel: '取消',
         cardKnow: '认识',
+        soundEffects: '音效',
+        sayWord: '朗读单词',
+        volume: '音量',
         cardDunno: '不认识',
 
         edit: '编辑',
@@ -2782,6 +2824,9 @@ const UI_STRINGS = {
         save: 'Lưu',
         cancel: 'Hủy',
         cardKnow: 'Tôi biết',
+        soundEffects: 'Hiệu ứng âm thanh',
+        sayWord: 'Đọc từ',
+        volume: 'âm lượng',
         cardDunno: 'Tôi không biết',
 
         edit: 'Sửa',

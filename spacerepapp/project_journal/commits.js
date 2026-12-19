@@ -1,5 +1,41 @@
 window.COMMITS = [
  {
+  "hash": "b0d7884757fc8afa6f115c9eca3e7ed9e69992e2",
+  "short": "b0d7884",
+  "date": "2026-12-19T19:16:47+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Flashcards: переворот показывает ответ, подсмотр — ошибка; тест на 1, 3, 5",
+  "body": "Любая карточка переворачивается, на обороте — правильный ответ со своим",
+  "parents": [],
+  "files": 3,
+  "insertions": 301,
+  "deletions": 210
+ },
+ {
+  "hash": "7487bcfe1fa8154d19a6f7bb9fc1ebad5f5bd2dd",
+  "short": "7487bcf",
+  "date": "2026-12-19T18:55:34+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Каталог: звуки и произношение на карточке слова; кнопки без стрелок",
+  "body": "Карточка слова в каталоге звучит как Flashcards: шорох прыгающей коробки при",
+  "parents": [],
+  "files": 7,
+  "insertions": 295,
+  "deletions": 21
+ },
+ {
+  "hash": "430aaefaa94dbacd1e548daf1d20dffb6d481ddf",
+  "short": "430aaef",
+  "date": "2026-12-19T15:59:31+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Каталог: точка на карточке слова подлетает справа ближе к месту",
+  "body": "Выгиб дуги 9 % пути вместо 22 %, больше всего в первой трети броска:",
+  "parents": [],
+  "files": 3,
+  "insertions": 12,
+  "deletions": 5
+ },
+ {
   "hash": "4bba594abeadbdd92223ee32ca9654f07a4ce5b0",
   "short": "4bba594",
   "date": "2026-12-19T15:43:28+05:00",
