@@ -3385,6 +3385,15 @@ function flashcards(container) {
      * the smallest size.
      */
     const ASKED_WORD_MOST = 40;
+
+    /*
+     * The room round what is on a card over its question (the owner, 19 December 2026: the hexagons' word and its
+     * slots came up against the card's edges): 22 pixels at the sides and 16 at the head and foot of the face, and
+     * nothing nearer than 20 to the foot or the head when the type is fitted. It was the turning card's padding,
+     * 10 and 14, and the type fitted to 14 off the foot.
+     */
+    const ASKED_PAD = 'padding: 16px 22px;';
+    const ASKED_EDGE = 20;
     const SLOT_MOST = 32;
     const SLOT_LEAST = 11;
 
@@ -3400,9 +3409,10 @@ function flashcards(container) {
             if (line) line.style.fontSize = `${slotSize}px`;
         };
 
-        // 14 pixels clear of the card's foot, 4 more than its padding: the round button of an answer stands half over it
+        // ASKED_EDGE clear of the card's foot -- and, the face's lines being centred, of its head: the round button of
+        // an answer stands half over the foot. The sides are kept by the face's own padding (ASKED_PAD)
         const foot = (el) => el.offsetTop + el.offsetHeight;
-        const fits = () => Math.max(foot(word), line ? foot(line) : 0) <= face.clientHeight - 14
+        const fits = () => Math.max(foot(word), line ? foot(line) : 0) <= face.clientHeight - ASKED_EDGE
             && word.scrollWidth <= word.clientWidth + 0.5
             && (!line || line.scrollWidth <= line.clientWidth + 0.5);
 
@@ -3448,10 +3458,10 @@ function flashcards(container) {
 
         const card = $(slot, `<div class="flashcards-card" style="position: absolute; left: 0; top: 0; width: ${CARD_W}px; height: ${cardH}px; perspective: 1000px; transform: ${REST};">
             <div class="flashcards-flipper-inner" style="width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1); transform: ${state.isFlipped ? TURNED : UNTURNED};">
-                <div class="card-face-front" data-press style="${faceStyle(original ? p.tablePaper : p.tablePaperBack, false)}">
+                <div class="card-face-front" data-press style="${faceStyle(original ? p.tablePaper : p.tablePaperBack, false)} ${ASKED_PAD}">
                     <div class="flashcards-word-text" style="${wordStyle()}">${speech.speakerHtml(text, lang, p.sayIcon, SAY_LEAD)}${text ? escapeText(text) : '—'}</div>
                 </div>
-                <div class="card-face-back" data-press style="${faceStyle(original ? p.tablePaperBack : p.tablePaper, true)}">
+                <div class="card-face-back" data-press style="${faceStyle(original ? p.tablePaperBack : p.tablePaper, true)} ${ASKED_PAD}">
                     <div class="flashcards-word-text" style="${wordStyle()}">${speech.speakerHtml(answerText, answerLang, p.sayIcon, SAY_LEAD)}${answerText ? escapeText(answerText) : '—'}</div>
                 </div>
             </div>
