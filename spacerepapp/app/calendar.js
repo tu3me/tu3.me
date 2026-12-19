@@ -491,7 +491,7 @@ function calendar() {
             // The next gift, small, on its day ahead. A gift to take is drawn
             // over the days instead, large -- see the button below.
             if (!s.ready.length && rehearsal.gift === null && day === s.giftDay) {
-                cells.push(`<span class="cal-gift-try" data-day="${day}" title="${esc(tr('calGift'))}" style="${snap}display: grid; place-items: center; border-radius: 2.5px; font-size: 10px; line-height: 1; cursor: pointer;${ring}">🎁</span>`);
+                cells.push(`<span class="cal-gift-try" data-day="${day}" style="${snap}display: grid; place-items: center; border-radius: 2.5px; font-size: 10px; line-height: 1; cursor: pointer;${ring}">🎁</span>`);
                 continue;
             }
 
@@ -544,7 +544,7 @@ function calendar() {
         // The three figures are also the calendar's pager, unmarked (the
         // owner): the total turns nine weeks back, the streak nine ahead, and
         // the record plays every page from the first -- see mountDays.
-        const stat = (cls, go, n, text, hint, colour) => `<button type="button" class="${cls}" data-cal="${go}" title="${esc(hint)}" style="padding: 0; border: none; background: none; font-family: inherit; text-align: center; line-height: 1; cursor: pointer; user-select: none; -webkit-user-select: none;"><b style="display: block; font-size: 13px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 9px; font-weight: 700; line-height: 1; color: ${look.body};">${esc(text)}</span></button>`;
+        const stat = (cls, go, n, text, colour) => `<button type="button" class="${cls}" data-cal="${go}" style="padding: 0; border: none; background: none; font-family: inherit; text-align: center; line-height: 1; cursor: pointer; user-select: none; -webkit-user-select: none;"><b style="display: block; font-size: 13px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 9px; font-weight: 700; line-height: 1; color: ${look.body};">${esc(text)}</span></button>`;
 
         // Today: the words to go and the nine segments round the word they
         // earn; past nine, what is left to gold, the segments turning gold.
@@ -592,17 +592,17 @@ function calendar() {
                             </div>
                         </div>
                         ${arrow(true, 'left')}${arrow(false, 'left')}
-                        ${s.ready.length || rehearsal.gift !== null ? `<button type="button" class="cal-gift" data-day="${s.ready.length ? s.ready[0] : rehearsal.gift}"${s.ready.length ? '' : ' data-trial="1"'} title="${esc(tr('calGift'))}" aria-label="${esc(tr('calGift'))}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">🎁</button>` : ''}
+                        ${s.ready.length || rehearsal.gift !== null ? `<button type="button" class="cal-gift" data-day="${s.ready.length ? s.ready[0] : rehearsal.gift}"${s.ready.length ? '' : ' data-trial="1"'} aria-label="${esc(tr('calGift'))}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">🎁</button>` : ''}
                     </div>
                     <div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">
-                        ${stat('cal-total', 'prev', s.total, tr('calTotal'), tr('calTotalHint'), c.mint)}${stat('cal-record', 'play', s.record, tr('calRecord'), tr('calRecordHint'), c.gold)}${stat('cal-streak', 'next', s.streak, tr('calStreak'), tr('calStreakHint'), c.coral)}
+                        ${stat('cal-total', 'prev', s.total, tr('calTotal'), c.mint)}${stat('cal-record', 'play', s.record, tr('calRecord'), c.gold)}${stat('cal-streak', 'next', s.streak, tr('calStreak'), c.coral)}
                     </div>
                 </div>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: -3.6px;">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 64px;">
                         <div style="min-width: 0;"><h2 style="margin: 0; font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2></div>
                         <div style="flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; align-self: flex-start;">
-                            <span title="${esc(tr(ready ? 'bankPick' : 'calNewWord'))}" style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">
+                            <span style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">
                                 <svg width="50" height="40" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments}</svg>
                                 ${ready
                                     ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: #3a2800; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;">?</button>`
@@ -611,7 +611,7 @@ function calendar() {
                             <span style="display: inline-flex; gap: 8px; white-space: nowrap; line-height: 1;">${note('✓ ' + Math.min(n, 999), c.mint)}${note('✕ ' + s.wrong, c.coral)}</span>
                         </div>
                     </div>
-                    <div class="cal-bank" title="${esc(tr('bankTitle'))}" style="position: relative; margin-top: 10px;">
+                    <div class="cal-bank" style="position: relative; margin-top: 10px;">
                         <span style="position: absolute; inset: -5px -6px; border: 1.5px dashed ${c.dash}; border-radius: 11px; pointer-events: none;"></span>
                         <div class="bank-scroll" style="display: flex; flex-wrap: wrap; gap: 5px 4px; align-content: flex-start; height: 73px; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">${shown.map(word).join('')}${place.repeat(Math.max(0, PLAN - shown.length))}${add}</div>
                         ${arrow(true, 'right')}${arrow(false, 'right')}

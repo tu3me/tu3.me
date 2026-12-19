@@ -567,7 +567,7 @@ function snake(container) {
         const HEART_SCALE = Math.round((CAP_HEIGHT / HEART_INK) * 1000) / 1000;
         const HEART_PATH = 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
 
-        const heartToCatchHtml = () => `<span class="snake-gathered-heart" aria-hidden="true" title="Catch a heart for the next word" style="display: inline-flex; flex: none; margin-inline-start: ${WORD_SPACE / HEART_SCALE}em; font-size: ${BOX_SIZE * HEART_SCALE}px; color: ${palette.heartToCatch};"><svg viewBox="0 0 24 24" style="width: 1em; height: 1em; display: block;" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${HEART_PATH}" /></svg></span>`;
+        const heartToCatchHtml = () => `<span class="snake-gathered-heart" aria-hidden="true" style="display: inline-flex; flex: none; margin-inline-start: ${WORD_SPACE / HEART_SCALE}em; font-size: ${BOX_SIZE * HEART_SCALE}px; color: ${palette.heartToCatch};"><svg viewBox="0 0 24 24" style="width: 1em; height: 1em; display: block;" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${HEART_PATH}" /></svg></span>`;
 
         function fitGathered() {
             // The gaps standing in for the blanks are measured and sized with
@@ -762,7 +762,7 @@ function snake(container) {
                 ${padBtn('dpad-left', PAD_ARROW(-90), '2 / 1')}
                 ${padBtn('dpad-down', PAD_ARROW(180), '2 / 2')}
                 ${padBtn('dpad-right', PAD_ARROW(90), '2 / 3')}
-                <button class="snake-dpad-hide" id="dpad-hide" title="Hide the controls" aria-label="Hide the controls" style="grid-area: 1 / 3; justify-self: end; align-self: start; display: block; padding: 0 0 3.4px 3.4px; background: none; border: none; color: ${palette.panelMuted}; cursor: pointer;">${PAD_CLOSE}</button>
+                <button class="snake-dpad-hide" id="dpad-hide" aria-label="Hide the controls" style="grid-area: 1 / 3; justify-self: end; align-self: start; display: block; padding: 0 0 3.4px 3.4px; background: none; border: none; color: ${palette.panelMuted}; cursor: pointer;">${PAD_CLOSE}</button>
             </div>`);
 
             bindPad(dPad, 'dpad-up', () => cb.onDirection(0, -1));
@@ -880,8 +880,8 @@ function snake(container) {
              */
             header = $(host, `<div class="snake-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
                 <div class="snake-header-info" style="display: flex; flex: 1; align-items: center; gap: 6.8px;">
-                    <a class="back-btn" href="index.html" title="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;">${BACK_ARROW}</a>
-                    <span class="snake-length" role="img" title="Length of the snake, and the longest it has been in this set" style="display: inline-flex; align-items: center; margin-left: auto; margin-right: 8.5px; line-height: 1;">
+                    <a class="back-btn" href="index.html" aria-label="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;">${BACK_ARROW}</a>
+                    <span class="snake-length" role="img" aria-label="Length of the snake, and the longest it has been in this set" style="display: inline-flex; align-items: center; margin-left: auto; margin-right: 8.5px; line-height: 1;">
                         <span class="snake-length-medal" aria-hidden="true" style="display: block; width: ${MEDAL_IN_HEADER * MEDAL_W / MEDAL_H}px; height: ${MEDAL_IN_HEADER}px; flex: none;"></span>
                     </span>
                 </div>
@@ -1008,7 +1008,7 @@ function snake(container) {
         let dotWaiting = true;
 
         /*
-         * The stage of the word in play in its dot (see STAGE_HINT), and in
+         * The stage of the word in play in its dot (see stageNow), and in
          * no other, while the dot is still waiting for its answer: once it
          * takes the colour of one, the figure goes -- the owner's call, 2
          * November 2026. In the page's quiet ink, on the dot's own colour --
@@ -1022,7 +1022,6 @@ function snake(container) {
                 const here = idx === dotNow && dotWaiting && stageNow !== null;
 
                 dot.textContent = here ? String(stageNow) : '';
-                dot.title = here ? STAGE_HINT : '';
                 dot.style.color = palette.stageInk;
             });
         }
@@ -1275,12 +1274,12 @@ function snake(container) {
 
         /*
          * The stage of the word in play, in its dot -- the owner's call, 2
-         * November 2026: the figure alone, and what it is in the tooltip.
+         * November 2026: the figure alone (what it is was said in a tooltip
+         * until 19 December 2026, when the owner took every tooltip out).
          * The dot of the word in play is grown to hold it (see view.dots).
          * For most of that day the figure stood over the middle of the
          * banner's top edge, on a box round the banner of its own.
          */
-        const STAGE_HINT = 'The stage of this word: how well you know it. The higher it is, the more pieces the word is laid out in.';
 
         let stageNow = null;
 
@@ -1307,7 +1306,7 @@ function snake(container) {
         // built. Found here rather than searched for afterwards, because what
         // makes a box closed is a decision taken in this loop and nowhere else —
         // read back off the finished bar it would have to be guessed from a
-        // colour or a tooltip.
+        // colour.
         let firstClosed = null;
 
         /*
@@ -1429,7 +1428,6 @@ function snake(container) {
                 // does not know yet.
                 if (!shown || worthSaying(char)) {
                     box.style.cursor = 'pointer';
-                    box.title = shown ? 'Say it' : 'Click to reveal the answer (counts as a mistake)';
 
                     // What the click means depends on how much of the word is
                     // open, and the board is what knows that — the view only
@@ -2686,7 +2684,7 @@ function snake(container) {
                 { kind: 'goblet', dim: !result.goblet, html: badgeSvg('goblet', gobletGold, gobletHeap), width: BADGE_W, height: BADGE_H }
             ].filter(Boolean);
 
-            const button = (cls, title, inside) => `<button class="${cls}" title="${title}" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none; width: ${CHOICE_W}px; height: ${CHOICE_H}px; padding: 0; border: none; border-radius: 10.2px; background: ${palette.growBg}; color: ${palette.growInk}; font: inherit; font-size: 12.8px; font-weight: 800; line-height: 1.1; cursor: pointer; visibility: hidden;">${inside}</button>`;
+            const button = (cls, label, inside) => `<button class="${cls}" aria-label="${label}" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none; width: ${CHOICE_W}px; height: ${CHOICE_H}px; padding: 0; border: none; border-radius: 10.2px; background: ${palette.growBg}; color: ${palette.growInk}; font: inherit; font-size: 12.8px; font-weight: 800; line-height: 1.1; cursor: pointer; visibility: hidden;">${inside}</button>`;
 
             hintBanner.innerHTML = `<div class="snake-won-title" style="font-size: 18.4px; font-weight: 800; line-height: 1.2; color: ${palette.hintText};">You won!</div>
                 <div class="snake-won-prizes" style="display: flex; justify-content: center; align-items: center; gap: ${PRIZE_GAP}px;">

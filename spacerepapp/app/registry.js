@@ -17,9 +17,11 @@
  * and a few words about the game's place stood here beside the id.
  *
  * `pitch` stays, and is the one thing the list says about a game: the line the
- * dialog of all games prints beside the name. Every game has one, because
- * every game is in that dialog, and it is a sentence for the catalog to show
- * rather than a part of the game -- the game never says it.
+ * dialog of all games printed beside the name, and the tile's tooltip after
+ * that. Since 19 December 2026, when the owner took every tooltip out of the
+ * app, nothing shows it: it is kept, with its translations (`pitch_<id>` in
+ * i18n.js), for whatever says it next. It is a sentence for the catalog to
+ * show rather than a part of the game -- the game never says it.
  *
  * Paths are relative to the app root, so they work from any page. The .html
  * suffix is not written anywhere: nav adds it where it is required.

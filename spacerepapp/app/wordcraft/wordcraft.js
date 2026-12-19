@@ -415,7 +415,7 @@ function wordcraft(container) {
         // The star out to the middle of the screen, to a fanfare
         sfx.fanfare();
 
-        const veil = $(container, `<div class="wordcraft-won" data-press title="Back to the sets" style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: ${palette.veil}; cursor: pointer;">
+        const veil = $(container, `<div class="wordcraft-won" data-press style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: ${palette.veil}; cursor: pointer;">
             <svg class="wordcraft-won-star" viewBox="0 0 24 24" width="${WON_SIZE}" height="${WON_SIZE}" aria-hidden="true" style="display: block; overflow: visible;">
                 <defs>
                     <linearGradient id="wordcraft-won-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a0" /><stop offset="0.6" stop-color="${STAR_GOLD}" /><stop offset="1" stop-color="#e3a51c" /></linearGradient>
@@ -1026,8 +1026,6 @@ function wordcraft(container) {
 
         const round = state.round;
 
-        const STAGE_HINT = 'The stage of this word: how well you know it. The higher it is, the more pieces the word is cut into.';
-
         const dotsHtml = () => pool.map((item, idx) => {
             const res = state.sessionResults[idx];
 
@@ -1051,12 +1049,12 @@ function wordcraft(container) {
              */
             if (!res && idx === state.currentIndex && round.heard) bg = palette.err;
 
-            return page.dotHtml('wordcraft-dot', bg, idx === state.currentIndex, item.word, palette, STAGE_HINT);
+            return page.dotHtml('wordcraft-dot', bg, idx === state.currentIndex, item.word, palette);
         }).join('');
 
         const header = $(container, `<div class="wordcraft-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
             <div class="wordcraft-header-info" style="display: flex; flex: 1; align-items: center; gap: 6.8px;">
-                <a class="back-btn" href="index.html" title="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;"><svg viewBox="0 0 24 24" width="18.8" height="18.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5" /><path d="M11 6l-6 6 6 6" /></svg></a>
+                <a class="back-btn" href="index.html" aria-label="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;"><svg viewBox="0 0 24 24" width="18.8" height="18.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5" /><path d="M11 6l-6 6 6 6" /></svg></a>
             </div>
             <div class="wordcraft-dots-group" style="display: flex; flex: 1; justify-content: center; align-items: center; gap: ${page.DOT_GAP}px;">${dotsHtml()}</div>
         </div>`);
@@ -1261,7 +1259,6 @@ function wordcraft(container) {
 
                 if (!open || worthSaying(text)) {
                     box.style.cursor = 'pointer';
-                    box.title = open ? 'Say it' : 'Click to give the word away (counts as a mistake)';
 
                     // Which of the two this press is, for the analytics: the
                     // class is the same either way -- see data-press in track.js.
@@ -2600,7 +2597,7 @@ function wordcraft(container) {
 
             shown = '';
 
-            undoEl = $(actionsEl, `<button class="wordcraft-undo" aria-label="Undo" title="Undo">${UNDO_ICON}</button>`);
+            undoEl = $(actionsEl, `<button class="wordcraft-undo" aria-label="Undo">${UNDO_ICON}</button>`);
 
             squish(undoEl, PLAIN_UP, PLAIN_DOWN);
             undoEl.addEventListener('click', undo);

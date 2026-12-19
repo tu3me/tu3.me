@@ -972,7 +972,7 @@ function search2(container) {
             const ink = isFound ? (red ? '#ffffff' : palette.ok) : (peeked && !struck && !red ? palette.err : 'inherit');
 
             return hidden
-                ? `<span class="search2-peek" data-press data-phrase="${i}" data-token="${t}" title="Peek at the word -- it then counts as not known" style="display: inline-block; ${blur} cursor: pointer;">${escapeText(part.text)}</span>`
+                ? `<span class="search2-peek" data-press data-phrase="${i}" data-token="${t}" style="display: inline-block; ${blur} cursor: pointer;">${escapeText(part.text)}</span>`
                 : `<span style="color: ${ink};">${escapeText(part.text)}</span>`;
         }).join('');
 
@@ -992,7 +992,7 @@ function search2(container) {
         }
 
         const ring = asked ? `outline: 2px solid ${palette.cursor};` : '';
-        const press = struck ? ' data-press title="Say it"' : '';
+        const press = struck ? ' data-press' : '';
         const wrong = struck && state.sessionResults[i] === 'wrong';
         const wordInk = wrong ? `color: ${MISS_INK};` : '';
 
@@ -2046,7 +2046,7 @@ function search2(container) {
 
     function showOver() {
         const cls = overFull ? 'search2-won' : 'search2-over';
-        $(container, `<div class="${cls}" data-press title="Back to the sets" style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; cursor: pointer;"></div>`)
+        $(container, `<div class="${cls}" data-press style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; cursor: pointer;"></div>`)
             .addEventListener('click', () => page.home());
     }
 
@@ -2059,7 +2059,7 @@ function search2(container) {
 
         header = $(container, `<div class="search2-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
             <div class="search2-header-info" style="display: flex; flex: 1; align-items: center; gap: 6.8px;">
-                <a class="back-btn" href="index.html" title="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;"><svg viewBox="0 0 24 24" width="18.8" height="18.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5" /><path d="M11 6l-6 6 6 6" /></svg></a>
+                <a class="back-btn" href="index.html" aria-label="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;"><svg viewBox="0 0 24 24" width="18.8" height="18.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5" /><path d="M11 6l-6 6 6 6" /></svg></a>
             </div>
         </div>`);
 

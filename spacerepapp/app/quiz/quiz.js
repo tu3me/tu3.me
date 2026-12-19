@@ -289,7 +289,7 @@ function quiz(container) {
         // The star out to the middle of the screen, to a fanfare
         sfx.fanfare();
 
-        const veil = $(container, `<div class="quiz-won" data-press title="Back to the sets" style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: ${palette.veil}; cursor: pointer;">
+        const veil = $(container, `<div class="quiz-won" data-press style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: ${palette.veil}; cursor: pointer;">
             <svg class="quiz-won-star" viewBox="0 0 24 24" width="${WON_SIZE}" height="${WON_SIZE}" aria-hidden="true" style="display: block; overflow: visible;">
                 <defs>
                     <linearGradient id="quiz-won-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a0" /><stop offset="0.6" stop-color="${STAR_GOLD}" /><stop offset="1" stop-color="#e3a51c" /></linearGradient>
@@ -736,15 +736,13 @@ function quiz(container) {
 
         const currentItem = pool[state.currentIndex];
 
-        const STAGE_HINT = 'The stage of this word: how well you know it. The higher it is, the more answers there are to choose from.';
-
         const dotsHtml = () => pool.map((item, idx) => {
             const res = state.sessionResults[idx];
             let bg = palette.dotIdle;
             if (res === 'correct') bg = palette.okText;
             if (res === 'wrong') bg = palette.errText;
 
-            return page.dotHtml('quiz-dot', bg, idx === state.currentIndex, item.word, palette, STAGE_HINT);
+            return page.dotHtml('quiz-dot', bg, idx === state.currentIndex, item.word, palette);
         }).join('');
 
         // The dots are redrawn as soon as the answer is scored, not only on the
@@ -760,7 +758,7 @@ function quiz(container) {
 
         const header = $(container, `<div class="quiz-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
             <div class="quiz-header-info" style="display: flex; flex: 1; align-items: center; gap: 6.8px;">
-                <a class="back-btn" href="index.html" title="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;"><svg viewBox="0 0 24 24" width="18.8" height="18.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5" /><path d="M11 6l-6 6 6 6" /></svg></a>
+                <a class="back-btn" href="index.html" aria-label="Back" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 29px; height: 29px; flex: none; background: transparent; border: 1px solid ${palette.chromeBorder}; border-radius: 10.2px; color: ${palette.backBtn}; cursor: pointer; padding: 0; text-decoration: none;"><svg viewBox="0 0 24 24" width="18.8" height="18.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5" /><path d="M11 6l-6 6 6 6" /></svg></a>
             </div>
             <div class="quiz-dots-group" style="display: flex; flex: 1; justify-content: center; align-items: center; gap: ${page.DOT_GAP}px;">
                 ${dotsHtml()}

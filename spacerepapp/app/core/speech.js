@@ -1626,7 +1626,7 @@ function speech() {
     speech.speakerHtml = (text, lang, colour, css) => {
         if (!speech.readable(text, lang)) return '';
 
-        return `<span class="say-all" data-press title="Say it" aria-hidden="true" style="margin-top: 10px; padding: 0; color: ${colour}; cursor: pointer; display: inline-flex; font-size: 20px; transition: color 0.2s;${css || ''}"><svg viewBox="0 0 24 24" style="width: 1em; height: 1em; display: block;" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z" /><path class="say-wave" d="M15.5 8.5a5 5 0 0 1 0 7" /><path class="say-wave" d="M18.8 5.2a9 9 0 0 1 0 13.6" /></svg></span>`;
+        return `<span class="say-all" data-press aria-hidden="true" style="margin-top: 10px; padding: 0; color: ${colour}; cursor: pointer; display: inline-flex; font-size: 20px; transition: color 0.2s;${css || ''}"><svg viewBox="0 0 24 24" style="width: 1em; height: 1em; display: block;" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z" /><path class="say-wave" d="M15.5 8.5a5 5 0 0 1 0 7" /><path class="say-wave" d="M18.8 5.2a9 9 0 0 1 0 13.6" /></svg></span>`;
     };
 
 }

@@ -47,6 +47,11 @@ function sfx() {
     sfx.volume = () => volume;
     sfx.setVolume = (value) => { volume = Math.max(0, Math.min(1, +value || 0)); };
 
+    // Whether a sound made now is heard: on, loud enough, not under the app's mute (see sound), and the page's audio
+    // let out -- a browser holds it until the page is first pressed, and sounds played before that are not heard.
+    // For a game that says something about its sound going quiet: if nothing was heard, nothing went quiet
+    sfx.audible = () => !!(on && volume >= 0.01 && !(typeof speech !== 'undefined' && speech.muted()) && audio && audio.state === 'running');
+
     /*
      * The page's sound, or null when it is switched off or cannot be had
      * (the slider goes no lower than 5%: see LEAST_LEVEL in game-page.js). Off too with all the app's sound off -- the

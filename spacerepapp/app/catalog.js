@@ -1590,14 +1590,13 @@ function catalog(container) {
     function gensBadge(hidden) {
         const left = calendar.gensLeft();
 
-        return `<span class="set-gens" title="${escapeText(tr('aiGens', { n: left }))}"${hidden ? ' hidden' : ''} style="padding: 1.7px 6.8px 1.7px 5.1px; border: 1px solid ${palette.softBorder}; border-radius: 99px; background: ${palette.softBg}; font-size: 11.3px; font-weight: 700; line-height: 1.3; white-space: nowrap; color: ${left ? palette.softColor : palette.accentInk};">${SPARK} <span class="set-gens-n">${left}</span></span>`;
+        return `<span class="set-gens"${hidden ? ' hidden' : ''} style="padding: 1.7px 6.8px 1.7px 5.1px; border: 1px solid ${palette.softBorder}; border-radius: 99px; background: ${palette.softBg}; font-size: 11.3px; font-weight: 700; line-height: 1.3; white-space: nowrap; color: ${left ? palette.softColor : palette.accentInk};">${SPARK} <span class="set-gens-n">${left}</span></span>`;
     }
 
     function drawGens() {
         const left = calendar.gensLeft();
 
         container.querySelectorAll('.set-gens').forEach(badge => {
-            badge.title = tr('aiGens', { n: left });
             badge.querySelector('.set-gens-n').textContent = left;
             badge.style.color = left ? palette.softColor : palette.accentInk;
         });
@@ -1623,7 +1622,7 @@ function catalog(container) {
         const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
         const icon = (path, size) => `<svg width="${size || 18.8}" height="${size || 18.8}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-        const iconButton = (name, label, svg, style) => `<button class="${name}" title="${label}" aria-label="${label}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32.4px; height: 32.4px; padding: 0; border: none; border-radius: 10.2px; cursor: pointer; ${style}">${svg}</button>`;
+        const iconButton = (name, label, svg, style) => `<button class="${name}" aria-label="${label}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32.4px; height: 32.4px; padding: 0; border: none; border-radius: 10.2px; cursor: pointer; ${style}">${svg}</button>`;
         // A picture rather than a paper clip (the owner, 4 December 2026):
         // a picture is the one thing it attaches.
         const clip = icon('<rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M21 16l-5-5-9 9"></path>');
@@ -1640,7 +1639,7 @@ function catalog(container) {
             <div class="ai-gen-ask">
                 <div class="ai-gen-attached" style="position: relative; display: none; margin-bottom: 6.8px;">
                     <img class="ai-gen-thumb" alt="" style="display: block; max-width: 85px; max-height: 85px; border-radius: 8.5px; border: 1px solid ${palette.softBorder};">
-                    <button class="ai-gen-unclip" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="position: absolute; top: -6px; right: -6px; display: inline-flex; align-items: center; justify-content: center; width: 18.8px; height: 18.8px; padding: 0; background: ${palette.cardBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 50%; cursor: pointer;">
+                    <button class="ai-gen-unclip" aria-label="${tr('cancel')}" style="position: absolute; top: -6px; right: -6px; display: inline-flex; align-items: center; justify-content: center; width: 18.8px; height: 18.8px; padding: 0; background: ${palette.cardBg}; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 50%; cursor: pointer;">
                         <svg width="8.5" height="8.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                     </button>
                 </div>
@@ -2260,8 +2259,9 @@ function catalog(container) {
         };
     }
 
-    // The language comes in rather than off the word: a bubble is tapped to hear
-    // it, and what it is in is the set's answer now -- see store.label.
+    // The language comes in rather than off the word: a bubble's word is said
+    // (on its card, see openWordCard), and what it is in is the set's answer
+    // now -- see store.label.
     //
     // So does the set's view (store.viewOf), and what it leaves of the bubble
     // goes into the data rather than being asked for at the drawing: the data
@@ -2386,8 +2386,12 @@ function catalog(container) {
      * something meant to be round. Hence `overflow: visible`; nothing here needs
      * clipping, as every mark is drawn to fill its own box and never anything
      * more.
+     *
+     * `widest`: a row on something narrower than a bubble can grow to -- the
+     * card a word is answered on (see openWordCard), where the marks are drawn
+     * larger and fold at the card's width.
      */
-    function marksSvg(marks) {
+    function marksSvg(marks, widest = MARK_WIDTH) {
         const icons = (marks || []).map(mark => MARK_ICONS[mark]).filter(Boolean);
         if (icons.length === 0) return '';
 
@@ -2397,7 +2401,7 @@ function catalog(container) {
             const line = lines[lines.length - 1];
             const grown = line ? line.width + MARK_GAP + icon.size : 0;
 
-            if (line && grown <= MARK_WIDTH) {
+            if (line && grown <= widest) {
                 line.icons.push(icon);
                 line.width = grown;
             } else {
@@ -2471,49 +2475,6 @@ function catalog(container) {
     const EARLY_PULSE_MS = BOUNCE_MS * 2;
 
     /*
-     * The bubble that is being read, held a little larger until it stops.
-     *
-     * A bubble is said whole and has nothing inside it to mark, so without this
-     * a tap on one produces no visible answer at all — which on a phone reads as
-     * a tap that missed. Flashcards and the quiz have the mark on the word
-     * instead, and want none of this: growing a card would move the very line
-     * it is pointing at.
-     *
-     * Here rather than in speech.js, which knows about voices and languages and
-     * has no business knowing how this screen answers a finger. All it hands
-     * over is the moment the sound stops.
-     *
-     * Five per cent. Enough to catch as movement, small enough that a bubble in
-     * a row of bubbles does not shove its neighbours about.
-     *
-     * Written as `scale` with `!important`, which is not decoration: a bubble
-     * carries the bounce animation, a CSS animation outranks ordinary inline
-     * styles, and the keyframes animate `scale` themselves — a polite one would
-     * simply be ignored. Important beats an animation, so the bubble keeps its
-     * skew and its rotation and takes this size on top of them.
-     *
-     * One bubble at a time, because one word at a time is said.
-     */
-    const SWELL = 1.05;
-
-    let swollen = null;
-
-    function shrink() {
-        if (!swollen) return;
-
-        swollen.style.removeProperty('scale');
-        swollen = null;
-    }
-
-    function grow(bubble) {
-        shrink();
-
-        swollen = bubble;
-        bubble.style.transition = 'scale 140ms ease-out';
-        bubble.style.setProperty('scale', String(SWELL), 'important');
-    }
-
-    /*
      * How a bubble moves, which is a single question: is this word asking to be
      * answered right now.
      *
@@ -2561,8 +2522,8 @@ function catalog(container) {
     /*
      * A bubble with no word on it at all, which the set's view allows: with
      * everything switched off the set is a row of small coloured pills. Still
-     * something to press -- a tap says the word whatever is shown of it -- and
-     * still something that can hop.
+     * something to press -- a tap takes the word out on its card whatever is
+     * shown of it (see openWordCard) -- and still something that can hop.
      */
     const BARE_BUBBLE = 'min-width: 24px; min-height: 17px;';
 
@@ -2621,26 +2582,14 @@ function catalog(container) {
         const bubble = $(parent, bubbleHtml);
         looks.set(bubble, JSON.stringify(bubbleData));
 
-        // Tapping a word says it. The original rather than the translation, for
-        // the same reason the cards do it that way: the translation is in a
-        // language the player already has.
-        //
-        // Silent where the device has no voice for the script — speech.say says
-        // so by returning false, and there is nothing useful to do about it
-        // here. The pointer is offered anyway: whether a voice exists is not
-        // known at draw time, because the voice list arrives asynchronously and
-        // is usually still empty on the first render.
+        // A press takes the word out as a flashcard, to be turned over and
+        // answered -- see openWordCard. Until 19 December 2026 a press said the
+        // word, and the bubble swelled a little while it was being said; the
+        // card has the speaker for that now.
         bubble.addEventListener('click', () => {
-            // Grown after the word is asked for rather than before: asking
-            // settles whatever was in the air, and settling takes the last
-            // bubble back down — this one included, when it is the one that was
-            // talking. Grown at all only if there was something to hear.
-            if (speech.say(word, lang, shrink)) return grow(bubble);
-
-            // Nothing heard because the sound is off, and the switch is what
-            // answers -- see pulseMute. Not where there is no voice for the
-            // word: switching the sound on would not make it heard.
-            if (speech.muted() && speech.readable(word, lang)) pulseMute();
+            const card = bubble.closest('.set-card[data-set-id]');
+            const set = card && store.sets().find(s => String(s.id) === card.dataset.setId);
+            if (set) openWordCard(set, order || 0);
         });
 
         return bubble;
@@ -2669,7 +2618,8 @@ function catalog(container) {
     const looks = new WeakMap();
 
     function refreshBubbles() {
-        if (document.hidden) return;
+        // Not under a word's card, whose bubble is out of its place while the card is out -- see openWordCard
+        if (document.hidden || wordCard) return;
 
         container.querySelectorAll('.set-card[data-set-id]').forEach(card => {
             const set = store.sets().find(s => String(s.id) === card.dataset.setId);
@@ -2677,10 +2627,9 @@ function catalog(container) {
         });
     }
 
-    // `now`: for somebody watching this very card, for whom the next tick is
-    // half a minute too late -- the bubble being said is drawn again with the
-    // rest, and goes on being said. See viewMenu.
-    function redrawBubbles(card, set, now) {
+    // Also at once, for somebody watching this very card, for whom the next
+    // tick is half a minute too late -- see viewMenu.
+    function redrawBubbles(card, set) {
         const row = card.querySelector('.set-words-bubbles');
         if (!row) return;
 
@@ -2692,9 +2641,7 @@ function catalog(container) {
         set.words.forEach((w, order) => {
             const old = bubbles[order];
             const data = buildBubbleData(w, set.originalLang, view);
-            if ((old === swollen && !now) || looks.get(old) === JSON.stringify(data)) return;
-
-            if (old === swollen) swollen = null;
+            if (looks.get(old) === JSON.stringify(data)) return;
 
             old.replaceWith(createBubble(data, document.createElement('div'), order));
         });
@@ -2840,9 +2787,11 @@ function catalog(container) {
      * set without hearing anything or seeing why. A tap answered by neither a
      * sound nor a movement looks like a tap that missed.
      *
-     * Only the bubbles. The games keep their silence: a word tapped in a game
-     * is marked, so the tap is answered anyway, and their speakers are heard
-     * whatever the switch says.
+     * Only the bubbles -- since 19 December 2026 the speakers on a word's card,
+     * which a bubble opens (see openWordCard) where a tap on it used to say the
+     * word. The games keep their silence: a word tapped in a game is marked,
+     * so the tap is answered anyway, and their speakers are heard whatever the
+     * switch says.
      *
      * The switch has been in the settings since 26 October 2026, so it cannot
      * be pulsed where it is: the gear does it instead, and wears the switch
@@ -2903,6 +2852,410 @@ function catalog(container) {
     // instead where motion is turned down -- see pulseMute.
     const BECKON = [{ scale: 1 }, { scale: 1.3, offset: 0.3 }, { scale: 0.94, offset: 0.65 }, { scale: 1 }];
     const BECKON_STILL = [{ opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }];
+
+    /*
+     * ---- A word answered on the shelf ----
+     *
+     * A press on a bubble takes its word out as a flashcard (the owner, 19
+     * December 2026). The card grows out of the bubble into the middle of the
+     * screen, over a wash, in the bubble's own colour: the word, with the
+     * speaker before it where there is a voice for it, and under it every
+     * mark of the word's history -- all of them, whatever the set's view
+     * leaves on the bubble. A press on the card turns it over to the
+     * translation and back. Under it the two buttons of Flashcards, don't
+     * know and know, and ← → on the keyboard.
+     *
+     * An answer is written as a game's is, under the name `catalog` (a run of
+     * one word); the card takes the colour of the stage the word comes to and
+     * the new mark comes in on it, and a moment later it shrinks back into
+     * its bubble, which is drawn anew -- as the set's view shows it. A press
+     * on the wash, or Escape, puts it back unanswered.
+     *
+     * The list does not reorder under the card: a set answered last stands
+     * first, and the set answered here would leap to the top of the screen as
+     * the card went back into it. The order is held as it stands for as long
+     * as the page is open (heldOrder, see recent), and the set rises the next
+     * time the catalog opens.
+     *
+     * The card and the buttons are Flashcards' (flashcards.js), written again
+     * here rather than shared: a game is a module of its own, and the catalog
+     * does not load one.
+     */
+    const WORD_CARD_W = 268;
+    const WORD_CARD_H = 170;
+    const WORD_CARD_PAD = 16;
+    const WORD_CARD_TYPE = 30;
+    const WORD_CARD_TYPE_LEAST = 13;
+
+    // The marks drawn twice the size they are on a bubble, and folded at the card's width
+    const WORD_CARD_MARKS = 2;
+    const WORD_CARD_MARK_ROOM = (WORD_CARD_W - WORD_CARD_PAD * 2) / WORD_CARD_MARKS;
+
+    const CARD_GROW = 300;
+    const CARD_SHRINK = 320;
+
+    // How long the answer stays in view -- the colour and the new mark -- before the card goes back
+    const CARD_SEEN = 1000;
+
+    const CARD_TURNED = 'rotateX(-180deg)';
+
+    /*
+     * A new mark's flight out of the button pressed (see flyMark): MARK_FLY long, the first MARK_FLY_FIRST after the
+     * press and each next MARK_FLY_NEXT after the one before, MARK_FLY_SIZE times its size as it leaves, and seen
+     * MARK_SEEN once down before the card goes.
+     *
+     * Thrown and then sprung: for the first MARK_THROW of the time it flies along a shallow arc, easing out, to a
+     * little past its place (MARK_PAST of the way), and for the rest it swings back and settles, a damped swing
+     * about the place. A spring alone from the button, as for the first try, covered the whole way in a twelfth
+     * of the flight and spent the rest shaking on the spot: the throw is what is seen of it.
+     *
+     * It leaves the button large and comes down to its own size evenly over the whole throw, the size going by
+     * the time and not by the way (the owner, the same day: slower, larger at first, and smaller as it goes; it
+     * was 1.7 times its size over 0.82 s, and shrank with the way, which was most of it in the first moment)
+     */
+    const MARK_FLY = 1150;
+    const MARK_FLY_FIRST = 40;
+    const MARK_FLY_NEXT = 140;
+    const MARK_FLY_SIZE = 3;
+    const MARK_SEEN = 300;
+    const MARK_THROW = 0.5;
+    const MARK_PAST = 0.15;
+    const MARK_ARC = 0.18;
+
+    // How far along the way (1 is the place), how far out on the arc, and how large, at each of 41 steps of the
+    // flight. Settling, the size swings a little against the way: a mark that comes back squashes, and stretches
+    const MARK_PATH = Array.from({ length: 41 }, (_, i) => {
+        const t = i / 40;
+        if (i === 40) return { way: 1, bow: 0, size: 1 };
+        if (t <= MARK_THROW) {
+            const u = t / MARK_THROW;
+            return { way: (1 + MARK_PAST) * (1 - Math.pow(1 - u, 2)), bow: Math.sin(Math.PI * u), size: MARK_FLY_SIZE - (MARK_FLY_SIZE - 1) * u };
+        }
+        const u = (t - MARK_THROW) / (1 - MARK_THROW);
+        const way = 1 + MARK_PAST * Math.exp(-5 * u) * Math.cos(3 * Math.PI * u);
+        return { way, bow: 0, size: 1 - (way - 1) * 0.8 };
+    });
+
+
+    // The speaker a capital's height, on the line, as in Flashcards (SAY_LEAD there)
+    const CARD_SAY = 'margin-top: 0; margin-right: 0.5em; font-size: 1.05em; vertical-align: -0.17em;';
+
+    // The order of the list when a word was answered on it, kept until the page goes -- see recent
+    let heldOrder = null;
+
+    let wordCard = null;
+
+    function wordLook(word) {
+        const progress = spacedRepetitions.getWordProgress(word);
+        const colors = getStageColors(progress.stage);
+
+        return {
+            fill: progress.stage === 1 ? DAMAGED_FILL : colors.fill,
+            ink: progress.lastFailed ? FAIL_INK : colors.ink,
+            sub: progress.lastFailed ? FAIL_INK : colors.sub,
+            marks: progress.marks
+        };
+    }
+
+    // The buttons of Flashcards, a terracotta and a sage raised on an edge of their own colour, in its day and night
+    const answerTones = () => (theme.isDark()
+        ? { dunno: '#c98466', dunnoEdge: '#94573f', know: '#7ea888', knowEdge: '#557a5e', line: '#241a13' }
+        : { dunno: '#dc9470', dunnoEdge: '#ae6c4d', know: '#90bd99', knowEdge: '#679773', line: '#54402f' });
+
+    const CARD_ICON = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+
+    // A cross and a tick, each over a card cut round them -- Flashcards' icons, with masks of their own ids
+    const onIconCard = (gap, over) => `<svg ${CARD_ICON} width="28" height="28">`
+        + `<defs><mask id="${gap}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">`
+        + `<rect width="24" height="24" fill="white" />${over.replace(/<path /g, '<path stroke="black" ').replace(/stroke-width="([\d.]+)"/g, (_, w) => `stroke-width="${+w + 2.8}"`)}`
+        + '</mask></defs>'
+        + `<g mask="url(#${gap})"><rect x="3.5" y="3" width="13" height="17.5" rx="2.6" transform="rotate(-10 10 11.75)" fill="currentColor" fill-opacity="0.5" stroke="none" /></g>`
+        + `${over}</svg>`;
+
+    const CARD_DUNNO_ICON = onIconCard('word-card-dunno-gap', '<path d="M8 8l10 10M18 8L8 18" stroke-width="3" />');
+    const CARD_KNOW_ICON = onIconCard('word-card-know-gap', '<path d="M6.5 12.5l4 4L20.5 6" stroke-width="3" />');
+    const CARD_KEY_LEFT = `<svg ${CARD_ICON} width="16" height="16" stroke-width="2.4" style="opacity: 0.8;"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>`;
+    const CARD_KEY_RIGHT = `<svg ${CARD_ICON} width="16" height="16" stroke-width="2.4" style="opacity: 0.8;"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`;
+
+    const CARD_BUTTON = 'flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 8px; box-sizing: border-box; border-radius: 13px; cursor: pointer; color: #ffffff; font-family: inherit; transition: transform 0.08s, box-shadow 0.08s; -webkit-tap-highlight-color: transparent;';
+    const cardLifted = (edge) => `0 3px 0 ${edge}, 0 6px 12px rgba(40, 25, 12, 0.22)`;
+
+    // Pressed down onto its edge while the finger is on it
+    function pressDown(btn, edge) {
+        const down = () => {
+            btn.style.transform = 'translateY(2px)';
+            btn.style.boxShadow = `0 1px 0 ${edge}, 0 3px 6px rgba(40, 25, 12, 0.2)`;
+        };
+        const up = () => {
+            btn.style.transform = '';
+            btn.style.boxShadow = cardLifted(edge);
+        };
+        btn.addEventListener('pointerdown', down);
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => btn.addEventListener(type, up));
+    }
+
+    // One side of the card: the text with its speaker, the marks under it. The speaker takes the text's colour
+    function cardFaceHtml(text, lang, ink, look, back) {
+        return `<span class="word-card-face" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: ${WORD_CARD_PAD}px; border-radius: 14px; background-color: ${look.fill}; color: ${ink}; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: background-color 0.35s ease-out, color 0.35s ease-out;${back ? ' transform: rotateX(180deg);' : ''}">
+            <span class="word-card-text" style="display: block; max-width: 100%; font-size: ${WORD_CARD_TYPE}px; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere;">${speech.speakerHtml(text, lang, 'currentColor', CARD_SAY)}${text ? escapeText(text) : '—'}</span>
+            <span class="word-card-marks" style="display: flex; justify-content: center; zoom: ${WORD_CARD_MARKS};">${marksSvg(look.marks, WORD_CARD_MARK_ROOM)}</span>
+        </span>`;
+    }
+
+    // The text as large as the face has room for, a pixel at a time downwards, as Flashcards fits its words
+    function fitCardFace(face) {
+        const text = face.querySelector('.word-card-text');
+        const marks = face.querySelector('.word-card-marks');
+        const room = face.clientHeight - WORD_CARD_PAD * 2 - (marks.offsetHeight ? marks.offsetHeight + 10 : 0);
+
+        let size = WORD_CARD_TYPE;
+        text.style.fontSize = `${size}px`;
+
+        while (text.offsetHeight > room && size > WORD_CARD_TYPE_LEAST) {
+            size -= 1;
+            text.style.fontSize = `${size}px`;
+        }
+    }
+
+    // The bubble of a set's word on the screen now -- the screen may have been drawn again since the card came out
+    function bubbleOf(setId, order) {
+        const box = container.querySelector(`.set-card[data-set-id="${setId}"] .set-words-bubbles`);
+        return box ? box.querySelectorAll('.word-bubble-card')[order] || null : null;
+    }
+
+    /*
+     * The card's move between the bubble and its place in the middle: the card
+     * scaled and moved onto the bubble's box. Measured on the screen and
+     * divided back into the card's own pixels, the page being shown at a zoom
+     * (see app.css). A bubble folded out of sight has no box: the card then
+     * only fades where it stands.
+     */
+    function cardOnto(cardEl, bubble) {
+        const to = bubble && bubble.getBoundingClientRect();
+        const at = cardEl.getBoundingClientRect();
+        if (!to || !to.width || !at.width) return null;
+
+        const zoom = at.width / WORD_CARD_W;
+        const dx = (to.left + to.width / 2 - (at.left + at.width / 2)) / zoom;
+        const dy = (to.top + to.height / 2 - (at.top + at.height / 2)) / zoom;
+
+        return `translate(${dx}px, ${dy}px) scale(${to.width / at.width}, ${to.height / at.height})`;
+    }
+
+    function openWordCard(set, order) {
+        if (wordCard) return;
+
+        const word = set.words[order];
+        if (!word) return;
+
+        const lang = set.originalLang;
+        const transLang = set.translationLang;
+        const look = wordLook(word);
+        const tones = answerTones();
+        const still = stillMotion();
+
+        const overlay = $(`<div class="word-card-overlay" style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 100; display: flex; align-items: center; justify-content: center;">
+            <div class="word-card-wash" style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(15, 23, 42, 0.55);"></div>
+            <div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                <button type="button" class="word-card" style="position: relative; display: block; width: ${WORD_CARD_W}px; height: ${WORD_CARD_H}px; padding: 0; border: none; background: none; perspective: 1000px; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent;">
+                    <span class="word-card-inner" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);">
+                        ${cardFaceHtml(word.original, lang, look.ink, look, false)}
+                        ${cardFaceHtml(word.translation, transLang, look.sub, look, true)}
+                    </span>
+                </button>
+                <div class="word-card-buttons" style="display: flex; gap: 10px; width: ${WORD_CARD_W}px;">
+                    <button type="button" class="word-card-dunno" aria-label="${escapeText(tr('cardDunno'))}" style="${CARD_BUTTON} border: 1.3px solid ${tones.line}; background: ${tones.dunno}; box-shadow: ${cardLifted(tones.dunnoEdge)};">${CARD_KEY_LEFT}${CARD_DUNNO_ICON}</button>
+                    <button type="button" class="word-card-know" aria-label="${escapeText(tr('cardKnow'))}" style="${CARD_BUTTON} border: 1.3px solid ${tones.line}; background: ${tones.know}; box-shadow: ${cardLifted(tones.knowEdge)};">${CARD_KNOW_ICON}${CARD_KEY_RIGHT}</button>
+                </div>
+            </div>
+        </div>`);
+
+        const wash = overlay.querySelector('.word-card-wash');
+        const cardEl = overlay.querySelector('.word-card');
+        const inner = overlay.querySelector('.word-card-inner');
+        const buttons = overlay.querySelector('.word-card-buttons');
+        const faces = [...overlay.querySelectorAll('.word-card-face')];
+
+        faces.forEach(fitCardFace);
+
+        let turned = false;
+        let busy = true;
+        let gone = false;
+
+        wordCard = { close: () => putBack(false) };
+
+        // Out of the bubble, which the card has taken off the shelf while it is out
+        const bubble = bubbleOf(set.id, order);
+        const from = still ? null : cardOnto(cardEl, bubble);
+        if (bubble) bubble.style.visibility = 'hidden';
+
+        if (from) {
+            cardEl.animate([{ transform: from }, { transform: 'none' }], { duration: CARD_GROW, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+            buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: CARD_GROW, delay: CARD_GROW * 0.4, easing: 'ease-out', fill: 'backwards' });
+        }
+        wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 0 : CARD_GROW, easing: 'ease-out' });
+        setTimeout(() => { busy = false; }, still ? 0 : CARD_GROW);
+
+        function turn() {
+            if (busy) return;
+            turned = !turned;
+            inner.style.transform = turned ? CARD_TURNED : '';
+        }
+
+        // The speaker says its side's text in its side's language; with all the sound off, the gear answers (pulseMute)
+        cardEl.addEventListener('click', (e) => {
+            const speaker = e.target.closest('.say-all');
+            if (!speaker) return turn();
+
+            const back = speaker.closest('.word-card-face') === faces[1];
+            const text = back ? word.translation : word.original;
+            const sayLang = back ? transLang : lang;
+
+            if (!speech.say(text, sayLang, () => {}, speaker) && speech.muted() && speech.readable(text, sayLang)) pulseMute();
+        });
+
+        /*
+         * The answer: written, seen, and the card back into its bubble. The card takes the look of the stage the word
+         * is on now, and the marks it did not have fly out of the button pressed, one after the other, and spring
+         * into their places on the side in view (the owner, 19 December 2026; for an hour they swelled up where they
+         * stand). The other side takes them as they are, out of sight.
+         */
+        function answer(result) {
+            if (busy) return;
+            busy = true;
+
+            const before = look.marks || [];
+            store.recordRepetition({ setId: set.id, word }, result, 'catalog', { at: Date.now(), size: 1 });
+            const now = wordLook(word);
+
+            let same = 0;
+            while (same < before.length && same < now.marks.length && before[same] === now.marks[same]) same++;
+
+            const pressed = (result ? know : dunno).getBoundingClientRect();
+            let landed = 0;
+
+            faces.forEach((face, i) => {
+                face.style.backgroundColor = now.fill;
+                face.style.color = i ? now.sub : now.ink;
+
+                const marks = face.querySelector('.word-card-marks');
+                marks.innerHTML = marksSvg(now.marks, WORD_CARD_MARK_ROOM);
+
+                if (still || face !== faces[turned ? 1 : 0]) return;
+                [...marks.querySelectorAll('use')].slice(same).forEach((mark, k) => {
+                    landed = Math.max(landed, flyMark(mark, pressed, MARK_FLY_FIRST + k * MARK_FLY_NEXT));
+                });
+            });
+
+            // The list held where it stands, and the answer saved and sent on
+            heldOrder = [...container.querySelectorAll('.set-card[data-set-id]')].map(card => card.dataset.setId);
+            store.save().then(syncCatalog);
+
+            // The last mark down and seen a moment, and never sooner than CARD_SEEN
+            setTimeout(() => putBack(true), Math.max(CARD_SEEN, landed + MARK_SEEN));
+        }
+
+        /*
+         * A mark of the card out of the button: a copy of it, laid over the card, thrown from the middle of the
+         * button to the mark's place along a shallow arc, a little past it, and sprung back into it (MARK_PATH);
+         * three times its size as it leaves, coming down to its own over the throw. The mark itself shows as the copy lands on it.
+         * Measured on the screen, divided back into the card's pixels (the page is shown at a zoom). Hands back when
+         * it is down, in ms from now
+         */
+        function flyMark(mark, from, delay) {
+            const to = mark.getBoundingClientRect();
+            const box = overlay.getBoundingClientRect();
+            if (!to.width || !box.width) return 0;
+
+            const zoom = box.width / overlay.offsetWidth;
+            const size = to.width / zoom;
+            const x = (to.left - box.left) / zoom;
+            const y = (to.top - box.top) / zoom;
+            const dx = (from.left + from.width / 2 - box.left) / zoom - size / 2 - x;
+            const dy = (from.top + from.height / 2 - box.top) / zoom - size / 2 - y;
+
+            const flyer = $(overlay, `<svg viewBox="0 0 10 10" width="${size}" height="${size}" aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; overflow: visible; pointer-events: none; z-index: 2;"><use href="${mark.getAttribute('href')}" width="10" height="10" /></svg>`);
+
+            // Out to one side of the straight line, by MARK_ARC of its length
+            const nx = -dy * MARK_ARC;
+            const ny = dx * MARK_ARC;
+
+            mark.style.visibility = 'hidden';
+            flyer.animate(MARK_PATH.map(({ way, bow, size }, i) => ({
+                transform: `translate(${dx * (1 - way) + nx * bow}px, ${dy * (1 - way) + ny * bow}px) scale(${size})`,
+                offset: i / (MARK_PATH.length - 1)
+            })), { duration: MARK_FLY, delay, easing: 'linear', fill: 'both' });
+
+            setTimeout(() => {
+                mark.style.visibility = '';
+                flyer.remove();
+            }, delay + MARK_FLY);
+
+            return delay + MARK_FLY;
+        }
+
+        const dunno = overlay.querySelector('.word-card-dunno');
+        const know = overlay.querySelector('.word-card-know');
+        pressDown(dunno, tones.dunnoEdge);
+        pressDown(know, tones.knowEdge);
+        dunno.addEventListener('click', () => answer(0));
+        know.addEventListener('click', () => answer(1));
+
+        wash.addEventListener('click', () => { if (!busy) putBack(false); });
+
+        const keys = (e) => {
+            // A button of the card's in focus answers Enter and the space bar by itself, with its own click
+            if ((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('.word-card-overlay button')) return;
+
+            if (e.key === 'Escape') {
+                if (!busy) putBack(false);
+            } else if (e.key === 'ArrowLeft') {
+                answer(0);
+            } else if (e.key === 'ArrowRight') {
+                answer(1);
+            } else if (e.key === ' ' || e.key === 'Enter') {
+                turn();
+            } else {
+                return;
+            }
+            e.preventDefault();
+        };
+        document.addEventListener('keydown', keys);
+
+        /*
+         * Back into the bubble -- answered, into the bubble drawn anew with the rest of the screen (the order held), so
+         * that the card lands in what the word looks like now
+         */
+        function putBack(answered) {
+            if (gone) return;
+            gone = true;
+            busy = true;
+            document.removeEventListener('keydown', keys);
+
+            if (answered) render();
+
+            const target = bubbleOf(set.id, order);
+            if (target) target.style.visibility = 'hidden';
+
+            const onto = still ? null : cardOnto(cardEl, target);
+            const ms = still ? 0 : CARD_SHRINK;
+
+            buttons.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.5, easing: 'ease-in', fill: 'forwards' });
+            wash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+            cardEl.animate(onto
+                ? [{ transform: 'none' }, { transform: onto }]
+                : [{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'cubic-bezier(0.5, 0, 0.75, 0.6)', fill: 'forwards' });
+
+            // By a timer rather than the animations' end, which a page out of sight never reaches
+            setTimeout(() => {
+                overlay.remove();
+                const landed = bubbleOf(set.id, order);
+                if (landed) landed.style.visibility = '';
+                if (bubble) bubble.style.visibility = '';
+                wordCard = null;
+            }, ms + 20);
+        }
+    }
 
     /*
      * The screen drawn again where it stands.
@@ -3002,11 +3355,6 @@ function catalog(container) {
         // Filled by the cards as they are drawn -- see growTiles
         growing = [];
 
-        // Every bubble on the screen is about to be thrown away, the swollen one
-        // included. What is still being said goes on being said; there is just
-        // nothing left to take back down afterwards.
-        swollen = null;
-
         const unfold = unfolding;
         unfolding = null;
 
@@ -3066,7 +3414,7 @@ function catalog(container) {
                 ${WORDMARK}
             </h1>
             <div class="dict-header-actions" style="display: flex; align-items: center;">
-                ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${GEAR_BOX}px; height: ${GEAR_BOX}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" title="${tr('settings')}">${GEAR}</button>` : ''}
+                ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${GEAR_BOX}px; height: ${GEAR_BOX}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" aria-label="${tr('settings')}">${GEAR}</button>` : ''}
             </div>
         </div>`);
 
@@ -3179,7 +3527,7 @@ function catalog(container) {
          */
         const sectionHead = $(container, `<div class="dict-sets-head" style="display: flex; align-items: center; justify-content: space-between; gap: 6.8px; padding: 19.7px 0 0 3.6px;">
                 <h2 style="margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: ${palette.heading};">${tr('yourSets')}</h2>
-                <button class="dict-add-set-btn" id="add-set-btn" style="flex: none; height: 29px; padding: 0 6.8px; background: ${addBg}; color: ${palette.accentInk}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 15.3px; cursor: pointer; transition: background 0.2s;" title="${tr('newSetHint')}">${tr('newSet')}</button>
+                <button class="dict-add-set-btn" id="add-set-btn" style="flex: none; height: 29px; padding: 0 6.8px; background: ${addBg}; color: ${palette.accentInk}; border: none; border-radius: 10.2px; font-family: inherit; font-weight: 600; font-size: 15.3px; cursor: pointer; transition: background 0.2s;">${tr('newSet')}</button>
             </div>`);
 
         sectionHead.querySelector('#add-set-btn').addEventListener('click', toggleNewSet);
@@ -3829,7 +4177,7 @@ function catalog(container) {
                 ${after || ''}
             </div>`;
 
-        const sizeBtn = (cls, side, step, title, path) => `<button class="${cls}" data-press="${side}" data-side="${side}" data-step="${step}" title="${title}" aria-label="${title}" style="display: inline-flex; align-items: center; justify-content: center; width: 23px; height: 23px; padding: 0; background: transparent; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 7px; cursor: pointer;">
+        const sizeBtn = (cls, side, step, title, path) => `<button class="${cls}" data-press="${side}" data-side="${side}" data-step="${step}" aria-label="${title}" style="display: inline-flex; align-items: center; justify-content: center; width: 23px; height: 23px; padding: 0; background: transparent; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 7px; cursor: pointer;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="${path}"></path></svg>
             </button>`;
 
@@ -3947,7 +4295,7 @@ function catalog(container) {
             store.setView(set, changes);
             Object.entries(changes).forEach(([what, value]) => track('view', set.id, what, Number(value)));
 
-            redrawBubbles(card, set, true);
+            redrawBubbles(card, set);
             settle();
         };
 
@@ -4315,7 +4663,7 @@ function catalog(container) {
      * nothing to add.
      */
     function sizeRow() {
-        const button = (cls, sign, label) => `<button class="${cls}" type="button" aria-label="${label}" title="${label}" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; font-family: inherit; font-size: 15.4px; font-weight: 600; line-height: 1; color: ${palette.softColor}; cursor: pointer;">${sign}</button>`;
+        const button = (cls, sign, label) => `<button class="${cls}" type="button" aria-label="${label}" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; font-family: inherit; font-size: 15.4px; font-weight: 600; line-height: 1; color: ${palette.softColor}; cursor: pointer;">${sign}</button>`;
 
         return `<div class="dict-size-row" style="display: flex; align-items: center; gap: 5.1px; margin-top: 8.5px;">
                     <div style="flex: 1; min-width: 0; margin-bottom: -3.4px;">${settingsCaption(tr('appSize'))}</div>
@@ -4456,7 +4804,7 @@ function catalog(container) {
                 </div>
             </div>` : '';
 
-        const arrow = past.length ? `<button class="dict-sync-list" aria-expanded="${pastOpen}" title="${tr('codesList')}" style="position: absolute; right: 3.4px; top: 50%; translate: 0 -50%; display: flex; align-items: center; justify-content: center; width: 22.2px; height: 22.2px; padding: 0; background: transparent; border: none; color: ${palette.softColor}; cursor: pointer;">
+        const arrow = past.length ? `<button class="dict-sync-list" aria-expanded="${pastOpen}" aria-label="${tr('codesList')}" style="position: absolute; right: 3.4px; top: 50%; translate: 0 -50%; display: flex; align-items: center; justify-content: center; width: 22.2px; height: 22.2px; padding: 0; background: transparent; border: none; color: ${palette.softColor}; cursor: pointer;">
                 <span class="dict-sync-list-chevron" style="display: block; rotate: ${pastOpen ? -90 : 90}deg; transition: rotate 0.18s ease-out;">${CHEVRON}</span>
             </button>` : '';
 
@@ -4538,8 +4886,8 @@ function catalog(container) {
                 <div class="dict-settings-head" style="display: flex; justify-content: space-between; align-items: center; gap: 10.2px; margin-bottom: 8.5px;">
                     <div class="dict-settings-title" style="font-size: 14.3px; font-weight: 700; color: ${palette.heading};">${tr('settings')}</div>
                     <div style="display: flex; align-items: center; gap: 5.1px; flex: none;">
-                        <button class="dict-theme-row" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; cursor: pointer; color: ${palette.softColor};" title="${tr(theme.isDark() ? 'themeDark' : 'themeLight')}">${palette.themeIcon}</button>
-                        <button class="dict-mute-btn" id="mute-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; cursor: pointer; color: ${palette.softColor};" title="${tr(speech.muted() ? 'soundOff' : 'soundOn')}">${speech.muted() ? SPEAKER_OFF : SPEAKER}</button>
+                        <button class="dict-theme-row" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; cursor: pointer; color: ${palette.softColor};" aria-label="${tr(theme.isDark() ? 'themeDark' : 'themeLight')}">${palette.themeIcon}</button>
+                        <button class="dict-mute-btn" id="mute-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 25.6px; height: 25.6px; flex: none; padding: 0; background: transparent; border: 1px solid ${palette.softBorder}; border-radius: 8.5px; cursor: pointer; color: ${palette.softColor};" aria-label="${tr(speech.muted() ? 'soundOff' : 'soundOn')}">${speech.muted() ? SPEAKER_OFF : SPEAKER}</button>
                     </div>
                 </div>
                 ${platformStrip()}
@@ -4987,8 +5335,9 @@ function catalog(container) {
      * row. From 26 October 2026 until then the row was the games pinned to the
      * set, and the rest were in a dialog behind a last tile, "All games",
      * which held a line on what each is for and a pin beside it; the lines
-     * are the tiles' hints now (`title`, from `pitch` in registry.js), and
-     * what was pinned (`pinned` on a set) is left where it is and read by
+     * were the tiles' tooltips after that (from `pitch` in registry.js) until
+     * 19 December 2026, when the owner took every tooltip out of the app and
+     * they went unshown, and what was pinned (`pinned` on a set) is left where it is and read by
      * nothing -- see docs/ARCHITECTURE.md, "Список — не полка".
      *
      * A game can be kept off it (ROW_HIDDEN) and stay where it is otherwise,
@@ -5568,7 +5917,7 @@ function catalog(container) {
                     <div style="display: flex; align-items: center; gap: 30.6px; min-width: 0;"><span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; white-space: nowrap; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>${guided ? `<span style="display: inline-flex; align-items: center; gap: 8.5px;">${modeSwitch}${gensBadge(mode !== 'ai')}</span>` : ''}</div>
                     <div class="set-edit-actions" style="display: flex; align-items: center; gap: 5.1px;">
                         <button class="set-save-btn"${saveHidden ? ' hidden' : ''} style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
-                        <button class="set-cancel-btn" title="${tr('cancel')}" aria-label="${tr('cancel')}" style="display: inline-flex; align-items: center; justify-content: center; width: 23.9px; height: 23.9px; margin-right: -5.1px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">
+                        <button class="set-cancel-btn" aria-label="${tr('cancel')}" style="display: inline-flex; align-items: center; justify-content: center; width: 23.9px; height: 23.9px; margin-right: -5.1px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">
                             <svg width="13.7" height="13.7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                         </button>
                     </div>
@@ -6007,10 +6356,10 @@ function catalog(container) {
             // bubbles scrolled inside the set by then, and a long set no longer
             // stretched the list. A long set stands three rows tall now, and
             // opens from a chip after them -- see WORDS_ROWS.
-            const buttons = `<button class="set-edit-btn" title="${tr('edit')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
+            const buttons = `<button class="set-edit-btn" aria-label="${tr('edit')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
                             <svg class="set-edit-svg" width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                         </button>
-                        <button class="set-view-btn" title="${tr('viewOptions')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: ${viewFor === String(set.id) ? palette.softBg : 'transparent'}; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
+                        <button class="set-view-btn" aria-label="${tr('viewOptions')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: ${viewFor === String(set.id) ? palette.softBg : 'transparent'}; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
                             <svg width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         </button>`;
 
@@ -6134,7 +6483,7 @@ function catalog(container) {
                         const cls = g.soon ? 'set-soon-btn' : locked ? 'set-locked-btn' : 'set-play-btn';
 
                         // A locked game has no way back in either, and does not say so
-                        return tileBtn(cls, '', g.title, `data-game="${g.id}" title="${tr('pitch_' + g.id, null, g.pitch)}"`, !locked && unfinished(g), locked);
+                        return tileBtn(cls, '', g.title, `data-game="${g.id}"`, !locked && unfinished(g), locked);
                     }).join('')}
                 </div>
             `);
@@ -6408,7 +6757,7 @@ function catalog(container) {
         //
         // A link where a star goes somewhere, and a button where it does not.
         const starPress = (stars) => {
-            const said = `class="dict-rate-star" data-press="${stars}" title="${tr('starsOf', { n: stars })}" aria-label="${tr('rateStars', { n: stars })}"`;
+            const said = `class="dict-rate-star" data-press="${stars}" aria-label="${tr('rateStars', { n: stars })}"`;
 
             return stars > 3
                 ? `<a ${said} href="${STORE_REVIEWS}" target="_blank" rel="noopener noreferrer" style="display: block;">${star}</a>`
@@ -6496,7 +6845,7 @@ function catalog(container) {
 
         const box = $(parent, `<div class="dict-rate" style="display: flex; align-items: flex-end; gap: 6.8px; margin: 20.4px 0 15.3px;">
             <textarea class="dict-feedback-text" rows="1" dir="auto" maxlength="${FEEDBACK_MAX}" placeholder="${prompt}" aria-label="${prompt}" style="flex: 1; min-width: 0; box-sizing: border-box; min-height: ${HEIGHT}px; max-height: 120px; padding: ${(HEIGHT - LINE - 2) / 2}px 6.8px; background: ${palette.inputBg}; color: ${palette.inputText}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; font-family: inherit; font-size: 12.8px; line-height: ${LINE}px; outline: none;"></textarea>
-            <button class="dict-feedback-send" title="${tr('send')}" aria-label="${tr('send')}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: ${HEIGHT + 6.8}px; height: ${HEIGHT}px; padding: 0; background: transparent; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px;">${SEND_PLANE}</button>
+            <button class="dict-feedback-send" aria-label="${tr('send')}" style="flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: ${HEIGHT + 6.8}px; height: ${HEIGHT}px; padding: 0; background: transparent; color: ${palette.softColor}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px;">${SEND_PLANE}</button>
         </div>`);
 
         const text = box.querySelector('.dict-feedback-text');
@@ -6881,7 +7230,7 @@ function catalog(container) {
 
         const open = session && session.setId;
 
-        return sets
+        const ordered = sets
             .map((set, order) => ({
                 set: set,
                 order: order,
@@ -6893,6 +7242,13 @@ function catalog(container) {
             }))
             .sort((a, b) => (b.touched - a.touched) || (a.order - b.order))
             .map(row => row.set);
+
+        // A word answered on this screen (see openWordCard) leaves the list as it stood: a set the order was held
+        // without -- one made since -- comes first, as a new set does, and the rest keep their places
+        if (!heldOrder) return ordered;
+
+        const place = (set) => heldOrder.indexOf(String(set.id));
+        return ordered.sort((a, b) => place(a) - place(b));
     }
 
     /*

@@ -94,9 +94,10 @@ function page() {
     /*
      * A dot of the row along the top of a game: one to a word of the session,
      * and the dot of the word in play grown to hold its stage -- the figure
-     * alone, what it is in the tooltip, and only while the dot is waiting for
-     * its answer. Once it takes the colour of one, the figure goes. Snake's from
-     * 2 November 2026, every game's since the 6th (the owner's calls).
+     * alone, and only while the dot is waiting for its answer. Once it takes the
+     * colour of one, the figure goes. Snake's from 2 November 2026, every game's
+     * since the 6th (the owner's calls). What the figure is was said in a tooltip
+     * until 19 December 2026, when the owner took every tooltip out of the app.
      *
      * Grown rather than scaled, as the dot in play was until it held a figure
      * (scale 1.15): a figure has to be its own size to be read.
@@ -112,13 +113,13 @@ function page() {
     page.DOT_GAP = 4.5;
     page.DOT_FIGURE = 8.5;
 
-    page.dotHtml = (cls, bg, current, word, palette, hint) => {
+    page.dotHtml = (cls, bg, current, word, palette) => {
         const size = current ? page.DOT_NOW : page.DOT;
         const waiting = current && bg === palette.dotIdle;
         const ring = current ? `outline: 1px solid ${palette.cursor};` : '';
         const stage = waiting ? spacedRepetitions.getWordStats(word).stage || 0 : '';
 
-        return `<div class="${cls}"${waiting ? ` title="${hint}"` : ''} style="display: flex; align-items: center; justify-content: center; width: ${size}px; height: ${size}px; border-radius: 50%; background: ${bg}; ${ring} color: ${palette.stageInk}; font-size: ${page.DOT_FIGURE}px; font-weight: 800; line-height: 1; overflow: hidden; cursor: default; font-variant-numeric: tabular-nums; transition: all 0.2s; flex-shrink: 0;">${stage}</div>`;
+        return `<div class="${cls}" style="display: flex; align-items: center; justify-content: center; width: ${size}px; height: ${size}px; border-radius: 50%; background: ${bg}; ${ring} color: ${palette.stageInk}; font-size: ${page.DOT_FIGURE}px; font-weight: 800; line-height: 1; overflow: hidden; cursor: default; font-variant-numeric: tabular-nums; transition: all 0.2s; flex-shrink: 0;">${stage}</div>`;
     };
 
     /*
@@ -142,12 +143,50 @@ function page() {
         // in particular.
         const end = $(header, `<div class="game-header-end" style="display: flex; flex: 1; justify-content: flex-end; align-items: center;"></div>`);
 
-        const btn = $(end, `<button class="game-settings-btn" id="settings-btn" title="Settings" style="display: inline-flex; align-items: center; justify-content: center; width: 29px; height: 29px; flex: none; padding: 0; background: transparent; border: 1px solid ${border}; border-radius: 10.2px; color: ${colour}; cursor: pointer;">${GEAR}</button>`);
+        const btn = $(end, `<button class="game-settings-btn" id="settings-btn" aria-label="Settings" style="display: inline-flex; align-items: center; justify-content: center; width: 29px; height: 29px; flex: none; padding: 0; background: transparent; border: 1px solid ${border}; border-radius: 10.2px; color: ${colour}; cursor: pointer;">${GEAR}</button>`);
 
         gameLines = lines || [];
         btn.addEventListener('click', () => (panelOpen() ? closeSettings() : openSettings(btn)));
 
         return btn;
+    };
+
+    /*
+     * The gear turned over to show the speaker struck through for SILENCED_FOR, and turned back: a game's way of
+     * saying that a sound of its own has just gone quiet by itself -- Flashcards' boxes stop rustling after the
+     * ninth hop (the owner, 19 December 2026). Nothing is switched, the settings are as they were; the sound coming
+     * back is not shown. Each half of a turn is the button squeezed edge on and opened again with the other face,
+     * done by timers rather than by the animations' ends, which a page out of sight never reaches. Without motion,
+     * the face is changed and changed back, and nothing turns.
+     */
+    const SILENCED_FOR = 500;
+    const HALF_TURN = 150;
+
+    page.showSilenced = () => {
+        const btn = document.querySelector('.game-settings-btn');
+        if (!btn || btn.dataset.turning) return;
+
+        btn.dataset.turning = '1';
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const half = still ? 0 : HALF_TURN;
+        let spin = null;
+        const stop = () => {
+            if (spin) spin.cancel();
+            spin = null;
+        };
+        const turn = (from, to) => {
+            stop();
+            if (!still) spin = btn.animate([{ transform: `perspective(90px) rotateY(${from}deg)` }, { transform: `perspective(90px) rotateY(${to}deg)` }], { duration: half, easing: from ? 'ease-out' : 'ease-in', fill: 'forwards' });
+        };
+
+        turn(0, 90);
+        setTimeout(() => { btn.innerHTML = SPEAKER_OFF; turn(-90, 0); }, half);
+        setTimeout(() => turn(0, 90), half * 2 + SILENCED_FOR);
+        setTimeout(() => { btn.innerHTML = GEAR; turn(-90, 0); }, half * 3 + SILENCED_FOR);
+        setTimeout(() => {
+            stop();
+            delete btn.dataset.turning;
+        }, half * 4 + SILENCED_FOR + 20);
     };
 
     let gameLines = [];
@@ -217,7 +256,7 @@ function page() {
         return `<div class="game-volume" data-name="${line.name}" role="slider" tabindex="0" aria-label="${line.label}, volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${level}" style="${row} gap: 0; position: relative; cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none;">
             <span style="flex: 1; min-width: 0; pointer-events: none;">${line.label}</span>
             <span class="game-volume-rule" aria-hidden="true" style="align-self: stretch; flex: none; width: 1px; margin: -6.8px ${SWITCH_AIR}px -6.8px 10.2px; background: ${c.edge}; pointer-events: none;"></span>
-            <button class="game-setting" data-press="${line.name}" aria-pressed="${on}" title="${on ? 'On' : 'Off'}" style="display: block; flex: none; padding: 0; background: transparent; border: none; cursor: pointer;">${switchHtml(on, c)}</button>
+            <button class="game-setting" data-press="${line.name}" aria-pressed="${on}" aria-label="${on ? 'On' : 'Off'}" style="display: block; flex: none; padding: 0; background: transparent; border: none; cursor: pointer;">${switchHtml(on, c)}</button>
         </div>`;
     }
 
@@ -353,8 +392,8 @@ function page() {
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 10.2px; margin-bottom: 5.1px;">
                 <div style="font-size: 14.3px; font-weight: 700;">Settings</div>
                 <div style="display: flex; align-items: center; gap: 5.1px; flex: none;">
-                    <button class="game-setting" data-press="theme" title="${theme.isDark() ? 'Dark theme' : 'Light theme'}" style="${chip}">${theme.isDark() ? MOON : SUN}</button>
-                    <button class="game-voice-btn" title="${speech.muted() ? 'Voice off' : 'Voice on'}" style="${chip}">${speech.muted() ? SPEAKER_OFF : SPEAKER}</button>
+                    <button class="game-setting" data-press="theme" aria-label="${theme.isDark() ? 'Dark theme' : 'Light theme'}" style="${chip}">${theme.isDark() ? MOON : SUN}</button>
+                    <button class="game-voice-btn" aria-label="${speech.muted() ? 'Voice off' : 'Voice on'}" style="${chip}">${speech.muted() ? SPEAKER_OFF : SPEAKER}</button>
                 </div>
             </div>
             ${allLines().map(line => lineHtml(line, c)).join('')}
@@ -489,6 +528,11 @@ function page() {
             if (e.key === 'Escape') closeSettings();
         };
         document.addEventListener('keydown', onKey);
+
+        // The game told that it is under the panel's wash, so that what it keeps moving on its own can rest until the
+        // panel goes: Flashcards' garlands went on twinkling, and its boxes hopping, under the wash (the owner, 19
+        // December 2026)
+        if (module && module.covered) module.covered(true);
     }
 
     function closeSettings() {
@@ -497,6 +541,7 @@ function page() {
         if (!was) return;
 
         document.removeEventListener('keydown', onKey);
+        if (module && module.covered) module.covered(false);
 
         const panel = was.querySelector('.game-settings-panel');
         was.style.pointerEvents = 'none';
