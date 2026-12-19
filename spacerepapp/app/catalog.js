@@ -2388,10 +2388,12 @@ function catalog(container) {
      * more.
      *
      * `widest`: a row on something narrower than a bubble can grow to -- the
-     * card a word is answered on (see openWordCard), where the marks are drawn
-     * larger and fold at the card's width.
+     * card a word is answered on (see openWordCard), where the marks fold at
+     * the card's width; `scale`: how many of the page's pixels a unit takes
+     * there, the marks being drawn larger -- by the drawing's own size, not a
+     * CSS zoom, under which an old Safari measured them wrong (see flyMark).
      */
-    function marksSvg(marks, widest = MARK_WIDTH) {
+    function marksSvg(marks, widest = MARK_WIDTH, scale = 1) {
         const icons = (marks || []).map(mark => MARK_ICONS[mark]).filter(Boolean);
         if (icons.length === 0) return '';
 
@@ -2428,7 +2430,7 @@ function catalog(container) {
             }).join('');
         }).join('');
 
-        return `<svg class="bubble-progress" width="${round(width)}" height="${round(height)}" viewBox="0 0 ${round(width)} ${round(height)}" style="display: block; overflow: visible;">${drawn}</svg>`;
+        return `<svg class="bubble-progress" width="${round(width * scale)}" height="${round(height * scale)}" viewBox="0 0 ${round(width)} ${round(height)}" style="display: block; overflow: visible;">${drawn}</svg>`;
     }
 
     /**
@@ -2882,8 +2884,12 @@ function catalog(container) {
      * does not load one.
      */
     const WORD_CARD_W = 268;
-    const WORD_CARD_H = 170;
-    const WORD_CARD_PAD = 16;
+    const WORD_CARD_H = 180;
+
+    // The room round what is on the card (the owner, 19 December 2026: more of it; 16 at first), and between the
+    // text and the marks under it (more of it too, the same day; 10 at first)
+    const WORD_CARD_PAD = 24;
+    const WORD_CARD_GAP = 16;
     const WORD_CARD_TYPE = 30;
     const WORD_CARD_TYPE_LEAST = 13;
 
@@ -2910,30 +2916,33 @@ function catalog(container) {
      * of the flight and spent the rest shaking on the spot: the throw is what is seen of it.
      *
      * It leaves the button large and comes down to its own size evenly over the whole throw, the size going by
-     * the time and not by the way (the owner, the same day: slower, larger at first, and smaller as it goes; it
-     * was 1.7 times its size over 0.82 s, and shrank with the way, which was most of it in the first moment)
+     * the time and not by the way (the owner, the same day: larger at first and smaller as it goes; it was 1.7
+     * times its size and shrank with the way, which was most of it in the first moment). The same day the flight
+     * was slowed to 1.15 s and put back to the speed it had; and it went past its place by 15% of the way, which
+     * took it up onto the word above the marks (the owner), and goes 4% now.
      */
-    const MARK_FLY = 1150;
+    const MARK_FLY = 820;
     const MARK_FLY_FIRST = 40;
-    const MARK_FLY_NEXT = 140;
+    const MARK_FLY_NEXT = 120;
     const MARK_FLY_SIZE = 3;
     const MARK_SEEN = 300;
-    const MARK_THROW = 0.5;
-    const MARK_PAST = 0.15;
-    const MARK_ARC = 0.18;
+    const MARK_ROOM = 380;
+    const MARK_THROW = 0.45;
+    const MARK_PAST = 0.04;
+    const MARK_ARC = 0.22;
 
     // How far along the way (1 is the place), how far out on the arc, and how large, at each of 41 steps of the
     // flight. Settling, the size swings a little against the way: a mark that comes back squashes, and stretches
     const MARK_PATH = Array.from({ length: 41 }, (_, i) => {
         const t = i / 40;
-        if (i === 40) return { way: 1, bow: 0, size: 1 };
+        if (i === 40) return { way: 1, bow: 0, scale: 1 };
         if (t <= MARK_THROW) {
             const u = t / MARK_THROW;
-            return { way: (1 + MARK_PAST) * (1 - Math.pow(1 - u, 2)), bow: Math.sin(Math.PI * u), size: MARK_FLY_SIZE - (MARK_FLY_SIZE - 1) * u };
+            return { way: (1 + MARK_PAST) * (1 - Math.pow(1 - u, 3)), bow: Math.sin(Math.PI * u), scale: MARK_FLY_SIZE - (MARK_FLY_SIZE - 1) * u };
         }
         const u = (t - MARK_THROW) / (1 - MARK_THROW);
         const way = 1 + MARK_PAST * Math.exp(-5 * u) * Math.cos(3 * Math.PI * u);
-        return { way, bow: 0, size: 1 - (way - 1) * 0.8 };
+        return { way, bow: 0, scale: 1 - (way - 1) * 2 };
     });
 
 
@@ -2996,9 +3005,9 @@ function catalog(container) {
 
     // One side of the card: the text with its speaker, the marks under it. The speaker takes the text's colour
     function cardFaceHtml(text, lang, ink, look, back) {
-        return `<span class="word-card-face" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: ${WORD_CARD_PAD}px; border-radius: 14px; background-color: ${look.fill}; color: ${ink}; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: background-color 0.35s ease-out, color 0.35s ease-out;${back ? ' transform: rotateX(180deg);' : ''}">
+        return `<span class="word-card-face" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${WORD_CARD_GAP}px; padding: ${WORD_CARD_PAD}px; border-radius: 14px; background-color: ${look.fill}; color: ${ink}; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: background-color 0.35s ease-out, color 0.35s ease-out;${back ? ' transform: rotateX(180deg);' : ''}">
             <span class="word-card-text" style="display: block; max-width: 100%; font-size: ${WORD_CARD_TYPE}px; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere;">${speech.speakerHtml(text, lang, 'currentColor', CARD_SAY)}${text ? escapeText(text) : '—'}</span>
-            <span class="word-card-marks" style="display: flex; justify-content: center; zoom: ${WORD_CARD_MARKS};">${marksSvg(look.marks, WORD_CARD_MARK_ROOM)}</span>
+            <span class="word-card-marks" style="display: flex; justify-content: center; min-height: ${MARK_LINE * WORD_CARD_MARKS}px;">${marksSvg(look.marks, WORD_CARD_MARK_ROOM, WORD_CARD_MARKS)}</span>
         </span>`;
     }
 
@@ -3006,7 +3015,7 @@ function catalog(container) {
     function fitCardFace(face) {
         const text = face.querySelector('.word-card-text');
         const marks = face.querySelector('.word-card-marks');
-        const room = face.clientHeight - WORD_CARD_PAD * 2 - (marks.offsetHeight ? marks.offsetHeight + 10 : 0);
+        const room = face.clientHeight - WORD_CARD_PAD * 2 - marks.offsetHeight - WORD_CARD_GAP;
 
         let size = WORD_CARD_TYPE;
         text.style.fontSize = `${size}px`;
@@ -3056,7 +3065,7 @@ function catalog(container) {
 
         const overlay = $(`<div class="word-card-overlay" style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 100; display: flex; align-items: center; justify-content: center;">
             <div class="word-card-wash" style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(15, 23, 42, 0.55);"></div>
-            <div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px;">
+            <div class="word-card-table" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px;">
                 <button type="button" class="word-card" style="position: relative; display: block; width: ${WORD_CARD_W}px; height: ${WORD_CARD_H}px; padding: 0; border: none; background: none; perspective: 1000px; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent;">
                     <span class="word-card-inner" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);">
                         ${cardFaceHtml(word.original, lang, look.ink, look, false)}
@@ -3075,6 +3084,7 @@ function catalog(container) {
         const inner = overlay.querySelector('.word-card-inner');
         const buttons = overlay.querySelector('.word-card-buttons');
         const faces = [...overlay.querySelectorAll('.word-card-face')];
+        const table = overlay.querySelector('.word-card-table');
 
         faces.forEach(fitCardFace);
 
@@ -3131,7 +3141,7 @@ function catalog(container) {
             let same = 0;
             while (same < before.length && same < now.marks.length && before[same] === now.marks[same]) same++;
 
-            const pressed = (result ? know : dunno).getBoundingClientRect();
+            const pressed = result ? know : dunno;
             let landed = 0;
 
             faces.forEach((face, i) => {
@@ -3139,9 +3149,13 @@ function catalog(container) {
                 face.style.color = i ? now.sub : now.ink;
 
                 const marks = face.querySelector('.word-card-marks');
-                marks.innerHTML = marksSvg(now.marks, WORD_CARD_MARK_ROOM);
+                const shown = !still && face === faces[turned ? 1 : 0];
+                const was = shown ? marksAt(marks) : [];
 
-                if (still || face !== faces[turned ? 1 : 0]) return;
+                marks.innerHTML = marksSvg(now.marks, WORD_CARD_MARK_ROOM, WORD_CARD_MARKS);
+
+                if (!shown) return;
+                makeRoom(marks, was, same);
                 [...marks.querySelectorAll('use')].slice(same).forEach((mark, k) => {
                     landed = Math.max(landed, flyMark(mark, pressed, MARK_FLY_FIRST + k * MARK_FLY_NEXT));
                 });
@@ -3157,32 +3171,87 @@ function catalog(container) {
 
         /*
          * A mark of the card out of the button: a copy of it, laid over the card, thrown from the middle of the
-         * button to the mark's place along a shallow arc, a little past it, and sprung back into it (MARK_PATH);
-         * three times its size as it leaves, coming down to its own over the throw. The mark itself shows as the copy lands on it.
-         * Measured on the screen, divided back into the card's pixels (the page is shown at a zoom). Hands back when
-         * it is down, in ms from now
+         * button to the mark's place along a shallow arc out to the right, so that it comes into its place from the
+         * right, a little past it, and sprung back into it (MARK_PATH); three times its size as it leaves, coming
+         * down to its own over the throw. The mark itself shows as the copy lands on it. Hands back when it is down,
+         * in ms from now.
+         *
+         * Placed in the layout's own pixels, walked up the offsets from the button and from the row of marks to the
+         * table they stand on, and the mark's place in its drawing read off its attributes -- nothing measured on the
+         * screen. The page is shown at a zoom (see app.css), and the first flight, measured on the screen, went above
+         * its place on an old iPhone, the real mark then showing in its own (the owner, 19 December 2026)
          */
-        function flyMark(mark, from, delay) {
-            const to = mark.getBoundingClientRect();
-            const box = overlay.getBoundingClientRect();
-            if (!to.width || !box.width) return 0;
+        function within(el) {
+            let x = 0;
+            let y = 0;
+            for (let at = el; at && at !== table; at = at.offsetParent) {
+                x += at.offsetLeft;
+                y += at.offsetTop;
+            }
+            return { x, y };
+        }
 
-            const zoom = box.width / overlay.offsetWidth;
-            const size = to.width / zoom;
-            const x = (to.left - box.left) / zoom;
-            const y = (to.top - box.top) / zoom;
-            const dx = (from.left + from.width / 2 - box.left) / zoom - size / 2 - x;
-            const dy = (from.top + from.height / 2 - box.top) / zoom - size / 2 - y;
+        // Where each mark of a row stands, in the table's pixels: the row is centred on the card, and grows from
+        // the middle as a mark is added
+        function marksAt(row) {
+            const drawing = row.querySelector('svg');
+            if (!drawing) return [];
 
-            const flyer = $(overlay, `<svg viewBox="0 0 10 10" width="${size}" height="${size}" aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; overflow: visible; pointer-events: none; z-index: 2;"><use href="${mark.getAttribute('href')}" width="10" height="10" /></svg>`);
+            const at = within(row);
+            const left = at.x + (row.clientWidth - drawing.getAttribute('width')) / 2;
 
-            // Out to one side of the straight line, by MARK_ARC of its length
-            const nx = -dy * MARK_ARC;
-            const ny = dx * MARK_ARC;
+            return [...drawing.querySelectorAll('use')].map(use => ({
+                x: left + (+use.getAttribute('x') || 0) * WORD_CARD_MARKS,
+                y: at.y + (+use.getAttribute('y') || 0) * WORD_CARD_MARKS
+            }));
+        }
+
+        /*
+         * The marks there were, moved over to make room for the new one rather than jumping: each starts where it
+         * stood and slides to its new place, as if the new mark's place were opening -- the row being centred,
+         * every one of them goes half the new mark's width to the left (the owner, 19 December 2026; they jumped
+         * until then). Over MARK_ROOM from the answer, so that the place is open by the time the mark flying into
+         * it comes down. In the drawing's own units, which a transform on a mark is read in
+         */
+        function makeRoom(row, was, kept) {
+            const now = marksAt(row);
+            const uses = row.querySelectorAll('use');
+
+            for (let i = 0; i < kept && i < was.length && i < now.length; i++) {
+                const dx = (was[i].x - now[i].x) / WORD_CARD_MARKS;
+                const dy = (was[i].y - now[i].y) / WORD_CARD_MARKS;
+                if (!dx && !dy) continue;
+
+                uses[i].animate([
+                    { transform: `translate(${dx}px, ${dy}px)` },
+                    { transform: 'translate(0px, 0px)' }
+                ], { duration: MARK_ROOM, easing: 'ease-in-out' });
+            }
+        }
+
+        function flyMark(mark, button, delay) {
+            const row = mark.closest('.word-card-marks');
+            const drawing = mark.closest('svg');
+            if (!row || !drawing) return 0;
+
+            const unit = WORD_CARD_MARKS;
+            const size = (+mark.getAttribute('width') || MARK_LINE) * unit;
+            const at = within(row);
+            const x = at.x + (row.clientWidth - drawing.getAttribute('width')) / 2 + (+mark.getAttribute('x') || 0) * unit;
+            const y = at.y + (+mark.getAttribute('y') || 0) * unit;
+
+            const from = within(button);
+            const dx = from.x + button.offsetWidth / 2 - size / 2 - x;
+            const dy = from.y + button.offsetHeight / 2 - size / 2 - y;
+
+            const flyer = $(table, `<svg viewBox="0 0 10 10" width="${size}" height="${size}" aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; overflow: visible; pointer-events: none; z-index: 2;"><use href="${mark.getAttribute('href')}" width="10" height="10" /></svg>`);
+
+            // Out to the right of the straight line, by MARK_ARC of its length
+            const side = Math.hypot(dx, dy) * MARK_ARC;
 
             mark.style.visibility = 'hidden';
-            flyer.animate(MARK_PATH.map(({ way, bow, size }, i) => ({
-                transform: `translate(${dx * (1 - way) + nx * bow}px, ${dy * (1 - way) + ny * bow}px) scale(${size})`,
+            flyer.animate(MARK_PATH.map(({ way, bow, scale }, i) => ({
+                transform: `translate(${dx * (1 - way) + side * bow}px, ${dy * (1 - way)}px) scale(${scale})`,
                 offset: i / (MARK_PATH.length - 1)
             })), { duration: MARK_FLY, delay, easing: 'linear', fill: 'both' });
 
