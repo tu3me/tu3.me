@@ -1028,9 +1028,11 @@ function flashcards(container) {
      * a CSS border cannot follow the cut point, and a clip-path cuts a
      * border off.
      */
-    function countTag(n, info) {
+    // `plain`: the tag of a box with nothing ready (white, not yellow) that says only how many cards the box holds -- the
+    // owner's mockup "Коробка" 2, 22 December 2026
+    function countTag(n, info, plain) {
         const p = boxTone(n, info);
-        const ready = info.ready > 0;
+        const ready = info.ready > 0 && !plain;
         const [top, foot] = ready ? p.tagReady : p.tag;
         const tip = 5.5;
         const cut = (point, shoulder) => `polygon(${shoulder}px 0, 100% 0, 100% 100%, ${shoulder}px 100%, ${point}px 50%)`;
@@ -1039,7 +1041,7 @@ function flashcards(container) {
         return `<span style="display: inline-flex; padding: 1px; background: ${p.boxLine}; clip-path: ${cut(0, tip)}; -webkit-clip-path: ${cut(0, tip)}; transform: rotate(${tilt}deg);">`
             + `<span style="position: relative; display: inline-flex; align-items: baseline; padding: 1.8px 4.4px 1.6px ${tip + 4.2}px; background: linear-gradient(180deg, ${top}, ${foot}); color: ${ready ? p.tagReadyInk : p.tagInk}; clip-path: ${cut(0.4, tip - 0.6)}; -webkit-clip-path: ${cut(0.4, tip - 0.6)}; white-space: nowrap; font-variant-numeric: tabular-nums;">`
             + `<span style="position: absolute; left: ${tip - 1.4}px; top: 50%; width: 3.2px; height: 3.2px; margin-top: -1.6px; box-sizing: border-box; border-radius: 50%; background: ${p.kraftMid}; border: 0.8px solid ${p.boxLine};"></span>`
-            + `<span>${info.ready}</span><span style="opacity: 0.7;">/${info.total}</span>`
+            + (plain ? `<span>${info.total}</span>` : `<span>${info.ready}</span><span style="opacity: 0.7;">/${info.total}</span>`)
             + `</span></span>`;
     }
 
@@ -1307,7 +1309,7 @@ function flashcards(container) {
         // the interval, a middle dot and the count of cards in the box, with no yellow label. Both layouts are drawn and the
         // page's switch (html[data-box]) shows one of them, so that the shelf's own redraws (refreshBoxes) need no change
         const line = `<span class="foot-new" style="display: none; align-items: center; gap: ${L.footGap}px; color: ${p.stampInk}; white-space: nowrap;"><span>${n}</span>${CLOCK(L.footIcon, p.stampInk)}<span style="margin-left: -1.5px;">${spanText(n)}</span><span>&middot;</span><span>${info.total}</span></span>`;
-        const foot = `<span class="flashcards-box-foot" style="position: absolute; left: 0; right: 0; bottom: ${L.footBottom}px; display: flex; align-items: center; justify-content: center; gap: ${L.footGap}px; font-size: ${L.footFont}px; font-weight: 700; line-height: 1;"><span class="foot-old" style="display: inline-flex; align-items: center; gap: ${L.footGap}px;">${span}${pill}</span>${line}</span>`;
+        const foot = `<span class="flashcards-box-foot" style="position: absolute; left: 0; right: 0; bottom: ${L.footBottom}px; display: flex; align-items: center; justify-content: center; gap: ${L.footGap}px; font-size: ${L.footFont}px; font-weight: 700; line-height: 1;"><span class="foot-old" style="display: inline-flex; align-items: center; gap: ${L.footGap}px;">${span}${pill}</span><span class="foot-white" style="display: none; align-items: center; gap: ${L.footGap}px;">${span}${countTag(n, info, true)}</span>${line}</span>`;
 
         const garland = info.strung ? garlandSvg(n, L) : null;
         const lights = garland && garland.lights ? `<svg class="flashcards-box-lights" width="${L.w}" height="${L.boxH}" viewBox="0 0 ${L.w} ${L.boxH}" aria-hidden="true" style="position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none;">${garland.lights}</svg>` : '';

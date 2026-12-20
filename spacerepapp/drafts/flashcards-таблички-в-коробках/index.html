@@ -43,6 +43,9 @@
         html[data-box="1"] .foot-old, html[data-box="1"] .flashcards-box-number { display: none !important; }
         html[data-box="1"] .foot-new { display: inline-flex !important; }
         html[data-box="1"] .flashcards-box-foot { bottom: 4px !important; }
+        /* Коробка 2: the old foot, but its label is the white one of a box with nothing ready and holds only the count */
+        html[data-box="2"] .foot-old { display: none !important; }
+        html[data-box="2"] .foot-white { display: inline-flex !important; }
         html[data-tabs="0"] .flashcards-tab { display: none !important; }
     </style>
 </head>
@@ -129,9 +132,10 @@
                 + shown.map((n) => `html[data-tabs="3"] .flashcards-tab-clip[data-n="${n}"] .flashcards-tab { --tab-x: ${right()}px; --tab-lean: ${lean()}deg; }`).join('\n');
             document.head.append(rule);
 
-            // Коробка: 0 the old foot (number in the corner, clock and interval, yellow count label), 1 the new one
-            const boxSet = checkbox(bar.querySelector('#box-label'), bar.querySelector('#box-sw'), ['старый', 'новый'], 'b', (v) => { document.documentElement.dataset.box = v; });
-            boxSet(['0', '1'].includes(query.get('b')) ? query.get('b') : '0');
+            // Коробка: 0 the old foot (number in the corner, clock and interval, yellow count label), 1 the new one, 2 the old one with
+            // a white label holding the count
+            const boxSet = checkbox(bar.querySelector('#box-label'), bar.querySelector('#box-sw'), ['старый', 'новый', 'старый, белый лейбл с числом'], 'b', (v) => { document.documentElement.dataset.box = v; });
+            boxSet(['0', '1', '2'].includes(query.get('b')) ? query.get('b') : '0');
 
             // Звук: 0 a wind for every tab (the card's whoosh in another timbre), 1 one wind for all of them, 2 the breath a box
             // makes when it hops on the shelf (sfx.gust(0, 25, ~0.015) in idleHops of the game) for every tab
