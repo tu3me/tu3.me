@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <!-- Макет каталога «широкий с флажками»: каталог приложения (app/index.html) без сервера и без хранилища браузера.
+         <base> ведёт все относительные адреса (core/, registry.js, <игра>/icon.js) в app/, поэтому заглушки из stub/
+         подключены адресом от app/. Ядро берётся из app/, править здесь нужно то, что отличает макет.
+
+         Опции (панель сверху, одна строка): Смартфон — 1 с рамкой, 2 без рамки (по умолчанию 2, как каталог выглядел до того).
+         Параметр адреса `f` (0 — с рамкой, 1 — без): в режиме «с рамкой» страница — рамка смартфона, а каталог живёт в iframe
+         на этом же адресе с `framed=1`, со своей прокруткой, как на экране телефона; в режиме «без рамки» каталог прямо в странице. -->
+    <base href="../../app/">
+    <meta name="viewport" content="width=380">
+    <meta name="theme-color" content="#0f172a">
+    <title>Каталог — широкий с флажками</title>
+    <script>
+        // Which mode this document is in, decided before anything else is loaded
+        (() => {
+            const query = new URLSearchParams(location.search);
+            window.__framed = query.has('framed');
+            // The address holds ONE parameter, the line of the options as the panel's title writes it: ?o=1.1 2.2 (a list's number, a dot,
+            // the number of its value from 1). Read here, ahead of everything: window.__asked maps "1" -> 1, "2" -> 2
+            window.__asked = new Map();
+            (query.get('o') || '').split(/[\s+]+/).filter(Boolean).forEach((token) => {
+                const dot = token.lastIndexOf('.');
+                if (dot > 0) window.__asked.set(token.slice(0, dot), Number(token.slice(dot + 1)));
+                // The values that are not numbers of a value in a list (5.1.18, 5.2.ff8800 or 5.2.auto) as they were written
+                if (dot > 0) (window.__askedRaw = window.__askedRaw || new Map()).set(token.slice(0, dot), token.slice(dot + 1));
+            });
+            window.__askedRaw = window.__askedRaw || new Map();
+            // With the frame, the top document is only the frame and the panel: the catalog is loaded by the document inside it
+            window.__phone = !window.__framed && window.__asked.get('1') === 1;
+            // Широкий (list 2, value 2): the shape of the sets of "Набор 3" in word-set-view/catalog-3.html -- see the rules below
+            if (window.__asked.get('2') === 2) document.documentElement.dataset.wide = '1';
+            // The panel of the page outside the frame tells the screen inside it by a message: from a local file (file://) the frame is
+            // another origin, its document cannot be reached from here, but a message gets through
+            const flag = (name, on) => {
+                if (on) document.documentElement.dataset[name] = '1';
+                else delete document.documentElement.dataset[name];
+                if (name === 'bar') window.__applyBar();
+            };
+            // Прогрессбар (list 3, value 2): the percent leaves the plate with the word count and takes the place of the last segment
+            // of the bar. Done on the cards the catalog has drawn (it draws them again by itself, so the cards are watched); each pass
+            // is idempotent and the old look is put back by the same pass
+            window.__applyBar = () => {
+                const on = document.documentElement.dataset.bar === '1';
+                document.querySelectorAll('.set-card').forEach((card) => {
+                    const plate = card.querySelector('.set-progress-text');
+                    const bar = card.querySelector('.set-progress-bar');
+                    if (!plate || !bar) return;
+                    const segments = bar.children;
+                    const mine = bar.querySelector('.set-progress-percent');
+                    if (!on) {
+                        if (mine) { if (mine.__step) mine.replaceWith(mine.__step); else mine.remove(); }
+                        if (plate.dataset.whole) { plate.textContent = plate.dataset.whole; delete plate.dataset.whole; }
+                        plate.style.animation = '';
+                        if (segments.length && segments[segments.length - 1].dataset.hid) {
+                            segments[segments.length - 1].style.display = '';
+                            delete segments[segments.length - 1].dataset.hid;
+                        }
+                        return;
+                    }
+                    if (mine || plate.dataset.whole !== undefined || card.__held) return;
+                    const whole = plate.textContent;
+                    const cut = whole.match(/^(.*?)\s*·\s*(\d+%)\s*$/) || null;
+                    plate.dataset.whole = whole;
+                    if (!cut) return;
+                    window.__setCount(card, plate, cut[1]);
+                    const last = segments[segments.length - 1];
+                    last.style.display = 'none';
+                    last.dataset.hid = '1';
+                    const pct = plate.cloneNode(false);
+                    pct.className = 'set-progress-percent';
+                    pct.removeAttribute('data-whole');
+                    pct.textContent = cut[2];
+                    // The slot of a segment (19px) is narrower than "100%", so the plate is as wide as its text and the others give way
+                    pct.style.flex = 'none';
+                    pct.style.padding = '2.6px 5px';
+                    pct.style.textAlign = 'center';
+                    pct.style.whiteSpace = 'nowrap';
+                    bar.append(pct);
+                });
+            };
+            // One segment of the bar after another, this many ms apart: in the run-in at the load (the app's own wave, set below to the same
+            // value in its code as it is loaded) and in the one after the first answer. The app has 60
+            const WAVE_MS = window.__WAVE_MS = 30;
+            // The pause of the app's own run-in (catalog.js: 150 + 60 * the number of the segment, in ms) is shortened here, without a change
+            // in the app's file and without reading it (a page opened as a file cannot read files): for the first seconds a timer with
+            // exactly such a delay is run after the delay of this page. Reading catalog.js to change the constant broke the page when it
+            // was opened from a file
+            const nativeTimeout = window.setTimeout;
+            const loadedAt = performance.now();
+            window.setTimeout = function (fn, ms, ...rest) {
+                const k = (ms - 150) / 60;
+                if (performance.now() - loadedAt < 4000 && Number.isInteger(k) && k >= 0 && k <= 13) ms = 150 + k * WAVE_MS;
+                return nativeTimeout.call(window, fn, ms, ...rest);
+            };
+            // The first repetition of a set with no progress. This is the app's own flow: a press on a word opens its card, an answer
+            // draws the screen anew (the set now has progress, drawn at once) and the card flies back into its bubble. The bar must not
+            // show the new state before the card is back: when the screen is drawn anew with progress in a set that had none, its bar is
+            // put back to the idle dots (the end state is kept), and when the card has landed (the overlay of the card is gone) the bar
+            // is played: the first segment is filled with its colour, the others come one after another as rings and signs, and at the
+            // end the percent appears
+            const titled = (card) => card.querySelector('h4')?.textContent;
+            const plateOf = (card) => card.querySelector('.set-progress-text');
+            const wholeOf = (card) => { const p = plateOf(card); return p.dataset.whole !== undefined ? p.dataset.whole : p.textContent; };
+            const hasProgress = (card) => !!card.querySelector('.set-progress-percent') || /·/.test(wholeOf(card));
+            const stepsOf = (card) => [...card.querySelectorAll('.set-progress-step')];
+            const lookOf = (steps) => steps.map((s) => [s.style.cssText, s.innerHTML]);
+            const countOf = (whole) => whole.replace(/\s*·.*$/, '');
+            const playing = new Map();
+            let watch = null;
+
+            // Back to the idle dots, the end state kept in `target`
+            const hold = (card, w) => {
+                const plate = plateOf(card);
+                const bar = card.querySelector('.set-progress-bar');
+                const whole = wholeOf(card);
+                w.target = { steps: lookOf(stepsOf(card)), whole, percent: (whole.match(/·\s*(\d+%)/) || [])[1] };
+                bar.querySelector('.set-progress-percent')?.remove();
+                [...bar.children].forEach((seg) => { if (seg.dataset.hid) { seg.style.display = ''; delete seg.dataset.hid; } });
+                // The last segment may be the plate of the old look (not in the list): it goes back to the look of the one before it
+                stepsOf(card).forEach((s, i) => { const was = w.idle[i] || w.idle[w.idle.length - 1]; s.style.cssText = was[0]; s.innerHTML = was[1]; });
+                window.__setCount(card, plate, countOf(whole));
+                // Set (even as plain count) so that the new bar does not cut the percent out of the plate on its own
+                plate.dataset.whole = countOf(whole);
+                card.__held = true;
+            };
+            // The new bar: the last dot is the plate with the percent. It starts as a dot like the others (idle, or a ring if the others
+            // wait as rings), grows from `from` to `to` ms while the bar fills in (the other segments give way a little at a time, so
+            // there is no jump), and when the wave reaches it the dot takes the colour of the plate and the number shows in it
+            const makePill = (card, dot, percent, whole, from, to, step) => {
+                const plate = plateOf(card);
+                const idle = getComputedStyle(dot);
+                const was = { colour: idle.backgroundColor, ring: idle.boxShadow, size: parseFloat(idle.width), high: parseFloat(idle.height) };
+                const look = getComputedStyle(plate);
+                const pct = plate.cloneNode(false);
+                pct.className = 'set-progress-percent';
+                pct.removeAttribute('data-whole');
+                pct.textContent = percent;
+                // The size it ends in is measured with the final look on
+                pct.style.cssText += '; flex: none; padding: 2.6px 5px; text-align: center; white-space: nowrap; box-sizing: content-box;';
+                dot.replaceWith(pct);
+                const box = pct.getBoundingClientRect();
+                const full = { width: box.width - 10, height: box.height - 5.2 };
+                const plateLook = { colour: look.backgroundColor, ink: look.color };
+                pct.__step = dot;
+                // Looks like the dot it replaces until the wave arrives (the colour animation is made at that moment, so this is set here)
+                pct.style.backgroundColor = was.colour;
+                pct.style.color = 'transparent';
+                pct.style.boxShadow = was.ring;
+                pct.style.cssText += '; overflow: hidden; display: flex; align-items: center; justify-content: center;';
+                // The widening runs through the whole wave, to the end of it; the colour and the number come as the wave arrives
+                pct.animate([
+                    { width: was.size + 'px', height: was.high + 'px', padding: '0px' },
+                    { width: full.width + 'px', height: full.height + 'px', padding: '2.6px 5px' }
+                ], { duration: to - from + step, delay: from, easing: 'linear', fill: 'both' });
+                // The plate takes the place of the last segment, so it follows what that segment turns into when the wave reaches it (the
+                // dot is kept out of the page and gets its look from the wave like any other): a ring or a sign -- the plate as it is; a
+                // filled dot -- the number is coloured with its fill; a long strip with rounded ends -- the plate is filled with the colour
+                // and the number is white
+                const settle = () => {
+                    const fill = dot.style.backgroundColor;
+                    const lit = fill && fill !== 'transparent' && !/rgba\(0, 0, 0, 0\)/.test(fill);
+                    const strip = lit && dot.style.width === '100%';
+                    const final = !lit ? plateLook
+                        : strip ? { colour: fill, ink: '#fff' }
+                        : { colour: plateLook.colour, ink: fill };
+                    pct.animate([
+                        { backgroundColor: was.colour, color: 'transparent', boxShadow: was.ring },
+                        { backgroundColor: final.colour, color: final.ink, boxShadow: 'none' }
+                    ], { duration: 200, easing: 'ease-out', fill: 'both' });
+                    // From now on the plate is as it is: the animations are put into the style and let go
+                    nativeTimeout(() => {
+                        card.__held = false;
+                        plateOf(card).dataset.whole = whole;
+                        pct.getAnimations().forEach((anim) => anim.cancel());
+                        // The size the animation ended in, so that nothing moves when it is let go
+                        pct.style.cssText += `; overflow: visible; width: ${full.width}px; height: ${full.height}px; padding: 2.6px 5px; background-color: ${final.colour}; color: ${final.ink}; box-shadow: none;`;
+                    }, 220);
+                };
+                nativeTimeout(settle, to + step * 0.5 + 5);
+            };
+            // At the load of the page the bars run in by themselves (the app's own wave, a segment every 60ms from 150ms): the sets that
+            // have progress get the same plate-dot, grown with the wave and filled when it arrives
+            // The app draws a set with progress as rings (what is still to fill) and its signs before its own run-in, and the run-in
+            // changes them one by one. Here the segments are empty until their turn: the ring comes with the colour, as the hairline
+            // of a lit segment does, and a sign comes at its own time
+            const blank = (card) => {
+                stepsOf(card).forEach((s, i) => {
+                    s.style.boxShadow = 'none';
+                    if (s.innerHTML) {
+                        s.style.visibility = 'hidden';
+                        nativeTimeout(() => { s.style.visibility = ''; }, 150 + i * WAVE_MS);
+                    }
+                });
+            };
+            const intro = (card) => {
+                const whole = wholeOf(card);
+                const percent = (whole.match(/·\s*(\d+%)/) || [])[1];
+                const plate = plateOf(card);
+                const steps = stepsOf(card);
+                if (!percent) return;
+                card.__held = true;
+                window.__setCount(card, plate, countOf(whole));
+                plate.dataset.whole = countOf(whole);
+                makePill(card, steps[steps.length - 1], percent, whole, 150, 150 + (steps.length - 1) * WAVE_MS, WAVE_MS);
+            };
+            const play = (card, w) => {
+                const bar = card.querySelector('.set-progress-bar');
+                const plate = plateOf(card);
+                const steps = stepsOf(card);
+                const newBar = document.documentElement.dataset.bar === '1';
+                const STEP = WAVE_MS;
+                const START = 200;
+                const timers = [];
+                playing.set(card, timers);
+                const at = (ms, fn) => timers.push(nativeTimeout(fn, ms));
+                const last = steps.length - 1;
+                steps.forEach((s, i) => {
+                    if (!w.target.steps[i]) return;
+                    at(START + i * STEP, () => { s.style.cssText = w.target.steps[i][0]; s.innerHTML = w.target.steps[i][1]; });
+                });
+                if (!w.target.percent) { at(START + steps.length * STEP, () => { card.__held = false; }); return; }
+                if (!newBar) {
+                    at(START + steps.length * STEP + 60, () => {
+                        card.__held = false;
+                        delete plate.dataset.whole;
+                        plate.textContent = w.target.whole;
+                    });
+                    return;
+                }
+                makePill(card, steps[last], w.target.percent, w.target.whole, START, START + last * STEP, STEP);
+            };
+            // The plate of the new bar (3.2): when the set has words that are ready to be repeated (answered before, and their time has come),
+            // it says how many of the total, "7/56"; with none, the total alone. The old bar is the app's own and is left as it is
+            // The jumping number (the option 5, "Прыгающая цифра"): its size (5.1) and colour (5.2); the colour is the theme's own until one
+            // is picked (5.2.auto). From the address, in the line of the options: 5.1.18 5.2.ff8800; changed from the panel here and in the frame
+            // The defaults are 5.1.25 and 5.2.ebf1bb; "auto" (5.2.auto) is the theme's own colour
+            const rawSize = Number(window.__askedRaw.get('5.1'));
+            const rawColour = window.__askedRaw.get('5.2') || 'ebf1bb';
+            window.__digit = { size: rawSize >= 8 && rawSize <= 40 ? rawSize : 25, color: /^[0-9a-f]{6}$/i.test(rawColour) ? '#' + rawColour : null };
+            const digitInk = () => window.__digit.color || (document.documentElement.dataset.theme === 'light' ? '#0f2b3c' : '#fff');
+            // The negative margins give back the height the box of the number takes in the plate (6.2px at 18px); the box has the height of its
+            // own, so that the hop is from the foot of the number and not from its middle
+            const digitStyle = () => `display: inline-block; font-size: ${window.__digit.size}px; font-weight: 900; color: ${digitInk()}; line-height: ${window.__digit.size}px; height: ${window.__digit.size}px; margin: -${(window.__digit.size * 0.344).toFixed(2)}px 0; vertical-align: baseline; transform-origin: 50% 100%;`;
+            window.__applyDigit = () => document.querySelectorAll('.ready-digit').forEach((el) => {
+                const hop = el.style.animation;
+                el.style.cssText = digitStyle();
+                el.style.animation = hop;
+            });
+            window.__setCount = (card, plate, count) => {
+                plate.style.animation = '';
+                const set = document.documentElement.dataset.bar === '1' && store.sets().find((one) => String(one.id) === card.dataset.setId);
+                const view = set && store.viewOf(set);
+                const ready = view && view.srs ? set.words.filter((word) => (word.repetitions || []).length > 0 && spacedRepetitions.isWordDue(word)).length : 0;
+                if (!ready) { plate.textContent = count; return; }
+                const hop = view.bounce ? ' animation: bounce-word 650ms ease-in-out infinite;' : '';
+                plate.innerHTML = `<span class="ready-digit" style="${digitStyle()}${hop}">${ready}</span> / ${count}`;
+            };
+            // The percent of a set as the card shows it, or nothing
+            const percentOf = (card) => (wholeOf(card).match(/·\s*(\d+%)/) || [])[1];
+            // The percent changed by an answer: the old value stays on the plate while the card flies back, and when the card has landed
+            // the new one comes with one pulse (a short swelling and back). In the old bar the percent is in the plate with the number of
+            // words, which only pulses
+            // One springy swelling (it overshoots, dips under the size and settles), a flash of the plate and a ring that spreads from it
+            // and fades -- the three run together for 0.7s; the plate is lifted over its neighbours meanwhile
+            // `glow` off (the animation 3, after every word): the same swelling and flash without the ring that spreads from the plate
+            const pulse = (el, glow = true, flash = true) => {
+                el.style.position = el.style.position || 'relative';
+                const was = el.style.zIndex;
+                el.style.zIndex = '3';
+                const ring = (spread, alpha) => (glow ? { boxShadow: `0 0 0 ${spread}px rgba(255,255,255,${alpha})` } : {});
+                // `flash` off (the animation 5): no change of colour at all, only the swelling
+                const bright = (value) => (flash ? { filter: `brightness(${value})` } : {});
+                const run = el.animate([
+                    { transform: 'scale(1)', ...bright(1), ...ring(0, 0.6) },
+                    { transform: 'scale(1.5)', ...bright(1.7), ...ring(3, 0.45), offset: 0.22 },
+                    { transform: 'scale(0.9)', ...bright(1.2), ...ring(8, 0.15), offset: 0.5 },
+                    { transform: 'scale(1.1)', ...bright(1.05), ...ring(11, 0), offset: 0.72 },
+                    { transform: 'scale(1)', ...bright(1), ...ring(12, 0) }
+                ], { duration: 700, easing: 'ease-out' });
+                run.finished.then(() => { el.style.zIndex = was; }, () => { });
+                return run;
+            };
+            // The wave: after a card has come back, a white crest runs along the bar from its first segment to its last, and ends in the pulse of
+            // the plate of the percent (the plate is the last element of the new bar; in the old bar the plate of the number of words
+            // is). Each segment swells and flashes white in its turn, 35ms after the one before it
+            const WAVE_STEP = 35;
+            const wave = (card, after, glow = true, outline = false, plain = false) => {
+                const pill = card.querySelector('.set-progress-percent');
+                const steps = stepsOf(card);
+                steps.forEach((step, i) => {
+                    // `outline` (the animation 4): the simplest one -- the fill stays, the segment swells, and the colour of its own contour (the ring of
+                    // an empty one, the hairline of a lit one; a dot with none gets a line of its own colour) goes to white and back
+                    let calm = {};
+                    let crest = { offset: 0.4, backgroundColor: '#fff', ...(glow ? { boxShadow: '0 0 7px 3px rgba(255,255,255,0.9)' } : {}), transform: 'scale(1.45)' };
+                    if (plain) {
+                        // The animation 5: the swelling alone, nothing changes its colour
+                        calm = { transform: 'scale(1)' };
+                        crest = { offset: 0.4, transform: 'scale(1.45)' };
+                    } else if (outline) {
+                        const look = getComputedStyle(step);
+                        const bare = look.boxShadow === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(look.backgroundColor);
+                        calm = { transform: 'scale(1)' };
+                        crest = { offset: 0.4, transform: 'scale(1.45)' };
+                        // A sign with no contour of its own only swells: a contour made of nothing would come out of transparency
+                        if (!bare) {
+                            const ringed = look.boxShadow !== 'none' ? look.boxShadow : `0 0 0 1.5px ${look.backgroundColor}`;
+                            calm.boxShadow = ringed;
+                            crest.boxShadow = ringed.replace(/rgba?\([^)]*\)/, '#fff');
+                        }
+                    }
+                    step.animate([calm, crest, calm], { duration: 340, delay: i * WAVE_STEP, easing: 'ease-out' });
+                });
+                const end = steps.length * WAVE_STEP + 120;
+                nativeTimeout(() => { after(); pulse(pill || plateOf(card), glow, !plain); }, end);
+            };
+            let touched = null;
+            // The set whose word was pressed last: the card that comes back is the card of its set
+            document.addEventListener('click', (e) => {
+                const bubble = e.target.closest && e.target.closest('.word-bubble-card');
+                const card = bubble && bubble.closest('.set-card');
+                if (card) touched = titled(card);
+            }, true);
+            const firstProgress = () => {
+                const open = !!document.querySelector('.word-card-overlay');
+                const cards = [...document.querySelectorAll('.set-card')].filter((c) => plateOf(c) && c.querySelector('.set-progress-bar'));
+                if (open && !watch) {
+                    // A card has just been opened: remember the sets that have no progress yet and how their bars look, and the percents
+                    watch = new Map();
+                    watch.percents = new Map(cards.map((c) => [titled(c), percentOf(c)]));
+                    cards.filter((c) => !hasProgress(c)).forEach((c) => watch.set(titled(c), { idle: lookOf(stepsOf(c)) }));
+                } else if (open && watch) {
+                    cards.forEach((c) => {
+                        const w = watch.get(titled(c));
+                        if (w && !c.__held && hasProgress(c)) { hold(c, w); return; }
+                        const before = watch.percents.get(titled(c));
+                        const now = percentOf(c);
+                        const pill = c.querySelector('.set-progress-percent');
+                        if (!w && before && now && before !== now && pill && !c.__pctHeld) {
+                            c.__pctHeld = { now };
+                            pill.textContent = before;
+                        }
+                    });
+                } else if (!open && watch) {
+                    // The card is back in the set
+                    cards.forEach((c) => {
+                        const w = watch.get(titled(c));
+                        if (w && w.target && c.__held) { play(c, w); return; }
+                        const pill = c.querySelector('.set-progress-percent');
+                        // The animation (the option): 1 none; 2 the wave and the pulse when the percent has changed; 3 the wave and the pulse after
+                        // every card that came back (without the glow); 4 as 3 with the outlines of the segments only; 5 as 4 with no change of colour at all. The new value of the percent is put in when the wave reaches the plate
+                        const mode = Number(document.documentElement.dataset.anim || 1);
+                        const before = watch.percents.get(titled(c));
+                        const changed = !!(c.__pctHeld || (before && percentOf(c) && before !== percentOf(c)));
+                        const settle = () => { if (c.__pctHeld && pill) pill.textContent = c.__pctHeld.now; delete c.__pctHeld; };
+                        if (titled(c) === touched && ((mode === 2 && changed) || mode >= 3)) wave(c, settle, mode === 2, mode === 4, mode === 5);
+                        else settle();
+                    });
+                    watch = null;
+                }
+            };
+            // The page's own run-in lasts for the first moments only; a later redraw (after an answer) is not one
+            const loadUntil = performance.now() + 5000;
+            document.addEventListener('DOMContentLoaded', () => {
+                const watcher = new MutationObserver(() => {
+                    firstProgress();
+                    if (performance.now() < loadUntil) {
+                        document.querySelectorAll('.set-card').forEach((c) => {
+                            if (!plateOf(c) || !c.querySelector('.set-progress-bar') || c.__held || c.__seen || !hasProgress(c)) return;
+                            c.__seen = true;
+                            blank(c);
+                            if (document.documentElement.dataset.bar === '1') intro(c);
+                        });
+                    }
+                    if (document.documentElement.dataset.bar === '1') window.__applyBar();
+                    // Again: the plate of a card drawn just now is made by the line above, and only then can its percent be held
+                    firstProgress();
+                    // The records of the changes made here are dropped, and only these: a card the catalog draws meanwhile (the sets
+                    // come one after another) is still reported. A flag that waited for the end of the task lost such a card -- its
+                    // percent stayed in the plate for a moment and went out with the next change
+                    watcher.takeRecords();
+                });
+                watcher.observe(document.body, { childList: true, subtree: true });
+            });
+            window.addEventListener('message', (e) => {
+                const m = e.data;
+                if (m && m.opt === 'digit') { window.__digit = { size: m.size, color: m.color }; window.__applyDigit(); return; }
+                if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
+                if (!m || (m.opt !== 'wide' && m.opt !== 'bar')) return;
+                flag(m.opt, m.on);
+            });
+            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.ebf1bb
+            if ((window.__asked.get('3') || 2) === 2) document.documentElement.dataset.bar = '1';
+            document.documentElement.dataset.anim = String(window.__asked.get('4') || 5);
+        })();
+    </script>
+    <script src="../drafts/catalog/stub/memory-storage.js"></script>
+    <script src="core/prepaint.js"></script>
+    <link rel="stylesheet" href="core/app.css">
+    <style>
+        /* The options panel: text only, parts underlined with a dotted line (no boxes) */
+        .opt-t { cursor: pointer; border-bottom: 1px dotted #a1a1aa; user-select: text; }
+        #opts { display: block; white-space: nowrap; user-select: text; text-align: center; padding: 4px 8px; background: #0f172a; color: #fff; font: 11px/20px sans-serif; zoom: 1; height: 28px; box-sizing: border-box; overflow: hidden; }
+        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 170px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
+        .opt-tip .opt-row { display: flex; align-items: center; padding: 3px 6px; border-radius: 4px; color: #18181b; font-weight: 700; background: #dcdce2; font-size: 12.5px; }
+        .opt-tip .opt-row b { display: inline-block; min-width: 22px; margin-right: 4px; color: #71717a; }
+        .opt-tip .opt-row .opt-pin { margin-left: auto; padding-left: 14px; }
+        .opt-tip .opt-values { margin: 3px 0 2px 9px; padding-left: 7px; border-left: 2px solid #c7c7cf; }
+        .opt-tip .opt-sum { display: flex; align-items: center; margin: 0 0 4px; padding: 3px 8px 5px; border-bottom: 1px solid #d4d4d8; background: #f4f4f5; border-radius: 5px 5px 0 0; }
+        .opt-tip .opt-sumtext { font-weight: 700; letter-spacing: .2px; }
+        .opt-tip .opt-acts { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 14px; }
+        .opt-tip .opt-pin { cursor: pointer; opacity: .3; filter: grayscale(1); }
+        .opt-tip .opt-pin:hover { opacity: .7; }
+        .opt-tip .opt-pin.on { opacity: 1; filter: none; }
+        .opt-tip .opt-copy { cursor: pointer; opacity: .6; }
+        .opt-tip .opt-copy:hover { opacity: 1; }
+        .opt-tip button { display: flex; gap: 3px; width: 100%; padding: 2px 8px; border: 0; border-radius: 5px; background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer; }
+        .opt-tip button:hover { background: #f4f4f5; }
+        .opt-tip button.on { font-weight: 700; background: #fbefb9; }
+        .opt-tip button.on:hover { background: #f8e69a; }
+        .opt-tip button b { flex: none; width: 12px; color: #71717a; font-weight: 700; }
+
+        /* Широкий: the sets of "Набор 3" of word-set-view/catalog-3.html, their shape only: the sets run the whole width of the screen
+           (the page's side padding cancelled), touch one another and are parted by a 4px line of the page's own colour; they lie in
+           one container with rounded corners that clips them, so only the first set is rounded at the top and only the last one
+           at the bottom (rounded one by one the corners jerked when the cards moved). The cards stay as the app draws them:
+           colour and the words are not touched */
+        html[data-wide="1"] .dict-sets-list { margin-left: -6.8px !important; margin-right: -6.8px !important; gap: 0 !important; border-radius: 19.7px; overflow: hidden; }
+        /* Inside a set the content stands as far from the edge of the screen as "Ваши наборы" and "+ Новый набор" above the sets (11.3px
+           measured; the set's content stands 1px further than its padding, hence 10.3) */
+        html[data-wide="1"] { --wide-pad: 10.3px; }
+        html[data-wide="1"] .set-card { border: none !important; border-radius: 0 !important; padding-left: var(--wide-pad) !important; padding-right: var(--wide-pad) !important; position: relative; }
+        html[data-wide="1"] .set-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(15, 43, 60); pointer-events: none; }
+        html[data-wide="1"][data-theme="light"] .set-card::after { background: rgb(245, 240, 233); }
+        html[data-wide="1"] .dict-sets-list > .set-card:last-child::after { display: none; }
+        /* The plate (the number of words, the percent) stands on the same line of text as the title of the set */
+        .set-title-group { align-items: baseline !important; }
+        /* "Word search 2" is hidden in the mockup, so that the rows of a set hold five tiles */
+        .set-actions-group [data-game="search2"] { display: none !important; }
+        /* The words run to the same margin as the rest of the set, and there is room under the last bubbles before the line */
+        html[data-wide="1"] .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 0 5px !important; }
+        html[data-wide="1"] .set-words-frame::before, html[data-wide="1"] .set-words-frame::after { display: none !important; }
+        /* The header and the form of a new or edited set have no margin of their own: the card gives it */
+        html[data-wide="1"] .set-edit-form { box-sizing: border-box; padding-left: 0 !important; padding-right: 0 !important; }
+        html[data-wide="1"] .set-card-header { padding-left: 0 !important; padding-right: 0 !important; }
+
+        /* "С рамкой": the top document is a phone: a bezel with a notch round a screen of its own, which scrolls */
+        html.phone { background: #14181f; min-height: 100vh; }
+        html.phone body { margin: 0; padding: 14px 0 28px; zoom: 1 !important; width: auto; }
+        #phone { position: relative; width: 380px; height: min(812px, calc(100vh - 90px)); min-height: 520px; margin: 0 auto; box-sizing: content-box; border: 12px solid #0b0b0d; border-radius: 52px; background: #0b0b0d; box-shadow: 0 0 0 2px #3b3f48, 0 24px 60px rgba(0, 0, 0, .55); overflow: hidden; }
+        /* The screen starts under the camera's zone, so the cut-out never lies over the app */
+        #phone .screen { position: absolute; left: 0; right: 0; top: 38px; bottom: 0; overflow: hidden; border-radius: 0 0 40px 40px; background: #0f172a; }
+        #phone iframe { display: block; width: 380px; height: 100%; border: 0; background: #0f172a; }
+        #phone .notch { position: absolute; left: 50%; top: 9px; width: 104px; height: 22px; margin-left: -52px; background: #000; border-radius: 12px; box-shadow: 0 0 0 1px #1c1f26; pointer-events: none; }
+    </style>
+</head>
+
+<body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none;" aria-hidden="true">
+        <symbol id="mark-dot-dark" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#52525bcc" /></symbol>
+        <symbol id="mark-dot-red" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#ff1744" /></symbol>
+        <symbol id="mark-ring-dark" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="#52525bcc" stroke-width="3" /></symbol>
+        <symbol id="mark-ring-red" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="#ff1744" stroke-width="3" /></symbol>
+    </svg>
+
+    <script>
+        // The panel -- in the top document only. In "с рамкой" the top document also builds the phone and stops there: the
+        // catalog's scripts below are loaded only where the catalog is (a plain page, or the screen inside the frame).
+        // Made as in the Flashcards mockup (flashcards-таблички-в-коробках): a title "Опции" with the numbers of the chosen values
+        // (not shown until the pin on the first row of the tree is switched on), a tree of the lists with a pin by each of them that
+        // puts that list into the panel as an element of its own, and a copy button
+        (() => {
+            if (window.__framed) return;
+            const query = new URLSearchParams(location.search);
+            // The address of this page with the line of the options as it stands now, and what is pinned (p -- the pinned lists, v --
+            // the elements whose numbers are shown in the panel); the parameters of the older addresses (f, w) go out
+            const addressNow = () => {
+                const url = new URL(location.href);
+                ['f', 'w'].forEach((k) => url.searchParams.delete(k));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid))).join(' '));
+                url.searchParams.delete('d');
+                [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
+                    if (set.size) url.searchParams.set(key, [...set].join(' '));
+                    else url.searchParams.delete(key);
+                });
+                return url;
+            };
+            const remember = () => history.replaceState(history.state, '', addressNow());
+
+            // The lists. Смартфон: 1 с рамкой, 2 без рамки (the default); it is a different document, so the page is opened again.
+            // Широкий: 1 нет (the default), 2 да; it is put on at once, in this document and in the one in the frame
+            const FRAME = { id: '1', name: 'Смартфон', values: ['с рамкой', 'без рамки'], at: window.__asked.get('1') === 1 ? 0 : 1 };
+            const WIDE = { id: '2', name: 'Широкий', values: ['нет', 'да'], at: window.__asked.get('2') === 2 ? 1 : 0 };
+            // Прогрессбар: 1 старый, 2 новый (the default) -- the percent as an element of its own in place of the last segment
+            const BAR = { id: '3', name: 'Прогрессбар', values: ['старый', 'новый'], at: (window.__asked.get('3') || 2) === 2 ? 1 : 0 };
+            // Анимация: 1 нет, 2 при изменении % (the wave only when the percent changed), 3 после каждого слова, 4 the same with the outlines only, 5 scale only (the default)
+            const ANIM = { id: '4', name: 'Анимация', values: ['нет', 'при изменении %', 'после каждого слова', 'после каждого слова, только контуры', 'после каждого слова, только масштаб'], at: Math.min(Math.max((window.__asked.get('4') || 5) - 1, 0), 4) };
+            const LISTS = [FRAME, WIDE, BAR, ANIM];
+            // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
+            const SIZE = { id: '5.1', name: 'Размер шрифта' };
+            const COLOUR = { id: '5.2', name: 'Цвет' };
+            const DIGIT = { id: '5', name: 'Прыгающая цифра', kids: [SIZE, COLOUR] };
+            // What a press on the number of the colour goes through (the picker in the tree takes any colour)
+            const PRESETS = [null, '#ebf1bb', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
+            const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
+            const byId = new Map([...LISTS, DIGIT].map((list) => [list.id, list]));
+            // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
+            // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
+            const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
+            const pinned = idsOf('p');
+            const shownMarks = idsOf('v');
+            const toggle = (set, id) => {
+                if (set.has(id)) set.delete(id);
+                else set.add(id);
+                remember();
+                render();
+            };
+
+            const set = (list, i) => {
+                // A press on a number asks for the next value or the previous one, so it may be past either end: round and round
+                i = (i + list.values.length) % list.values.length;
+                if (list === FRAME) {
+                    FRAME.at = i;
+                    location.assign(addressNow());
+                    return;
+                }
+                list.at = i;
+                const inner = document.querySelector('#phone iframe');
+                if (list === ANIM) {
+                    document.documentElement.dataset.anim = String(list.at + 1);
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'anim', value: list.at + 1 }, '*');
+                    remember();
+                    render();
+                    return;
+                }
+                const name = list === BAR ? 'bar' : 'wide';
+                if (list.at === 1) document.documentElement.dataset[name] = '1';
+                else delete document.documentElement.dataset[name];
+                if (name === 'bar' && window.__applyBar) window.__applyBar();
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: name, on: list.at === 1 }, '*');
+                remember();
+                render();
+            };
+            const markOf = (list, short) => (short ? '' : list.id + '.') + (list.at + 1);
+            const listsOf = (owner) => owner ? [owner] : LISTS;
+            // The numbers of an element, each with what a press on it does (+1) or a right press (-1); for the option 5, its two settings
+            const digitChanged = () => {
+                window.__applyDigit();
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'digit', size: window.__digit.size, color: window.__digit.color }, '*');
+                remember();
+            };
+            const stepKid = (kid, dir) => {
+                if (kid === SIZE) window.__digit.size = Math.min(40, Math.max(8, window.__digit.size + dir));
+                else {
+                    const at = Math.max(0, PRESETS.indexOf(window.__digit.color));
+                    window.__digit.color = PRESETS[(at + dir + PRESETS.length) % PRESETS.length];
+                }
+                digitChanged();
+                render();
+            };
+            const tokensOf = (owner) => {
+                const ofList = (list) => ({ text: markOf(list, !!owner), title: list.name + ': ' + list.values[list.at], step: (dir) => set(list, list.at + dir) });
+                const ofKid = (kid) => ({ text: kidText(kid, owner === DIGIT), title: kid.name, step: (dir) => stepKid(kid, dir) });
+                if (owner === DIGIT) return DIGIT.kids.map(ofKid);
+                if (owner) return [ofList(owner)];
+                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid));
+            };
+            const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
+
+            const bar = document.createElement('div');
+            bar.id = 'opts';
+            let tip = null;
+            let tipOwner = null;
+            let tipAt = null;
+            const close = () => { if (tip) { tip.remove(); tip = null; tipOwner = null; } };
+
+            // One title in the panel: its label (a press opens the tree under it) and, when switched on, its numbers
+            const title = (owner) => {
+                const box = document.createElement('span');
+                const label = document.createElement('span');
+                label.className = 'opt-t';
+                label.textContent = owner ? owner.name : 'Опции';
+                label.onclick = (e) => {
+                    e.stopPropagation();
+                    const mine = tip && tipOwner === owner;
+                    close();
+                    if (!mine) openTip(owner, label);
+                };
+                box.append(label);
+                if (shownMarks.has(owner ? owner.id : '0')) {
+                    tokensOf(owner).forEach((token) => {
+                        const mark = document.createElement('span');
+                        mark.className = 'opt-t';
+                        mark.textContent = token.text;
+                        mark.title = token.title;
+                        mark.onclick = () => token.step(1);
+                        mark.oncontextmenu = (e) => { e.preventDefault(); token.step(-1); };
+                        box.append(' ', mark);
+                    });
+                }
+                return box;
+            };
+            const render = (barOnly) => {
+                bar.replaceChildren(title(null));
+                pinned.forEach((id) => bar.append(' ', title(byId.get(id))));
+                if (tip && !barOnly) fillTip();
+                // The words of the summary line follow the values even when the tree itself is left as it is (a picker open in it)
+                else if (tip) { const line = tip.querySelector('.opt-sumtext'); if (line) line.textContent = linesOf(tipOwner); }
+            };
+
+            const pinIcon = (on, titleOn, titleOff, click) => {
+                const pin = document.createElement('span');
+                pin.className = 'opt-pin' + (on ? ' on' : '');
+                pin.textContent = '\u{1F4CC}';
+                pin.title = on ? titleOn : titleOff;
+                pin.onclick = (ev) => { ev.stopPropagation(); click(); };
+                return pin;
+            };
+            const fillTip = () => {
+                tip.replaceChildren();
+                // First, apart from the lists: the chosen values as one line, with copy and the pin that shows them in the panel
+                const key = tipOwner ? tipOwner.id : '0';
+                const sum = document.createElement('div');
+                sum.className = 'opt-sum';
+                const line = document.createElement('span');
+                line.className = 'opt-sumtext';
+                line.textContent = linesOf(tipOwner);
+                const copy = document.createElement('span');
+                copy.className = 'opt-copy';
+                copy.textContent = '\u{1F4CB}';
+                copy.title = 'Скопировать';
+                copy.onclick = async (ev) => {
+                    ev.stopPropagation();
+                    const text = (tipOwner ? tipOwner.name : 'Опции') + ' ' + line.textContent;
+                    try { await navigator.clipboard.writeText(text); } catch (e) {
+                        const area = document.createElement('textarea');
+                        area.value = text;
+                        document.body.append(area);
+                        area.select();
+                        try { document.execCommand('copy'); } catch (err) { }
+                        area.remove();
+                    }
+                    copy.textContent = '\u2713';
+                    setTimeout(() => { copy.textContent = '\u{1F4CB}'; }, 900);
+                };
+                const acts = document.createElement('span');
+                acts.className = 'opt-acts';
+                acts.append(copy, pinIcon(shownMarks.has(key), 'Убрать значения из панели', 'Показать значения в панели', () => toggle(shownMarks, key)));
+                sum.append(line, acts);
+                tip.append(sum);
+                // The lists: a pin at the right of each title, bright when the list is in the panel
+                listsOf(tipOwner).forEach((list) => {
+                    if (list === DIGIT) { tip.append(digitGroup()); return; }
+                    const row = document.createElement('div');
+                    row.className = 'opt-row';
+                    row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
+                    row.append(pinIcon(pinned.has(list.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, list.id)));
+                    const values = document.createElement('div');
+                    values.className = 'opt-values';
+                    list.values.forEach((value, i) => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = i === list.at ? 'on' : '';
+                        b.innerHTML = '<b>' + (i + 1) + '</b>' + value;
+                        b.onclick = (ev) => { ev.stopPropagation(); set(list, i); };
+                        values.append(b);
+                    });
+                    tip.append(row, values);
+                });
+                if (!tipOwner) tip.append(digitGroup());
+                placeTip();
+            };
+            // The option 5, "Прыгающая цифра": a row with its number and a pin like the lists have, and under it its two settings, numbered 5.1 and
+            // 5.2 -- the size of the font (- number +) and the colour (a colour picker; "авто" puts the theme's own back)
+            const digitGroup = () => {
+                const box = document.createElement('div');
+                const head = document.createElement('div');
+                head.className = 'opt-row';
+                head.innerHTML = '<b>5</b><span class="opt-name">' + DIGIT.name + '</span>';
+                head.append(pinIcon(pinned.has('5'), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, '5')));
+                const body = document.createElement('div');
+                body.className = 'opt-values';
+                const line = (kid) => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 2px 0;';
+                    const no = document.createElement('b');
+                    no.textContent = kid.id;
+                    no.style.cssText = 'flex: none; min-width: 22px; color: #71717a;';
+                    const name = document.createElement('span');
+                    name.textContent = kid.name;
+                    name.style.cssText = 'flex: 1; min-width: 96px;';
+                    row.append(no, name);
+                    body.append(row);
+                    return row;
+                };
+                // The tree is left as it is while a value changes (a picker that is open would be thrown away with it): the bar only
+                const small = (text, step) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = text;
+                    b.style.cssText = 'width: 22px; justify-content: center; padding: 1px 0; background: #ececf0;';
+                    b.onclick = (ev) => { ev.stopPropagation(); input.value = Math.min(40, Math.max(8, Number(input.value) + step)); input.oninput(); };
+                    return b;
+                };
+                const sizeRow = line(SIZE);
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = 8;
+                input.max = 40;
+                input.value = window.__digit.size;
+                input.style.cssText = 'width: 44px; font: inherit; text-align: center;';
+                input.oninput = () => { const v = Number(input.value); if (v >= 8 && v <= 40) { window.__digit.size = v; digitChanged(); render(true); } };
+                input.onclick = (ev) => ev.stopPropagation();
+                sizeRow.append(small('\u2212', -1), input, small('+', 1));
+                const colourRow = line(COLOUR);
+                const picker = document.createElement('input');
+                picker.type = 'color';
+                const themeInk = () => (document.documentElement.dataset.theme === 'light' ? '#0f2b3c' : '#ffffff');
+                picker.value = window.__digit.color || themeInk();
+                picker.style.cssText = 'width: 44px; height: 22px; padding: 0; border: 1px solid #a1a1aa; background: none; cursor: pointer;';
+                picker.oninput = () => { window.__digit.color = picker.value; digitChanged(); render(true); };
+                picker.onclick = (ev) => ev.stopPropagation();
+                const auto = document.createElement('button');
+                auto.type = 'button';
+                auto.textContent = 'авто';
+                auto.style.cssText = 'width: auto; padding: 1px 6px; background: #ececf0;';
+                auto.onclick = (ev) => { ev.stopPropagation(); window.__digit.color = null; picker.value = themeInk(); digitChanged(); render(true); };
+                colourRow.append(picker, auto);
+                box.append(head, body);
+                return box;
+            };
+            // The tree is fixed to the screen under its title and kept inside it, narrow as the screen may be: as wide as it needs but not
+            // wider than the screen less a margin, and when it is taller than the room under the title it scrolls inside itself. The screen
+            // is the visible part of it (visualViewport), which is smaller than the window when the page is zoomed on a phone
+            let tipAnchor = null;
+            const placeTip = () => {
+                if (!tip || !tipAnchor) return;
+                const view = window.visualViewport;
+                const vw = view ? view.width : innerWidth;
+                const vh = view ? view.height : innerHeight;
+                const ox = view ? view.offsetLeft : 0;
+                const oy = view ? view.offsetTop : 0;
+                tip.style.boxSizing = 'border-box';
+                tip.style.maxWidth = vw - 8 + 'px';
+                tip.style.minWidth = Math.min(170, vw - 8) + 'px';
+                tip.style.maxHeight = '';
+                tip.style.overflow = 'auto';
+                const r = tipAnchor.getBoundingClientRect();
+                const box = tip.getBoundingClientRect();
+                tip.style.left = Math.max(ox + 4, Math.min(r.left, ox + vw - box.width - 4)) + 'px';
+                tip.style.top = Math.max(oy + 4, r.bottom + 4) + 'px';
+                const room = oy + vh - parseFloat(tip.style.top) - 4;
+                if (box.height > room) tip.style.maxHeight = Math.max(80, room) + 'px';
+            };
+            window.addEventListener('resize', placeTip);
+            if (window.visualViewport) window.visualViewport.addEventListener('resize', placeTip);
+            const openTip = (owner, anchor) => {
+                tipOwner = owner;
+                tipAnchor = anchor;
+                tip = document.createElement('div');
+                tip.className = 'opt-tip';
+                tip.addEventListener('click', (ev) => ev.stopPropagation());
+                // On <html>, like the panel: the body is zoomed by the app, and a tree inside it would be placed and sized in the zoomed units
+                document.documentElement.append(tip);
+                fillTip();
+            };
+            document.addEventListener('click', close);
+            render();
+            // On <html>, ahead of the body: the body is zoomed by the app (app.css) and not in the phone, and a panel inside it
+            // changed its size and place with the mode -- it jumped when the option was switched
+            document.documentElement.prepend(bar);
+            new MutationObserver(() => { if (!bar.isConnected) document.documentElement.prepend(bar); }).observe(document.documentElement, { childList: true });
+
+            if (window.__phone) {
+                document.documentElement.classList.add('phone');
+                const phone = document.createElement('div');
+                phone.id = 'phone';
+                const inside = document.createElement('div');
+                inside.className = 'screen';
+                const screen = document.createElement('iframe');
+                screen.title = 'Каталог';
+                const inner = new URL(location.href);
+                inner.searchParams.set('framed', '1');
+                screen.src = inner.href;
+                const notch = document.createElement('div');
+                notch.className = 'notch';
+                inside.append(screen);
+                phone.append(inside, notch);
+                document.body.prepend(phone);
+            }
+        })();
+    </script>
+
+    <script>
+        // The catalog itself: loaded one script after another, in the order of the app's own page -- except in the top document
+        // of "с рамкой", where the screen inside the frame holds the catalog
+        (() => {
+            if (window.__phone) return;
+            const scripts = ['core/tokens.js', 'core/base.js', 'core/track.js', 'core/srs.js',
+                '../drafts/catalog/test-set.js',
+                '../drafts/catalog/stub/storage.js',
+                'core/migrate.js', 'core/vocab.js', 'core/speech.js', 'core/sfx.js', 'core/store.js', 'core/stamp.js',
+                '../drafts/catalog/stub/remote.js',
+                '../drafts/catalog/stub/sync.js',
+                'core/icons.js', 'registry.js', 'i18n.js', 'calendar.js', 'onboarding.js',
+                // The app's catalog.js with ten rows of words instead of three (a copy in this folder)
+                '../drafts/catalog/catalog.js'];
+            scripts.forEach((src) => {
+                const el = document.createElement('script');
+                el.src = src;
+                // Scripts made by a script run as they arrive unless told not to: in order, as in the app's own page
+                el.async = false;
+                document.body.append(el);
+            });
+        })();
+    </script>
+</body>
+
+</html>
