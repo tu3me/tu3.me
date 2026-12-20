@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "963e06f207fdfa48043e4ed20ddeccca12267a56",
+  "short": "963e06f",
+  "date": "2026-12-20T10:33:14+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет Flashcards «таблички в коробках»: вкладки, анимации, звук, новый футер коробки",
+  "body": "Новая папка drafts/flashcards-таблички-в-коробках: копия текущей игры (app/flashcards) с заглушками",
+  "parents": [],
+  "files": 9,
+  "insertions": 5068,
+  "deletions": 0
+ },
+ {
   "hash": "bef01229dcc1ca68c0d3e7340343f4c6e6c38fcb",
   "short": "bef0122",
   "date": "2026-12-19T20:44:39+05:00",

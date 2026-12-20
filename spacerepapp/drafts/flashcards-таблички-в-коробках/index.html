@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" class="game-page">
+
+<head>
+    <meta charset="UTF-8">
+    <!-- Макет Flashcards «таблички в коробках»: копия игры из app/flashcards (flashcards.js рядом
+         с этой страницей — его и правим). Без сервера и без хранилища браузера: stub/ подменяет
+         localStorage, sessionStorage, IndexedDB, сеть и синхронизацию. Ядро (core/) берётся из app/. -->
+    <meta name="viewport" content="width=380">
+    <meta name="theme-color" content="#0f172a">
+    <title>Flashcards — таблички в коробках</title>
+    <script src="stub/memory-storage.js"></script>
+    <script src="../../app/core/prepaint.js"></script>
+    <link rel="stylesheet" href="../../app/core/app.css">
+    <style>
+        :root { --ground: #0f2b3c; }
+        :root[data-theme="light"] { --ground: #89a4b3; }
+        .sw { user-select: text; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; box-sizing: border-box; cursor: pointer; vertical-align: middle; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 11px/1 system-ui, sans-serif; }
+        .sw:hover { border-color: #27272a; }
+        .opt-label { cursor: pointer; border-bottom: 1px dotted #a1a1aa; }
+        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 130px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
+        .opt-tip button { display: flex; gap: 8px; width: 100%; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer; }
+        .opt-tip button:hover { background: #f4f4f5; }
+        .opt-tip button.on { font-weight: 700; background: #e4e4e7; }
+        .opt-tip b { flex: none; width: 16px; color: #71717a; font-weight: 700; }
+        #opts { display: block; white-space: nowrap; user-select: text; text-align: center; padding: 4px; background: #0f172a; color: #fff; font: 11px/20px sans-serif; }
+        .opt-btn { user-select: text; height: 18px; padding: 0 7px; margin-left: 2px; box-sizing: border-box; cursor: pointer; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 11px/1 system-ui, sans-serif; }
+        .opt-tip .speed-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding: 5px 8px 3px; border-top: 1px solid #e4e4e7; }
+        .opt-tip .speed-row button { display: inline-flex; width: 18px; margin: 0; padding: 0; justify-content: center; border: 1px solid #a1a1aa; background: #fff; }
+        .opt-tip .speed-val { display: inline-block; min-width: 26px; text-align: center; font-weight: 700; }
+        /* Таблички 4: a bright plate (not wood, not paper) on a wooden leg. The plate sticks out over the box's top edge, the leg runs
+           on down behind the front (the clip grows upwards for it, and the tab gets longer, so a bounce never shows its end) */
+        .tab-board, .tab-leg { display: none; }
+        html[data-tabs="4"] .flashcards-tab-clip { top: -14px !important; height: 46.6px !important; }
+        html[data-tabs="4"] .flashcards-tab { top: 11px !important; height: 56px !important; padding: 0 !important; background: none !important; border: none !important; font-size: 14px !important; }
+        html[data-tabs="4"] .tab-board { display: block; position: absolute; left: 0; right: 0; top: 0; height: 25px; box-sizing: border-box; border: 1px solid #8a1d17; border-radius: 4px;
+            background: linear-gradient(180deg, #ff6a57, #e23a2f);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -2px 0 rgba(120, 20, 14, .3), 0 2px 3px rgba(0, 0, 0, .4); }
+        html[data-tabs="4"] .tab-leg { display: block; position: absolute; left: 50%; margin-left: -3.5px; top: 22px; bottom: 0; width: 7px; box-sizing: border-box; border: 1px solid #4a2c12; border-top: none;
+            background: linear-gradient(90deg, #8d5c2e, #bd8650 45%, #7d4f25); box-shadow: 0 0 3px rgba(0, 0, 0, .35); }
+        html[data-tabs="4"] .tab-n { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 25px; display: flex; align-items: center; justify-content: center; color: #fff; text-shadow: 0 1px 1px rgba(110, 16, 10, .55); }
+        /* Коробка 1: number, clock, interval, a dot and the count in one line at the foot; no number in the corner, no label */
+        html[data-box="1"] .foot-old, html[data-box="1"] .flashcards-box-number { display: none !important; }
+        html[data-box="1"] .foot-new { display: inline-flex !important; }
+        html[data-box="1"] .flashcards-box-foot { bottom: 4px !important; }
+        html[data-tabs="0"] .flashcards-tab { display: none !important; }
+    </style>
+</head>
+
+<body>
+    <script>
+        // Табличка-вкладка: 0 — нет, 1 — бумажные. Переключается атрибутом на <html> (CSS выше), без перерисовки полки
+        (() => {
+            const NAMES = [['0', 'нет'], ['1', 'бумажные']];
+            // The game rebuilds <body> on start, so the bar is made here and put back whenever it is missing
+            const bar = document.createElement('div');
+            bar.id = 'opts';
+            bar.innerHTML = '<span class="opt-label" id="tabs-label">Таблички</span> <button type="button" class="sw" id="tabs-sw">1</button> <span class="opt-label" id="order-label" style="margin-left: 10px">Аним</span> <button type="button" class="sw" id="order-sw">0</button> <button type="button" class="opt-btn" id="anim-btn" title="Каждый клик — одна анимация: появление, скрытие, по кругу" aria-label="Play">&#9654;</button> '+
+                ' <span class="opt-label" id="sound-label" style="margin-left: 10px">Звук</span> <button type="button" class="sw" id="sound-sw">0</button> <span class="opt-label" id="box-label" style="margin-left: 10px">Коробка</span> <button type="button" class="sw" id="box-sw">0</button>';
+            const keep = () => { if (!bar.isConnected) document.body.prepend(bar); };
+            keep();
+            new MutationObserver(keep).observe(document.body, { childList: true });
+            const sw = bar.querySelector('#tabs-sw');
+            const label = bar.querySelector('#tabs-label');
+            // Every parameter of the bar lives in the address (t, a, s), so that a reload keeps it
+            const query = new URLSearchParams(location.search);
+            const keepInUrl = (key, v) => {
+                const url = new URL(location.href);
+                url.searchParams.set(key, v);
+                try { history.replaceState(history.state, '', url); } catch (e) { }
+            };
+
+            // One value list at a time, shared by every checkbox of the bar
+            let tip = null;
+            const close = () => { if (tip) { tip.remove(); tip = null; } };
+            document.addEventListener('click', close);
+
+            // A checkbox as the other mockups have it: a digit button (left click next, right click previous) and a
+            // label that opens the list of values
+            function checkbox(label, sw, names, key, apply, keys = names.map((_, i) => String(i)), extra = null) {
+                const set = (v) => { sw.textContent = v; apply(v); keepInUrl(key, v); };
+                const at = () => Math.max(0, keys.indexOf(sw.textContent));
+                sw.onclick = () => set(keys[(at() + 1) % keys.length]);
+                sw.oncontextmenu = (e) => { e.preventDefault(); set(keys[(at() + keys.length - 1) % keys.length]); };
+                label.onclick = (e) => {
+                    e.stopPropagation();
+                    const mine = tip && tip.owner === label;
+                    close();
+                    if (mine) return;
+                    tip = document.createElement('div');
+                    tip.className = 'opt-tip';
+                    tip.owner = label;
+                    names.forEach((name, i) => {
+                        const v = keys[i];
+                        const b = document.createElement('button');
+                        b.className = v === sw.textContent ? 'on' : '';
+                        b.innerHTML = '<b>' + v + '</b>' + name;
+                        b.onclick = (ev) => { ev.stopPropagation(); set(v); close(); };
+                        tip.append(b);
+                    });
+                    // Whatever else belongs to this checkbox goes under its values; a press inside does not close the list
+                    if (extra) {
+                        const more = extra();
+                        more.addEventListener('click', (ev) => ev.stopPropagation());
+                        tip.append(more);
+                    }
+                    const r = label.getBoundingClientRect();
+                    tip.style.left = Math.max(4, r.left) + 'px';
+                    tip.style.top = r.bottom + 4 + 'px';
+                    document.body.append(tip);
+                };
+                return set;
+            }
+
+            const set = checkbox(label, sw, ['нет', 'Бумажные везде', 'Бумажные случайно', 'Бумажные случайно справа', 'Деревянные на ножках'], 't', (v) => { document.documentElement.dataset.tabs = v; });
+            set(['0', '1', '2', '3', '4'].includes(query.get('t')) ? query.get('t') : '1');
+
+            // "Бумажные случайно": tabs in some of the boxes only, drawn anew on every load (not kept in the address, so a
+            // reload shuffles them). Between 4 and 10 of the 14 boxes; a rule on the box number outlives the shelf being
+            // redrawn
+            const boxes = Array.from({ length: 14 }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+            const shown = boxes.slice(0, 4 + Math.floor(Math.random() * 7));
+            const rule = document.createElement('style');
+            // "Бумажные случайно справа": the same boxes, every tab at the right of its box (the shelf keeps the place in
+            // --tab-x) and leaning by a random angle, drawn anew on every load as well
+            const right = () => 20 + Math.round(Math.random() * 7);
+            const lean = () => Math.round((Math.random() * 8 - 4) * 10) / 10;
+            rule.textContent = `html[data-tabs="2"] .flashcards-tab-clip:not(${shown.map((n) => `[data-n="${n}"]`).join(', ')}), html[data-tabs="3"] .flashcards-tab-clip:not(${shown.map((n) => `[data-n="${n}"]`).join(', ')}) { display: none !important; }`
+                + shown.map((n) => `html[data-tabs="3"] .flashcards-tab-clip[data-n="${n}"] .flashcards-tab { --tab-x: ${right()}px; --tab-lean: ${lean()}deg; }`).join('\n');
+            document.head.append(rule);
+
+            // Коробка: 0 the old foot (number in the corner, clock and interval, yellow count label), 1 the new one
+            const boxSet = checkbox(bar.querySelector('#box-label'), bar.querySelector('#box-sw'), ['старый', 'новый'], 'b', (v) => { document.documentElement.dataset.box = v; });
+            boxSet(['0', '1'].includes(query.get('b')) ? query.get('b') : '0');
+
+            // Звук: 0 a wind for every tab (the card's whoosh in another timbre), 1 one wind for all of them, 2 the breath a box
+            // makes when it hops on the shelf (sfx.gust(0, 25, ~0.015) in idleHops of the game) for every tab
+            let soundMode = '0';
+            checkbox(bar.querySelector('#sound-label'), bar.querySelector('#sound-sw'), ['whoosh', 'whoosh 1 (один на всех)', 'как подпрыгивание коробки'], 'z', (v) => { soundMode = v; });
+            const sound = ['0', '1', '2'].includes(query.get('z')) ? query.get('z') : '0';
+            bar.querySelector('#sound-sw').textContent = sound;
+            soundMode = sound;
+
+            // Anim: the order the tabs go in and how they move -- 0 to 2 box after box as they stand on the shelf, 3 to 5 at random;
+            // within each three: plain, bouncy with one bounce, bouncy with two (overshoot, then settling)
+            const ORDER_KEYS = ['0', '1', '1.1', '2', '3', '4', '5'];
+            const order = checkbox(bar.querySelector('#order-label'), bar.querySelector('#order-sw'), ['по порядку', 'по порядку упруго 1', 'по порядку упруго 1 поворот', 'по порядку упруго 2', 'случайно', 'случайно упруго 1', 'случайно упруго 2'], 'a', () => { }, ORDER_KEYS, () => speedRow());
+            order(ORDER_KEYS.includes(query.get('a')) ? query.get('a') : '0');
+
+            // anim: one animation per click, round and round -- the tabs come out of the boxes (0), then go back in (1).
+            // The tab sits in a clip that ends at the front's top edge, so sliding it down tucks it behind the front
+            const MS = 650;
+            const STAGGER = 45;
+            // Speed in percent: 100 is as designed, 200 twice as fast. Steps of the - and + buttons
+            const SPEEDS = [10, 25, 50, 75, 100, 150, 200, 300, 500];
+            let speedAt = Math.max(0, SPEEDS.indexOf(Number(query.get('s'))) < 0 ? SPEEDS.indexOf(100) : SPEEDS.indexOf(Number(query.get('s'))));
+            // The speed lives in the Аним list, under its values: a row of - , the number and +. Made each time the list
+            // opens; the number is kept in the address (s) like the other parameters
+            const nudge = (d) => {
+                speedAt = Math.max(0, Math.min(SPEEDS.length - 1, speedAt + d));
+                document.querySelectorAll('.speed-val').forEach((el) => { el.textContent = SPEEDS[speedAt]; });
+                keepInUrl('s', SPEEDS[speedAt]);
+                showSpeed();
+            };
+            // The speed is also written in the checkbox's own label ("Аним 200"), so that it is seen -- and copied with the panel
+            const showSpeed = () => { bar.querySelector('#order-label').textContent = 'Аним ' + SPEEDS[speedAt]; };
+            showSpeed();
+            const speedRow = () => {
+                const row = document.createElement('div');
+                row.className = 'speed-row';
+                row.innerHTML = '<span>Скорость, %</span><button type="button" class="opt-btn" aria-label="Slower" title="Медленнее">&minus;</button><span class="speed-val">' + SPEEDS[speedAt] + '</span><button type="button" class="opt-btn" aria-label="Faster" title="Быстрее">+</button>';
+                const [slower, faster] = row.querySelectorAll('button');
+                slower.onclick = () => nudge(-1);
+                faster.onclick = () => nudge(1);
+                return row;
+            };
+            let step = 0;
+            let busy = false;
+
+            // The sound of one tab: the same puff of wind as a card leaving its box (sfx.whoosh = sfx.gust(0, 220, 0.1) in
+            // core/sfx.js), only of another timbre -- the band it sweeps is shifted up -- and a different one on every play:
+            // each press of the play button draws its own pitch, and each tab bends that by a few percent. Made here, in an
+            // audio context of its own, because sfx.gust has its band fixed; it follows sfx's switch, level and the app's mute.
+            // Out the band climbs, in it falls
+            let hush = null;
+            let wind = null;
+            let timbre = 1;
+            // How many winds sound at once in this play (set with the play), to share the level between them
+            let voices = 1;
+            let heardOnce = false;
+            const chirp = (out, bounces, swing, delay, dur) => {
+                if (typeof sfx === 'undefined' || !sfx.on() || sfx.volume() < 0.01 || (typeof speech !== 'undefined' && speech.muted())) return;
+                // 2: the box's own breath, as the game makes it (idleHops), a little different in loudness every time
+                if (soundMode === '2') { sfx.gust(delay, 25, 0.012 + Math.random() * 0.006); return; }
+                // 1: one wind for the whole play, at its start
+                if (soundMode === '1') { if (heardOnce) return; heardOnce = true; delay = 0; }
+                try {
+                    if (!wind) {
+                        wind = new (window.AudioContext || window.webkitAudioContext)();
+                        const limit = wind.createDynamicsCompressor();
+                        limit.threshold.value = -3; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.15;
+                        limit.connect(wind.destination);
+                        wind.limit = limit;
+                        hush = wind.createBuffer(1, wind.sampleRate, wind.sampleRate);
+                        const data = hush.getChannelData(0);
+                        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+                    }
+                    if (wind.state === 'suspended') wind.resume();
+                    const pitch = timbre * (0.94 + Math.random() * 0.12);
+                    const len = Math.max(0.09, Math.min(0.26, dur / 1000 * 0.35)) * (0.85 + Math.random() * 0.3);
+                    // Winds laid over one another add up: with a dozen at once the sum came past full scale and the limiter chattered
+                    // (heard as a rattle), so each one gets its share of the level -- by the square root, as unrelated noises add
+                    const loud = 0.085 * (0.8 + Math.random() * 0.4) * sfx.volume() / sfx.VOLUME / Math.sqrt(voices);
+                    const t = wind.currentTime + delay / 1000;
+                    const band = wind.createBiquadFilter();
+                    band.type = 'bandpass';
+                    band.Q.value = 1.2;
+                    if (out) {
+                        band.frequency.setValueAtTime(400 * pitch, t);
+                        band.frequency.exponentialRampToValueAtTime(1800 * pitch, t + len * 0.6);
+                        band.frequency.exponentialRampToValueAtTime(700 * pitch, t + len);
+                    } else {
+                        band.frequency.setValueAtTime(1700 * pitch, t);
+                        band.frequency.exponentialRampToValueAtTime(450 * pitch, t + len);
+                    }
+                    const gain = wind.createGain();
+                    gain.gain.setValueAtTime(0.0001, t);
+                    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, loud), t + len * 0.5);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+                    const src = wind.createBufferSource();
+                    src.buffer = hush;
+                    src.connect(band).connect(gain).connect(wind.limit);
+                    // From a place of its own in the noise: every wind cut from the start of the same second of noise was the same
+                    // noise, and the same noise added to itself is a loud, harsh one, not many winds
+                    src.start(t, Math.random() * (hush.duration - len - 0.1));
+                    src.stop(t + len + 0.05);
+                } catch (e) { }
+            };
+            bar.querySelector('#anim-btn').onclick = async () => {
+                if (busy) return;
+                busy = true;
+                const k = 100 / SPEEDS[speedAt];
+                // This play's own timbre: a step above the card's whoosh, and a different one every time
+                timbre = 1.3 * (0.85 + Math.random() * 0.4);
+                heardOnce = false;
+                if (sw.textContent === '0') set('1');
+                const out = step % 2 === 0;
+                step++;
+                // Only the tabs that are on the shelf now: some boxes have none in "Бумажные случайно"
+                const tabs = [...document.querySelectorAll('.flashcards-tab')].filter((el) => el.getClientRects().length);
+                voices = soundMode === '1' ? 1 : Math.max(1, Math.min(tabs.length, Math.round(0.26 * 1000 / (STAGGER * k)) + 1));
+                const hidden = (el) => `0 ${el.offsetHeight + 4}px`;
+                // Each tab gets its place in the line: its own index, or a shuffled one
+                const place = tabs.map((_, i) => i);
+                const key = bar.querySelector('#order-sw').textContent;
+                const mode = Number(key);
+                // 1.1 is 1 as a swing: the tab turns up out of the box about its foot instead of rising straight
+                const swing = key === '1.1';
+                const bounces = swing ? 1 : mode % 3;
+                const bouncy = bounces > 0;
+                if (mode >= 3) {
+                    for (let i = place.length - 1; i > 0; i--) {
+                        const k = Math.floor(Math.random() * (i + 1));
+                        [place[i], place[k]] = [place[k], place[i]];
+                    }
+                }
+                const runs = tabs.map((el, i) => {
+                    const h = el.offsetHeight + 4;
+                    const from = out ? `0 ${h}px` : '0 0';
+                    const to = out ? '0 0' : `0 ${h}px`;
+                    el.style.translate = swing ? '0 0' : from;
+                    el.style.rotate = '';
+                    const clip = el.parentElement;
+                    if (swing) {
+                        // Its foot (the part that runs
+                        // on behind the front) is the hinge, and lying down it is wholly below the clip
+                        // It lies down towards the side with more room in the box, so that it does not run into the wall
+                        const box = clip.getBoundingClientRect();
+                        const at = el.getBoundingClientRect();
+                        const middle = at.left + at.width / 2;
+                        const side = box.right - middle >= middle - box.left ? 1 : -1;
+                        const lying = `${side * 90}deg`;
+                        const f = out ? lying : '0deg';
+                        const t = out ? '0deg' : lying;
+                        el.style.rotate = f;
+                        const turn = out ? [{ rotate: f, offset: 0 }, { rotate: `${-side * 7}deg`, offset: 0.62 }, { rotate: '0deg', offset: 1 }]
+                            : [{ rotate: f, offset: 0 }, { rotate: `${-side * 6}deg`, offset: 0.22 }, { rotate: t, offset: 1 }];
+                        turn.forEach((fr, n) => { fr.easing = out ? (n ? 'ease-in-out' : 'ease-out') : (n ? 'ease-in' : 'ease-out'); });
+                        chirp(out, 1, true, place[i] * STAGGER * k, MS * k * 1.2);
+                        return el.animate(turn, { duration: MS * k * 1.2, delay: place[i] * STAGGER * k, easing: 'linear', fill: 'both' }).finished.then(() => { el.style.rotate = t; });
+                    }
+                    // Bouncy: out overshoots upwards and settles back; in first rises a little, then drops. The clip
+                    // around the tab starts 5px above its rest place, so 4px is as far as it may overshoot
+                    const frames = !bouncy ? [{ translate: from }, { translate: to }]
+                        : out && bounces === 1 ? [{ translate: from, offset: 0 }, { translate: '0 -4px', offset: 0.6 }, { translate: '0 0', offset: 1 }]
+                            : out ? [{ translate: from, offset: 0 }, { translate: '0 -4px', offset: 0.5 }, { translate: '0 2px', offset: 0.68 }, { translate: '0 -1.5px', offset: 0.82 }, { translate: '0 0.5px', offset: 0.92 }, { translate: '0 0', offset: 1 }]
+                            : [{ translate: from, offset: 0 }, { translate: '0 -4px', offset: 0.25 }, { translate: to, offset: 1 }];
+                    const options = { duration: MS * k * (bounces === 2 ? 1.5 : bounces === 1 ? 1.2 : 1), delay: place[i] * STAGGER * k, fill: 'both' };
+                    // Bouncy keyframes carry their own easing (the whole-run easing would bend their offsets)
+                    options.easing = bouncy ? 'linear' : out ? 'cubic-bezier(.2,1.4,.4,1)' : 'cubic-bezier(.5,0,.8,.4)';
+                    if (bouncy) frames.forEach((f, n) => { f.easing = out ? (n ? 'ease-in-out' : 'ease-out') : (n ? 'ease-in' : 'ease-out'); });
+                    chirp(out, bounces, false, options.delay, options.duration);
+                    return el.animate(frames, options).finished.then(() => { el.style.translate = to; });
+                });
+                await Promise.all(runs);
+                tabs.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+                busy = false;
+            };
+        })();
+    </script>
+    <script src="../../app/core/tokens.js" defer></script>
+    <script src="../../app/core/base.js" defer></script>
+    <script src="../../app/core/track.js" defer></script>
+    <script src="../../app/core/srs.js" defer></script>
+    <script src="test-set.js"></script>
+    <script src="stub/storage.js" defer></script>
+    <script src="../../app/core/migrate.js" defer></script>
+    <script src="../../app/core/speech.js" defer></script>
+    <script src="../../app/core/store.js" defer></script>
+    <script src="stub/remote.js" defer></script>
+    <script src="stub/sync.js" defer></script>
+    <script src="../../app/core/sfx.js" defer></script>
+    <script src="../../app/core/game-page.js" defer></script>
+    <script>
+        // The game leaves for "home" without ?set, so the test set's id goes into the address first.
+        if (!new URLSearchParams(location.search).get('set')) {
+            location.replace('?set=' + TEST_SET_ID);
+        } else {
+            const s = document.createElement('script');
+            s.src = 'flashcards.js';
+            s.async = false;
+            document.body.appendChild(s);
+        }
+    </script>
+</body>
+
+</html>
