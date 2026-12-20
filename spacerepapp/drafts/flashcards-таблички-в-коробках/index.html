@@ -15,19 +15,36 @@
     <style>
         :root { --ground: #0f2b3c; }
         :root[data-theme="light"] { --ground: #89a4b3; }
-        .sw { user-select: text; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; box-sizing: border-box; cursor: pointer; vertical-align: middle; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 11px/1 system-ui, sans-serif; }
-        .sw:hover { border-color: #27272a; }
-        .opt-label { cursor: pointer; border-bottom: 1px dotted #a1a1aa; }
-        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 130px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
-        .opt-tip button { display: flex; gap: 8px; width: 100%; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer; }
+        /* The options panel: text only, parts underlined with a dotted line (no boxes) */
+        .opt-t { cursor: pointer; border-bottom: 1px dotted #a1a1aa; user-select: text; }
+        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 190px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; max-height: calc(100vh - 60px); overflow-y: auto; }
+        .opt-tip .opt-row { display: flex; align-items: center; padding: 3px 6px; border-radius: 4px; color: #3f3f46; font-weight: 700; }
+        /* The levels: each box sits inside its parent's, set in by a line down its left side; the higher the level, the darker its heading */
+        .opt-tip .opt-node { margin: 3px 0 2px; }
+        .opt-tip .opt-node .opt-node { margin-left: 9px; padding-left: 7px; border-left: 2px solid #c7c7cf; }
+        .opt-tip .opt-d0 > .opt-row { background: #dcdce2; font-size: 12.5px; color: #18181b; }
+        .opt-tip .opt-d1 > .opt-row { background: #ececf0; }
+        .opt-tip .opt-d2 > .opt-row { background: #f6f6f8; font-weight: 600; }
+        .opt-tip .opt-values { margin: 1px 0 0 9px; padding-left: 7px; border-left: 2px solid #c7c7cf; }
+        .opt-tip .opt-sum { display: flex; align-items: center; margin: 0 0 4px; padding: 3px 8px 5px; border-bottom: 1px solid #d4d4d8; background: #f4f4f5; border-radius: 5px 5px 0 0; }
+        .opt-tip .opt-acts { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 14px; }
+        .opt-tip .opt-acts .opt-pin { margin: 0; padding: 0; }
+        .opt-tip .opt-copy { cursor: pointer; opacity: .6; }
+        .opt-tip .opt-copy:hover { opacity: 1; }
+        .opt-tip .opt-sumtext { font-weight: 700; letter-spacing: .2px; }
+        .opt-tip .opt-row b { display: inline-block; min-width: 22px; margin-right: 4px; color: #71717a; }
+        .opt-tip .opt-num { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; }
+        .opt-tip .opt-num button { display: inline-flex; width: 18px; height: 18px; padding: 0; justify-content: center; align-items: center; border: 1px solid #a1a1aa; background: #fff; }
+        .opt-tip .opt-num input { width: 46px; height: 18px; box-sizing: border-box; padding: 0 2px; text-align: center; font: 700 12px sans-serif; border: 1px solid #a1a1aa; border-radius: 4px; }
+        .opt-tip .opt-pin { margin-left: auto; padding-left: 14px; cursor: pointer; opacity: .3; filter: grayscale(1); }
+        .opt-tip .opt-pin:hover { opacity: .7; }
+        .opt-tip .opt-pin.on { opacity: 1; filter: none; }
+        .opt-tip button { display: flex; gap: 3px; width: 100%; padding: 2px 8px; border: 0; border-radius: 5px; background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer; }
         .opt-tip button:hover { background: #f4f4f5; }
-        .opt-tip button.on { font-weight: 700; background: #e4e4e7; }
-        .opt-tip b { flex: none; width: 16px; color: #71717a; font-weight: 700; }
+        .opt-tip button.on:hover { background: #f8e69a; }
+        .opt-tip button.on { font-weight: 700; background: #fbefb9; }
+        .opt-tip b { flex: none; width: 12px; color: #71717a; font-weight: 700; }
         #opts { display: block; white-space: nowrap; user-select: text; text-align: center; padding: 4px; background: #0f172a; color: #fff; font: 11px/20px sans-serif; }
-        .opt-btn { user-select: text; height: 18px; padding: 0 7px; margin-left: 2px; box-sizing: border-box; cursor: pointer; border: 1px solid #a1a1aa; border-radius: 4px; background: #fff; color: #27272a; font: 700 11px/1 system-ui, sans-serif; }
-        .opt-tip .speed-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding: 5px 8px 3px; border-top: 1px solid #e4e4e7; }
-        .opt-tip .speed-row button { display: inline-flex; width: 18px; margin: 0; padding: 0; justify-content: center; border: 1px solid #a1a1aa; background: #fff; }
-        .opt-tip .speed-val { display: inline-block; min-width: 26px; text-align: center; font-weight: 700; }
         /* Таблички 4: a bright plate (not wood, not paper) on a wooden leg. The plate sticks out over the box's top edge, the leg runs
            on down behind the front (the clip grows upwards for it, and the tab gets longer, so a bounce never shows its end) */
         .tab-board, .tab-leg { display: none; }
@@ -52,20 +69,13 @@
 
 <body>
     <script>
-        // Табличка-вкладка: 0 — нет, 1 — бумажные. Переключается атрибутом на <html> (CSS выше), без перерисовки полки
+        // Опции: один элемент вместо россыпи чекбоксов. Заголовок «Опции 1.2 2.1.1 …» — подпись и номера выбранных значений
+        // (номер параметра, точка, номер значения; параметры бывают вложены: 2.3.5 — третий подпараметр второго, его пятое
+        // значение). Левый клик по номеру ставит следующее значение этого списка, правый — предыдущее, по кругу, не выходя
+        // на уровень выше. Клик по подписи открывает дерево всех списков. Всё в одну строку, чтобы строка копировалась целиком.
+        // В адресе одна строка — параметры верхнего уровня, как их пишет заголовок: ?o=1.2 2.1.1 2.2.2 2.3.1 2.4.100 3.1 4.1
+        // и закрепления: p — запиненные узлы (p=2+2.3), v — у каких элементов в панели показаны номера (v=0+2; 0 — корневой), через пробел, как в o
         (() => {
-            const NAMES = [['0', 'нет'], ['1', 'бумажные']];
-            // The game rebuilds <body> on start, so the bar is made here and put back whenever it is missing
-            const bar = document.createElement('div');
-            bar.id = 'opts';
-            bar.innerHTML = '<span class="opt-label" id="tabs-label">Таблички</span> <button type="button" class="sw" id="tabs-sw">1</button> <span class="opt-label" id="order-label" style="margin-left: 10px">Аним</span> <button type="button" class="sw" id="order-sw">0</button> <button type="button" class="opt-btn" id="anim-btn" title="Каждый клик — одна анимация: появление, скрытие, по кругу" aria-label="Play">&#9654;</button> '+
-                ' <span class="opt-label" id="sound-label" style="margin-left: 10px">Звук</span> <button type="button" class="sw" id="sound-sw">0</button> <span class="opt-label" id="box-label" style="margin-left: 10px">Коробка</span> <button type="button" class="sw" id="box-sw">0</button>';
-            const keep = () => { if (!bar.isConnected) document.body.prepend(bar); };
-            keep();
-            new MutationObserver(keep).observe(document.body, { childList: true });
-            const sw = bar.querySelector('#tabs-sw');
-            const label = bar.querySelector('#tabs-label');
-            // Every parameter of the bar lives in the address (t, a, s), so that a reload keeps it
             const query = new URLSearchParams(location.search);
             const keepInUrl = (key, v) => {
                 const url = new URL(location.href);
@@ -73,50 +83,45 @@
                 try { history.replaceState(history.state, '', url); } catch (e) { }
             };
 
-            // One value list at a time, shared by every checkbox of the bar
-            let tip = null;
-            const close = () => { if (tip) { tip.remove(); tip = null; } };
-            document.addEventListener('click', close);
-
-            // A checkbox as the other mockups have it: a digit button (left click next, right click previous) and a
-            // label that opens the list of values
-            function checkbox(label, sw, names, key, apply, keys = names.map((_, i) => String(i)), extra = null) {
-                const set = (v) => { sw.textContent = v; apply(v); keepInUrl(key, v); };
-                const at = () => Math.max(0, keys.indexOf(sw.textContent));
-                sw.onclick = () => set(keys[(at() + 1) % keys.length]);
-                sw.oncontextmenu = (e) => { e.preventDefault(); set(keys[(at() + keys.length - 1) % keys.length]); };
-                label.onclick = (e) => {
-                    e.stopPropagation();
-                    const mine = tip && tip.owner === label;
-                    close();
-                    if (mine) return;
-                    tip = document.createElement('div');
-                    tip.className = 'opt-tip';
-                    tip.owner = label;
-                    names.forEach((name, i) => {
-                        const v = keys[i];
-                        const b = document.createElement('button');
-                        b.className = v === sw.textContent ? 'on' : '';
-                        b.innerHTML = '<b>' + v + '</b>' + name;
-                        b.onclick = (ev) => { ev.stopPropagation(); set(v); close(); };
-                        tip.append(b);
-                    });
-                    // Whatever else belongs to this checkbox goes under its values; a press inside does not close the list
-                    if (extra) {
-                        const more = extra();
-                        more.addEventListener('click', (ev) => ev.stopPropagation());
-                        tip.append(more);
-                    }
-                    const r = label.getBoundingClientRect();
-                    tip.style.left = Math.max(4, r.left) + 'px';
-                    tip.style.top = r.bottom + 4 + 'px';
-                    document.body.append(tip);
+            // A list of values: `at` is the chosen one (from 0), `apply` puts it into the page. A change is written to the address
+            // (see save: the one line of the top-level options)
+            const list = (key, name, values, def, apply) => {
+                const node = { key, name, values, at: def, apply };
+                node.bump = (d) => node.set(node.at + d);
+                node.set = (i) => {
+                    node.at = (i + values.length) % values.length;
+                    node.apply(node.at);
+                    save();
+                    render();
                 };
-                return set;
-            }
+                node.apply(node.at);
+                return node;
+            };
 
-            const set = checkbox(label, sw, ['нет', 'Бумажные везде', 'Бумажные случайно', 'Бумажные случайно справа', 'Деревянные на ножках'], 't', (v) => { document.documentElement.dataset.tabs = v; });
-            set(['0', '1', '2', '3', '4'].includes(query.get('t')) ? query.get('t') : '1');
+            let soundNow = '0';
+            const soundMode = () => soundNow;
+
+            const TABS = list('t', 'Таблички', ['нет', 'Бумажные везде', 'Бумажные случайно', 'Бумажные случайно справа', 'Деревянные на ножках'], 1, (i) => { document.documentElement.dataset.tabs = String(i); });
+            const ORDER = list('o', 'порядок', ['по порядку', 'случайно'], 0, () => { });
+            // Аним, how a tab comes out: along which line (it turns up out of the box about its foot, or slides up) and with what
+            // character (smooth, or with one or two bounces)
+            const DIRECTION = list('d', 'направление', ['поворот', 'сдвиг'], 1, () => { });
+            const FEEL = list('c', 'характер', ['плавно', 'упруго 1', 'упруго 2'], 0, () => { });
+            // Speed in percent (100 is as designed, 200 twice as fast): a number rather than a list of values, set in a field
+            // with - and + beside it. Its step is 10, and 50 above 100
+            const SPEED = {
+                key: 's', name: 'скорость, %', numeric: true, at: 100,
+                set(v) {
+                    SPEED.at = Math.max(10, Math.min(1000, Math.round(Number(v)) || 100));
+                    save();
+                    render();
+                },
+                bump(d) { SPEED.set(SPEED.at + d * (d > 0 ? (SPEED.at < 100 ? 10 : 50) : (SPEED.at <= 100 ? 10 : 50))); }
+            };
+            const SOUND = list('z', 'Звук', ['whoosh', 'whoosh 1 (один на всех)', 'как подпрыгивание коробки'], 0, (i) => { soundNow = String(i); });
+            const BOX = list('b', 'Коробка', ['старый', 'новый', 'старый, белый лейбл с числом'], 0, (i) => { document.documentElement.dataset.box = String(i); });
+            // The tree: a node with `children` is a group, one with `values` is a list
+            const TREE = [TABS, { name: 'Аним', play: true, children: [ORDER, DIRECTION, FEEL, SPEED] }, SOUND, BOX];
 
             // "Бумажные случайно": tabs in some of the boxes only, drawn anew on every load (not kept in the address, so a
             // reload shuffles them). Between 4 and 10 of the 14 boxes; a rule on the box number outlives the shelf being
@@ -128,56 +133,284 @@
             // --tab-x) and leaning by a random angle, drawn anew on every load as well
             const right = () => 20 + Math.round(Math.random() * 7);
             const lean = () => Math.round((Math.random() * 8 - 4) * 10) / 10;
-            rule.textContent = `html[data-tabs="2"] .flashcards-tab-clip:not(${shown.map((n) => `[data-n="${n}"]`).join(', ')}), html[data-tabs="3"] .flashcards-tab-clip:not(${shown.map((n) => `[data-n="${n}"]`).join(', ')}) { display: none !important; }`
+            const keep = shown.map((n) => `[data-n="${n}"]`).join(', ');
+            rule.textContent = `html[data-tabs="2"] .flashcards-tab-clip:not(${keep}), html[data-tabs="3"] .flashcards-tab-clip:not(${keep}) { display: none !important; }\n`
                 + shown.map((n) => `html[data-tabs="3"] .flashcards-tab-clip[data-n="${n}"] .flashcards-tab { --tab-x: ${right()}px; --tab-lean: ${lean()}deg; }`).join('\n');
             document.head.append(rule);
 
-            // Коробка: 0 the old foot (number in the corner, clock and interval, yellow count label), 1 the new one, 2 the old one with
-            // a white label holding the count
-            const boxSet = checkbox(bar.querySelector('#box-label'), bar.querySelector('#box-sw'), ['старый', 'новый', 'старый, белый лейбл с числом'], 'b', (v) => { document.documentElement.dataset.box = v; });
-            boxSet(['0', '1', '2'].includes(query.get('b')) ? query.get('b') : '0');
+            // The panel. The game rebuilds <body> on start, so it is made here and put back whenever it is missing
+            const bar = document.createElement('div');
+            bar.id = 'opts';
+            const keepBar = () => { if (!bar.isConnected) document.body.prepend(bar); };
+            keepBar();
+            new MutationObserver(keepBar).observe(document.body, { childList: true });
 
-            // Звук: 0 a wind for every tab (the card's whoosh in another timbre), 1 one wind for all of them, 2 the breath a box
-            // makes when it hops on the shelf (sfx.gust(0, 25, ~0.015) in idleHops of the game) for every tab
-            let soundMode = '0';
-            checkbox(bar.querySelector('#sound-label'), bar.querySelector('#sound-sw'), ['whoosh', 'whoosh 1 (один на всех)', 'как подпрыгивание коробки'], 'z', (v) => { soundMode = v; });
-            const sound = ['0', '1', '2'].includes(query.get('z')) ? query.get('z') : '0';
-            bar.querySelector('#sound-sw').textContent = sound;
-            soundMode = sound;
+            // Every node of the tree (a group or a list) has its place, "2.3": the numbers of its parents and its own. Such a
+            // place is what a pin is kept by
+            const byId = new Map();
+            const number = (nodes, path) => nodes.forEach((node, i) => {
+                const here = path.concat(i + 1);
+                node.id = here.join('.');
+                byId.set(node.id, node);
+                if (node.children) number(node.children, here);
+            });
+            number(TREE, []);
 
-            // Anim: the order the tabs go in and how they move -- 0 to 2 box after box as they stand on the shelf, 3 to 5 at random;
-            // within each three: plain, bouncy with one bounce, bouncy with two (overshoot, then settling)
-            const ORDER_KEYS = ['0', '1', '1.1', '2', '3', '4', '5'];
-            const order = checkbox(bar.querySelector('#order-label'), bar.querySelector('#order-sw'), ['по порядку', 'по порядку упруго 1', 'по порядку упруго 1 поворот', 'по порядку упруго 2', 'случайно', 'случайно упруго 1', 'случайно упруго 2'], 'a', () => { }, ORDER_KEYS, () => speedRow());
-            order(ORDER_KEYS.includes(query.get('a')) ? query.get('a') : '0');
+            // The pinned nodes: each is shown in the panel as an element of its own, a title and the numbers of its lists -- counted
+            // from the pinned node itself, so a pinned list is "Звук 1" and a pinned group "Аним 1.1 2.1 3.5". Kept in the address (p=2+2.3)
+            const pinned = new Set((query.get('p') || '').split(/[\s+,]+/).filter((id) => byId.has(id)));
+            const togglePin = (node) => {
+                if (pinned.has(node.id)) pinned.delete(node.id);
+                else pinned.add(node.id);
+                save();
+                render();
+            };
 
-            // anim: one animation per click, round and round -- the tabs come out of the boxes (0), then go back in (1).
-            // The tab sits in a clip that ends at the front's top edge, so sliding it down tucks it behind the front
+            // The line of chosen values ("1.2 2.1.1 …") of an element is NOT shown in the panel until its pin is switched on in that
+            // element's tree (the first row there). Key 0 is the root element, the others are pinned nodes. Kept in the address (v=0+2)
+            const shownMarks = new Set((query.get('v') || '').split(/[\s+,]+/).filter((id) => id === '0' || byId.has(id)));
+            const toggleMarks = (key) => {
+                if (shownMarks.has(key)) shownMarks.delete(key);
+                else shownMarks.add(key);
+                save();
+                render();
+            };
+
+            // The lists under some nodes, each with the numbers it is written by in a title
+            const listsOf = (nodes, path, out = []) => {
+                nodes.forEach((node, i) => {
+                    const here = path.concat(i + 1);
+                    if (node.children) listsOf(node.children, here, out);
+                    else out.push({ node, path: here });
+                });
+                return out;
+            };
+
+            const markText = ({ node, path }, short) => (short ? '' : path.join('.') + '.') + (node.numeric ? node.at : node.at + 1);
+            // The lists of an element and whether they are written without their path (a single pinned list)
+            const listsFor = (owner) => owner ? (owner.children ? listsOf(owner.children, []) : [{ node: owner, path: [] }]) : listsOf(TREE, []);
+
+            // The address holds the line of the top-level options as the title writes it, ?o=1.2 2.1.1 2.2.2 2.3.1 2.4.100 3.1 4.1
+            // (path, a dot, the number of the value from 1; the speed is its own percent), and what is pinned: p -- the pinned nodes,
+            // v -- the elements whose numbers are shown in the panel. The parameters of the older addresses (t, d, c, s, z, b, h) are
+            // taken out of it when the line is written
+            const stateLine = () => listsOf(TREE, []).map((l) => markText(l)).join(' ');
+            const save = () => {
+                const url = new URL(location.href);
+                ['t', 'd', 'c', 's', 'z', 'b', 'h'].forEach((k) => url.searchParams.delete(k));
+                url.searchParams.set('o', stateLine());
+                [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
+                    if (set.size) url.searchParams.set(key, [...set].join(' '));
+                    else url.searchParams.delete(key);
+                });
+                try { history.replaceState(history.state, '', url); } catch (e) { }
+            };
+            // ... and read back at the start: a line with an unknown path or a value out of range leaves that list as it was
+            (() => {
+                const asked = new Map();
+                (query.get('o') || '').split(/[\s+]+/).filter(Boolean).forEach((token) => {
+                    const dot = token.lastIndexOf('.');
+                    if (dot > 0) asked.set(token.slice(0, dot), Number(token.slice(dot + 1)));
+                });
+                listsOf(TREE, []).forEach(({ node, path }) => {
+                    const v = asked.get(path.join('.'));
+                    if (!Number.isInteger(v)) return;
+                    if (node.numeric) node.at = Math.max(10, Math.min(1000, v));
+                    else if (v >= 1 && v <= node.values.length) { node.at = v - 1; node.apply(node.at); }
+                });
+            })();
+
+            // The play button is an element of the Аним list (`play: true` on it): in its title when it is pinned, and in its row of
+            // the tree. Each place makes its own button; they all run the same play, defined below
+            let playNow = () => { };
+            const makePlay = () => {
+                const btn = document.createElement('span');
+                btn.className = 'opt-t anim-btn';
+                btn.title = 'Каждый клик — одна анимация: появление, скрытие, по кругу';
+                btn.textContent = '\u25B6';
+                btn.onclick = (ev) => { ev.stopPropagation(); playNow(); };
+                return btn;
+            };
+
+            let tip = null;
+            let tipOwner = null;
+
+            // One title in the panel: its label (a press opens the tree under it) and the numbers of its lists. Left press on a
+            // number is the next value, right one the previous, round and round
+            const title = (text, owner, lists, short) => {
+                const box = document.createElement('span');
+                const label = document.createElement('span');
+                label.className = 'opt-t';
+                label.textContent = text;
+                label.onclick = (e) => {
+                    e.stopPropagation();
+                    const mine = tip && tipOwner === owner;
+                    close();
+                    if (!mine) openTip(owner, label);
+                };
+                box.append(label);
+                if (owner && owner.play) box.append(' ', makePlay());
+                if (!shownMarks.has(owner ? owner.id : '0')) return box;
+                lists.forEach(({ node, path }) => {
+                    const mark = document.createElement('span');
+                    mark.className = 'opt-t';
+                    mark.textContent = markText({ node, path }, short);
+                    mark.title = node.name + ': ' + (node.numeric ? node.at : node.values[node.at]);
+                    mark.onclick = () => node.bump(1);
+                    mark.oncontextmenu = (e) => { e.preventDefault(); node.bump(-1); };
+                    box.append(' ', mark);
+                });
+                return box;
+            };
+
+            const render = () => {
+                bar.replaceChildren(title('Опции', null, listsOf(TREE, [])));
+                pinned.forEach((id) => {
+                    const node = byId.get(id);
+                    bar.append(' ', node.children ? title(node.name, node, listsOf(node.children, [])) : title(node.name, node, [{ node, path: [] }], true));
+                });
+                if (tip) fillTip();
+            };
+
+            // The open tree: the lists as numbered in their groups, the chosen value in bold, and a pin at the right of every group
+            // and list (bright when pinned). A press on a value sets it and leaves the tree open, so that several can be changed one
+            // after another; it closes on a press anywhere else. The tree of a pinned element is that element's own part only
+            const fillTip = () => {
+                tip.replaceChildren();
+                // Each group or list is a box of its own inside the box of its parent, with a line down its left side and its own
+                // shade, so that the levels read as levels; the heading carries the whole number ("2.3"), as the title writes it
+                const draw = (nodes, depth, parent) => nodes.forEach((node) => {
+                    const box = document.createElement('div');
+                    box.className = 'opt-node opt-d' + Math.min(depth, 2);
+                    parent.append(box);
+                    const row = document.createElement('div');
+                    row.className = 'opt-row';
+                    row.innerHTML = '<b>' + node.id + '</b><span class="opt-name">' + node.name + '</span>';
+                    const pin = document.createElement('span');
+                    pin.className = 'opt-pin' + (pinned.has(node.id) ? ' on' : '');
+                    pin.textContent = '\u{1F4CC}';
+                    pin.title = pinned.has(node.id) ? 'Убрать из панели' : 'Закрепить в панели';
+                    pin.onclick = (ev) => { ev.stopPropagation(); togglePin(node); };
+                    if (node.play) {
+                        const play = makePlay();
+                        play.style.marginLeft = '8px';
+                        row.append(play);
+                    }
+                    row.append(pin);
+                    box.append(row);
+                    if (node.children) return draw(node.children, depth + 1, box);
+                    if (node.numeric) {
+                        // One line: - , the current value in a number field, +
+                        const num = document.createElement('span');
+                        num.className = 'opt-num';
+                        num.innerHTML = '<button type="button" aria-label="Slower">&minus;</button><input type="number" min="10" max="1000" step="10" value="' + node.at + '"><button type="button" aria-label="Faster">+</button>';
+                        const [less, more] = num.querySelectorAll('button');
+                        less.onclick = () => node.bump(-1);
+                        more.onclick = () => node.bump(1);
+                        num.querySelector('input').onchange = (ev) => node.set(ev.target.value);
+                        row.insertBefore(num, pin);
+                        return;
+                    }
+                    const values = document.createElement('div');
+                    values.className = 'opt-values';
+                    box.append(values);
+                    node.values.forEach((value, v) => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = v === node.at ? 'on' : '';
+                        b.innerHTML = '<b>' + (v + 1) + '</b>' + value;
+                        b.onclick = (ev) => { ev.stopPropagation(); node.set(v); };
+                        values.append(b);
+                    });
+                });
+                // First, apart from the lists: all the chosen values as one line, with the pin that shows or hides that line in the panel
+                const key = tipOwner ? tipOwner.id : '0';
+                const sum = document.createElement('div');
+                sum.className = 'opt-sum';
+                const line = document.createElement('span');
+                line.className = 'opt-sumtext';
+                line.textContent = listsFor(tipOwner).map((l) => markText(l, !!tipOwner && !tipOwner.children)).join(' ');
+                const flag = document.createElement('span');
+                flag.className = 'opt-pin' + (shownMarks.has(key) ? ' on' : '');
+                flag.textContent = '\u{1F4CC}';
+                flag.title = shownMarks.has(key) ? 'Убрать значения из панели' : 'Показать значения в панели';
+                flag.onclick = (ev) => { ev.stopPropagation(); toggleMarks(key); };
+                // Copy: the element's title as it reads in the panel, "Аним 1.1 2.1 3.100", whether or not its values are shown there
+                const copy = document.createElement('span');
+                copy.className = 'opt-copy';
+                copy.textContent = '\u{1F4CB}';
+                copy.title = 'Скопировать';
+                copy.onclick = async (ev) => {
+                    ev.stopPropagation();
+                    const text = (tipOwner ? tipOwner.name : 'Опции') + ' ' + line.textContent;
+                    try { await navigator.clipboard.writeText(text); } catch (e) {
+                        const area = document.createElement('textarea');
+                        area.value = text;
+                        document.body.append(area);
+                        area.select();
+                        try { document.execCommand('copy'); } catch (err) { }
+                        area.remove();
+                    }
+                    copy.textContent = '\u2713';
+                    setTimeout(() => { copy.textContent = '\u{1F4CB}'; }, 900);
+                };
+                const acts = document.createElement('span');
+                acts.className = 'opt-acts';
+                acts.append(copy, flag);
+                sum.append(line, acts);
+                tip.append(sum);
+                draw(tipOwner ? [tipOwner] : TREE, 0, tip);
+            };
+            const close = () => { if (tip) { tip.remove(); tip = null; tipOwner = null; } };
+            // The tree is placed inside the part of the page that is seen (visualViewport: it differs from the window when the page
+            // is zoomed), at the size it would have at no zoom -- see the mockups skill -- and never past an edge: pushed left of the
+            // right edge, opened above the title when there is no room below, and cut to the height that is there, with a scroll
+            let tipAt = null;
+            const placeTip = () => {
+                if (!tip || !tipAt) return;
+                const vv = window.visualViewport;
+                const zoom = vv ? vv.scale : 1;
+                const box = vv ? { x: vv.offsetLeft, y: vv.offsetTop, w: vv.width, h: vv.height } : { x: 0, y: 0, w: innerWidth, h: innerHeight };
+                const gap = 4;
+                tip.style.transformOrigin = '0 0';
+                tip.style.transform = 'scale(' + 1 / zoom + ')';
+                tip.style.maxWidth = (box.w - 2 * gap) * zoom + 'px';
+                tip.style.maxHeight = (box.h - 2 * gap) * zoom + 'px';
+                tip.style.left = '0px';
+                tip.style.top = '0px';
+                const size = tip.getBoundingClientRect();
+                let left = Math.min(tipAt.left, box.x + box.w - size.width - gap);
+                left = Math.max(box.x + gap, left);
+                const below = tipAt.bottom + gap;
+                let top = below;
+                if (below + size.height > box.y + box.h - gap) {
+                    const above = tipAt.top - gap - size.height;
+                    top = above >= box.y + gap ? above : Math.max(box.y + gap, box.y + box.h - size.height - gap);
+                }
+                tip.style.left = left + 'px';
+                tip.style.top = top + 'px';
+            };
+            const openTip = (owner, anchor) => {
+                tipOwner = owner;
+                tip = document.createElement('div');
+                tip.className = 'opt-tip';
+                tip.addEventListener('click', (ev) => ev.stopPropagation());
+                fillTip();
+                const r = anchor.getBoundingClientRect();
+                tipAt = { left: r.left, top: r.top, bottom: r.bottom };
+                document.body.append(tip);
+                placeTip();
+            };
+            if (window.visualViewport) {
+                visualViewport.addEventListener('resize', placeTip);
+                visualViewport.addEventListener('scroll', placeTip);
+            }
+            window.addEventListener('resize', placeTip);
+            document.addEventListener('click', close);
+            render();
+
             const MS = 650;
             const STAGGER = 45;
-            // Speed in percent: 100 is as designed, 200 twice as fast. Steps of the - and + buttons
-            const SPEEDS = [10, 25, 50, 75, 100, 150, 200, 300, 500];
-            let speedAt = Math.max(0, SPEEDS.indexOf(Number(query.get('s'))) < 0 ? SPEEDS.indexOf(100) : SPEEDS.indexOf(Number(query.get('s'))));
-            // The speed lives in the Аним list, under its values: a row of - , the number and +. Made each time the list
-            // opens; the number is kept in the address (s) like the other parameters
-            const nudge = (d) => {
-                speedAt = Math.max(0, Math.min(SPEEDS.length - 1, speedAt + d));
-                document.querySelectorAll('.speed-val').forEach((el) => { el.textContent = SPEEDS[speedAt]; });
-                keepInUrl('s', SPEEDS[speedAt]);
-                showSpeed();
-            };
-            // The speed is also written in the checkbox's own label ("Аним 200"), so that it is seen -- and copied with the panel
-            const showSpeed = () => { bar.querySelector('#order-label').textContent = 'Аним ' + SPEEDS[speedAt]; };
-            showSpeed();
-            const speedRow = () => {
-                const row = document.createElement('div');
-                row.className = 'speed-row';
-                row.innerHTML = '<span>Скорость, %</span><button type="button" class="opt-btn" aria-label="Slower" title="Медленнее">&minus;</button><span class="speed-val">' + SPEEDS[speedAt] + '</span><button type="button" class="opt-btn" aria-label="Faster" title="Быстрее">+</button>';
-                const [slower, faster] = row.querySelectorAll('button');
-                slower.onclick = () => nudge(-1);
-                faster.onclick = () => nudge(1);
-                return row;
-            };
             let step = 0;
             let busy = false;
 
@@ -195,9 +428,9 @@
             const chirp = (out, bounces, swing, delay, dur) => {
                 if (typeof sfx === 'undefined' || !sfx.on() || sfx.volume() < 0.01 || (typeof speech !== 'undefined' && speech.muted())) return;
                 // 2: the box's own breath, as the game makes it (idleHops), a little different in loudness every time
-                if (soundMode === '2') { sfx.gust(delay, 25, 0.012 + Math.random() * 0.006); return; }
+                if (soundMode() === '2') { sfx.gust(delay, 25, 0.012 + Math.random() * 0.006); return; }
                 // 1: one wind for the whole play, at its start
-                if (soundMode === '1') { if (heardOnce) return; heardOnce = true; delay = 0; }
+                if (soundMode() === '1') { if (heardOnce) return; heardOnce = true; delay = 0; }
                 try {
                     if (!wind) {
                         wind = new (window.AudioContext || window.webkitAudioContext)();
@@ -240,29 +473,28 @@
                     src.stop(t + len + 0.05);
                 } catch (e) { }
             };
-            bar.querySelector('#anim-btn').onclick = async () => {
+            playNow = async () => {
                 if (busy) return;
                 busy = true;
-                const k = 100 / SPEEDS[speedAt];
+                const k = 100 / SPEED.at;
                 // This play's own timbre: a step above the card's whoosh, and a different one every time
                 timbre = 1.3 * (0.85 + Math.random() * 0.4);
                 heardOnce = false;
-                if (sw.textContent === '0') set('1');
+                if (TABS.at === 0) TABS.set(1);
                 const out = step % 2 === 0;
                 step++;
                 // Only the tabs that are on the shelf now: some boxes have none in "Бумажные случайно"
                 const tabs = [...document.querySelectorAll('.flashcards-tab')].filter((el) => el.getClientRects().length);
-                voices = soundMode === '1' ? 1 : Math.max(1, Math.min(tabs.length, Math.round(0.26 * 1000 / (STAGGER * k)) + 1));
+                voices = soundMode() === '1' ? 1 : Math.max(1, Math.min(tabs.length, Math.round(0.26 * 1000 / (STAGGER * k)) + 1));
                 const hidden = (el) => `0 ${el.offsetHeight + 4}px`;
                 // Each tab gets its place in the line: its own index, or a shuffled one
                 const place = tabs.map((_, i) => i);
-                const key = bar.querySelector('#order-sw').textContent;
-                const mode = Number(key);
-                // 1.1 is 1 as a swing: the tab turns up out of the box about its foot instead of rising straight
-                const swing = key === '1.1';
-                const bounces = swing ? 1 : mode % 3;
+                // Аним: the order (1 box after box, 2 at random) and the movement (1 plain, 2 and 3 with one and two bounces, 4 a swing:
+                // the tab turns up out of the box about its foot instead of rising straight)
+                const swing = DIRECTION.at === 0;
+                const bounces = FEEL.at;
                 const bouncy = bounces > 0;
-                if (mode >= 3) {
+                if (ORDER.at === 1) {
                     for (let i = place.length - 1; i > 0; i--) {
                         const k = Math.floor(Math.random() * (i + 1));
                         [place[i], place[k]] = [place[k], place[i]];
@@ -287,11 +519,17 @@
                         const f = out ? lying : '0deg';
                         const t = out ? '0deg' : lying;
                         el.style.rotate = f;
-                        const turn = out ? [{ rotate: f, offset: 0 }, { rotate: `${-side * 7}deg`, offset: 0.62 }, { rotate: '0deg', offset: 1 }]
-                            : [{ rotate: f, offset: 0 }, { rotate: `${-side * 6}deg`, offset: 0.22 }, { rotate: t, offset: 1 }];
-                        turn.forEach((fr, n) => { fr.easing = out ? (n ? 'ease-in-out' : 'ease-out') : (n ? 'ease-in' : 'ease-out'); });
-                        chirp(out, 1, true, place[i] * STAGGER * k, MS * k * 1.2);
-                        return el.animate(turn, { duration: MS * k * 1.2, delay: place[i] * STAGGER * k, easing: 'linear', fill: 'both' }).finished.then(() => { el.style.rotate = t; });
+                        // Smooth: straight there; one bounce: over the mark once; two: over it, back and over again (out), and a
+                        // small lift before it lies down (in)
+                        const a = (deg) => `${side * deg}deg`;
+                        const turn = !bouncy ? [{ rotate: f, offset: 0 }, { rotate: t, offset: 1 }]
+                            : out && bounces === 1 ? [{ rotate: f, offset: 0 }, { rotate: a(-7), offset: 0.62 }, { rotate: '0deg', offset: 1 }]
+                                : out ? [{ rotate: f, offset: 0 }, { rotate: a(-7), offset: 0.5 }, { rotate: a(3.5), offset: 0.68 }, { rotate: a(-1.5), offset: 0.82 }, { rotate: a(0.5), offset: 0.92 }, { rotate: '0deg', offset: 1 }]
+                                    : [{ rotate: f, offset: 0 }, { rotate: a(-6), offset: 0.22 }, { rotate: t, offset: 1 }];
+                        turn.forEach((fr, n) => { fr.easing = !bouncy ? (out ? 'ease-out' : 'ease-in') : out ? (n ? 'ease-in-out' : 'ease-out') : (n ? 'ease-in' : 'ease-out'); });
+                        const length = MS * k * (bounces === 2 ? 1.5 : bounces === 1 ? 1.2 : 1);
+                        chirp(out, bounces, true, place[i] * STAGGER * k, length);
+                        return el.animate(turn, { duration: length, delay: place[i] * STAGGER * k, easing: 'linear', fill: 'both' }).finished.then(() => { el.style.rotate = t; });
                     }
                     // Bouncy: out overshoots upwards and settles back; in first rises a little, then drops. The clip
                     // around the tab starts 5px above its rest place, so 4px is as far as it may overshoot

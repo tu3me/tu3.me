@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <!-- Макет каталога «широкий с флажками»: каталог приложения (app/index.html) без сервера и без хранилища браузера.
+         <base> ведёт все относительные адреса (core/, registry.js, <игра>/icon.js) в app/, поэтому заглушки из stub/
+         подключены адресом от app/. Ядро берётся из app/, править здесь нужно то, что отличает макет.
+
+         Опции (панель сверху, одна строка): Смартфон — 1 с рамкой, 2 без рамки (по умолчанию 2, как каталог выглядел до того).
+         Параметр адреса `f` (0 — с рамкой, 1 — без): в режиме «с рамкой» страница — рамка смартфона, а каталог живёт в iframe
+         на этом же адресе с `framed=1`, со своей прокруткой, как на экране телефона; в режиме «без рамки» каталог прямо в странице. -->
+    <base href="../../app/">
+    <meta name="viewport" content="width=380">
+    <meta name="theme-color" content="#0f172a">
+    <title>Каталог — широкий с флажками</title>
+    <script>
+        // Which mode this document is in, decided before anything else is loaded
+        (() => {
+            const query = new URLSearchParams(location.search);
+            window.__framed = query.has('framed');
+            // The address holds ONE parameter, the line of the options as the panel's title writes it: ?o=1.1 2.2 (a list's number, a dot,
+            // the number of its value from 1). Read here, ahead of everything: window.__asked maps "1" -> 1, "2" -> 2
+            window.__asked = new Map();
+            (query.get('o') || '').split(/[\s+]+/).filter(Boolean).forEach((token) => {
+                const dot = token.lastIndexOf('.');
+                if (dot > 0) window.__asked.set(token.slice(0, dot), Number(token.slice(dot + 1)));
+            });
+            // With the frame, the top document is only the frame and the panel: the catalog is loaded by the document inside it
+            window.__phone = !window.__framed && window.__asked.get('1') === 1;
+            // Широкий (list 2, value 2): the shape of the sets of "Набор 3" in word-set-view/catalog-3.html -- see the rules below
+            if (window.__asked.get('2') === 2) document.documentElement.dataset.wide = '1';
+            // The panel of the page outside the frame tells the screen inside it by a message: from a local file (file://) the frame is
+            // another origin, its document cannot be reached from here, but a message gets through
+            window.addEventListener('message', (e) => {
+                const m = e.data;
+                if (!m || m.opt !== 'wide') return;
+                if (m.on) document.documentElement.dataset.wide = '1';
+                else delete document.documentElement.dataset.wide;
+            });
+        })();
+    </script>
+    <script src="../drafts/catalog-широкий-с-флажками/stub/memory-storage.js"></script>
+    <script src="core/prepaint.js"></script>
+    <link rel="stylesheet" href="core/app.css">
+    <style>
+        /* The options panel: text only, parts underlined with a dotted line (no boxes) */
+        .opt-t { cursor: pointer; border-bottom: 1px dotted #a1a1aa; user-select: text; }
+        #opts { display: block; white-space: nowrap; user-select: text; text-align: center; padding: 4px 8px; background: #0f172a; color: #fff; font: 11px/20px sans-serif; zoom: 1; height: 28px; box-sizing: border-box; overflow: hidden; }
+        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 170px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
+        .opt-tip .opt-row { display: flex; align-items: center; padding: 3px 6px; border-radius: 4px; color: #18181b; font-weight: 700; background: #dcdce2; font-size: 12.5px; }
+        .opt-tip .opt-row b { display: inline-block; min-width: 22px; margin-right: 4px; color: #71717a; }
+        .opt-tip .opt-row .opt-pin { margin-left: auto; padding-left: 14px; }
+        .opt-tip .opt-values { margin: 3px 0 2px 9px; padding-left: 7px; border-left: 2px solid #c7c7cf; }
+        .opt-tip .opt-sum { display: flex; align-items: center; margin: 0 0 4px; padding: 3px 8px 5px; border-bottom: 1px solid #d4d4d8; background: #f4f4f5; border-radius: 5px 5px 0 0; }
+        .opt-tip .opt-sumtext { font-weight: 700; letter-spacing: .2px; }
+        .opt-tip .opt-acts { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 14px; }
+        .opt-tip .opt-pin { cursor: pointer; opacity: .3; filter: grayscale(1); }
+        .opt-tip .opt-pin:hover { opacity: .7; }
+        .opt-tip .opt-pin.on { opacity: 1; filter: none; }
+        .opt-tip .opt-copy { cursor: pointer; opacity: .6; }
+        .opt-tip .opt-copy:hover { opacity: 1; }
+        .opt-tip button { display: flex; gap: 3px; width: 100%; padding: 2px 8px; border: 0; border-radius: 5px; background: none; color: #27272a; font: inherit; text-align: left; cursor: pointer; }
+        .opt-tip button:hover { background: #f4f4f5; }
+        .opt-tip button.on { font-weight: 700; background: #fbefb9; }
+        .opt-tip button.on:hover { background: #f8e69a; }
+        .opt-tip button b { flex: none; width: 12px; color: #71717a; font-weight: 700; }
+
+        /* Широкий: the sets of "Набор 3" of word-set-view/catalog-3.html, their shape only: the sets run the whole width of the screen
+           (the page's side padding cancelled), touch one another and are parted by a 4px line of the page's own colour; they lie in
+           one container with rounded corners that clips them, so only the first set is rounded at the top and only the last one
+           at the bottom (rounded one by one the corners jerked when the cards moved). The cards stay as the app draws them:
+           colour and the words are not touched */
+        html[data-wide="1"] .dict-sets-list { margin-left: -6.8px !important; margin-right: -6.8px !important; gap: 0 !important; border-radius: 19.7px; overflow: hidden; }
+        /* Inside a set the content stands as far from the edge of the screen as "Ваши наборы" and "+ Новый набор" above the sets (11.3px
+           measured; the set's content stands 1px further than its padding, hence 10.3) */
+        html[data-wide="1"] { --wide-pad: 10.3px; }
+        html[data-wide="1"] .set-card { border: none !important; border-radius: 0 !important; padding-left: var(--wide-pad) !important; padding-right: var(--wide-pad) !important; position: relative; }
+        html[data-wide="1"] .set-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(15, 43, 60); pointer-events: none; }
+        html[data-wide="1"][data-theme="light"] .set-card::after { background: rgb(245, 240, 233); }
+        html[data-wide="1"] .dict-sets-list > .set-card:last-child::after { display: none; }
+        /* The words run to the same margin as the rest of the set, and there is room under the last bubbles before the line */
+        html[data-wide="1"] .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 0 5px !important; }
+        html[data-wide="1"] .set-words-frame::before, html[data-wide="1"] .set-words-frame::after { display: none !important; }
+        /* The header and the form of a new or edited set have no margin of their own: the card gives it */
+        html[data-wide="1"] .set-edit-form { box-sizing: border-box; padding-left: 0 !important; padding-right: 0 !important; }
+        html[data-wide="1"] .set-card-header { padding-left: 0 !important; padding-right: 0 !important; }
+
+        /* "С рамкой": the top document is a phone: a bezel with a notch round a screen of its own, which scrolls */
+        html.phone { background: #14181f; min-height: 100vh; }
+        html.phone body { margin: 0; padding: 14px 0 28px; zoom: 1 !important; width: auto; }
+        #phone { position: relative; width: 380px; height: min(812px, calc(100vh - 90px)); min-height: 520px; margin: 0 auto; box-sizing: content-box; border: 12px solid #0b0b0d; border-radius: 52px; background: #0b0b0d; box-shadow: 0 0 0 2px #3b3f48, 0 24px 60px rgba(0, 0, 0, .55); overflow: hidden; }
+        /* The screen starts under the camera's zone, so the cut-out never lies over the app */
+        #phone .screen { position: absolute; left: 0; right: 0; top: 38px; bottom: 0; overflow: hidden; border-radius: 0 0 40px 40px; background: #0f172a; }
+        #phone iframe { display: block; width: 380px; height: 100%; border: 0; background: #0f172a; }
+        #phone .notch { position: absolute; left: 50%; top: 9px; width: 104px; height: 22px; margin-left: -52px; background: #000; border-radius: 12px; box-shadow: 0 0 0 1px #1c1f26; pointer-events: none; }
+    </style>
+</head>
+
+<body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none;" aria-hidden="true">
+        <symbol id="mark-dot-dark" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#52525bcc" /></symbol>
+        <symbol id="mark-dot-red" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#ff1744" /></symbol>
+        <symbol id="mark-ring-dark" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="#52525bcc" stroke-width="3" /></symbol>
+        <symbol id="mark-ring-red" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="#ff1744" stroke-width="3" /></symbol>
+    </svg>
+
+    <script>
+        // The panel -- in the top document only. In "с рамкой" the top document also builds the phone and stops there: the
+        // catalog's scripts below are loaded only where the catalog is (a plain page, or the screen inside the frame).
+        // Made as in the Flashcards mockup (flashcards-таблички-в-коробках): a title "Опции" with the numbers of the chosen values
+        // (not shown until the pin on the first row of the tree is switched on), a tree of the lists with a pin by each of them that
+        // puts that list into the panel as an element of its own, and a copy button
+        (() => {
+            if (window.__framed) return;
+            const query = new URLSearchParams(location.search);
+            // The address of this page with the line of the options as it stands now, and what is pinned (p -- the pinned lists, v --
+            // the elements whose numbers are shown in the panel); the parameters of the older addresses (f, w) go out
+            const addressNow = () => {
+                const url = new URL(location.href);
+                ['f', 'w'].forEach((k) => url.searchParams.delete(k));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).join(' '));
+                [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
+                    if (set.size) url.searchParams.set(key, [...set].join(' '));
+                    else url.searchParams.delete(key);
+                });
+                return url;
+            };
+            const remember = () => history.replaceState(history.state, '', addressNow());
+
+            // The lists. Смартфон: 1 с рамкой, 2 без рамки (the default); it is a different document, so the page is opened again.
+            // Широкий: 1 нет (the default), 2 да; it is put on at once, in this document and in the one in the frame
+            const FRAME = { id: '1', name: 'Смартфон', values: ['с рамкой', 'без рамки'], at: window.__asked.get('1') === 1 ? 0 : 1 };
+            const WIDE = { id: '2', name: 'Широкий', values: ['нет', 'да'], at: window.__asked.get('2') === 2 ? 1 : 0 };
+            const LISTS = [FRAME, WIDE];
+            const byId = new Map(LISTS.map((list) => [list.id, list]));
+            // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
+            // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
+            const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
+            const pinned = idsOf('p');
+            const shownMarks = idsOf('v');
+            const toggle = (set, id) => {
+                if (set.has(id)) set.delete(id);
+                else set.add(id);
+                remember();
+                render();
+            };
+
+            const set = (list, i) => {
+                // A press on a number asks for the next value or the previous one, so it may be past either end: round and round
+                i = (i + list.values.length) % list.values.length;
+                if (list === FRAME) {
+                    FRAME.at = i;
+                    location.assign(addressNow());
+                    return;
+                }
+                list.at = i;
+                if (list.at === 1) document.documentElement.dataset.wide = '1';
+                else delete document.documentElement.dataset.wide;
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'wide', on: list.at === 1 }, '*');
+                remember();
+                render();
+            };
+            const markOf = (list, short) => (short ? '' : list.id + '.') + (list.at + 1);
+            const listsOf = (owner) => owner ? [owner] : LISTS;
+            const linesOf = (owner) => listsOf(owner).map((list) => markOf(list, !!owner)).join(' ');
+
+            const bar = document.createElement('div');
+            bar.id = 'opts';
+            let tip = null;
+            let tipOwner = null;
+            let tipAt = null;
+            const close = () => { if (tip) { tip.remove(); tip = null; tipOwner = null; } };
+
+            // One title in the panel: its label (a press opens the tree under it) and, when switched on, its numbers
+            const title = (owner) => {
+                const box = document.createElement('span');
+                const label = document.createElement('span');
+                label.className = 'opt-t';
+                label.textContent = owner ? owner.name : 'Опции';
+                label.onclick = (e) => {
+                    e.stopPropagation();
+                    const mine = tip && tipOwner === owner;
+                    close();
+                    if (!mine) openTip(owner, label);
+                };
+                box.append(label);
+                if (shownMarks.has(owner ? owner.id : '0')) {
+                    listsOf(owner).forEach((list) => {
+                        const mark = document.createElement('span');
+                        mark.className = 'opt-t';
+                        mark.textContent = markOf(list, !!owner);
+                        mark.title = list.name + ': ' + list.values[list.at];
+                        mark.onclick = () => set(list, list.at + 1);
+                        mark.oncontextmenu = (e) => { e.preventDefault(); set(list, list.at - 1); };
+                        box.append(' ', mark);
+                    });
+                }
+                return box;
+            };
+            const render = () => {
+                bar.replaceChildren(title(null));
+                pinned.forEach((id) => bar.append(' ', title(byId.get(id))));
+                if (tip) fillTip();
+            };
+
+            const pinIcon = (on, titleOn, titleOff, click) => {
+                const pin = document.createElement('span');
+                pin.className = 'opt-pin' + (on ? ' on' : '');
+                pin.textContent = '\u{1F4CC}';
+                pin.title = on ? titleOn : titleOff;
+                pin.onclick = (ev) => { ev.stopPropagation(); click(); };
+                return pin;
+            };
+            const fillTip = () => {
+                tip.replaceChildren();
+                // First, apart from the lists: the chosen values as one line, with copy and the pin that shows them in the panel
+                const key = tipOwner ? tipOwner.id : '0';
+                const sum = document.createElement('div');
+                sum.className = 'opt-sum';
+                const line = document.createElement('span');
+                line.className = 'opt-sumtext';
+                line.textContent = linesOf(tipOwner);
+                const copy = document.createElement('span');
+                copy.className = 'opt-copy';
+                copy.textContent = '\u{1F4CB}';
+                copy.title = 'Скопировать';
+                copy.onclick = async (ev) => {
+                    ev.stopPropagation();
+                    const text = (tipOwner ? tipOwner.name : 'Опции') + ' ' + line.textContent;
+                    try { await navigator.clipboard.writeText(text); } catch (e) {
+                        const area = document.createElement('textarea');
+                        area.value = text;
+                        document.body.append(area);
+                        area.select();
+                        try { document.execCommand('copy'); } catch (err) { }
+                        area.remove();
+                    }
+                    copy.textContent = '\u2713';
+                    setTimeout(() => { copy.textContent = '\u{1F4CB}'; }, 900);
+                };
+                const acts = document.createElement('span');
+                acts.className = 'opt-acts';
+                acts.append(copy, pinIcon(shownMarks.has(key), 'Убрать значения из панели', 'Показать значения в панели', () => toggle(shownMarks, key)));
+                sum.append(line, acts);
+                tip.append(sum);
+                // The lists: a pin at the right of each title, bright when the list is in the panel
+                listsOf(tipOwner).forEach((list) => {
+                    const row = document.createElement('div');
+                    row.className = 'opt-row';
+                    row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
+                    row.append(pinIcon(pinned.has(list.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, list.id)));
+                    const values = document.createElement('div');
+                    values.className = 'opt-values';
+                    list.values.forEach((value, i) => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = i === list.at ? 'on' : '';
+                        b.innerHTML = '<b>' + (i + 1) + '</b>' + value;
+                        b.onclick = (ev) => { ev.stopPropagation(); set(list, i); };
+                        values.append(b);
+                    });
+                    tip.append(row, values);
+                });
+            };
+            const openTip = (owner, anchor) => {
+                tipOwner = owner;
+                tip = document.createElement('div');
+                tip.className = 'opt-tip';
+                tip.addEventListener('click', (ev) => ev.stopPropagation());
+                fillTip();
+                const r = anchor.getBoundingClientRect();
+                document.body.append(tip);
+                const wide = tip.getBoundingClientRect().width;
+                tip.style.left = Math.max(4, Math.min(r.left, innerWidth - wide - 4)) + 'px';
+                tip.style.top = r.bottom + 4 + 'px';
+            };
+            document.addEventListener('click', close);
+            render();
+            // On <html>, ahead of the body: the body is zoomed by the app (app.css) and not in the phone, and a panel inside it
+            // changed its size and place with the mode -- it jumped when the option was switched
+            document.documentElement.prepend(bar);
+            new MutationObserver(() => { if (!bar.isConnected) document.documentElement.prepend(bar); }).observe(document.documentElement, { childList: true });
+
+            if (window.__phone) {
+                document.documentElement.classList.add('phone');
+                const phone = document.createElement('div');
+                phone.id = 'phone';
+                const inside = document.createElement('div');
+                inside.className = 'screen';
+                const screen = document.createElement('iframe');
+                screen.title = 'Каталог';
+                const inner = new URL(location.href);
+                inner.searchParams.set('framed', '1');
+                screen.src = inner.href;
+                const notch = document.createElement('div');
+                notch.className = 'notch';
+                inside.append(screen);
+                phone.append(inside, notch);
+                document.body.prepend(phone);
+            }
+        })();
+    </script>
+
+    <script>
+        // The catalog itself: loaded one script after another, in the order of the app's own page -- except in the top document
+        // of "с рамкой", where the screen inside the frame holds the catalog
+        (() => {
+            if (window.__phone) return;
+            const scripts = ['core/tokens.js', 'core/base.js', 'core/track.js', 'core/srs.js',
+                '../drafts/catalog-широкий-с-флажками/test-set.js',
+                '../drafts/catalog-широкий-с-флажками/stub/storage.js',
+                'core/migrate.js', 'core/vocab.js', 'core/speech.js', 'core/sfx.js', 'core/store.js', 'core/stamp.js',
+                '../drafts/catalog-широкий-с-флажками/stub/remote.js',
+                '../drafts/catalog-широкий-с-флажками/stub/sync.js',
+                'core/icons.js', 'registry.js', 'i18n.js', 'calendar.js', 'onboarding.js', 'catalog.js'];
+            scripts.forEach((src) => {
+                const el = document.createElement('script');
+                el.src = src;
+                // Scripts made by a script run as they arrive unless told not to: in order, as in the app's own page
+                el.async = false;
+                document.body.append(el);
+            });
+        })();
+    </script>
+</body>
+
+</html>
