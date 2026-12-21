@@ -33,10 +33,10 @@
             window.__phone = !window.__framed && window.__asked.get('1') === 1;
             // Широкий (list 2, value 2): the shape of the sets of "Набор 3" in word-set-view/catalog-3.html -- see the rules below
             if (window.__asked.get('2') === 2) document.documentElement.dataset.wide = '1';
-            // Скрытые игры (6, value 2 = on): the tiles of the games are outlines in the colour of their game with a question mark, no names
-            if (window.__asked.get('6') === 2) document.documentElement.dataset.hidden = '1';
-            // Банк слов в одну строку (7, value 2 = on): the bank of the calendar card is one row that scrolls sideways
-            if (window.__asked.get('7') === 2) document.documentElement.dataset.bankrow = '1';
+            // Скрытые игры (6, value 2 = on, the default): the tiles of the games are outlines in the colour of their game with a question mark, no names
+            if (window.__asked.get('6') !== 1) document.documentElement.dataset.hidden = '1';
+            // Банк слов в одну строку (7, value 2 = on, the default): the bank of the calendar card is one row that scrolls sideways
+            if (window.__asked.get('7') !== 1) document.documentElement.dataset.bankrow = '1';
             // The panel of the page outside the frame tells the screen inside it by a message: from a local file (file://) the frame is
             // another origin, its document cannot be reached from here, but a message gets through
             const flag = (name, on) => {
@@ -47,6 +47,11 @@
             // Прогрессбар (list 3, value 2): the percent leaves the plate with the word count and takes the place of the last segment
             // of the bar. Done on the cards the catalog has drawn (it draws them again by itself, so the cards are watched); each pass
             // is idempotent and the old look is put back by the same pass
+            // 8 Количество слов в банке: the words standing in the bank of the calendar (0..9), the screen drawn again with them
+            window.__applyBankWords = (n) => {
+                if (window.__setBankWords) window.__setBankWords(n);
+                if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+            };
             window.__applyBar = () => {
                 const on = document.documentElement.dataset.bar === '1';
                 document.querySelectorAll('.set-card').forEach((card) => {
@@ -265,13 +270,13 @@
             // it says how many of the total, "7/56"; with none, the total alone. The old bar is the app's own and is left as it is
             // The jumping number (the option 5, "Прыгающая цифра"): its size (5.1) and colour (5.2); the colour is the theme's own until one
             // is picked (5.2.auto). From the address, in the line of the options: 5.1.18 5.2.ff8800; changed from the panel here and in the frame
-            // The defaults are 5.1.30 and 5.2.63ca78; "auto" (5.2.auto) is the theme's own colour
+            // The defaults are 5.1.25 and 5.2.63ca78; "auto" (5.2.auto) is the theme's own colour
             const rawSize = Number(window.__askedRaw.get('5.1'));
             const rawColour = window.__askedRaw.get('5.2') || '63ca78';
             // 5.3, "Анимация увеличения": on (the default, 5.3.1) the number starts as big as the total beside it and, a moment after its plate
             // rises above the lowest 30% of the screen, swells to its size with a spring and only then starts to hop; off (5.3.0) it is
             // at its size and hops from the start
-            window.__digit = { size: rawSize >= 8 && rawSize <= 40 ? rawSize : 30, color: /^[0-9a-f]{6}$/i.test(rawColour) ? '#' + rawColour : null, grow: window.__askedRaw.get('5.3') !== '0' };
+            window.__digit = { size: rawSize >= 8 && rawSize <= 40 ? rawSize : 25, color: /^[0-9a-f]{6}$/i.test(rawColour) ? '#' + rawColour : null, grow: window.__askedRaw.get('5.3') !== '0' };
             const digitInk = () => window.__digit.color || (document.documentElement.dataset.theme === 'light' ? '#0f2b3c' : '#fff');
             // The negative margins give back the height the box of the number takes in the plate (6.2px at 18px); the box has the height of its
             // own, so that the hop is from the foot of the number and not from its middle
@@ -431,21 +436,21 @@
             // In every language of the interface (tr.langs()); the app's own table (UI_STRINGS in i18n.js) is left as it is and the words
             // are put into it here, under hiddenHint1..3, so that they are read by tr() like any other string and move to i18n.js as they are
             const HINT_TEXT = {
-                en: ['Hidden game', 'Find it!', 'Just keep learning'],
-                ru: ['Скрытая игра', 'Найди её!', 'Просто продолжай учиться'],
-                uk: ['Прихована гра', 'Знайди її!', 'Просто вчись далі'],
-                es: ['Juego oculto', '¡Búscalo!', 'Solo sigue así'],
-                fr: ['Jeu caché', 'Trouve-le !', 'Continue d’apprendre'],
-                de: ['Geheimes Spiel', 'Finde es!', 'Lern einfach weiter'],
-                it: ['Gioco nascosto', 'Trovalo!', 'Continua a imparare'],
-                pt: ['Jogo oculto', 'Encontre!', 'Continue aprendendo'],
-                nl: ['Verborgen spel', 'Vind het!', 'Blijf gewoon leren'],
-                pl: ['Ukryta gra', 'Znajdź ją!', 'Po prostu ucz się dalej'],
-                tr: ['Gizli oyun', 'Onu bul!', 'Sadece öğrenmeye devam et'],
-                ja: ['隠しゲーム', '見つけてね！', 'とにかく学び続けよう'],
-                ko: ['숨겨진 게임', '찾아보세요!', '그냥 계속 배워 보세요'],
-                zh: ['隐藏游戏', '快找到它！', '继续学习就好'],
-                vi: ['Trò chơi ẩn', 'Hãy tìm nó!', 'Cứ tiếp tục học nhé']
+                en: ['Hidden game', 'Find it!'],
+                ru: ['Скрытая игра', 'Найди её!'],
+                uk: ['Прихована гра', 'Знайди її!'],
+                es: ['Juego oculto', '¡Búscalo!'],
+                fr: ['Jeu caché', 'Trouve-le !'],
+                de: ['Geheimes Spiel', 'Finde es!'],
+                it: ['Gioco nascosto', 'Trovalo!'],
+                pt: ['Jogo oculto', 'Encontre!'],
+                nl: ['Verborgen spel', 'Vind het!'],
+                pl: ['Ukryta gra', 'Znajdź ją!'],
+                tr: ['Gizli oyun', 'Onu bul!'],
+                ja: ['隠しゲーム', '見つけてね！'],
+                ko: ['숨겨진 게임', '찾아보세요!'],
+                zh: ['隐藏游戏', '快找到它！'],
+                vi: ['Trò chơi ẩn', 'Hãy tìm nó!']
             };
             const hinted = new Map();
             document.addEventListener('click', (ev) => {
@@ -461,7 +466,7 @@
                 if (typeof UI_STRINGS !== 'undefined' && !UI_STRINGS.en.hiddenHint1) {
                     Object.keys(HINT_TEXT).forEach((tag) => { if (UI_STRINGS[tag]) HINT_TEXT[tag].forEach((text, i) => { UI_STRINGS[tag]['hiddenHint' + (i + 1)] = text; }); });
                 }
-                const said = tr('hiddenHint' + (n % 3 + 1), undefined, HINT_TEXT.en[n % 3]);
+                const said = tr('hiddenHint' + (n % 2 + 1), undefined, HINT_TEXT.en[n % 2]);
                 morph(tile.querySelector('.set-tile'), said);
             }, true);
             // The drawing of the icon turns into the words and back (always, in the icon of a hidden game), as the answer comes up in a magic ball: the drawing melts away into
@@ -715,11 +720,12 @@
                     if (was !== m.grow) window.__regrow();
                     return;
                 }
+                if (m && m.opt === 'bankwords') { window.__applyBankWords(m.n); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
                 if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hidden' && m.opt !== 'bankrow')) return;
                 flag(m.opt, m.on);
             });
-            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.30 5.2.63ca78 5.3.1 6.1
+            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.2 7.2
             if ((window.__asked.get('3') || 2) === 2) document.documentElement.dataset.bar = '1';
             document.documentElement.dataset.anim = String(window.__asked.get('4') || 5);
         })();
@@ -756,7 +762,21 @@
                     button.style.position = was;
                 };
             };
+            // The play of the record runs by itself once on every load of the page, as soon as the calendar is on the screen: the pictures
+            // drawn in it are the first thing to see. It is pressed for the player, and a press that is not the player's does not turn the
+            // figures into pictures (see below)
+            const autoplay = () => {
+                if (window.__calPlayed) return;
+                const play = document.querySelector('button[data-cal="play"]');
+                const box = document.querySelector('.cal-scroll');
+                // The calendar is mounted when its rows have their sizes (mountDays sets --pitch on the box)
+                if (!play || !box || !box.clientHeight || !box.style.getPropertyValue('--pitch')) return;
+                window.__calPlayed = true;
+                setTimeout(() => { if (play.isConnected) play.click(); }, 500);
+            };
+            new MutationObserver(autoplay).observe(document.documentElement, { childList: true, subtree: true });
             document.addEventListener('click', (event) => {
+                if (!event.isTrusted) return;
                 const pressed = event.target.closest && event.target.closest('button[data-cal]');
                 if (!pressed || !ICONS[pressed.dataset.cal] || !pressed.firstElementChild) return;
                 // The three of this calendar: the buttons that share the row of the one pressed
@@ -775,14 +795,28 @@
         })();
     </script>
     <script>
-        // 7 Банк слов в одну строку: the bank opens on its end (the words earned last, the places left and the button, as it does in rows),
+        // 7 Банк слов в одну строку: the bank opens with the word taken last at its right edge,
         // and a mouse drags it sideways, as a finger does; a drag is not a press on a word (the click it ends in is dropped)
         (() => {
             const on = () => document.documentElement.dataset.bankrow === '1';
+            // It stands where the word taken last shows at the right edge of the bank (the words come first, then the places left and Add,
+            // which are out of sight to the right); a bank with no word stands at its end
             const toEnd = () => document.querySelectorAll('.bank-scroll:not([data-rowed])').forEach((bank) => {
                 if (!bank.clientWidth) return;
                 bank.dataset.rowed = '1';
-                bank.scrollLeft = bank.scrollWidth;
+                const place = () => {
+                    // Not once somebody has taken hold of the bank
+                    if (bank.__touched) return;
+                    const words = bank.querySelectorAll('.cal-word');
+                    const last = words[words.length - 1];
+                    bank.scrollLeft = last ? Math.max(0, bank.scrollLeft + last.getBoundingClientRect().right - bank.getBoundingClientRect().right) : bank.scrollWidth;
+                };
+                ['pointerdown', 'wheel', 'touchstart'].forEach((type) => bank.addEventListener(type, () => { bank.__touched = true; }, { passive: true }));
+                place();
+                // The cards and the page settle for a moment after they are drawn (the fonts, the zoom): once more when they have
+                setTimeout(place, 300);
+                setTimeout(place, 900);
+                if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
             });
             // Drawn anew when the option is switched either way, and when the card is drawn
             new MutationObserver(() => {
@@ -856,14 +890,22 @@
            and a mouse dragged: see the script) in place of the rows that scroll up and down */
         html[data-bankrow="1"] .bank-scroll { flex-wrap: nowrap !important; height: auto !important; align-content: center !important; overflow-x: scroll !important; overflow-y: hidden !important; scroll-snap-type: none !important; touch-action: pan-x pan-y; cursor: grab; }
         html[data-bankrow="1"] .bank-scroll > * { flex: none; }
-        /* One row is low, and the calendar beside it is the taller of the two: the bank goes down to the foot of the card (the dashed frame
-           reaches 5px under the bank, which is what the bottom margin is for), and the space is above it, under the heading */
-        html[data-bankrow="1"] .cal-bank { margin-top: auto !important; margin-bottom: 5px; }
+        /* One row is low, and the calendar beside it is the taller of the two: the bank goes down so that the foot of its cards
+           stands where the text of the three figures ends (the dashed frame reaches 5px under it, past the foot of the card), and the space is
+           above it, under the heading */
+        html[data-bankrow="1"] .cal-bank { margin-top: auto !important; margin-bottom: 0; }
+        /* The dates of the days of the calendar show only under the pointer, and only over the days themselves: not over the column of the names of
+           the months at the left of them (which is in the same box), and not while the calendar is moved (the play of the record) */
+        .cal-scroll:hover .cal-date, .cal-scroll.is-scrolling .cal-date { opacity: 0 !important; }
+        .cal-scroll .cal-grid:hover .cal-date { opacity: 1 !important; }
         /* "Word search 2" is hidden in the mockup, so that the rows of a set hold five tiles */
         .set-actions-group [data-game="search2"] { display: none !important; }
         /* The names under the games stand closer to the bottom edge of a set: the card's own space under them (13.7 less the 1.7 the row
            sinks into it) is 6 less, in every set, hidden games or not */
         .set-actions-group { margin-bottom: -7.7px !important; }
+        /* Hidden games, in the sets that have no question marks under the icons: the space under the icons is as wide as at their sides (18.3 from the
+           edge of the set to the edge of an icon), so the icons stand in an even margin: 11.4 more than the 6.9 the row above leaves */
+        html[data-hidden="1"] .dict-sets-list > .set-card:not(:first-child) .set-actions-group { margin-bottom: 3.7px !important; }
         /* 6 Скрытые игры: in place of a tile only its outline, in the colour of the game (the colours are the games' own: COLOR in
            app/<game>/icon.js, and the blue of the snake), with a question mark inside; no names under the tiles. The faces the games draw
            stay in the page and are only not shown, so the option can be switched off again */
@@ -933,7 +975,7 @@
             const addressNow = () => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n]).join(' '));
                 url.searchParams.delete('d');
                 [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
                     if (set.size) url.searchParams.set(key, [...set].join(' '));
@@ -954,9 +996,11 @@
             const LISTS = [FRAME, WIDE, BAR, ANIM];
             // 6 Скрытые игры: a checkbox in the tree, the values being 1 (off, the default) and 2 (on) as in "Широкий". It stands after the
             // jumping number (5) and is not in LISTS, which are drawn before it
-            const HIDDEN = { id: '6', name: 'Скрытые игры', values: ['нет', 'да'], at: window.__asked.get('6') === 2 ? 1 : 0 };
+            const HIDDEN = { id: '6', name: 'Скрытые игры', values: ['нет', 'да'], at: window.__asked.get('6') !== 1 ? 1 : 0 };
             // 7 Банк слов в одну строку: a checkbox like 6, the values 1 (off, the default) and 2 (on)
-            const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') === 2 ? 1 : 0 };
+            // 8 Количество слов в банке: a number from 0 to 9 (4 by default); in the address 8.4
+            const BANKN = { id: '8', name: 'Количество слов в банке', n: window.__asked.has('8') && Number.isFinite(window.__asked.get('8')) ? Math.min(9, Math.max(0, Math.round(window.__asked.get('8')))) : 4 };
+            const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') !== 1 ? 1 : 0 };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
             const COLOUR = { id: '5.2', name: 'Цвет' };
@@ -965,7 +1009,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, HIDDEN, ROWBANK].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, HIDDEN, ROWBANK, BANKN].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1024,10 +1068,12 @@
             };
             const tokensOf = (owner) => {
                 const ofList = (list) => ({ text: markOf(list, !!owner), title: list.name + ': ' + list.values[list.at], step: (dir) => set(list, list.at + dir) });
+                const ofBank = { text: (owner ? '' : BANKN.id + '.') + BANKN.n, title: BANKN.name, step: (dir) => setBankN(BANKN.n + dir) };
                 const ofKid = (kid) => ({ text: kidText(kid, owner === DIGIT), title: kid.name, step: (dir) => stepKid(kid, dir) });
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
+                if (owner === BANKN) return [ofBank];
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(ROWBANK)]);
+                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(ROWBANK), ofBank]);
             };
             const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
 
@@ -1124,6 +1170,7 @@
                 listsOf(tipOwner).forEach((list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
                     if (list === HIDDEN || list === ROWBANK) { tip.append(checkRow(list)); return; }
+                    if (list === BANKN) { tip.append(bankRow()); return; }
                     const row = document.createElement('div');
                     row.className = 'opt-row';
                     row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
@@ -1140,8 +1187,56 @@
                     });
                     tip.append(row, values);
                 });
-                if (!tipOwner) tip.append(digitGroup(), checkRow(HIDDEN), checkRow(ROWBANK));
+                if (!tipOwner) tip.append(digitGroup(), checkRow(HIDDEN), checkRow(ROWBANK), bankRow());
                 placeTip();
+            };
+            // Set from the panel: here when this document is the catalog, in the frame by a message when the catalog is in the phone
+            const setBankN = (n) => {
+                BANKN.n = Math.min(9, Math.max(0, Math.round(Number(n) || 0)));
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'bankwords', n: BANKN.n }, '*');
+                else if (window.__applyBankWords) window.__applyBankWords(BANKN.n);
+                remember();
+                render();
+            };
+            // The option 8, "Количество слов в банке": its number, name and pin, and under them the number from 0 to 9 (- number +)
+            const bankRow = () => {
+                const wrap = document.createElement('div');
+                const row = document.createElement('div');
+                row.className = 'opt-row';
+                row.innerHTML = '<b>8</b><span class="opt-name">' + BANKN.name + '</span>';
+                // The number stands in the row of the title, short, between the name and the pin: - number +
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = 0;
+                input.max = 9;
+                input.value = BANKN.n;
+                input.style.cssText = 'width: 30px; padding: 0; font: inherit; text-align: center;';
+                // The tree is left as it is while the number is typed (the field would be thrown away with it): only the panel and the page
+                const change = (n) => { input.value = Math.min(9, Math.max(0, n)); BANKN.n = Number(input.value); setBankNQuiet(); };
+                const small = (text, step) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = text;
+                    b.style.cssText = 'width: 18px; justify-content: center; padding: 0; background: #ececf0; line-height: 1.2;';
+                    b.onclick = (ev) => { ev.stopPropagation(); change(Number(input.value) + step); };
+                    return b;
+                };
+                input.oninput = () => { const v = Number(input.value); if (input.value !== '' && v >= 0 && v <= 9) change(v); };
+                input.onclick = (ev) => ev.stopPropagation();
+                const control = document.createElement('span');
+                control.style.cssText = 'display: inline-flex; align-items: center; gap: 3px; margin-left: 10px;';
+                control.append(small('\u2212', -1), input, small('+', 1));
+                row.append(control, pinIcon(pinned.has('8'), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, '8')));
+                wrap.append(row);
+                return wrap;
+            };
+            const setBankNQuiet = () => {
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'bankwords', n: BANKN.n }, '*');
+                else if (window.__applyBankWords) window.__applyBankWords(BANKN.n);
+                remember();
+                render(true);
             };
             // The options 6 ("Скрытые игры") and 7 ("Банк слов в одну строку"): the number, the name and the pin like the lists have, and a
             // checkbox beside them

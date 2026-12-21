@@ -1,6 +1,6 @@
 // A COPY of app/catalog.js for this mockup, with two changes: (1) a set with a lit segment or any word with a repetition (even a wrong
 // one) is drawn as one with progress, "0%" included (see `begun`); (2) the words of a set are cut by the HEIGHT of the set (MAX_SET_HEIGHT,
-// 400px), not by a number of rows (the app has 3, WORDS_ROWS) -- see foldWords. Made so that the app's file stays as it is; made
+// 360px), not by a number of rows (the app has 3, WORDS_ROWS) -- see foldWords. Made so that the app's file stays as it is; made
 // again from the app's file when that changes.
 /**
  * The catalog — the start screen: word sets, their progress bubbles, the theme
@@ -6043,7 +6043,7 @@ function catalog(container) {
     const WORDS_ROWS = 3;
 
     // The height a set may take, in the app's pixels; what does not fit is behind the chip (see foldWords). The mockup only
-    const MAX_SET_HEIGHT = 400;
+    const MAX_SET_HEIGHT = 360;
 
     /*
      * A title takes as many lines as it needs, at one size whatever its length (the

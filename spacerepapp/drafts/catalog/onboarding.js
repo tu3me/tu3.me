@@ -878,6 +878,8 @@ function onboarding() {
         const cards = here();
 
         decide(cards);
+        // The mockup: the strip opens on its last card (the calendar), whichever card the rules of the app would open it on
+        place = cards.length - 1;
 
         if (!live || cards.length === 0) return null;
 
