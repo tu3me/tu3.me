@@ -28,13 +28,25 @@ const memoryKV = new Map([
         far.title = 'Набор на 80%';
         const now = Date.now();
         far.words = far.words.slice(12, 24).map((w, i) => ({ ...w, repetitions: repetitionsForStage(i < 10 ? 11 : 12, now) }));
+        // A set with FEW words ready to be repeated (under nine, so that the number beside the total stays plain: no swelling, no hop):
+        // twelve words on the fifth stage, five of them with their time come and seven answered a minute ago, which wait
+        const few = buildTestSet();
+        few.id = '1005';
+        few.title = 'Набор с 5 готовыми';
+        few.words = few.words.slice(24, 36).map((w, i) => {
+            const ripe = repetitionsForStage(5, now);
+            // Moved forward by the whole interval, the last answer comes to a minute ago: the next one is far off
+            const waiting = ripe.map((r) => ({ ...r, timestamp: r.timestamp + STAGE_INTERVALS[5] }));
+            return { ...w, repetitions: i < 5 ? ripe : waiting };
+        });
         const base = Date.now();
-        [fresh, first, second, far].forEach((set, i, all) => { set.createdAt = base + (all.length - i) * 1000; set.changedAt = set.createdAt; });
-        return [fresh, first, second, far];
+        // The set with few ready words stands second, under the one with no progress
+        [fresh, few, first, second, far].forEach((set, i, all) => { set.createdAt = base + (all.length - i) * 1000; set.changedAt = set.createdAt; });
+        return [fresh, few, first, second, far];
     })()],
     // The first screen ("Your language") is for a catalog with no languages saved: the mockup has them, so it opens on the sets
     // The view of the sets (the eye button) as it is set from the start: no translations, no dots of the repetitions
-    ['set_views', Object.fromEntries(['1000', TEST_SET_ID, '1002', '1004'].map((id) => [id, { translation: false, missed: false, regular: false, early: false }]))],
+    ['set_views', Object.fromEntries(['1000', TEST_SET_ID, '1002', '1004', '1005'].map((id) => [id, { translation: false, missed: false, regular: false, early: false }]))],
     ['settings', { isDark: themeFromUrl !== 'light', myLang: 'ru', learnLangs: ['en'], langsAsked: true }],
 ]);
 

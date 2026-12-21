@@ -237,28 +237,160 @@
             // it says how many of the total, "7/56"; with none, the total alone. The old bar is the app's own and is left as it is
             // The jumping number (the option 5, "Прыгающая цифра"): its size (5.1) and colour (5.2); the colour is the theme's own until one
             // is picked (5.2.auto). From the address, in the line of the options: 5.1.18 5.2.ff8800; changed from the panel here and in the frame
-            // The defaults are 5.1.25 and 5.2.ebf1bb; "auto" (5.2.auto) is the theme's own colour
+            // The defaults are 5.1.25 and 5.2.cb91f2; "auto" (5.2.auto) is the theme's own colour
             const rawSize = Number(window.__askedRaw.get('5.1'));
-            const rawColour = window.__askedRaw.get('5.2') || 'ebf1bb';
-            window.__digit = { size: rawSize >= 8 && rawSize <= 40 ? rawSize : 25, color: /^[0-9a-f]{6}$/i.test(rawColour) ? '#' + rawColour : null };
+            const rawColour = window.__askedRaw.get('5.2') || 'cb91f2';
+            // 5.3, "Анимация увеличения": on (the default, 5.3.1) the number starts as big as the total beside it and, a moment after its plate
+            // rises above the lowest 30% of the screen, swells to its size with a spring and only then starts to hop; off (5.3.0) it is
+            // at its size and hops from the start
+            window.__digit = { size: rawSize >= 8 && rawSize <= 40 ? rawSize : 25, color: /^[0-9a-f]{6}$/i.test(rawColour) ? '#' + rawColour : null, grow: window.__askedRaw.get('5.3') !== '0' };
             const digitInk = () => window.__digit.color || (document.documentElement.dataset.theme === 'light' ? '#0f2b3c' : '#fff');
             // The negative margins give back the height the box of the number takes in the plate (6.2px at 18px); the box has the height of its
             // own, so that the hop is from the foot of the number and not from its middle
-            const digitStyle = () => `display: inline-block; font-size: ${window.__digit.size}px; font-weight: 900; color: ${digitInk()}; line-height: ${window.__digit.size}px; height: ${window.__digit.size}px; margin: -${(window.__digit.size * 0.344).toFixed(2)}px 0; vertical-align: baseline; transform-origin: 50% 100%;`;
+            // `small` is the font size of the plate: the number is scaled down to it until it swells
+            // While it is small the number is scaled around its BASELINE (`foot`: the share of the box under the baseline), not around the
+            // bottom of the box: the baseline sits above the bottom by the descender room, and scaling around the bottom dropped the small
+            // number a little below the line of the text beside it. At its size the origin is the bottom, as the hop is from there
+            const digitStyle = (small, foot) => `display: inline-block; font-size: ${window.__digit.size}px; font-weight: 900; color: ${digitInk()}; line-height: ${window.__digit.size}px; height: ${window.__digit.size}px; margin: -${(window.__digit.size * 0.344).toFixed(2)}px 0; vertical-align: baseline; transform-origin: 50% ${small ? ((1 - foot) * 100).toFixed(2) : 100}%;${small ? ` transform: scale(${Math.min(1, small / window.__digit.size).toFixed(3)});` : ''}`;
+            // Measures `foot` with a number made just for it: an empty inline box sits on the baseline
+            const footOf = (host) => {
+                const probe = document.createElement('span');
+                probe.style.cssText = digitStyle(0) + 'position: absolute; visibility: hidden;';
+                probe.innerHTML = '0<i style="display: inline-block; width: 0; height: 0;"></i>';
+                host.append(probe);
+                const box = probe.getBoundingClientRect();
+                const line = probe.lastChild.getBoundingClientRect();
+                probe.remove();
+                return box.height ? Math.min(0.5, Math.max(0, (box.bottom - line.bottom) / box.height)) : 0.2;
+            };
             window.__applyDigit = () => document.querySelectorAll('.ready-digit').forEach((el) => {
                 const hop = el.style.animation;
-                el.style.cssText = digitStyle();
+                el.style.cssText = digitStyle(el.dataset.small ? Number(el.dataset.base) : 0, Number(el.dataset.foot));
                 el.style.animation = hop;
             });
+            const HOP = 'bounce-word 650ms ease-in-out infinite';
+            const GROW_DELAY = 200;
+            const GROW_MS = 250;
+            // The sets whose number has swollen already: a card the catalog draws again must not shrink its number back
+            const grownIds = new Set();
+            // The number swells and hops only when this many words (or more) are ready; the plate's tip says so
+            const READY_MIN = 9;
+            const TUNE = [0, 2, 4, 7, 9, 12, 14, 16];
+            let popped = 0;
+            // The sound is made ready ahead of time: the audio of a page is created and let out on the first call, which takes a good
+            // part of a second on a cold page, so the first pop (and the one after a long quiet) came late after the swelling. The first
+            // press, key or touch plays one inaudible note now, so that the audio is up and its parts are built before any pop is wanted
+            const warmUp = () => {
+                ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.removeEventListener(type, warmUp, true));
+                if (typeof sfx !== 'undefined') sfx.note(0, 440, 440, 0.02, 0.0001);
+            };
+            ['pointerdown', 'keydown', 'touchstart'].forEach((type) => window.addEventListener(type, warmUp, true));
+            const growIn = (plate) => {
+                const digit = plate.querySelector('.ready-digit');
+                if (!digit || !digit.dataset.small) return;
+                const k = Math.min(1, Number(digit.dataset.base) / window.__digit.size);
+                const card = plate.closest('[data-set-id]');
+                if (card) grownIds.add(card.dataset.setId);
+                delete digit.dataset.small;
+                digit.style.transform = '';
+                // A short pop with the swelling: the app's own bubble (core/sfx.js, under the app's sound switch and level). A browser lets
+                // sound out only after the page was pressed once, so on a page just opened and not touched it is silent
+                // Each next one is higher, up a major pentatonic scale, so that the pops make a rising tune; the last note holds once the
+                // scale has run out. The bubble's step is a quarter-tone, hence the semitones twice
+                if (typeof sfx !== 'undefined') sfx.bubble(TUNE[Math.min(popped++, TUNE.length - 1)] * 2);
+                // An overshooting spring; the hop starts when the number is at its size
+                // It swells around the baseline as it was small around it; the origin goes back to the foot for the hop
+                digit.style.transformOrigin = `50% ${((1 - Number(digit.dataset.foot)) * 100).toFixed(2)}%`;
+                digit.animate([{ transform: `scale(${k})` }, { transform: 'scale(1)' }], { duration: GROW_MS, easing: 'cubic-bezier(.34, 1.56, .64, 1)' }).onfinish = () => {
+                    digit.style.transformOrigin = '50% 100%';
+                    if (digit.dataset.hop) digit.style.animation = HOP;
+                };
+            };
+            // The explicit root is the document: only then the margin counts in a frame too (the implicit root ignores it across origins).
+            // The plate is what is watched, as the number itself is made again with the plate's text
+            const sees = new IntersectionObserver((entries) => entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                sees.unobserve(entry.target);
+                setTimeout(() => growIn(entry.target), GROW_DELAY);
+            }), { root: document, rootMargin: '0px 0px -20% 0px' });
+            // The option was switched in the panel: every number starts again (small and waiting to rise) or stays at its size
+            window.__regrow = () => {
+                grownIds.clear();
+                popped = 0;
+                document.querySelectorAll('.ready-digit').forEach((el) => {
+                    const plate = el.parentElement;
+                    if (window.__digit.grow) {
+                        el.dataset.small = '1';
+                        el.dataset.base = parseFloat(getComputedStyle(plate).fontSize) || 13;
+                        el.dataset.foot = footOf(plate);
+                        el.style.animation = '';
+                        sees.observe(plate);
+                    } else {
+                        delete el.dataset.small;
+                        el.style.animation = el.dataset.hop ? HOP : '';
+                    }
+                });
+                window.__applyDigit();
+            };
             window.__setCount = (card, plate, count) => {
                 plate.style.animation = '';
                 const set = document.documentElement.dataset.bar === '1' && store.sets().find((one) => String(one.id) === card.dataset.setId);
                 const view = set && store.viewOf(set);
                 const ready = view && view.srs ? set.words.filter((word) => (word.repetitions || []).length > 0 && spacedRepetitions.isWordDue(word)).length : 0;
-                if (!ready) { plate.textContent = count; return; }
-                const hop = view.bounce ? ' animation: bounce-word 650ms ease-in-out infinite;' : '';
-                plate.innerHTML = `<span class="ready-digit" style="${digitStyle()}${hop}">${ready}</span> / ${count}`;
+                if (!ready) { plate.textContent = count; delete plate.dataset.ready; plate.style.cursor = ''; return; }
+                // A press on a plate with the ready words explains them (see the tip below)
+                plate.dataset.ready = ready;
+                plate.style.cursor = 'pointer';
+                // Few ready words (under READY_MIN) are told plainly: no swelling, no hop
+                if (ready < READY_MIN) { plate.textContent = `${ready} / ${count}`; return; }
+                // The same number is only updated, so that a swelling in progress is not cut
+                const old = plate.firstElementChild;
+                if (old && old.classList.contains('ready-digit') && Boolean(old.dataset.hop) === Boolean(view.bounce)) {
+                    old.textContent = ready;
+                    plate.lastChild.textContent = ` / ${count}`;
+                    return;
+                }
+                const small = window.__digit.grow && !grownIds.has(card.dataset.setId) ? parseFloat(getComputedStyle(plate).fontSize) || 13 : 0;
+                const foot = small ? footOf(plate) : 0;
+                plate.innerHTML = `<span class="ready-digit" style="${digitStyle(small, foot)}${view.bounce && !small ? ` animation: ${HOP};` : ''}">${ready}</span> / ${count}`;
+                const digit = plate.firstElementChild;
+                if (view.bounce) digit.dataset.hop = '1';
+                if (small) {
+                    digit.dataset.small = '1';
+                    digit.dataset.base = small;
+                    digit.dataset.foot = foot;
+                    sees.observe(plate);
+                }
             };
+            // The tip of the plate: a press on the plate with the ready words says what the number is. It stays a few seconds, goes with the
+            // next press anywhere, and is fixed to the screen (on <html>, not <body>, which is zoomed) under the plate, inside the screen
+            let readyTip = null;
+            let readyTipTimer = 0;
+            const closeReadyTip = () => { if (readyTip) { readyTip.remove(); readyTip = null; } clearTimeout(readyTipTimer); };
+            document.addEventListener('click', (ev) => {
+                const plate = ev.target.closest && ev.target.closest('.set-progress-text');
+                const same = plate && readyTip && readyTip.plate === plate;
+                closeReadyTip();
+                if (!plate || !plate.dataset.ready || same) return;
+                ev.stopPropagation();
+                const tip = document.createElement('div');
+                tip.textContent = `Слова созревают со временем. Как только созреет ${READY_MIN} слов, цифра запрыгает: пора повторять.`;
+                tip.style.cssText = 'position: fixed; z-index: 2147483000; box-sizing: border-box; width: 230px; padding: 8px 10px; border-radius: 8px; background: #1f2937; color: #fff; font: 13px/1.35 system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.45); pointer-events: none;';
+                document.documentElement.append(tip);
+                const view = window.visualViewport;
+                const vw = view ? view.width : innerWidth;
+                const vh = view ? view.height : innerHeight;
+                const at = plate.getBoundingClientRect();
+                const width = Math.min(230, vw - 8);
+                tip.style.width = width + 'px';
+                tip.style.left = Math.max(4, Math.min(at.left, vw - width - 4)) + 'px';
+                const below = at.bottom + 6;
+                tip.style.top = (below + tip.offsetHeight > vh - 4 ? Math.max(4, at.top - 6 - tip.offsetHeight) : below) + 'px';
+                tip.plate = plate;
+                readyTip = tip;
+                readyTipTimer = setTimeout(closeReadyTip, 4500);
+            }, true);
+            window.addEventListener('scroll', closeReadyTip, true);
             // The percent of a set as the card shows it, or nothing
             const percentOf = (card) => (wholeOf(card).match(/·\s*(\d+%)/) || [])[1];
             // The percent changed by an answer: the old value stays on the plate while the card flies back, and when the card has landed
@@ -387,12 +519,18 @@
             });
             window.addEventListener('message', (e) => {
                 const m = e.data;
-                if (m && m.opt === 'digit') { window.__digit = { size: m.size, color: m.color }; window.__applyDigit(); return; }
+                if (m && m.opt === 'digit') {
+                    const was = window.__digit.grow;
+                    window.__digit = { size: m.size, color: m.color, grow: m.grow };
+                    window.__applyDigit();
+                    if (was !== m.grow) window.__regrow();
+                    return;
+                }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
                 if (!m || (m.opt !== 'wide' && m.opt !== 'bar')) return;
                 flag(m.opt, m.on);
             });
-            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.ebf1bb
+            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.cb91f2 5.3.1
             if ((window.__asked.get('3') || 2) === 2) document.documentElement.dataset.bar = '1';
             document.documentElement.dataset.anim = String(window.__asked.get('4') || 5);
         })();
@@ -497,15 +635,16 @@
             // Прогрессбар: 1 старый, 2 новый (the default) -- the percent as an element of its own in place of the last segment
             const BAR = { id: '3', name: 'Прогрессбар', values: ['старый', 'новый'], at: (window.__asked.get('3') || 2) === 2 ? 1 : 0 };
             // Анимация: 1 нет, 2 при изменении % (the wave only when the percent changed), 3 после каждого слова, 4 the same with the outlines only, 5 scale only (the default)
-            const ANIM = { id: '4', name: 'Анимация', values: ['нет', 'при изменении %', 'после каждого слова', 'после каждого слова, только контуры', 'после каждого слова, только масштаб'], at: Math.min(Math.max((window.__asked.get('4') || 5) - 1, 0), 4) };
+            const ANIM = { id: '4', name: 'Анимация прогресс-бара', values: ['нет', 'при изменении %', 'после каждого слова', 'после каждого слова, только контуры', 'после каждого слова, только масштаб'], at: Math.min(Math.max((window.__asked.get('4') || 5) - 1, 0), 4) };
             const LISTS = [FRAME, WIDE, BAR, ANIM];
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
             const COLOUR = { id: '5.2', name: 'Цвет' };
-            const DIGIT = { id: '5', name: 'Прыгающая цифра', kids: [SIZE, COLOUR] };
+            const GROW = { id: '5.3', name: 'Анимация увеличения' };
+            const DIGIT = { id: '5', name: 'Прыгающая цифра', kids: [SIZE, COLOUR, GROW] };
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
-            const PRESETS = [null, '#ebf1bb', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
-            const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
+            const PRESETS = [null, '#cb91f2', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
+            const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
             const byId = new Map([...LISTS, DIGIT].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
@@ -550,11 +689,12 @@
             const digitChanged = () => {
                 window.__applyDigit();
                 const inner = document.querySelector('#phone iframe');
-                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'digit', size: window.__digit.size, color: window.__digit.color }, '*');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'digit', size: window.__digit.size, color: window.__digit.color, grow: window.__digit.grow }, '*');
                 remember();
             };
             const stepKid = (kid, dir) => {
                 if (kid === SIZE) window.__digit.size = Math.min(40, Math.max(8, window.__digit.size + dir));
+                else if (kid === GROW) window.__digit.grow = !window.__digit.grow;
                 else {
                     const at = Math.max(0, PRESETS.indexOf(window.__digit.color));
                     window.__digit.color = PRESETS[(at + dir + PRESETS.length) % PRESETS.length];
@@ -692,7 +832,7 @@
                     no.style.cssText = 'flex: none; min-width: 22px; color: #71717a;';
                     const name = document.createElement('span');
                     name.textContent = kid.name;
-                    name.style.cssText = 'flex: 1; min-width: 96px;';
+                    name.style.cssText = 'flex: none;';
                     row.append(no, name);
                     body.append(row);
                     return row;
@@ -730,6 +870,13 @@
                 auto.style.cssText = 'width: auto; padding: 1px 6px; background: #ececf0;';
                 auto.onclick = (ev) => { ev.stopPropagation(); window.__digit.color = null; picker.value = themeInk(); digitChanged(); render(true); };
                 colourRow.append(picker, auto);
+                const growRow = line(GROW);
+                const growBox = document.createElement('input');
+                growBox.type = 'checkbox';
+                growBox.checked = window.__digit.grow;
+                growBox.onclick = (ev) => ev.stopPropagation();
+                growBox.onchange = () => { window.__digit.grow = growBox.checked; digitChanged(); render(true); };
+                growRow.append(growBox);
                 box.append(head, body);
                 return box;
             };
