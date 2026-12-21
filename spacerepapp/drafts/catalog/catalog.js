@@ -1,5 +1,5 @@
-// A COPY of app/catalog.js for this mockup, with two changes: (1) a set whose bar has a lit segment is drawn as one with progress,
-// "0%" included (see `begun`); (2) the words of a set are cut by the HEIGHT of the set (MAX_SET_HEIGHT,
+// A COPY of app/catalog.js for this mockup, with two changes: (1) a set with a lit segment or any word with a repetition (even a wrong
+// one) is drawn as one with progress, "0%" included (see `begun`); (2) the words of a set are cut by the HEIGHT of the set (MAX_SET_HEIGHT,
 // 400px), not by a number of rows (the app has 3, WORDS_ROWS) -- see foldWords. Made so that the app's file stays as it is; made
 // again from the app's file when that changes.
 /**
@@ -6690,7 +6690,8 @@ function catalog(container) {
             // The rings are the waiting state too, so the wave fills them.
             // The mockup: a set has progress when the value is above nought, not when it rounds to a whole percent -- one answer in a long
             // set is under half a percent, and it is shown as 0% with the bar drawn as the bar of a set with progress (rings and signs)
-            const begun = progress !== 0 || ladder.lit > 0;
+            // A word with any repetition begins the set too, even a wrong one that leaves the first segment unlit: rings and "0%" all the same
+            const begun = progress !== 0 || ladder.lit > 0 || set.words.some((word) => (word.repetitions || []).length > 0);
             const ringed = begun;
 
             const stepLook = (i) => {

@@ -33,6 +33,10 @@
             window.__phone = !window.__framed && window.__asked.get('1') === 1;
             // Широкий (list 2, value 2): the shape of the sets of "Набор 3" in word-set-view/catalog-3.html -- see the rules below
             if (window.__asked.get('2') === 2) document.documentElement.dataset.wide = '1';
+            // Скрытые игры (6, value 2 = on): the tiles of the games are outlines in the colour of their game with a question mark, no names
+            if (window.__asked.get('6') === 2) document.documentElement.dataset.hidden = '1';
+            // Банк слов в одну строку (7, value 2 = on): the bank of the calendar card is one row that scrolls sideways
+            if (window.__asked.get('7') === 2) document.documentElement.dataset.bankrow = '1';
             // The panel of the page outside the frame tells the screen inside it by a message: from a local file (file://) the frame is
             // another origin, its document cannot be reached from here, but a message gets through
             const flag = (name, on) => {
@@ -65,7 +69,9 @@
                     const whole = plate.textContent;
                     const cut = whole.match(/^(.*?)\s*·\s*(\d+%)\s*$/) || null;
                     plate.dataset.whole = whole;
-                    if (!cut) return;
+                    // A set with no percent has the count alone, but it may have ready words all the same: a word answered wrongly is due
+                    // at once, while the bar stays unlit
+                    if (!cut) { window.__setCount(card, plate, whole); return; }
                     window.__setCount(card, plate, cut[1]);
                     const last = segments[segments.length - 1];
                     last.style.display = 'none';
@@ -79,6 +85,14 @@
                     pct.style.padding = '2.6px 5px';
                     pct.style.textAlign = 'center';
                     pct.style.whiteSpace = 'nowrap';
+                    // A card the app draws again (the theme switched in its settings) has no run-in to play, so the plate takes the ink of the
+                    // segment it replaces here, by the same rule as in makePill: a filled dot colours the number, a strip fills the plate
+                    const dot = last.querySelector('.set-progress-step');
+                    const fill = dot && dot.style.backgroundColor;
+                    if (fill && fill !== 'transparent' && !/rgba\(0, 0, 0, 0\)/.test(fill)) {
+                        if (dot.style.width === '100%') { pct.style.backgroundColor = fill; pct.style.color = '#fff'; }
+                        else pct.style.color = fill;
+                    }
                     bar.append(pct);
                 });
             };
@@ -111,6 +125,16 @@
             const countOf = (whole) => whole.replace(/\s*·.*$/, '');
             const playing = new Map();
             let watch = null;
+            // The number of ready words was held on the plate while the card was away (see __setCount); this lets it go, so that the plate
+            // says what the set has now. A set that had none and has a word ready after a wrong answer ("1 / 56") is released here too
+            const releaseReady = (card) => {
+                const plate = plateOf(card);
+                if (window.__readyHold) window.__readyHold.delete(titled(card));
+                if (!plate || plate.dataset.readyNow === undefined) return;
+                window.__setCount(card, plate, countOf(wholeOf(card)));
+            };
+            // The pop of the app's own bubble, as when the number swells
+            const pop = () => { if (typeof sfx !== 'undefined') sfx.bubble(4); };
 
             // Back to the idle dots, the end state kept in `target`
             const hold = (card, w) => {
@@ -130,7 +154,8 @@
             // The new bar: the last dot is the plate with the percent. It starts as a dot like the others (idle, or a ring if the others
             // wait as rings), grows from `from` to `to` ms while the bar fills in (the other segments give way a little at a time, so
             // there is no jump), and when the wave reaches it the dot takes the colour of the plate and the number shows in it
-            const makePill = (card, dot, percent, whole, from, to, step) => {
+            // `onShown` runs when the wave reaches the plate and the number shows in it (the first answer in a set)
+            const makePill = (card, dot, percent, whole, from, to, step, onShown) => {
                 const plate = plateOf(card);
                 const idle = getComputedStyle(dot);
                 const was = { colour: idle.backgroundColor, ring: idle.boxShadow, size: parseFloat(idle.width), high: parseFloat(idle.height) };
@@ -161,6 +186,7 @@
                 // filled dot -- the number is coloured with its fill; a long strip with rounded ends -- the plate is filled with the colour
                 // and the number is white
                 const settle = () => {
+                    if (onShown) onShown();
                     const fill = dot.style.backgroundColor;
                     const lit = fill && fill !== 'transparent' && !/rgba\(0, 0, 0, 0\)/.test(fill);
                     const strip = lit && dot.style.width === '100%';
@@ -222,28 +248,30 @@
                     if (!w.target.steps[i]) return;
                     at(START + i * STEP, () => { s.style.cssText = w.target.steps[i][0]; s.innerHTML = w.target.steps[i][1]; });
                 });
-                if (!w.target.percent) { at(START + steps.length * STEP, () => { card.__held = false; }); return; }
+                if (!w.target.percent) { at(START + steps.length * STEP, () => { card.__held = false; releaseReady(card); }); return; }
                 if (!newBar) {
                     at(START + steps.length * STEP + 60, () => {
                         card.__held = false;
                         delete plate.dataset.whole;
                         plate.textContent = w.target.whole;
+                        pop();
                     });
                     return;
                 }
-                makePill(card, steps[last], w.target.percent, w.target.whole, START, START + last * STEP, STEP);
+                // The percent shows: with a pop, and the number of ready words (a wrong answer makes the word ready) comes with it
+                makePill(card, steps[last], w.target.percent, w.target.whole, START, START + last * STEP, STEP, () => { releaseReady(card); pop(); });
             };
             // The plate of the new bar (3.2): when the set has words that are ready to be repeated (answered before, and their time has come),
             // it says how many of the total, "7/56"; with none, the total alone. The old bar is the app's own and is left as it is
             // The jumping number (the option 5, "Прыгающая цифра"): its size (5.1) and colour (5.2); the colour is the theme's own until one
             // is picked (5.2.auto). From the address, in the line of the options: 5.1.18 5.2.ff8800; changed from the panel here and in the frame
-            // The defaults are 5.1.25 and 5.2.cb91f2; "auto" (5.2.auto) is the theme's own colour
+            // The defaults are 5.1.30 and 5.2.63ca78; "auto" (5.2.auto) is the theme's own colour
             const rawSize = Number(window.__askedRaw.get('5.1'));
-            const rawColour = window.__askedRaw.get('5.2') || 'cb91f2';
+            const rawColour = window.__askedRaw.get('5.2') || '63ca78';
             // 5.3, "Анимация увеличения": on (the default, 5.3.1) the number starts as big as the total beside it and, a moment after its plate
             // rises above the lowest 30% of the screen, swells to its size with a spring and only then starts to hop; off (5.3.0) it is
             // at its size and hops from the start
-            window.__digit = { size: rawSize >= 8 && rawSize <= 40 ? rawSize : 25, color: /^[0-9a-f]{6}$/i.test(rawColour) ? '#' + rawColour : null, grow: window.__askedRaw.get('5.3') !== '0' };
+            window.__digit = { size: rawSize >= 8 && rawSize <= 40 ? rawSize : 30, color: /^[0-9a-f]{6}$/i.test(rawColour) ? '#' + rawColour : null, grow: window.__askedRaw.get('5.3') !== '0' };
             const digitInk = () => window.__digit.color || (document.documentElement.dataset.theme === 'light' ? '#0f2b3c' : '#fff');
             // The negative margins give back the height the box of the number takes in the plate (6.2px at 18px); the box has the height of its
             // own, so that the hop is from the foot of the number and not from its middle
@@ -336,7 +364,13 @@
                 plate.style.animation = '';
                 const set = document.documentElement.dataset.bar === '1' && store.sets().find((one) => String(one.id) === card.dataset.setId);
                 const view = set && store.viewOf(set);
-                const ready = view && view.srs ? set.words.filter((word) => (word.repetitions || []).length > 0 && spacedRepetitions.isWordDue(word)).length : 0;
+                const actual = view && view.srs ? set.words.filter((word) => (word.repetitions || []).length > 0 && spacedRepetitions.isWordDue(word)).length : 0;
+                // While a word's card is away and its set is drawn anew, the number of ready words stays as it was: it changes when the card
+                // has landed, with the pulse of the percent (see `release` in firstProgress). `readyNow` marks a plate that waits for it
+                const kept = window.__readyHold && window.__readyHold.get(card.querySelector('h4')?.textContent);
+                const ready = kept !== undefined && kept !== actual ? kept : actual;
+                if (ready !== actual) plate.dataset.readyNow = actual;
+                else delete plate.dataset.readyNow;
                 if (!ready) { plate.textContent = count; delete plate.dataset.ready; plate.style.cursor = ''; return; }
                 // A press on a plate with the ready words explains them (see the tip below)
                 plate.dataset.ready = ready;
@@ -391,6 +425,153 @@
                 readyTipTimer = setTimeout(closeReadyTip, 4500);
             }, true);
             window.addEventListener('scroll', closeReadyTip, true);
+            // A press on the tile of a hidden game (the option 6) starts nothing, and the "?" under it is, for a second, a few words in the
+            // language of the interface: what it is, a nudge to find it, and what to do about it. Each tile goes through them in turn, and round again.
+            // Only the first set has the names' place under its tiles (see the styles), so only there is there a place for the words
+            // In every language of the interface (tr.langs()); the app's own table (UI_STRINGS in i18n.js) is left as it is and the words
+            // are put into it here, under hiddenHint1..3, so that they are read by tr() like any other string and move to i18n.js as they are
+            const HINT_TEXT = {
+                en: ['Hidden game', 'Find it!', 'Just keep learning'],
+                ru: ['Скрытая игра', 'Найди её!', 'Просто продолжай учиться'],
+                uk: ['Прихована гра', 'Знайди її!', 'Просто вчись далі'],
+                es: ['Juego oculto', '¡Búscalo!', 'Solo sigue así'],
+                fr: ['Jeu caché', 'Trouve-le !', 'Continue d’apprendre'],
+                de: ['Geheimes Spiel', 'Finde es!', 'Lern einfach weiter'],
+                it: ['Gioco nascosto', 'Trovalo!', 'Continua a imparare'],
+                pt: ['Jogo oculto', 'Encontre!', 'Continue aprendendo'],
+                nl: ['Verborgen spel', 'Vind het!', 'Blijf gewoon leren'],
+                pl: ['Ukryta gra', 'Znajdź ją!', 'Po prostu ucz się dalej'],
+                tr: ['Gizli oyun', 'Onu bul!', 'Sadece öğrenmeye devam et'],
+                ja: ['隠しゲーム', '見つけてね！', 'とにかく学び続けよう'],
+                ko: ['숨겨진 게임', '찾아보세요!', '그냥 계속 배워 보세요'],
+                zh: ['隐藏游戏', '快找到它！', '继续学习就好'],
+                vi: ['Trò chơi ẩn', 'Hãy tìm nó!', 'Cứ tiếp tục học nhé']
+            };
+            const hinted = new Map();
+            document.addEventListener('click', (ev) => {
+                if (document.documentElement.dataset.hidden !== '1') return;
+                const tile = ev.target.closest && ev.target.closest('.set-actions-group button[data-game]');
+                if (!tile) return;
+                ev.stopPropagation();
+                ev.preventDefault();
+                const key = (tile.closest('.set-card') || {}).dataset.setId + ':' + tile.dataset.game;
+                const n = hinted.get(key) || 0;
+                hinted.set(key, n + 1);
+                // Put into the table once (a language the app has and this list has not reads as English, as tr() does for any key)
+                if (typeof UI_STRINGS !== 'undefined' && !UI_STRINGS.en.hiddenHint1) {
+                    Object.keys(HINT_TEXT).forEach((tag) => { if (UI_STRINGS[tag]) HINT_TEXT[tag].forEach((text, i) => { UI_STRINGS[tag]['hiddenHint' + (i + 1)] = text; }); });
+                }
+                const said = tr('hiddenHint' + (n % 3 + 1), undefined, HINT_TEXT.en[n % 3]);
+                morph(tile.querySelector('.set-tile'), said);
+            }, true);
+            // The drawing of the icon turns into the words and back (always, in the icon of a hidden game), as the answer comes up in a magic ball: the drawing melts away into
+            // the murk (it blurs and fades), and after a pause the words surface out of it, blurred at first, and clear where they stand.
+            // They stay for a moment and sink back, and the drawing comes out of the murk again. A press while an animation of the icon is
+            // still going takes it away and starts its own from what is on the screen. The outline of the icon (::after) never moves; the
+            // drawing is ::before of the tile
+            const MELT = 600;      // the drawing going
+            const SURFACE = 1000;  // the words coming
+            const STAY = 1800;     // the words, clear, before they sink (they are longer than they were, and there is more to read)
+            const murk = { opacity: 0, filter: 'blur(7px)' };
+            const clear = { opacity: 1, filter: 'blur(0px)' };
+            // The look of an element as it is on the screen this moment (what an animation in the middle of its way has made of it)
+            const lookNow = (style) => ({ opacity: style.opacity, filter: style.filter === 'none' ? 'blur(0px)' : style.filter });
+            // Sparks round the question mark under the icon while the icon is at it: a few small plain dots in the colour of the icon's
+            // outline (--game), each coming and going once, slowly, at its own time, no blur. They come out of the gap between the icon and the mark and stop short of
+            // the bottom edge of the set, which is not far under it. They last about three and a half seconds, a little less than the icon's animation
+            const sparkles = (label) => {
+                const host = document.createElement('span');
+                host.style.cssText = 'position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2;';
+                label.append(host);
+                // Where each stands, from the middle of the mark (the mark is about 12px tall, the icon's edge about 16px above the middle).
+                // Five in the gap under the icon, close to its edge, spread across a little more than the icon's width; three lower, at the
+                // sides of the mark and under it, so that its foot is not left bare (not lower than 7px under the middle: the edge of the set
+                // is some 15px under it). They do not move: they only light up and go out
+                const spots = [
+                    ...Array.from({ length: 5 }, () => [(Math.random() * 2 - 1) * 14, -14 + Math.random() * 4]),
+                    [-(8 + Math.random() * 4), Math.random() * 4],
+                    [8 + Math.random() * 4, Math.random() * 4],
+                    [(Math.random() * 2 - 1) * 4, 7 + Math.random()]
+                ];
+                const order = spots.map((_, i) => i).sort(() => Math.random() - 0.5);
+                let last = 0;
+                for (let i = 0; i < spots.length; i++) {
+                    const size = 2 + Math.random();
+                    const [x, y] = spots[i];
+                    const dot = document.createElement('span');
+                    dot.style.cssText = `position: absolute; left: ${(x - size / 2).toFixed(1)}px; top: ${(y - size / 2).toFixed(1)}px; width: ${size.toFixed(1)}px; height: ${size.toFixed(1)}px; border-radius: 50%; background: var(--game, #94a3b8); opacity: 0;`;
+                    host.append(dot);
+                    // One slow breath each, not a flicker: up and down once, in no hurry. They come one after another, about half a second
+                    // apart (in a mixed order, the upper and the lower ones mixed), so that there are seldom more than two lit at once
+                    const breath = 900 + Math.random() * 400;
+                    const delay = order[i] * 460 + Math.random() * 150;
+                    last = Math.max(last, delay + breath);
+                    dot.animate([
+                        { opacity: 0 },
+                        { opacity: 0.85, offset: 0.5 },
+                        { opacity: 0 }
+                    ], { duration: breath, delay, easing: 'ease-in-out' });
+                }
+                let done = false;
+                const stop = () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    host.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => host.remove();
+                };
+                const timer = setTimeout(stop, last + 150);
+                return { stop };
+            };
+            const morph = (tile, text) => {
+                const prev = tile.__morph;
+                let drawFrom = clear;
+                const wordsFrom = murk;
+                // A press on an icon whose animation is still going: that animation is taken away whole, in whatever phase it is (melting,
+                // surfacing, staying, sinking, coming back), and the new one starts from what the eye sees now, so nothing jumps
+                let crossfade = false;
+                if (prev) {
+                    drawFrom = lookNow(getComputedStyle(tile, '::before'));
+                    const shown = prev.span.isConnected ? lookNow(getComputedStyle(prev.span)) : null;
+                    clearTimeout(prev.timer);
+                    prev.anims.forEach((anim) => anim.cancel());
+                    // Words that are on the screen do not vanish: they melt away where they stand while the new ones surface in the same place
+                    if (shown && parseFloat(shown.opacity) > 0.05) {
+                        crossfade = true;
+                        prev.span.animate([shown, murk], { duration: 500, easing: 'ease-in', fill: 'forwards' }).onfinish = () => prev.span.remove();
+                    } else {
+                        prev.span.remove();
+                    }
+                }
+                const span = document.createElement('span');
+                span.className = 'tile-hint';
+                span.textContent = text;
+                tile.append(span);
+                const run = { span, anims: [], timer: 0, sparks: null };
+                tile.__morph = run;
+                // Only where there is a question mark to put them round (the first set)
+                const label = tile.closest('button') && tile.closest('button').querySelector('.set-tile-label');
+                // A press puts out the sparks of the one before and lights its own
+                if (prev && prev.sparks) prev.sparks.stop();
+                run.sparks = label && getComputedStyle(label).display !== 'none' ? sparkles(label) : null;
+                const add = (anim) => { run.anims.push(anim); return anim; };
+                const drawing = add(tile.animate([drawFrom, murk], { duration: MELT, easing: 'ease-in-out', fill: 'forwards', pseudoElement: '::before' }));
+                // The words wait for the drawing to be half gone, and clear in place: nothing moves or changes size, only the blur and the opacity
+                const wait = crossfade ? 250 : prev ? 0 : MELT * 0.5;
+                add(span.animate([wordsFrom, clear], { duration: SURFACE, delay: wait, easing: 'ease-out', fill: 'both' }));
+                run.timer = setTimeout(() => {
+                    const out = add(span.animate([clear, murk], { duration: 700, easing: 'ease-in', fill: 'forwards' }));
+                    out.onfinish = () => {
+                        span.remove();
+                        drawing.cancel();
+                        const back = add(tile.animate([murk, clear], { duration: 800, easing: 'ease-out', pseudoElement: '::before' }));
+                        back.onfinish = () => {
+                            if (tile.__morph !== run) return;
+                            delete tile.__morph;
+                            if (run.sparks) run.sparks.stop();
+                        };
+                    };
+                }, wait + SURFACE + STAY);
+            };
             // The percent of a set as the card shows it, or nothing
             const percentOf = (card) => (wholeOf(card).match(/·\s*(\d+%)/) || [])[1];
             // The percent changed by an answer: the old value stays on the plate while the card flies back, and when the card has landed
@@ -463,6 +644,8 @@
                     // A card has just been opened: remember the sets that have no progress yet and how their bars look, and the percents
                     watch = new Map();
                     watch.percents = new Map(cards.map((c) => [titled(c), percentOf(c)]));
+                    // The ready words of every set as they are now: held on the plates while the card is away
+                    window.__readyHold = new Map(cards.map((c) => [titled(c), Number(plateOf(c).dataset.ready || 0)]));
                     cards.filter((c) => !hasProgress(c)).forEach((c) => watch.set(titled(c), { idle: lookOf(stepsOf(c)) }));
                 } else if (open && watch) {
                     cards.forEach((c) => {
@@ -487,8 +670,14 @@
                         const mode = Number(document.documentElement.dataset.anim || 1);
                         const before = watch.percents.get(titled(c));
                         const changed = !!(c.__pctHeld || (before && percentOf(c) && before !== percentOf(c)));
-                        const settle = () => { if (c.__pctHeld && pill) pill.textContent = c.__pctHeld.now; delete c.__pctHeld; };
-                        if (titled(c) === touched && ((mode === 2 && changed) || mode >= 3)) wave(c, settle, mode === 2, mode === 4, mode === 5);
+                        // The number of ready words changes at the same moment as the percent, and with the animation it comes with a pop
+                        const settle = (popped) => {
+                            if (c.__pctHeld && pill) pill.textContent = c.__pctHeld.now;
+                            delete c.__pctHeld;
+                            releaseReady(c);
+                            if (popped === true) pop();
+                        };
+                        if (titled(c) === touched && ((mode === 2 && changed) || mode >= 3)) wave(c, () => settle(true), mode === 2, mode === 4, mode === 5);
                         else settle();
                     });
                     watch = null;
@@ -527,12 +716,99 @@
                     return;
                 }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
-                if (!m || (m.opt !== 'wide' && m.opt !== 'bar')) return;
+                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hidden' && m.opt !== 'bankrow')) return;
                 flag(m.opt, m.on);
             });
-            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.cb91f2 5.3.1
+            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.30 5.2.63ca78 5.3.1 6.1
             if ((window.__asked.get('3') || 2) === 2) document.documentElement.dataset.bar = '1';
             document.documentElement.dataset.anim = String(window.__asked.get('4') || 5);
+        })();
+    </script>
+    <script>
+        // The three figures under the calendar are buttons (all, the record, the streak: a page back, the record played over, a page on).
+        // A press on any one of them turns all three, for a second, into the pictures of what they do -- a chevron back, play, a chevron on -- each
+        // in the colour of its figure, and they come back together. The press itself goes to the calendar as it always did
+        (() => {
+            // Two chevrons, left and right, for the page back and the page on (lines, not filled, so that they are not the buttons of a
+            // player), and the triangle of "play" for the record
+            const ICONS = {
+                prev: { path: '<path d="M12.5 4 6.5 10l6 6"/>', fill: false },
+                play: { path: '<path d="M6 3.5v13L17 10z"/>', fill: true },
+                next: { path: '<path d="M7.5 4l6 6-6 6"/>', fill: false }
+            };
+            const SHOW = 1000;
+            const picture = (button) => {
+                const figure = button.firstElementChild;
+                const ink = getComputedStyle(figure).color;
+                const icon = document.createElement('span');
+                icon.setAttribute('aria-hidden', 'true');
+                icon.style.cssText = 'position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; pointer-events: none;';
+                icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 20 20" fill="${ICONS[button.dataset.cal].fill ? ink : 'none'}" stroke="${ink}" stroke-width="${ICONS[button.dataset.cal].fill ? 1.6 : 2.2}" stroke-linejoin="round" stroke-linecap="round">${ICONS[button.dataset.cal].path}</svg>`;
+                const was = button.style.position;
+                // The button keeps its size: what is in it is hidden and not taken out
+                button.style.position = 'relative';
+                [...button.children].forEach((child) => { child.style.visibility = 'hidden'; });
+                button.append(icon);
+                icon.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 120, easing: 'ease-out' });
+                return () => {
+                    icon.remove();
+                    [...button.children].forEach((child) => { child.style.visibility = ''; });
+                    button.style.position = was;
+                };
+            };
+            document.addEventListener('click', (event) => {
+                const pressed = event.target.closest && event.target.closest('button[data-cal]');
+                if (!pressed || !ICONS[pressed.dataset.cal] || !pressed.firstElementChild) return;
+                // The three of this calendar: the buttons that share the row of the one pressed
+                const row = pressed.parentElement;
+                const buttons = [...row.querySelectorAll('button[data-cal]')].filter((button) => ICONS[button.dataset.cal] && button.firstElementChild);
+                // Pressed again while they are up: the same pictures stay another second
+                if (row.__icons) {
+                    clearTimeout(row.__icons.timer);
+                    row.__icons.timer = setTimeout(row.__icons.put, SHOW);
+                    return;
+                }
+                const puts = buttons.map(picture);
+                const put = () => { puts.forEach((fn) => fn()); delete row.__icons; };
+                row.__icons = { timer: setTimeout(put, SHOW), put };
+            }, true);
+        })();
+    </script>
+    <script>
+        // 7 Банк слов в одну строку: the bank opens on its end (the words earned last, the places left and the button, as it does in rows),
+        // and a mouse drags it sideways, as a finger does; a drag is not a press on a word (the click it ends in is dropped)
+        (() => {
+            const on = () => document.documentElement.dataset.bankrow === '1';
+            const toEnd = () => document.querySelectorAll('.bank-scroll:not([data-rowed])').forEach((bank) => {
+                if (!bank.clientWidth) return;
+                bank.dataset.rowed = '1';
+                bank.scrollLeft = bank.scrollWidth;
+            });
+            // Drawn anew when the option is switched either way, and when the card is drawn
+            new MutationObserver(() => {
+                document.querySelectorAll('.bank-scroll[data-rowed]').forEach((bank) => { if (!on()) delete bank.dataset.rowed; });
+                if (on()) toEnd();
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bankrow'], childList: true, subtree: true });
+            // The card is a row shorter or taller than it was: the strip is drawn again, and takes the height of its tallest card anew
+            new MutationObserver(() => { if (window.__onbRepaint) window.__onbRepaint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bankrow'] });
+            let drag = null;
+            document.addEventListener('pointerdown', (event) => {
+                const bank = on() && event.pointerType === 'mouse' && event.button === 0 && event.target.closest && event.target.closest('.bank-scroll');
+                if (bank) drag = { bank, x: event.clientX, left: bank.scrollLeft, moved: false };
+            }, true);
+            document.addEventListener('pointermove', (event) => {
+                if (!drag) return;
+                const dx = event.clientX - drag.x;
+                if (!drag.moved && Math.abs(dx) < 4) return;
+                drag.moved = true;
+                drag.bank.scrollLeft = drag.left - dx / (drag.bank.currentCSSZoom || 1);
+            }, true);
+            const stop = () => { if (drag) setTimeout(() => { drag = null; }, 0); };
+            document.addEventListener('pointerup', stop, true);
+            document.addEventListener('pointercancel', stop, true);
+            document.addEventListener('click', (event) => {
+                if (drag && drag.moved) { event.stopPropagation(); event.preventDefault(); }
+            }, true);
         })();
     </script>
     <script src="../drafts/catalog/stub/memory-storage.js"></script>
@@ -576,8 +852,47 @@
         html[data-wide="1"] .dict-sets-list > .set-card:last-child::after { display: none; }
         /* The plate (the number of words, the percent) stands on the same line of text as the title of the set */
         .set-title-group { align-items: baseline !important; }
+        /* 7 Банк слов в одну строку: the bank of the calendar card is a single row of cards that scrolls sideways (a swipe, a wheel with shift,
+           and a mouse dragged: see the script) in place of the rows that scroll up and down */
+        html[data-bankrow="1"] .bank-scroll { flex-wrap: nowrap !important; height: auto !important; align-content: center !important; overflow-x: scroll !important; overflow-y: hidden !important; scroll-snap-type: none !important; touch-action: pan-x pan-y; cursor: grab; }
+        html[data-bankrow="1"] .bank-scroll > * { flex: none; }
+        /* One row is low, and the calendar beside it is the taller of the two: the bank goes down to the foot of the card (the dashed frame
+           reaches 5px under the bank, which is what the bottom margin is for), and the space is above it, under the heading */
+        html[data-bankrow="1"] .cal-bank { margin-top: auto !important; margin-bottom: 5px; }
         /* "Word search 2" is hidden in the mockup, so that the rows of a set hold five tiles */
         .set-actions-group [data-game="search2"] { display: none !important; }
+        /* The names under the games stand closer to the bottom edge of a set: the card's own space under them (13.7 less the 1.7 the row
+           sinks into it) is 6 less, in every set, hidden games or not */
+        .set-actions-group { margin-bottom: -7.7px !important; }
+        /* 6 Скрытые игры: in place of a tile only its outline, in the colour of the game (the colours are the games' own: COLOR in
+           app/<game>/icon.js, and the blue of the snake), with a question mark inside; no names under the tiles. The faces the games draw
+           stay in the page and are only not shown, so the option can be switched off again */
+        .set-actions-group [data-game="flashcards"] { --game: #ef6f5a; }
+        .set-actions-group [data-game="quiz"] { --game: #d9a520; }
+        .set-actions-group [data-game="wordcraft"] { --game: #9b72d4; }
+        .set-actions-group [data-game="snake"] { --game: #4a90d9; }
+        .set-actions-group [data-game="search"] { --game: #2f9e6e; }
+        html[data-hidden="1"] .set-actions-group [data-game] .set-tile { overflow: hidden !important; border-radius: 16.67px; }
+        html[data-hidden="1"] .set-actions-group [data-game] .set-tile > * { visibility: hidden !important; }
+        html[data-hidden="1"] .set-actions-group [data-game] .set-tile-label { display: none !important; }
+        html[data-hidden="1"] .set-actions-group [data-game] .set-tile::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 3px solid var(--game, #94a3b8); border-radius: 16.67px; pointer-events: none; }
+        html[data-hidden="1"] .set-actions-group [data-game] .set-tile::before { content: ""; position: absolute; inset: 3px; pointer-events: none; background: center / 26px 26px no-repeat; }
+        /* The first set keeps the names' place under the tiles, and a single question mark stands in it for a name */
+        html[data-hidden="1"] .dict-sets-list > .set-card:first-child .set-actions-group [data-game] .set-tile-label { display: grid !important; margin-bottom: -4px; position: relative; }
+        html[data-hidden="1"] .dict-sets-list > .set-card:first-child .set-actions-group [data-game] .set-tile-face { visibility: hidden !important; }
+        html[data-hidden="1"] .dict-sets-list > .set-card:first-child .set-actions-group [data-game] .set-tile-label::after { content: "?"; grid-area: 1 / 1; justify-self: center; text-align: center; line-height: 1.02; }
+        /* 6.1: the words of a press are in the icon itself, for the second they stay; the outline is kept, the drawing gives way */
+        html[data-hidden="1"] .set-actions-group [data-game] .set-tile > .tile-hint { visibility: visible !important; position: absolute; inset: 3px; display: grid; place-items: center; text-align: center; padding: 0 1px; color: var(--game); font: 800 9.5px/1.05 system-ui, sans-serif; overflow-wrap: anywhere; pointer-events: none; }
+        /* A different look for each of the five, to choose from, none of them with a question mark: flashcards -- a solid outline and
+           the back of a card (a diamond on it); quiz -- dashed, three answers with their circles left blank; wordcraft -- solid, the
+           empty boxes of a word to be found; snake -- dotted, a sparkle; search -- solid, a keyhole */
+        html[data-hidden="1"] .set-actions-group [data-game="flashcards"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef6f5a' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2.5'/%3E%3Cpath d='M12 7.5 16 12 12 16.5 8 12Z'/%3E%3C/svg%3E"); }
+        html[data-hidden="1"] .set-actions-group [data-game="quiz"] .set-tile::after { border-style: dashed; }
+        html[data-hidden="1"] .set-actions-group [data-game="quiz"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9a520' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='5.5' cy='6' r='2'/%3E%3Ccircle cx='5.5' cy='12' r='2'/%3E%3Ccircle cx='5.5' cy='18' r='2'/%3E%3Cpath d='M11 6h9M11 12h9M11 18h9'/%3E%3C/svg%3E"); }
+        html[data-hidden="1"] .set-actions-group [data-game="wordcraft"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b72d4' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='2.5' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='9.25' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='16' y='8' width='5.5' height='8' rx='1.4'/%3E%3C/svg%3E"); }
+        html[data-hidden="1"] .set-actions-group [data-game="snake"] .set-tile::after { border-style: dotted; }
+        html[data-hidden="1"] .set-actions-group [data-game="snake"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12 14.4 14.4 12 22.5 9.6 14.4 1.5 12 9.6 9.6Z' fill='%234a90d9'/%3E%3C/svg%3E"); }
+        html[data-hidden="1"] .set-actions-group [data-game="search"] .set-tile::before { background-size: 24px 24px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a6 6 0 0 0-2.4 11.5L7.5 22h9l-2.1-8.5A6 6 0 0 0 12 2Z' fill='%232f9e6e'/%3E%3C/svg%3E"); }
         /* The words run to the same margin as the rest of the set, and there is room under the last bubbles before the line */
         html[data-wide="1"] .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 0 5px !important; }
         html[data-wide="1"] .set-words-frame::before, html[data-wide="1"] .set-words-frame::after { display: none !important; }
@@ -618,7 +933,7 @@
             const addressNow = () => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid))).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1)]).join(' '));
                 url.searchParams.delete('d');
                 [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
                     if (set.size) url.searchParams.set(key, [...set].join(' '));
@@ -637,15 +952,20 @@
             // Анимация: 1 нет, 2 при изменении % (the wave only when the percent changed), 3 после каждого слова, 4 the same with the outlines only, 5 scale only (the default)
             const ANIM = { id: '4', name: 'Анимация прогресс-бара', values: ['нет', 'при изменении %', 'после каждого слова', 'после каждого слова, только контуры', 'после каждого слова, только масштаб'], at: Math.min(Math.max((window.__asked.get('4') || 5) - 1, 0), 4) };
             const LISTS = [FRAME, WIDE, BAR, ANIM];
+            // 6 Скрытые игры: a checkbox in the tree, the values being 1 (off, the default) and 2 (on) as in "Широкий". It stands after the
+            // jumping number (5) and is not in LISTS, which are drawn before it
+            const HIDDEN = { id: '6', name: 'Скрытые игры', values: ['нет', 'да'], at: window.__asked.get('6') === 2 ? 1 : 0 };
+            // 7 Банк слов в одну строку: a checkbox like 6, the values 1 (off, the default) and 2 (on)
+            const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') === 2 ? 1 : 0 };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
             const COLOUR = { id: '5.2', name: 'Цвет' };
             const GROW = { id: '5.3', name: 'Анимация увеличения' };
             const DIGIT = { id: '5', name: 'Прыгающая цифра', kids: [SIZE, COLOUR, GROW] };
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
-            const PRESETS = [null, '#cb91f2', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
+            const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, HIDDEN, ROWBANK].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -675,7 +995,7 @@
                     render();
                     return;
                 }
-                const name = list === BAR ? 'bar' : 'wide';
+                const name = list === BAR ? 'bar' : list === HIDDEN ? 'hidden' : list === ROWBANK ? 'bankrow' : 'wide';
                 if (list.at === 1) document.documentElement.dataset[name] = '1';
                 else delete document.documentElement.dataset[name];
                 if (name === 'bar' && window.__applyBar) window.__applyBar();
@@ -707,7 +1027,7 @@
                 const ofKid = (kid) => ({ text: kidText(kid, owner === DIGIT), title: kid.name, step: (dir) => stepKid(kid, dir) });
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid));
+                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(ROWBANK)]);
             };
             const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
 
@@ -723,6 +1043,8 @@
                 const box = document.createElement('span');
                 const label = document.createElement('span');
                 label.className = 'opt-t';
+                // Which title it is, so that the tree can find it again when the panel is built anew (see render)
+                label.dataset.owner = owner ? owner.id : '0';
                 label.textContent = owner ? owner.name : 'Опции';
                 label.onclick = (e) => {
                     e.stopPropagation();
@@ -747,6 +1069,12 @@
             const render = (barOnly) => {
                 bar.replaceChildren(title(null));
                 pinned.forEach((id) => bar.append(' ', title(byId.get(id))));
+                // The titles are made again, so the one the tree hangs under is a new element: the old one is out of the page and has no
+                // place, which threw the tree to the top of the screen on every press inside it
+                if (tip) {
+                    const again = bar.querySelector('.opt-t[data-owner="' + (tipOwner ? tipOwner.id : '0') + '"]');
+                    if (again) tipAnchor = again;
+                }
                 if (tip && !barOnly) fillTip();
                 // The words of the summary line follow the values even when the tree itself is left as it is (a picker open in it)
                 else if (tip) { const line = tip.querySelector('.opt-sumtext'); if (line) line.textContent = linesOf(tipOwner); }
@@ -795,6 +1123,7 @@
                 // The lists: a pin at the right of each title, bright when the list is in the panel
                 listsOf(tipOwner).forEach((list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
+                    if (list === HIDDEN || list === ROWBANK) { tip.append(checkRow(list)); return; }
                     const row = document.createElement('div');
                     row.className = 'opt-row';
                     row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
@@ -811,8 +1140,24 @@
                     });
                     tip.append(row, values);
                 });
-                if (!tipOwner) tip.append(digitGroup());
+                if (!tipOwner) tip.append(digitGroup(), checkRow(HIDDEN), checkRow(ROWBANK));
                 placeTip();
+            };
+            // The options 6 ("Скрытые игры") and 7 ("Банк слов в одну строку"): the number, the name and the pin like the lists have, and a
+            // checkbox beside them
+            const checkRow = (list) => {
+                const wrap = document.createElement('div');
+                const row = document.createElement('div');
+                row.className = 'opt-row';
+                row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.checked = list.at === 1;
+                box.onclick = (ev) => ev.stopPropagation();
+                box.onchange = () => set(list, box.checked ? 1 : 0);
+                row.append(box, pinIcon(pinned.has(list.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, list.id)));
+                wrap.append(row);
+                return wrap;
             };
             // The option 5, "Прыгающая цифра": a row with its number and a pin like the lists have, and under it its two settings, numbered 5.1 and
             // 5.2 -- the size of the font (- number +) and the colour (a colour picker; "авто" puts the theme's own back)
@@ -880,7 +1225,7 @@
                 box.append(head, body);
                 return box;
             };
-            // The tree is fixed to the screen under its title and kept inside it, narrow as the screen may be: as wide as it needs but not
+            // The tree is fixed to the screen, centred across it, under the panel's title, and kept inside it, narrow as the screen may be: as wide as it needs but not
             // wider than the screen less a margin, and when it is taller than the room under the title it scrolls inside itself. The screen
             // is the visible part of it (visualViewport), which is smaller than the window when the page is zoomed on a phone
             let tipAnchor = null;
@@ -898,7 +1243,9 @@
                 tip.style.overflow = 'auto';
                 const r = tipAnchor.getBoundingClientRect();
                 const box = tip.getBoundingClientRect();
-                tip.style.left = Math.max(ox + 4, Math.min(r.left, ox + vw - box.width - 4)) + 'px';
+                // Always in the middle of the screen across, whichever title opened it: it stands in one place and cannot run past an edge
+                // (it is never wider than the screen less the margins, see the max width above)
+                tip.style.left = Math.max(ox + 4, ox + (vw - box.width) / 2) + 'px';
                 tip.style.top = Math.max(oy + 4, r.bottom + 4) + 'px';
                 const room = oy + vh - parseFloat(tip.style.top) - 4;
                 if (box.height > room) tip.style.maxHeight = Math.max(80, room) + 'px';
@@ -953,8 +1300,9 @@
                 'core/migrate.js', 'core/vocab.js', 'core/speech.js', 'core/sfx.js', 'core/store.js', 'core/stamp.js',
                 '../drafts/catalog/stub/remote.js',
                 '../drafts/catalog/stub/sync.js',
-                'core/icons.js', 'registry.js', 'i18n.js', 'calendar.js', 'onboarding.js',
-                // The app's catalog.js with ten rows of words instead of three (a copy in this folder)
+                'core/icons.js', 'registry.js', 'i18n.js', '../drafts/catalog/calendar.js', '../drafts/catalog/onboarding.js',
+                // The app's calendar.js with a page of seven weeks instead of nine (a copy in this folder, in the list above in place of the
+                // app's own); and its catalog.js with ten rows of words instead of three (a copy in this folder)
                 '../drafts/catalog/catalog.js'];
             scripts.forEach((src) => {
                 const el = document.createElement('script');
