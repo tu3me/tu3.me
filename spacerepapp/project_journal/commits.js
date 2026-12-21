@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "de8702a5a60778b76766d4252f0be90c35ee954b",
+  "short": "de8702a",
+  "date": "2026-12-21T21:06:19+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет каталога: лимит высоты набора 350",
+  "body": "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
+  "parents": [],
+  "files": 1,
+  "insertions": 2,
+  "deletions": 2
+ },
+ {
   "hash": "2dff08f8ecc8c0e34404fdfe3db79bbb25e74623",
   "short": "2dff08f",
   "date": "2026-12-21T20:47:05+05:00",
