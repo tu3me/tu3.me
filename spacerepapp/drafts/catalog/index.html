@@ -37,6 +37,19 @@
             if (window.__asked.get('6') !== 1) document.documentElement.dataset.hidden = '1';
             // Банк слов в одну строку (7, value 2 = on, the default): the bank of the calendar card is one row that scrolls sideways
             if (window.__asked.get('7') !== 1) document.documentElement.dataset.bankrow = '1';
+            // Календарь и банк слов (9): 1 the calendar at the left (the default), 2 at the right, 3 no calendar and no bank, the card of the day
+            // alone. Kept in the attributes calright and nocal of the page (see __calMode, which the panel and the messages call)
+            window.__calMode = (i) => {
+                delete document.documentElement.dataset.calright;
+                delete document.documentElement.dataset.nocal;
+                delete document.documentElement.dataset.calold;
+                if (i === 1) document.documentElement.dataset.calright = '1';
+                if (i === 2) document.documentElement.dataset.nocal = '1';
+                // 4: the calendar at the left, the heading in the middle of the card between the calendar and the ring at its right edge (the layout
+                // the card had in 9.1 before the ring was moved to the left of the heading)
+                if (i === 3) document.documentElement.dataset.calold = '1';
+            };
+            window.__calMode(Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 1) - 1)));
             // The panel of the page outside the frame tells the screen inside it by a message: from a local file (file://) the frame is
             // another origin, its document cannot be reached from here, but a message gets through
             const flag = (name, on) => {
@@ -721,11 +734,12 @@
                     return;
                 }
                 if (m && m.opt === 'bankwords') { window.__applyBankWords(m.n); return; }
+                if (m && m.opt === 'calmode') { window.__calMode(m.value); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
-                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hidden' && m.opt !== 'bankrow')) return;
+                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hidden' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
                 flag(m.opt, m.on);
             });
-            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.2 7.2
+            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.2 7.2 8.4 9.1
             if ((window.__asked.get('3') || 2) === 2) document.documentElement.dataset.bar = '1';
             document.documentElement.dataset.anim = String(window.__asked.get('4') || 5);
         })();
@@ -824,7 +838,7 @@
                 if (on()) toEnd();
             }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bankrow'], childList: true, subtree: true });
             // The card is a row shorter or taller than it was: the strip is drawn again, and takes the height of its tallest card anew
-            new MutationObserver(() => { if (window.__onbRepaint) window.__onbRepaint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bankrow'] });
+            new MutationObserver(() => { if (window.__onbRepaint) window.__onbRepaint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bankrow', 'data-nocal', 'data-calright', 'data-calold'] });
             let drag = null;
             document.addEventListener('pointerdown', (event) => {
                 const bank = on() && event.pointerType === 'mouse' && event.button === 0 && event.target.closest && event.target.closest('.bank-scroll');
@@ -898,6 +912,11 @@
            the months at the left of them (which is in the same box), and not while the calendar is moved (the play of the record) */
         .cal-scroll:hover .cal-date, .cal-scroll.is-scrolling .cal-date { opacity: 0 !important; }
         .cal-scroll .cal-grid:hover .cal-date { opacity: 1 !important; }
+        /* 9.2 Календарь справа: the card of the calendar is turned round, the calendar and its three figures at the right edge and the heading
+           with the bank at the left (the shifts that line the calendar up with the left edge of the strip go to the right edge) */
+        html[data-calright="1"] .onb-body > div:has(.cal-scroll) { flex-direction: row-reverse; padding-right: 0 !important; padding-left: 0; }
+        html[data-calright="1"] .onb-body > div:has(.cal-scroll) > div:first-child { left: 0 !important; }
+        html[data-calright="1"] .onb-body > div:has(.cal-scroll) > div:last-child { margin-left: 0 !important; }
         /* "Word search 2" is hidden in the mockup, so that the rows of a set hold five tiles */
         .set-actions-group [data-game="search2"] { display: none !important; }
         /* The names under the games stand closer to the bottom edge of a set: the card's own space under them (13.7 less the 1.7 the row
@@ -975,7 +994,7 @@
             const addressNow = () => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1)]).join(' '));
                 url.searchParams.delete('d');
                 [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
                     if (set.size) url.searchParams.set(key, [...set].join(' '));
@@ -999,6 +1018,8 @@
             const HIDDEN = { id: '6', name: 'Скрытые игры', values: ['нет', 'да'], at: window.__asked.get('6') !== 1 ? 1 : 0 };
             // 7 Банк слов в одну строку: a checkbox like 6, the values 1 (off, the default) and 2 (on)
             // 8 Количество слов в банке: a number from 0 to 9 (4 by default); in the address 8.4
+            // 9 Без календаря и банка слов: a checkbox like 6 and 7, the values 1 (off, the default) and 2 (on)
+            const PLAIN = { id: '9', name: 'Календарь и банк слов', values: ['календарь слева', 'календарь справа', 'без календаря и банка слов', 'текст посередине'], at: Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 1) - 1)) };
             const BANKN = { id: '8', name: 'Количество слов в банке', n: window.__asked.has('8') && Number.isFinite(window.__asked.get('8')) ? Math.min(9, Math.max(0, Math.round(window.__asked.get('8')))) : 4 };
             const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') !== 1 ? 1 : 0 };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
@@ -1009,7 +1030,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, HIDDEN, ROWBANK, BANKN].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, HIDDEN, ROWBANK, BANKN, PLAIN].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1035,6 +1056,13 @@
                 if (list === ANIM) {
                     document.documentElement.dataset.anim = String(list.at + 1);
                     if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'anim', value: list.at + 1 }, '*');
+                    remember();
+                    render();
+                    return;
+                }
+                if (list === PLAIN) {
+                    window.__calMode(list.at);
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'calmode', value: list.at }, '*');
                     remember();
                     render();
                     return;
@@ -1073,7 +1101,7 @@
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner === BANKN) return [ofBank];
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(ROWBANK), ofBank]);
+                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(ROWBANK), ofBank, ofList(PLAIN)]);
             };
             const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
 
@@ -1167,7 +1195,7 @@
                 sum.append(line, acts);
                 tip.append(sum);
                 // The lists: a pin at the right of each title, bright when the list is in the panel
-                listsOf(tipOwner).forEach((list) => {
+                const drawList = (list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
                     if (list === HIDDEN || list === ROWBANK) { tip.append(checkRow(list)); return; }
                     if (list === BANKN) { tip.append(bankRow()); return; }
@@ -1186,8 +1214,12 @@
                         values.append(b);
                     });
                     tip.append(row, values);
-                });
-                if (!tipOwner) tip.append(digitGroup(), checkRow(HIDDEN), checkRow(ROWBANK), bankRow());
+                };
+                listsOf(tipOwner).forEach(drawList);
+                if (!tipOwner) {
+                    tip.append(digitGroup(), checkRow(HIDDEN), checkRow(ROWBANK), bankRow());
+                    drawList(PLAIN);
+                }
                 placeTip();
             };
             // Set from the panel: here when this document is the catalog, in the frame by a message when the catalog is in the phone

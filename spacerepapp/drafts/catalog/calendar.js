@@ -585,6 +585,36 @@ function calendar() {
         const can = b.ready >= PLAN;
         const add = `<button type="button" class="cal-bank-add" aria-disabled="${!can}" style="flex: none; height: 21px; padding: 0 9px; border: none; border-radius: 6px; background: ${ACCENT}; color: #fff; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1; opacity: ${can ? 1 : 0.45}; cursor: pointer; scroll-snap-align: start;">${esc(tr('bankAdd'))}</button>`;
 
+        // The bonus word's button (what it is: the word to pick, or the one that is earned) and the small pill of a counter, for the card in both of
+        // its shapes: with the calendar (the ring at the left of the heading and the pills under it, as in the card of the day alone) and without it
+        const bonusBtn = ready
+            ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: #3a2800; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;">?</button>`
+            : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'}; cursor: pointer;">${earned ? '✓' : '?'}</button>`;
+        const pillMark = (text, colour) => `<span style="display: inline-block; padding: 3px 9px; border-radius: 999px; background: ${c.slot}; font-size: 11.5px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>`;
+
+        // The mockup (the option 9 of the page): the card without the calendar, the bank and the three figures, the day alone, as tall as the
+        // other cards of the strip (the strip stands the card in the middle of that height). On the left the nine segments round the word
+        // it earns, grown to the size of the card; on the right the heading, large, and under it the two counters as two pills (the
+        // words right today and the mistakes). Nothing here is pressed but the bonus word
+        if (document.documentElement.dataset.nocal === '1' && !window.__calMeasuring) {
+            const pill = (text, colour) => `<span style="display: inline-block; padding: 4px 11px; border-radius: 999px; background: ${c.slot}; font-size: 13px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>`;
+            const ring = segments.replace(/stroke-width="6"/g, 'stroke-width="4.6"');
+            const bonusButton = ready
+                ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: #3a2800; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;">?</button>`
+                : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'}; cursor: pointer;">${earned ? '✓' : '?'}</button>`;
+
+            return `<div style="width: 100%; display: flex; gap: 18px; align-items: center; padding-right: 3.6px;">
+                <span style="flex: none; position: relative; width: 94px; height: 75px; display: grid; place-items: center;">
+                    <svg width="94" height="75" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${ring}</svg>
+                    <span style="display: inline-block; transform: scale(1.6);">${bonusButton}</span>
+                </span>
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+                    <h2 style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
+                    <span style="display: inline-flex; gap: 8px; white-space: nowrap;">${pill('✓ ' + Math.min(n, 999), c.mint)}${pill('✕ ' + s.wrong, c.coral)}</span>
+                </div>
+            </div>`;
+        }
+
         return `<div style="display: flex; gap: 12px; align-items: stretch; padding-right: 3.6px;">
                 <div style="flex: none; position: relative; left: -3.6px;">
                     <div style="position: relative;">
@@ -602,18 +632,29 @@ function calendar() {
                     </div>
                 </div>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: -3.6px;">
+                    ${document.documentElement.dataset.calold === '1' ? `
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 64px;">
                         <div style="min-width: 0;"><h2 style="margin: 0; font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2></div>
                         <div style="flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; align-self: flex-start;">
                             <span style="position: relative; width: 50px; height: 40px; display: grid; place-items: center;">
                                 <svg width="50" height="40" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments}</svg>
-                                ${ready
-                                    ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: #3a2800; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;">?</button>`
-                                    : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'}; cursor: pointer;">${earned ? '✓' : '?'}</button>`}
+                                ${bonusBtn}
                             </span>
                             <span style="display: inline-flex; gap: 8px; white-space: nowrap; line-height: 1;">${note('✓ ' + Math.min(n, 999), c.mint)}${note('✕ ' + s.wrong, c.coral)}</span>
                         </div>
                     </div>
+                    ` : `
+                    <div style="display: flex; align-items: center; gap: 13px; height: 64px;">
+                        <span style="flex: none; position: relative; width: 62px; height: 50px; display: grid; place-items: center;">
+                            <svg width="62" height="50" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments.replace(/stroke-width="6"/g, 'stroke-width="4.8"')}</svg>
+                            <span style="display: inline-block; transform: scale(1.12);">${bonusBtn}</span>
+                        </span>
+                        <div style="min-width: 0; display: flex; flex-direction: column; gap: 7px;">
+                            <h2 style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
+                            <span style="display: inline-flex; gap: 6px; white-space: nowrap;">${pillMark('✓ ' + Math.min(n, 999), c.mint)}${pillMark('✕ ' + s.wrong, c.coral)}</span>
+                        </div>
+                    </div>
+                    `}
                     <div class="cal-bank" style="position: relative; margin-top: 10px;">
                         <span style="position: absolute; inset: -5px -6px; border: 1.5px dashed ${c.dash}; border-radius: 11px; pointer-events: none;"></span>
                         <div class="bank-scroll" style="display: flex; flex-wrap: wrap; gap: 5px 4px; align-content: flex-start; height: 47px; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">${shown.map(word).join('')}${place.repeat(Math.max(0, PLAN - shown.length))}${add}</div>

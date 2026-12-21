@@ -515,6 +515,10 @@ function onboarding() {
         ghost.style.cssText = 'position: absolute; left: 0; top: 0; width: 100%; visibility: hidden; pointer-events: none; z-index: -1;';
         strip.append(ghost);
         let tallest = 0;
+        // The cards are measured with the calendar and the bank in them even when the option 9 takes them out of the last card: the strip is
+        // as tall as it is with them, and the card of the day alone stands in the middle of that height
+        // (a flag the calendar looks at, not the attribute of the page: the attribute is watched, and a change of it draws the strip again)
+        window.__calMeasuring = true;
         cards.forEach((one) => {
             const own = heading(one);
             ghost.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;">
@@ -524,10 +528,18 @@ function onboarding() {
             tallest = Math.max(tallest, parseFloat(getComputedStyle(ghost.firstElementChild).height) || 0);
         });
         ghost.remove();
+        window.__calMeasuring = false;
         // Measured anew at every paint (and not kept as the greatest ever seen): a card may get shorter, when an option of the page
         // says so, and the strip with it
         tallestSeen = tallest;
         strip.querySelector('.onb-card').style.minHeight = `${tallestSeen}px`;
+        // The card of the day alone (the option 9) is made for the whole height of the strip and keeps its content in the middle of it
+        const bodyOf = strip.querySelector('.onb-body');
+        if (document.documentElement.dataset.nocal === '1' && !heading(card) && bodyOf) {
+            bodyOf.style.minHeight = `${tallestSeen}px`;
+            bodyOf.style.display = 'flex';
+            bodyOf.style.alignItems = 'center';
+        }
 
         settle(strip.querySelector('.onb-card'), was);
 
@@ -555,10 +567,13 @@ function onboarding() {
 
     const cardMarkup = (card, strip) => {
         const own = heading(card);
+        // The card of the day alone (the option 9) stands in the middle of the height of the strip, in the neighbour as it does when it is
+        // drawn in its place (see paint): otherwise it came in at the top and dropped to the middle when the turn was over
+        const middle = document.documentElement.dataset.nocal === '1' && !own ? `min-height: ${tallestSeen}px; display: flex; align-items: center;` : '';
 
         return `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px; min-height: ${tallestSeen}px;">
                 ${own ? `<h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};">${own}</h2>` : ''}
-                <div class="onb-body" style="${own ? 'margin-top: 5.1px;' : ''}">${card.body()}</div>
+                <div class="onb-body" style="${own ? 'margin-top: 5.1px;' : ''}${middle}">${card.body()}</div>
             </div>`;
     };
 
