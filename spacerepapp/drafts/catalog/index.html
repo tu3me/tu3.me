@@ -34,7 +34,25 @@
             // Широкий (list 2, value 2): the shape of the sets of "Набор 3" in word-set-view/catalog-3.html -- see the rules below
             if (window.__asked.get('2') === 2) document.documentElement.dataset.wide = '1';
             // Скрытые игры (6, value 2 = on, the default): the tiles of the games are outlines in the colour of their game with a question mark, no names
-            if (window.__asked.get('6') !== 1) document.documentElement.dataset.hidden = '1';
+            // 6.2 Количество открытых игр (0..5, 0 by default): the first N games of a set keep their tiles and names, the others are outlines
+            window.__openN = window.__asked.has('6.2') && Number.isFinite(window.__asked.get('6.2')) ? Math.min(5, Math.max(0, Math.round(window.__asked.get('6.2')))) : 0;
+            // The tiles that are covered carry covered in their attribute (the page draws the sets again by itself, so they are marked again after each drawing)
+            window.__applyOpen = (n) => {
+                if (n !== undefined) window.__openN = n;
+                const root = document.documentElement;
+                if (window.__openN < 5) root.dataset.hidden = '1'; else delete root.dataset.hidden;
+                if (window.__openN === 0) root.dataset.allhid = '1'; else delete root.dataset.allhid;
+                document.querySelectorAll('.set-actions-group').forEach((group) => {
+                    let at = 0;
+                    group.querySelectorAll('[data-game]').forEach((tile) => {
+                        if (tile.dataset.game === 'search2') return;
+                        if (at++ >= window.__openN) { if (!tile.hasAttribute('data-covered')) tile.setAttribute('data-covered', ''); }
+                        else tile.removeAttribute('data-covered');
+                    });
+                });
+            };
+            window.__applyOpen();
+            document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => window.__applyOpen()).observe(document.body, { childList: true, subtree: true }));
             // 6.1 Подписи «?» (value 2 = on, the default): a question mark stands under the icon of every hidden game in every set; off, no set has one
             if (window.__asked.get('6.1') !== 1) document.documentElement.dataset.hlabels = '1';
             // Банк слов в одну строку (7, value 2 = on, the default): the bank of the calendar card is one row that scrolls sideways
@@ -469,8 +487,7 @@
             };
             const hinted = new Map();
             document.addEventListener('click', (ev) => {
-                if (document.documentElement.dataset.hidden !== '1') return;
-                const tile = ev.target.closest && ev.target.closest('.set-actions-group button[data-game]');
+                const tile = ev.target.closest && ev.target.closest('.set-actions-group button[data-game][data-covered]');
                 if (!tile) return;
                 ev.stopPropagation();
                 ev.preventDefault();
@@ -735,10 +752,11 @@
                     if (was !== m.grow) window.__regrow();
                     return;
                 }
+                if (m && m.opt === 'opengames') { window.__applyOpen(m.n); return; }
                 if (m && m.opt === 'bankwords') { window.__applyBankWords(m.n); return; }
                 if (m && m.opt === 'calmode') { window.__calMode(m.value); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
-                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hidden' && m.opt !== 'hlabels' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
+                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hlabels' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
                 flag(m.opt, m.on);
             });
             // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.2 7.2 8.4 9.1
@@ -811,6 +829,27 @@
         })();
     </script>
     <script>
+        // The plate of a set (the number of words, the percent) stands in the middle of a title that runs to two lines or more, and on the
+        // line of the text when it is one. CSS cannot tell the two apart, so each title is watched for its height
+        (() => {
+            const seen = new WeakSet();
+            const check = (title) => {
+                const style = getComputedStyle(title);
+                const lines = (title.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / (parseFloat(style.lineHeight) || 1);
+                const group = title.parentElement;
+                if (lines > 1.5) group.setAttribute('data-multi', ''); else group.removeAttribute('data-multi');
+            };
+            const watcher = new ResizeObserver((entries) => entries.forEach((entry) => check(entry.target)));
+            const scan = () => document.querySelectorAll('.set-title-group > .set-title').forEach((title) => {
+                if (seen.has(title)) return;
+                seen.add(title);
+                watcher.observe(title);
+                check(title);
+            });
+            document.addEventListener('DOMContentLoaded', () => { scan(); new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); });
+        })();
+    </script>
+    <script>
         // 7 Банк слов в одну строку: the bank opens with the word taken last at its right edge,
         // and a mouse drags it sideways, as a finger does; a drag is not a press on a word (the click it ends in is dropped)
         (() => {
@@ -825,7 +864,7 @@
             const ease = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
             const OVER = 0.18;
             const OVER_MAX = 14;
-            const BACK = 340;
+            const BACK = 240;
             // `target` is a function: where the place is NOW (it moves a little while the page settles). It is asked for on every frame of
             // the way out, and kept for the way back
             const glide = (bank, target) => {
@@ -833,7 +872,7 @@
                 const start = performance.now();
                 const way = target() - from;
                 if (Math.abs(way) < 1) return;
-                const out = Math.min(950, Math.max(600, 450 + Math.abs(way) * 6));
+                const out = Math.min(640, Math.max(400, 300 + Math.abs(way) * 3.5));
                 const id = (bank.__glide = (bank.__glide || 0) + 1);
                 const quantum = 1 / ((window.devicePixelRatio || 1) * (bank.currentCSSZoom || 1));
                 const onPixel = (x) => Math.round(x / quantum) * quantum;
@@ -956,6 +995,8 @@
         html[data-wide="1"] .dict-sets-list > .set-card:last-child::after { display: none; }
         /* The plate (the number of words, the percent) stands on the same line of text as the title of the set */
         .set-title-group { align-items: baseline !important; }
+        /* A title of two lines or more: the plate stands in the middle of its height (script below sets data-multi) */
+        .set-title-group[data-multi] { align-items: center !important; }
         /* 7 Банк слов в одну строку: the bank of the calendar card is a single row of cards that scrolls sideways (a swipe, a wheel with shift,
            and a mouse dragged: see the script) in place of the rows that scroll up and down */
         /* The chips fill the whole height of the row, and the row clips (overflow): the bottom line of their outline sat right on the clip edge and came and
@@ -980,9 +1021,14 @@
         /* The names under the games stand closer to the bottom edge of a set: the card's own space under them (13.7 less the 1.7 the row
            sinks into it) is 6 less, in every set, hidden games or not */
         .set-actions-group { margin-bottom: -7.7px !important; }
-        /* Hidden games, in the sets that have no question marks under the icons: the space under the icons is as wide as at their sides (18.3 from the
+        /* The space under the icons is the same for any number of open games (6.2) and with the question marks (6.1) or without: what it is with all five
+           open (36.9 from the foot of an icon to the edge of the set); the rules below make up what the other cases lack or have too much of. Without any name or question mark
+           under the icons (all covered, 6.1 off) the margin is the old one, 3.7: the icons stand in an even margin there
+           Before: Hidden games, in the sets that have no question marks under the icons: the space under the icons is as wide as at their sides (18.3 from the
            edge of the set to the edge of an icon), so the icons stand in an even margin: 11.4 more than the 6.9 the row above leaves */
-        html[data-hidden="1"]:not([data-hlabels="1"]) .set-actions-group { margin-bottom: 3.7px !important; }
+        html[data-allhid="1"]:not([data-hlabels="1"]) .set-actions-group { margin-bottom: 3.7px !important; }
+        html[data-allhid="1"][data-hlabels="1"] .set-actions-group { margin-bottom: -3.8px !important; }
+        html[data-hidden="1"]:not([data-allhid="1"]):not([data-hlabels="1"]) .set-actions-group { margin-bottom: -11.6px !important; }
         /* 6 Скрытые игры: in place of a tile only its outline, in the colour of the game (the colours are the games' own: COLOR in
            app/<game>/icon.js, and the blue of the snake), with a question mark inside; no names under the tiles. The faces the games draw
            stay in the page and are only not shown, so the option can be switched off again */
@@ -991,27 +1037,29 @@
         .set-actions-group [data-game="wordcraft"] { --game: #9b72d4; }
         .set-actions-group [data-game="snake"] { --game: #4a90d9; }
         .set-actions-group [data-game="search"] { --game: #2f9e6e; }
-        html[data-hidden="1"] .set-actions-group [data-game] .set-tile { overflow: hidden !important; border-radius: 16.67px; }
-        html[data-hidden="1"] .set-actions-group [data-game] .set-tile > * { visibility: hidden !important; }
-        html[data-hidden="1"] .set-actions-group [data-game] .set-tile-label { display: none !important; }
-        html[data-hidden="1"] .set-actions-group [data-game] .set-tile::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 3px solid var(--game, #94a3b8); border-radius: 16.67px; pointer-events: none; }
-        html[data-hidden="1"] .set-actions-group [data-game] .set-tile::before { content: ""; position: absolute; inset: 3px; pointer-events: none; background: center / 26px 26px no-repeat; }
+        .set-actions-group [data-game][data-covered] .set-tile { overflow: hidden !important; border-radius: 16.67px; }
+        .set-actions-group [data-game][data-covered] .set-tile > * { visibility: hidden !important; }
+        .set-actions-group [data-game][data-covered] .set-tile-label { display: none !important; }
+        /* With open games in the row the names' place is there anyway: a covered game keeps it empty (or with its "?", see 6.1) */
+        html:not([data-allhid="1"]) .set-actions-group [data-game][data-covered] .set-tile-label { display: block !important; visibility: hidden; }
+        .set-actions-group [data-game][data-covered] .set-tile::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 3px solid var(--game, #94a3b8); border-radius: 16.67px; pointer-events: none; }
+        .set-actions-group [data-game][data-covered] .set-tile::before { content: ""; position: absolute; inset: 3px; pointer-events: none; background: center / 26px 26px no-repeat; }
         /* 6.1: the names' place under the tiles is kept, and a single question mark stands in it for a name, in every set */
-        html[data-hidden="1"][data-hlabels="1"] .set-actions-group [data-game] .set-tile-label { display: grid !important; margin-bottom: -4px; position: relative; }
-        html[data-hidden="1"][data-hlabels="1"] .set-actions-group [data-game] .set-tile-face { visibility: hidden !important; }
-        html[data-hidden="1"][data-hlabels="1"] .set-actions-group [data-game] .set-tile-label::after { content: "?"; grid-area: 1 / 1; justify-self: center; text-align: center; line-height: 1.02; }
+        html[data-hlabels="1"] .set-actions-group [data-game][data-covered] .set-tile-label { display: grid !important; visibility: visible; margin-bottom: -4px; position: relative; }
+        html[data-hlabels="1"] .set-actions-group [data-game][data-covered] .set-tile-face { visibility: hidden !important; }
+        html[data-hlabels="1"] .set-actions-group [data-game][data-covered] .set-tile-label::after { content: "?"; grid-area: 1 / 1; justify-self: center; text-align: center; line-height: 1.02; }
         /* 6.1: the words of a press are in the icon itself, for the second they stay; the outline is kept, the drawing gives way */
-        html[data-hidden="1"] .set-actions-group [data-game] .set-tile > .tile-hint { visibility: visible !important; position: absolute; inset: 3px; display: grid; place-items: center; text-align: center; padding: 0 1px; color: var(--game); font: 800 9.5px/1.05 system-ui, sans-serif; overflow-wrap: anywhere; pointer-events: none; }
+        .set-actions-group [data-game][data-covered] .set-tile > .tile-hint { visibility: visible !important; position: absolute; inset: 3px; display: grid; place-items: center; text-align: center; padding: 0 1px; color: var(--game); font: 800 9.5px/1.05 system-ui, sans-serif; overflow-wrap: anywhere; pointer-events: none; }
         /* A different look for each of the five, to choose from, none of them with a question mark: flashcards -- a solid outline and
            the back of a card (a diamond on it); quiz -- dashed, three answers with their circles left blank; wordcraft -- solid, the
            empty boxes of a word to be found; snake -- dotted, a sparkle; search -- solid, a keyhole */
-        html[data-hidden="1"] .set-actions-group [data-game="flashcards"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef6f5a' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2.5'/%3E%3Cpath d='M12 7.5 16 12 12 16.5 8 12Z'/%3E%3C/svg%3E"); }
-        html[data-hidden="1"] .set-actions-group [data-game="quiz"] .set-tile::after { border-style: dashed; }
-        html[data-hidden="1"] .set-actions-group [data-game="quiz"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9a520' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='5.5' cy='6' r='2'/%3E%3Ccircle cx='5.5' cy='12' r='2'/%3E%3Ccircle cx='5.5' cy='18' r='2'/%3E%3Cpath d='M11 6h9M11 12h9M11 18h9'/%3E%3C/svg%3E"); }
-        html[data-hidden="1"] .set-actions-group [data-game="wordcraft"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b72d4' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='2.5' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='9.25' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='16' y='8' width='5.5' height='8' rx='1.4'/%3E%3C/svg%3E"); }
-        html[data-hidden="1"] .set-actions-group [data-game="snake"] .set-tile::after { border-style: dotted; }
-        html[data-hidden="1"] .set-actions-group [data-game="snake"] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12 14.4 14.4 12 22.5 9.6 14.4 1.5 12 9.6 9.6Z' fill='%234a90d9'/%3E%3C/svg%3E"); }
-        html[data-hidden="1"] .set-actions-group [data-game="search"] .set-tile::before { background-size: 24px 24px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a6 6 0 0 0-2.4 11.5L7.5 22h9l-2.1-8.5A6 6 0 0 0 12 2Z' fill='%232f9e6e'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="flashcards"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef6f5a' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2.5'/%3E%3Cpath d='M12 7.5 16 12 12 16.5 8 12Z'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="quiz"][data-covered] .set-tile::after { border-style: dashed; }
+        .set-actions-group [data-game="quiz"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9a520' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='5.5' cy='6' r='2'/%3E%3Ccircle cx='5.5' cy='12' r='2'/%3E%3Ccircle cx='5.5' cy='18' r='2'/%3E%3Cpath d='M11 6h9M11 12h9M11 18h9'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="wordcraft"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b72d4' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='2.5' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='9.25' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='16' y='8' width='5.5' height='8' rx='1.4'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="snake"][data-covered] .set-tile::after { border-style: dotted; }
+        .set-actions-group [data-game="snake"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12 14.4 14.4 12 22.5 9.6 14.4 1.5 12 9.6 9.6Z' fill='%234a90d9'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="search"][data-covered] .set-tile::before { background-size: 24px 24px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a6 6 0 0 0-2.4 11.5L7.5 22h9l-2.1-8.5A6 6 0 0 0 12 2Z' fill='%232f9e6e'/%3E%3C/svg%3E"); }
         /* The words run to the same margin as the rest of the set, and there is room under the last bubbles before the line */
         html[data-wide="1"] .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 0 5px !important; }
         html[data-wide="1"] .set-words-frame::before, html[data-wide="1"] .set-words-frame::after { display: none !important; }
@@ -1052,7 +1100,7 @@
             const addressNow = () => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), LABELS.id + '.' + (LABELS.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1)]).join(' '));
                 url.searchParams.delete('d');
                 [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
                     if (set.size) url.searchParams.set(key, [...set].join(' '));
@@ -1073,7 +1121,9 @@
             const LISTS = [FRAME, WIDE, BAR, ANIM];
             // 6 Скрытые игры: a checkbox in the tree, the values being 1 (off, the default) and 2 (on) as in "Широкий". It stands after the
             // jumping number (5) and is not in LISTS, which are drawn before it
-            const HIDDEN = { id: '6', name: 'Скрытые игры', values: ['нет', 'да'], at: window.__asked.get('6') !== 1 ? 1 : 0 };
+            // 6 Скрытые игры is a heading only; its settings are 6.1 (the question marks) and 6.2 (how many games stay open, a number)
+            const HIDDEN = { id: '6', name: 'Скрытые игры' };
+            const OPENG = { id: '6.2', name: 'Количество открытых игр', n: window.__openN };
             // 7 Банк слов в одну строку: a checkbox like 6, the values 1 (off, the default) and 2 (on)
             // 8 Количество слов в банке: a number from 0 to 9 (4 by default); in the address 8.4
             // 9 Без календаря и банка слов: a checkbox like 6 and 7, the values 1 (off, the default) and 2 (on)
@@ -1090,7 +1140,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, HIDDEN, LABELS, ROWBANK, BANKN, PLAIN].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, ROWBANK, BANKN, PLAIN].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1127,7 +1177,7 @@
                     render();
                     return;
                 }
-                const name = list === BAR ? 'bar' : list === HIDDEN ? 'hidden' : list === LABELS ? 'hlabels' : list === ROWBANK ? 'bankrow' : 'wide';
+                const name = list === BAR ? 'bar' : list === LABELS ? 'hlabels' : list === ROWBANK ? 'bankrow' : 'wide';
                 if (list.at === 1) document.documentElement.dataset[name] = '1';
                 else delete document.documentElement.dataset[name];
                 if (name === 'bar' && window.__applyBar) window.__applyBar();
@@ -1156,12 +1206,14 @@
             };
             const tokensOf = (owner) => {
                 const ofList = (list) => ({ text: markOf(list, !!owner), title: list.name + ': ' + list.values[list.at], step: (dir) => set(list, list.at + dir) });
+                const ofOpen = { text: (owner ? '' : OPENG.id + '.') + OPENG.n, title: OPENG.name, step: (dir) => setOpenN(OPENG.n + dir) };
                 const ofBank = { text: (owner ? '' : BANKN.id + '.') + BANKN.n, title: BANKN.name, step: (dir) => setBankN(BANKN.n + dir) };
                 const ofKid = (kid) => ({ text: kidText(kid, owner === DIGIT), title: kid.name, step: (dir) => stepKid(kid, dir) });
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner === BANKN) return [ofBank];
+                if (owner === OPENG) return [ofOpen];
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(LABELS), ofList(ROWBANK), ofBank, ofList(PLAIN)]);
+                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(ROWBANK), ofBank, ofList(PLAIN)]);
             };
             const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
 
@@ -1257,7 +1309,8 @@
                 // The lists: a pin at the right of each title, bright when the list is in the panel
                 const drawList = (list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
-                    if (list === HIDDEN || list === LABELS || list === ROWBANK) { tip.append(checkRow(list)); return; }
+                    if (list === OPENG) { tip.append(openRow()); return; }
+                    if (list === LABELS || list === ROWBANK) { tip.append(checkRow(list)); return; }
                     if (list === BANKN) { tip.append(bankRow()); return; }
                     const row = document.createElement('div');
                     row.className = 'opt-row';
@@ -1277,7 +1330,7 @@
                 };
                 listsOf(tipOwner).forEach(drawList);
                 if (!tipOwner) {
-                    tip.append(digitGroup(), checkRow(HIDDEN), checkRow(LABELS), checkRow(ROWBANK), bankRow());
+                    tip.append(digitGroup(), headRow(HIDDEN), checkRow(LABELS), openRow(), checkRow(ROWBANK), bankRow());
                     drawList(PLAIN);
                 }
                 placeTip();
@@ -1320,6 +1373,54 @@
                 control.style.cssText = 'display: inline-flex; align-items: center; gap: 3px; margin-left: 10px;';
                 control.append(small('\u2212', -1), input, small('+', 1));
                 row.append(control, pinIcon(pinned.has('8'), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, '8')));
+                wrap.append(row);
+                return wrap;
+            };
+            // The row "6 Скрытые игры": a heading with no value of its own
+            const headRow = (list) => {
+                const row = document.createElement('div');
+                row.className = 'opt-row';
+                row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
+                return row;
+            };
+            // Set from the panel: the number of the open games, here and in the frame
+            const applyOpen = () => {
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'opengames', n: OPENG.n }, '*');
+                else window.__applyOpen(OPENG.n);
+            };
+            const setOpenN = (n) => { OPENG.n = Math.min(5, Math.max(0, Math.round(Number(n) || 0))); applyOpen(); remember(); render(); };
+            const setOpenQuiet = () => { applyOpen(); remember(); render(true); };
+            const openRow = () => {
+                const wrap = document.createElement('div');
+                wrap.style.paddingLeft = '14px';
+                const row = document.createElement('div');
+                row.className = 'opt-row';
+                row.style.background = 'none';
+                row.innerHTML = '<b>6.2</b><span class="opt-name">' + OPENG.name + '</span>';
+                // The number stands in the row of the title, short, between the name and the pin: - number +
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = 0;
+                input.max = 5;
+                input.value = OPENG.n;
+                input.style.cssText = 'width: 30px; padding: 0; font: inherit; text-align: center;';
+                // The tree is left as it is while the number is typed (the field would be thrown away with it): only the panel and the page
+                const change = (n) => { input.value = Math.min(5, Math.max(0, n)); OPENG.n = Number(input.value); setOpenQuiet(); };
+                const small = (text, step) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = text;
+                    b.style.cssText = 'width: 18px; justify-content: center; padding: 0; background: #ececf0; line-height: 1.2;';
+                    b.onclick = (ev) => { ev.stopPropagation(); change(Number(input.value) + step); };
+                    return b;
+                };
+                input.oninput = () => { const v = Number(input.value); if (input.value !== '' && v >= 0 && v <= 5) change(v); };
+                input.onclick = (ev) => ev.stopPropagation();
+                const control = document.createElement('span');
+                control.style.cssText = 'display: inline-flex; align-items: center; gap: 3px; margin-left: 10px;';
+                control.append(small('\u2212', -1), input, small('+', 1));
+                row.append(control, pinIcon(pinned.has('6.2'), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, '6.2')));
                 wrap.append(row);
                 return wrap;
             };
