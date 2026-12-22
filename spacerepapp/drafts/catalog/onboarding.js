@@ -430,7 +430,10 @@ function onboarding() {
     function settle(card, was) {
         const now = getComputedStyle(card).height;
 
-        if (!was || was === now) return;
+        // Within a pixel is no growth. The mockup's strip holds one height for every card, and a fraction of a pixel between the old card and the
+        // new one started the clip all the same: for 230 ms the card was cut at its bottom edge, and the bottom line of the bank's outline,
+        // which stands right on that edge, went out and came back
+        if (!was || Math.abs(parseFloat(was) - parseFloat(now)) < 1) return;
 
         card.style.height = was;
         card.style.overflow = 'hidden';
@@ -497,7 +500,7 @@ function onboarding() {
         // A card with no title of its own -- the calendar -- is its body alone
         const title = heading(card);
 
-        strip.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;">
+        strip.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;${title ? CENTRE : ''}">
                 ${title ? `<h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};${enter}">${title}</h2>` : ''}
                 <div class="onb-body" style="${title ? 'margin-top: 5.1px;' : ''}${enter}">${card.body()}</div>
             </div>
@@ -533,6 +536,8 @@ function onboarding() {
         // says so, and the strip with it
         tallestSeen = tallest;
         strip.querySelector('.onb-card').style.minHeight = `${tallestSeen}px`;
+        // Every card keeps its content in the middle of the strip's height, so that a card shorter than the tallest is balanced
+        // (the heading and the text move as one; the card of the calendar fills the height and does not move)
         // The card of the day alone (the option 9) is made for the whole height of the strip and keeps its content in the middle of it
         const bodyOf = strip.querySelector('.onb-body');
         if (document.documentElement.dataset.nocal === '1' && !heading(card) && bodyOf) {
@@ -550,6 +555,35 @@ function onboarding() {
         }));
     }
 
+    // The neighbour that has slid in becomes the card of the strip as it is: moved into the place of the old one, then given what paint
+    // gives a card -- the mark of reading, the arrows and dots of the new place, and the card's own mount (the calendar's rows, the bank)
+    function arrive(strip, cards, ghost) {
+        const card = cards[place];
+        const fresh = ghost && ghost.querySelector('.onb-card');
+        const nav = strip.querySelector('.onb-nav');
+
+        if (!fresh || !nav) { if (ghost) ghost.remove(); paint(strip, cards); return; }
+
+        const mounted = ghost.dataset.mounted === '1';
+
+        mark(card);
+        remember(card);
+
+        // The card is not taken out of its wrapper: a node that is moved loses its scroll offsets (the calendar went back to its first
+        // page and the bank to its start, and were scrolled again by the resize watchers a moment later). The wrapper stays and takes the
+        // place of the old card in the flow, the old one going out
+        strip.querySelector('.onb-card').remove();
+        ghost.className = 'onb-arrived';
+        ghost.removeAttribute('aria-hidden');
+        ghost.style.cssText = 'position: relative;';
+        nav.innerHTML = `${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}`;
+        nav.querySelectorAll('.onb-step').forEach(btn => btn.addEventListener('click', () => {
+            go(strip, cards, btn.dataset.back === '1' ? -1 : 1);
+        }));
+
+        if (card.mount && !mounted) card.mount(fresh.querySelector('.onb-body'));
+    }
+
     /*
      * The mockup: cards are turned by sliding, and a swipe is that slide held in the hand.
      *
@@ -562,6 +596,9 @@ function onboarding() {
      * The neighbours are drawn as the markup of their cards, not mounted (the calendar has its rows at their first sizes until the
      * card is truly painted, when the turn is over and it is drawn in its place as it always was).
      */
+    // Cards with a heading keep it and the text in the middle of the strip's height. The calendar card (no heading) is not centred: it is drawn
+    // unmounted in the neighbour and a little taller once mounted, and centring moved it by half of that when the slide ended
+    const CENTRE = ' display: flex; flex-direction: column; justify-content: center;';
     const SLIDE = 260;
     let sliding = false;
 
@@ -571,7 +608,7 @@ function onboarding() {
         // drawn in its place (see paint): otherwise it came in at the top and dropped to the middle when the turn was over
         const middle = document.documentElement.dataset.nocal === '1' && !own ? `min-height: ${tallestSeen}px; display: flex; align-items: center;` : '';
 
-        return `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px; min-height: ${tallestSeen}px;">
+        return `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px; min-height: ${tallestSeen}px;${own ? CENTRE : ''}">
                 ${own ? `<h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};">${own}</h2>` : ''}
                 <div class="onb-body" style="${own ? 'margin-top: 5.1px;' : ''}${middle}">${card.body()}</div>
             </div>`;
@@ -585,7 +622,23 @@ function onboarding() {
         ghost.setAttribute('aria-hidden', 'true');
         ghost.style.cssText = 'position: absolute; left: 0; top: 0; width: 100%; pointer-events: none;';
         ghost.innerHTML = cardMarkup(card, strip);
+        // The calendar of the neighbour is drawn at the sizes the mounted one has taken, not at its fallbacks: it was a little lower or
+        // higher, and the bank under it jumped by that when the slide ended and the real card took its place
+        const m = window.__calMetrics;
+        if (m) ghost.querySelectorAll('.cal-scroll').forEach((scroll) => {
+            scroll.style.setProperty('--week', `${m.week}px`);
+            scroll.style.setProperty('--gap', `${m.gap}px`);
+            scroll.style.setProperty('--pitch', `${m.pitch}px`);
+        });
         strip.append(ghost);
+
+        // Mounted here, before the slide, and not when it is over: the calendar scrolls to its page, the shades at the edges of the calendar and
+        // the bank are put and the bank is scrolled to its end only by the mount, and a card that came in without them went through all of it on
+        // the last frame
+        if (card.mount) {
+            card.mount(ghost.querySelector('.onb-body'));
+            ghost.dataset.mounted = '1';
+        }
 
         return ghost;
     };
@@ -617,17 +670,21 @@ function onboarding() {
 
         runs[0].onfinish = () => {
             runs.forEach((run) => run.cancel());
-            [ghosts.next, ghosts.prev].forEach((ghost) => ghost && ghost.remove());
             standing.style.transform = '';
             strip.style.overflowX = '';
             sliding = false;
 
+            const arrived = dir > 0 ? ghosts.next : dir < 0 ? ghosts.prev : null;
+
+            [ghosts.next, ghosts.prev].forEach((ghost) => ghost && ghost !== arrived && ghost.remove());
+
             if (dir === 0) return;
 
-            // The turn is done: the next card is drawn in its place, with no turn of its own (it has come in already)
+            // The turn is done: the card that came in stays where it stands (it is not drawn again, which put the calendar and the bank
+            // under it through a rebuild on the last frame), and is only wired up
             place = Math.min(Math.max(place + dir, 0), cards.length - 1);
             turn = 0;
-            paint(strip, cards);
+            arrive(strip, cards, arrived);
         };
     }
 

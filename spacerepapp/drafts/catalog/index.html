@@ -35,6 +35,8 @@
             if (window.__asked.get('2') === 2) document.documentElement.dataset.wide = '1';
             // Скрытые игры (6, value 2 = on, the default): the tiles of the games are outlines in the colour of their game with a question mark, no names
             if (window.__asked.get('6') !== 1) document.documentElement.dataset.hidden = '1';
+            // 6.1 Подписи «?» (value 2 = on, the default): a question mark stands under the icon of every hidden game in every set; off, no set has one
+            if (window.__asked.get('6.1') !== 1) document.documentElement.dataset.hlabels = '1';
             // Банк слов в одну строку (7, value 2 = on, the default): the bank of the calendar card is one row that scrolls sideways
             if (window.__asked.get('7') !== 1) document.documentElement.dataset.bankrow = '1';
             // Календарь и банк слов (9): 1 the calendar at the left (the default), 2 at the right, 3 no calendar and no bank, the card of the day
@@ -736,7 +738,7 @@
                 if (m && m.opt === 'bankwords') { window.__applyBankWords(m.n); return; }
                 if (m && m.opt === 'calmode') { window.__calMode(m.value); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
-                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hidden' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
+                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hidden' && m.opt !== 'hlabels' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
                 flag(m.opt, m.on);
             });
             // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.2 7.2 8.4 9.1
@@ -815,22 +817,76 @@
             const on = () => document.documentElement.dataset.bankrow === '1';
             // It stands where the word taken last shows at the right edge of the bank (the words come first, then the places left and Add,
             // which are out of sight to the right); a bank with no word stands at its end
+            // The scroll of the bank to its place by hand, in two moves: out to a little PAST the place, setting off softly and slowing to a
+            // stop (a sine ease both ends), and back to the place at once, in a quicker move of its own with the same ease. A damped spring
+            // did this in one formula, but its way back was a few pixels spread over half a second, and the browser can put a scroll only
+            // on whole pixels of the screen: those few pixels went as three jerks with a pause between them. A short way back goes in
+            // steps that follow one another, and reads as one move
+            const ease = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
+            const OVER = 0.18;
+            const OVER_MAX = 14;
+            const BACK = 340;
+            // `target` is a function: where the place is NOW (it moves a little while the page settles). It is asked for on every frame of
+            // the way out, and kept for the way back
+            const glide = (bank, target) => {
+                const from = bank.scrollLeft;
+                const start = performance.now();
+                const way = target() - from;
+                if (Math.abs(way) < 1) return;
+                const out = Math.min(950, Math.max(600, 450 + Math.abs(way) * 6));
+                const id = (bank.__glide = (bank.__glide || 0) + 1);
+                const quantum = 1 / ((window.devicePixelRatio || 1) * (bank.currentCSSZoom || 1));
+                const onPixel = (x) => Math.round(x / quantum) * quantum;
+                let goal = target();
+                let peak = 0;
+                // A full bank ends in Add, at the very end of the scroll, and there is nothing to run past: for the length of the glide the
+                // row has room at its right end (the end of the scroll moves out, the cards stay), and it is taken back when the glide is over
+                bank.style.setProperty('padding-right', OVER_MAX + 'px', 'important');
+                const done = () => { if (bank.__glide === id) bank.style.removeProperty('padding-right'); };
+                const step = (now) => {
+                    // Another glide has taken over, or somebody has taken hold of the bank
+                    if (bank.__glide !== id || bank.__touched || !bank.isConnected) { done(); return; }
+                    const t = now - start;
+                    if (t < out) {
+                        goal = target();
+                        peak = goal + Math.sign(goal - from) * Math.min(OVER_MAX, Math.abs(goal - from) * OVER);
+                        bank.scrollLeft = onPixel(from + (peak - from) * ease(t / out));
+                    } else if (t < out + BACK) {
+                        bank.scrollLeft = onPixel(peak + (goal - peak) * ease((t - out) / BACK));
+                    } else {
+                        // Rounded up to a pixel of the screen, not to the nearest: the card it stops at is then never cut by a pixel at the edge
+                        bank.scrollLeft = Math.ceil(goal / quantum - 0.01) * quantum;
+                        done();
+                        return;
+                    }
+                    requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            };
             const toEnd = () => document.querySelectorAll('.bank-scroll:not([data-rowed])').forEach((bank) => {
                 if (!bank.clientWidth) return;
                 bank.dataset.rowed = '1';
-                const place = () => {
-                    // Not once somebody has taken hold of the bank
-                    if (bank.__touched) return;
+                // The bank is drawn at its start and scrolls to its place by itself, smoothly (it used to be put there at once, and the row
+                // was rebuilt in front of the reader after a reload and after a turn of the cards). The first scroll waits for the slide
+                // of a card to be over (the card is mounted when its slide begins)
+                const target = () => {
                     const words = bank.querySelectorAll('.cal-word');
                     const last = words[words.length - 1];
-                    bank.scrollLeft = last ? Math.max(0, bank.scrollLeft + last.getBoundingClientRect().right - bank.getBoundingClientRect().right) : bank.scrollWidth;
+                    // The right edge of the bank is put on the card after the last word (an empty place, or Add when the places are all taken)
+                    const edge = last ? last.nextElementSibling || last : null;
+                    return edge ? Math.max(0, bank.scrollLeft + edge.getBoundingClientRect().right - bank.getBoundingClientRect().right) : bank.scrollWidth;
+                };
+                const place = () => {
+                    // Not once somebody has taken hold of the bank
+                    if (bank.__touched || !bank.isConnected) return;
+                    glide(bank, target);
                 };
                 ['pointerdown', 'wheel', 'touchstart'].forEach((type) => bank.addEventListener(type, () => { bank.__touched = true; }, { passive: true }));
-                place();
+                bank.scrollLeft = 0;
                 // The cards and the page settle for a moment after they are drawn (the fonts, the zoom): once more when they have
-                setTimeout(place, 300);
-                setTimeout(place, 900);
-                if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+                // Once: after the fonts are in and the slide of a card is over, so that there is one glide and not one per settling
+                const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+                ready.then(() => setTimeout(place, 350));
             });
             // Drawn anew when the option is switched either way, and when the card is drawn
             new MutationObserver(() => {
@@ -902,7 +958,9 @@
         .set-title-group { align-items: baseline !important; }
         /* 7 Банк слов в одну строку: the bank of the calendar card is a single row of cards that scrolls sideways (a swipe, a wheel with shift,
            and a mouse dragged: see the script) in place of the rows that scroll up and down */
-        html[data-bankrow="1"] .bank-scroll { flex-wrap: nowrap !important; height: auto !important; align-content: center !important; overflow-x: scroll !important; overflow-y: hidden !important; scroll-snap-type: none !important; touch-action: pan-x pan-y; cursor: grab; }
+        /* The chips fill the whole height of the row, and the row clips (overflow): the bottom line of their outline sat right on the clip edge and came and
+           went with the way the pixels fell when the slide ended. A pixel of room above and below, taken back by the margins, leaves them where they were */
+        html[data-bankrow="1"] .bank-scroll { padding: 1px 0 !important; margin: -1px 0 !important; flex-wrap: nowrap !important; height: auto !important; align-content: center !important; overflow-x: scroll !important; overflow-y: hidden !important; scroll-snap-type: none !important; touch-action: pan-x pan-y; cursor: grab; }
         html[data-bankrow="1"] .bank-scroll > * { flex: none; }
         /* One row is low, and the calendar beside it is the taller of the two: the bank goes down so that the foot of its cards
            stands where the text of the three figures ends (the dashed frame reaches 5px under it, past the foot of the card), and the space is
@@ -924,7 +982,7 @@
         .set-actions-group { margin-bottom: -7.7px !important; }
         /* Hidden games, in the sets that have no question marks under the icons: the space under the icons is as wide as at their sides (18.3 from the
            edge of the set to the edge of an icon), so the icons stand in an even margin: 11.4 more than the 6.9 the row above leaves */
-        html[data-hidden="1"] .dict-sets-list > .set-card:not(:first-child) .set-actions-group { margin-bottom: 3.7px !important; }
+        html[data-hidden="1"]:not([data-hlabels="1"]) .set-actions-group { margin-bottom: 3.7px !important; }
         /* 6 Скрытые игры: in place of a tile only its outline, in the colour of the game (the colours are the games' own: COLOR in
            app/<game>/icon.js, and the blue of the snake), with a question mark inside; no names under the tiles. The faces the games draw
            stay in the page and are only not shown, so the option can be switched off again */
@@ -938,10 +996,10 @@
         html[data-hidden="1"] .set-actions-group [data-game] .set-tile-label { display: none !important; }
         html[data-hidden="1"] .set-actions-group [data-game] .set-tile::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 3px solid var(--game, #94a3b8); border-radius: 16.67px; pointer-events: none; }
         html[data-hidden="1"] .set-actions-group [data-game] .set-tile::before { content: ""; position: absolute; inset: 3px; pointer-events: none; background: center / 26px 26px no-repeat; }
-        /* The first set keeps the names' place under the tiles, and a single question mark stands in it for a name */
-        html[data-hidden="1"] .dict-sets-list > .set-card:first-child .set-actions-group [data-game] .set-tile-label { display: grid !important; margin-bottom: -4px; position: relative; }
-        html[data-hidden="1"] .dict-sets-list > .set-card:first-child .set-actions-group [data-game] .set-tile-face { visibility: hidden !important; }
-        html[data-hidden="1"] .dict-sets-list > .set-card:first-child .set-actions-group [data-game] .set-tile-label::after { content: "?"; grid-area: 1 / 1; justify-self: center; text-align: center; line-height: 1.02; }
+        /* 6.1: the names' place under the tiles is kept, and a single question mark stands in it for a name, in every set */
+        html[data-hidden="1"][data-hlabels="1"] .set-actions-group [data-game] .set-tile-label { display: grid !important; margin-bottom: -4px; position: relative; }
+        html[data-hidden="1"][data-hlabels="1"] .set-actions-group [data-game] .set-tile-face { visibility: hidden !important; }
+        html[data-hidden="1"][data-hlabels="1"] .set-actions-group [data-game] .set-tile-label::after { content: "?"; grid-area: 1 / 1; justify-self: center; text-align: center; line-height: 1.02; }
         /* 6.1: the words of a press are in the icon itself, for the second they stay; the outline is kept, the drawing gives way */
         html[data-hidden="1"] .set-actions-group [data-game] .set-tile > .tile-hint { visibility: visible !important; position: absolute; inset: 3px; display: grid; place-items: center; text-align: center; padding: 0 1px; color: var(--game); font: 800 9.5px/1.05 system-ui, sans-serif; overflow-wrap: anywhere; pointer-events: none; }
         /* A different look for each of the five, to choose from, none of them with a question mark: flashcards -- a solid outline and
@@ -994,7 +1052,7 @@
             const addressNow = () => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HIDDEN.id + '.' + (HIDDEN.at + 1), LABELS.id + '.' + (LABELS.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1)]).join(' '));
                 url.searchParams.delete('d');
                 [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
                     if (set.size) url.searchParams.set(key, [...set].join(' '));
@@ -1021,6 +1079,8 @@
             // 9 Без календаря и банка слов: a checkbox like 6 and 7, the values 1 (off, the default) and 2 (on)
             const PLAIN = { id: '9', name: 'Календарь и банк слов', values: ['календарь слева', 'календарь справа', 'без календаря и банка слов', 'текст посередине'], at: Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 1) - 1)) };
             const BANKN = { id: '8', name: 'Количество слов в банке', n: window.__asked.has('8') && Number.isFinite(window.__asked.get('8')) ? Math.min(9, Math.max(0, Math.round(window.__asked.get('8')))) : 4 };
+            // 6.1 Подписи «?»: a checkbox under 6, the values 1 (off) and 2 (on, the default); in the address 6.1.2
+            const LABELS = { id: '6.1', name: 'Подписи «?»', values: ['нет', 'да'], at: window.__asked.get('6.1') !== 1 ? 1 : 0 };
             const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') !== 1 ? 1 : 0 };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
@@ -1030,7 +1090,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, HIDDEN, ROWBANK, BANKN, PLAIN].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, HIDDEN, LABELS, ROWBANK, BANKN, PLAIN].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1067,7 +1127,7 @@
                     render();
                     return;
                 }
-                const name = list === BAR ? 'bar' : list === HIDDEN ? 'hidden' : list === ROWBANK ? 'bankrow' : 'wide';
+                const name = list === BAR ? 'bar' : list === HIDDEN ? 'hidden' : list === LABELS ? 'hlabels' : list === ROWBANK ? 'bankrow' : 'wide';
                 if (list.at === 1) document.documentElement.dataset[name] = '1';
                 else delete document.documentElement.dataset[name];
                 if (name === 'bar' && window.__applyBar) window.__applyBar();
@@ -1101,7 +1161,7 @@
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner === BANKN) return [ofBank];
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(ROWBANK), ofBank, ofList(PLAIN)]);
+                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(HIDDEN), ofList(LABELS), ofList(ROWBANK), ofBank, ofList(PLAIN)]);
             };
             const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
 
@@ -1197,7 +1257,7 @@
                 // The lists: a pin at the right of each title, bright when the list is in the panel
                 const drawList = (list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
-                    if (list === HIDDEN || list === ROWBANK) { tip.append(checkRow(list)); return; }
+                    if (list === HIDDEN || list === LABELS || list === ROWBANK) { tip.append(checkRow(list)); return; }
                     if (list === BANKN) { tip.append(bankRow()); return; }
                     const row = document.createElement('div');
                     row.className = 'opt-row';
@@ -1217,7 +1277,7 @@
                 };
                 listsOf(tipOwner).forEach(drawList);
                 if (!tipOwner) {
-                    tip.append(digitGroup(), checkRow(HIDDEN), checkRow(ROWBANK), bankRow());
+                    tip.append(digitGroup(), checkRow(HIDDEN), checkRow(LABELS), checkRow(ROWBANK), bankRow());
                     drawList(PLAIN);
                 }
                 placeTip();
@@ -1274,9 +1334,13 @@
             // checkbox beside them
             const checkRow = (list) => {
                 const wrap = document.createElement('div');
+                // A sub-option (6.1) stands a little in from its parent's edge
+                if (list === LABELS) wrap.style.paddingLeft = '14px';
+                const plain = list === LABELS;
                 const row = document.createElement('div');
                 row.className = 'opt-row';
                 row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
+                if (plain) row.style.background = 'none';
                 const box = document.createElement('input');
                 box.type = 'checkbox';
                 box.checked = list.at === 1;

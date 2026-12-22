@@ -581,7 +581,7 @@ function calendar() {
 
             return `<button type="button" class="cal-word bubble-uneven" style="box-sizing: border-box; flex: none; height: 21px; display: inline-grid; justify-items: center; align-items: center; --bubble: ${off ? c.off : c.word}; color: ${off ? look.body : '#26343c'}; padding: 3px 8px; border: none; background: transparent; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2; cursor: pointer; scroll-snap-align: start;${off ? ` text-decoration: line-through; text-decoration-color: ${c.coral}; text-decoration-thickness: 2px;` : ''}"><span style="grid-area: 1 / 1;">${esc(w.original)}</span><span style="grid-area: 1 / 1; visibility: hidden;">${esc(w.translation)}</span></button>`;
         };
-        const place = `<span class="cal-place" style="box-sizing: border-box; flex: none; width: 44px; height: 21px; border-radius: 6px; background: ${c.slot}; scroll-snap-align: start;"></span>`;
+        const place = `<span class="cal-place" style="box-sizing: border-box; flex: none; width: 36px; height: 21px; border-radius: 6px; background: ${c.slot}; scroll-snap-align: start;"></span>`;
         const can = b.ready >= PLAN;
         const add = `<button type="button" class="cal-bank-add" aria-disabled="${!can}" style="flex: none; height: 21px; padding: 0 9px; border: none; border-radius: 6px; background: ${ACCENT}; color: #fff; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1; opacity: ${can ? 1 : 0.45}; cursor: pointer; scroll-snap-align: start;">${esc(tr('bankAdd'))}</button>`;
 
@@ -698,6 +698,8 @@ function calendar() {
         box.style.setProperty('--week', `${week}px`);
         box.style.setProperty('--gap', `${gap}px`);
         box.style.setProperty('--pitch', `${week + gap}px`);
+        // Kept for the neighbours of a slide (onboarding.js), which are drawn unmounted and would otherwise stand at the fallback sizes
+        window.__calMetrics = { week, gap, pitch: week + gap };
 
         const cells = box.querySelector('.cal-grid').children;
         const rows = cells.length / 7;
