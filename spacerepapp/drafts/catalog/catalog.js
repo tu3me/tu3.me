@@ -5678,7 +5678,13 @@ function catalog(container) {
     const ALL_GAMES_OPEN = true;
 
     // What a dot of the bar wears until it is lit, if anything
-    const signOf = (dot) => !ALL_GAMES_OPEN && LOCK_DOTS.includes(dot) ? 'lock' : DOT_SIGNS[dot];
+    // The mockup (the option 3.3 of the page): none, the dots that would wear one are rings
+    // (and the option 3.3.1..3.3.10: which sign stands in which element, from the page: window.__barIconAt)
+    const signOf = (dot, set) => {
+        if (document.documentElement.dataset.noicons === '1') return undefined;
+        if (window.__barIconAt) return window.__barIconAt(dot, set);
+        return !ALL_GAMES_OPEN && LOCK_DOTS.includes(dot) ? 'lock' : DOT_SIGNS[dot];
+    };
 
     const gateOf = (game) => {
         const place = ROW_GAMES.filter(g => !g.soon).indexOf(game);
@@ -5706,6 +5712,14 @@ function catalog(container) {
         lock: (c) => `<path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" />`
             + `<rect x="4.5" y="10.5" width="15" height="11" rx="2.5" fill="${c}" />`,
         fire: (c) => `<path d="M12 2.5C13 6.2 18 8.6 18 14.6a6 6 0 0 1-12 0c0-2.9 1.4-4.8 2.8-6.2.1 2 1 3.4 2.2 3.9-.1-3.5-.4-6.4 1-9.8z" fill="${c}" transform="translate(12 12) scale(1.3) translate(-12 -12)" />`,
+        gift: (c) => `<path fill-rule="evenodd" d="M3.5 10.5h7.5v10H3.5zM13 10.5h7.5v10H13zM2.5 6.5H11v3.2H2.5zM13 6.5h8.5v3.2H13zM11.8 6.5C9 6.7 6.2 5.4 7.2 3.6c1-1.7 4 .1 4.6 2.9zM12.2 6.5c2.8.2 5.6-1.1 4.6-2.9-1-1.7-4 .1-4.6 2.9z" fill="${c}" />`,
+        star: (c) => `<path d="M12 2.2l2.9 6.2 6.7.9-4.9 4.7 1.2 6.7L12 17.5l-5.9 3.2 1.2-6.7-4.9-4.7 6.7-.9z" fill="${c}" />`,
+        bolt: (c) => `<path d="M13.6 1.8 5 13.4h6.1l-1.6 8.8L19 10.2h-6.3z" fill="${c}" />`,
+        crown: (c) => `<path d="M3 18.5 2 7l5.3 4.3L12 4l4.7 7.3L22 7l-1 11.5zM3.5 20h17v2h-17z" fill="${c}" />`,
+        trophy: (c) => `<path d="M7 3h10v5.5a5 5 0 0 1-10 0zM10.5 13.4h3V17h2.6v2.6H7.9V17h2.6z" fill="${c}" /><path d="M7 5H4v2.2A3.2 3.2 0 0 0 7.2 10.4M17 5h3v2.2a3.2 3.2 0 0 1-3.2 3.2" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" />`,
+        gem: (c) => `<path d="M6.3 3.5h11.4l4 5.4L12 21 2.3 8.9z" fill="${c}" />`,
+        // A game that is locked, as simply as can be: its tile (a rounded square) with a lock in it -- a hint that the bar is to be filled up to here to open the game
+        locked: (c) => `<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.2" fill="none" stroke="${c}" stroke-width="2.4" /><rect x="7.6" y="11.4" width="8.8" height="6.4" rx="1.5" fill="${c}" /><path d="M9.5 11.4V9.8a2.5 2.5 0 0 1 5 0v1.6" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" />`,
         heart: (c) => `<path d="M12 21.2s-7.6-4.7-9.4-9.4C1.4 8.4 3.6 4.6 7.3 4.6c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.7 0 5.9 3.8 4.7 7.2-1.8 4.7-9.4 9.4-9.4 9.4z" fill="${c}" />`
     };
 
@@ -6696,7 +6710,7 @@ function catalog(container) {
 
             const stepLook = (i) => {
                 const lit = i < ladder.lit;
-                const sign = !lit && ringed ? signOf(i + 1) : undefined;
+                const sign = !lit && ringed ? signOf(i + 1, set) : undefined;
                 const ring = !lit && !sign && ringed;
                 const colour = sign || ring ? 'transparent' : lit ? getStageColors(i + FIRST_RUNG).fill : palette.stepIdle;
 
@@ -6796,6 +6810,11 @@ function catalog(container) {
                     const bubbleData = buildBubbleData(w, set.originalLang, view);
                     createBubble(bubbleData, bubblesContainer, order);
                 });
+
+                // The mockup: the covered games (option 6.2) are marked on the tiles at once, and not when the page's observer answers (a frame
+                // later): the height of the set is read just below, and with the names still under the tiles it was taller by a line, so the
+                // set folded after five rows and, a refold later (the timer of the bubbles), after six
+                if (window.__applyOpen) window.__applyOpen();
 
                 // Now, and not when the observer first answers: a frame later,
                 // a long set would show whole for a moment and then fold

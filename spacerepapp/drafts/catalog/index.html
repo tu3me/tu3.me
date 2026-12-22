@@ -53,8 +53,8 @@
             };
             window.__applyOpen();
             document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => window.__applyOpen()).observe(document.body, { childList: true, subtree: true }));
-            // 6.1 Подписи «?» (value 2 = on, the default): a question mark stands under the icon of every hidden game in every set; off, no set has one
-            if (window.__asked.get('6.1') !== 1) document.documentElement.dataset.hlabels = '1';
+            // 6.1 Подписи «?» (value 2 = on; 1, the default, off): a question mark stands under the icon of every hidden game in every set; off, no set has one
+            if (window.__asked.get('6.1') === 2) document.documentElement.dataset.hlabels = '1';
             // Банк слов в одну строку (7, value 2 = on, the default): the bank of the calendar card is one row that scrolls sideways
             if (window.__asked.get('7') !== 1) document.documentElement.dataset.bankrow = '1';
             // Календарь и банк слов (9): 1 the calendar at the left (the default), 2 at the right, 3 no calendar and no bank, the card of the day
@@ -63,13 +63,19 @@
                 delete document.documentElement.dataset.calright;
                 delete document.documentElement.dataset.nocal;
                 delete document.documentElement.dataset.calold;
+                // The card of the day alone starts as it was, with no calendar given (the press on it gives one)
+                window.__calRevealed = false;
+                window.__calBank = false;
+                if (typeof calendar !== 'undefined' && calendar.reset) calendar.reset();
                 if (i === 1) document.documentElement.dataset.calright = '1';
                 if (i === 2) document.documentElement.dataset.nocal = '1';
                 // 4: the calendar at the left, the heading in the middle of the card between the calendar and the ring at its right edge (the layout
                 // the card had in 9.1 before the ring was moved to the left of the heading)
                 if (i === 3) document.documentElement.dataset.calold = '1';
             };
-            window.__calMode(Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 1) - 1)));
+            window.__calMode(Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 3) - 1)));
+            // 10 Звук достижения: 1..5, the sound the achievement makes (1 by default); see __achieveSounds
+            window.__soundKind = Math.min(20, Math.max(0, (Number(window.__asked.get('10')) || 1) - 1));
             // The panel of the page outside the frame tells the screen inside it by a message: from a local file (file://) the frame is
             // another origin, its document cannot be reached from here, but a message gets through
             const flag = (name, on) => {
@@ -638,9 +644,10 @@
             // the plate of the percent (the plate is the last element of the new bar; in the old bar the plate of the number of words
             // is). Each segment swells and flashes white in its turn, 35ms after the one before it
             const WAVE_STEP = 35;
-            const wave = (card, after, glow = true, outline = false, plain = false) => {
+            // `last`: the wave runs only to this element (0-based, inclusive) and ends there, with no pulse of the plate -- a press on a sign of the bar
+            const wave = (card, after, glow = true, outline = false, plain = false, last) => {
                 const pill = card.querySelector('.set-progress-percent');
-                const steps = stepsOf(card);
+                const steps = last === undefined ? stepsOf(card) : stepsOf(card).slice(0, last + 1);
                 steps.forEach((step, i) => {
                     // `outline` (the animation 4): the simplest one -- the fill stays, the segment swells, and the colour of its own contour (the ring of
                     // an empty one, the hairline of a lit one; a dot with none gets a line of its own colour) goes to white and back
@@ -665,7 +672,330 @@
                     step.animate([calm, crest, calm], { duration: 340, delay: i * WAVE_STEP, easing: 'ease-out' });
                 });
                 const end = steps.length * WAVE_STEP + 120;
+                if (last !== undefined) {
+                    // The sign the wave has come to swells more than the rest, and holds a moment
+                    steps[last].animate([{ transform: 'scale(1)' }, { transform: 'scale(2)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 650, delay: (steps.length - 1) * WAVE_STEP + 180, easing: 'ease-out' });
+                    return;
+                }
                 nativeTimeout(() => { after(); pulse(pill || plateOf(card), glow, !plain); }, end);
+            };
+            // A press on a sign of the bar (an element with a sign in it) runs the wave up to it: what to fill the bar up to, to get it. The look of
+            // the wave is the one chosen in the option 4 (the plain swelling when that is "none" or the change of the percent only)
+            document.addEventListener('click', (e) => {
+                const step = e.target.closest && e.target.closest('.set-progress-step');
+                if (!step || !step.querySelector('svg')) return;
+                const card = step.closest('.set-card');
+                const at = stepsOf(card).indexOf(step);
+                if (at < 0) return;
+                // A sign the bar has come to (it beats): a press on it gives the achievement
+                if (step.querySelector('svg.sign-reached')) { achieve(step.querySelector('svg'), at + 1); return; }
+                const mode = Number(document.documentElement.dataset.anim) || 5;
+                wave(card, () => { }, mode === 3, mode === 4, mode < 3 || mode === 5, at);
+            });
+            // The moment the bar comes to a sign (to be done for real later; for trying it out a right press on the sign does it, and the next one
+            // takes it back): the sign takes its colour, grows a little and beats like a heart. Kept by the set and the element, and put on
+            // again whenever the catalog draws the sets anew
+            const SIGN_COLOURS = { fire: '#ff7a2f', heart: '#ff4d6d', gift: '#b57cff', star: '#ffd23f', lock: '#5fb7ff', bolt: '#ffe14d', crown: '#f5b82e', trophy: '#ffb02e', gem: '#4fe0e8', locked: '#4fd18b' };
+            const reached = new Set();
+            const applyReached = () => {
+                document.querySelectorAll('.set-card').forEach((card) => {
+                    const title = titled(card);
+                    stepsOf(card).forEach((step, i) => {
+                        const svg = step.querySelector('svg');
+                        if (!svg) return;
+                        const on = reached.has(title + ':' + (i + 1));
+                        if (on === !!svg.__tinted) return;
+                        if (on) {
+                            const colour = SIGN_COLOURS[window.__barIconAt && window.__barIconAt(i + 1)] || '#ffd23f';
+                            svg.__tinted = [];
+                            svg.querySelectorAll('[fill]:not([fill="none"]), [stroke]:not([stroke="none"])').forEach((el) => {
+                                ['fill', 'stroke'].forEach((attr) => {
+                                    const old = el.getAttribute(attr);
+                                    if (old && old !== 'none') { svg.__tinted.push([el, attr, old]); el.setAttribute(attr, colour); }
+                                });
+                            });
+                            svg.__opacity = svg.style.opacity;
+                            svg.style.opacity = '1';
+                            svg.classList.add('sign-reached');
+                        } else {
+                            svg.__tinted.forEach(([el, attr, old]) => el.setAttribute(attr, old));
+                            svg.style.opacity = svg.__opacity;
+                            svg.classList.remove('sign-reached');
+                            svg.__tinted = null;
+                        }
+                    });
+                });
+            };
+            document.addEventListener('contextmenu', (e) => {
+                const step = e.target.closest && e.target.closest('.set-progress-step');
+                if (!step || !step.querySelector('svg')) return;
+                e.preventDefault();
+                const card = step.closest('.set-card');
+                const key = titled(card) + ':' + (stepsOf(card).indexOf(step) + 1);
+                if (reached.has(key)) reached.delete(key); else reached.add(key);
+                applyReached();
+            });
+            document.addEventListener('DOMContentLoaded', () => new MutationObserver(applyReached).observe(document.body, { childList: true, subtree: true }));
+            // The sound of an achievement, from the app's own sounds (core/sfx.js): the chord of the prize rising, and a glitter over it. Also played
+            // for the card with the question mark at the head of the page (the calendar given, in the calendar's own script)
+            // Five sounds of an achievement to choose from (the option 10); built from the app's own notes (core/sfx.js)
+            window.__achieveSounds = [
+                // 1 The fanfare: the major chord rising, a note at a time and ringing, and a glitter over it
+                () => {
+                    sfx.fanfare(0);
+                    [1568, 2093, 2637].forEach((f, k) => sfx.note(380 + k * 120, f, f * 1.01, 0.28, 0.05));
+                },
+                // 2 Bells: a run of bright bells with a ring of an octave above each
+                () => {
+                    [1046.5, 1318.5, 1568, 2093, 1568, 2637].forEach((f, k) => {
+                        const at = [0, 90, 180, 270, 400, 520][k];
+                        sfx.note(at, f, f, 0.9, 0.07, 'sine');
+                        sfx.note(at, f * 2.76, f * 2.76, 0.35, 0.02, 'sine');
+                    });
+                },
+                // 3 Arcade: quick square notes up, and a long one on top
+                () => {
+                    [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, k) => sfx.note(k * 65, f, f, 0.1, 0.045, 'square'));
+                    sfx.note(360, 1318.5, 1318.5, 0.42, 0.05, 'square');
+                    sfx.note(430, 1568, 1568, 0.5, 0.035, 'square');
+                },
+                // 4 Magic: a sweep up, a scatter of sparkles, and a soft chord
+                () => {
+                    sfx.note(0, 400, 1700, 0.5, 0.05, 'sine');
+                    [2093, 2349.3, 2637, 3136, 2793.8, 3520].forEach((f, k) => sfx.note(300 + k * 75, f, f, 0.28, 0.03, 'sine'));
+                    [1046.5, 1318.5, 1568].forEach((f) => sfx.note(720, f, f, 1.1, 0.05, 'sine'));
+                },
+                // 5 Victory: a low thump, then a full chord that swells and holds
+                () => {
+                    sfx.note(0, 130, 55, 0.28, 0.13, 'triangle');
+                    [523.25, 659.25, 783.99, 1046.5].forEach((f) => sfx.note(90, f, f, 1.3, 0.07, 'triangle'));
+                    [261.63, 392].forEach((f) => sfx.note(90, f, f, 0.8, 0.03, 'sawtooth'));
+                    sfx.note(320, 1568, 1568, 0.9, 0.05, 'triangle');
+                },
+                // 6 Cello: a slow rise through the notes of D lydian, low and warm, the last one left ringing
+                () => {
+                    [146.83, 185, 220, 277.18, 329.63].forEach((f, k) => sfx.note(k * 260, f, f, 1.5, 0.075, 'triangle'));
+                    sfx.note(0, 73.4, 73.4, 1.6, 0.05, 'sine');
+                },
+                // 7 Marimba: a wooden run through the A dorian, each note a soft tap with a click of a higher partial
+                () => {
+                    [220, 261.63, 293.66, 329.63, 392, 440].forEach((f, k) => {
+                        sfx.note(k * 110, f, f, 0.55, 0.085, 'sine');
+                        sfx.note(k * 110, f * 4, f * 4, 0.07, 0.03, 'sine');
+                    });
+                },
+                // 8 Deep bell: a low bell with its inharmonic partials, tolled once, and a fifth-and-more above it answering
+                () => {
+                    const bell = (at, f, loud) => [[1, 1, 2.2], [2, 0.5, 1.6], [2.76, 0.35, 1.1], [4.07, 0.2, 0.8], [5.4, 0.12, 0.5]]
+                        .forEach(([ratio, share, long]) => sfx.note(at, f * ratio, f * ratio, long, loud * share, 'sine'));
+                    bell(0, 82.41, 0.14);
+                    bell(560, 246.94, 0.08);
+                },
+                // 9 A lydian chord: F, A, C, E and the B over them (a major seventh with a raised fourth), put down one note after another and swelling
+                () => {
+                    [174.61, 220, 261.63, 329.63, 493.88].forEach((f, k) => {
+                        sfx.note(k * 140, f, f, 2.2, 0.045, 'triangle');
+                        sfx.note(k * 140, f * 2, f * 2, 1.6, 0.014, 'sine');
+                    });
+                },
+                // 10 Celesta with an echo: a pentatonic run, and the same run again, quieter, a moment after
+                () => {
+                    [261.63, 329.63, 392, 440, 587.33].forEach((f, k) => {
+                        [[0, 0.07], [230, 0.03]].forEach(([echo, loud]) => {
+                            sfx.note(k * 95 + echo, f, f, 0.85, loud, 'sine');
+                            sfx.note(k * 95 + echo, f * 4, f * 4, 0.1, loud * 0.3, 'sine');
+                        });
+                    });
+                },
+                // 11 Space: slow glides up in fifths, and two high notes a hair apart that beat against each other
+                () => {
+                    sfx.note(0, 130.81, 196, 1.5, 0.06, 'sine');
+                    sfx.note(40, 164.81, 246.94, 1.5, 0.05, 'sine');
+                    sfx.note(160, 196, 293.66, 1.5, 0.045, 'sine');
+                    sfx.note(520, 659.25, 659.25, 1.4, 0.03, 'sine');
+                    sfx.note(520, 664, 664, 1.4, 0.03, 'sine');
+                },
+                // 12 Jazz chord: the nine of a C major seventh, the notes spread wide and put down a little unevenly, over a low C
+                () => {
+                    [[130.81, 0], [196, 150], [329.63, 330], [493.88, 480], [587.33, 700]].forEach(([f, at]) => sfx.note(at, f, f, 1.9, 0.06, 'triangle'));
+                    sfx.note(0, 65.41, 65.41, 2, 0.06, 'sine');
+                },
+                // 13 Koto: plucked notes of a Japanese scale (D, E, G, A, B flat), each bending up into its pitch
+                () => {
+                    [293.66, 329.63, 392, 440, 466.16, 587.33].forEach((f, k) => sfx.note(k * 100, f * 0.96, f, 0.55, 0.08, 'triangle'));
+                },
+                // The next eight are of the kind of 11 (Space) and 12 (Jazz chord): slow glides and pairs that beat, or wide chords put down unevenly,
+                // soft sines and triangles, low
+                // 14 Space II: glides in fourths, up and then one down, and a low pair that beats slowly
+                () => {
+                    sfx.note(0, 98, 130.81, 1.6, 0.06, 'sine');
+                    sfx.note(120, 146.83, 196, 1.6, 0.05, 'sine');
+                    sfx.note(260, 220, 164.81, 1.6, 0.04, 'sine');
+                    sfx.note(480, 261.63, 261.63, 1.5, 0.03, 'sine');
+                    sfx.note(480, 263.4, 263.4, 1.5, 0.03, 'sine');
+                },
+                // 15 Haze: three notes rising from a little below into a D suspended chord, and two high ones beating over them
+                () => {
+                    [[146.83, 0], [220, 110], [329.63, 230]].forEach(([f, at]) => sfx.note(at, f * 0.9, f, 1.7, 0.055, 'sine'));
+                    sfx.note(600, 880, 880, 1.3, 0.022, 'sine');
+                    sfx.note(600, 884, 884, 1.3, 0.022, 'sine');
+                },
+                // 16 Jazz D minor nine: the notes spread over three octaves, a little unevenly, a minor chord that is not sad
+                () => {
+                    [[73.42, 0], [110, 170], [174.61, 330], [261.63, 520], [329.63, 700], [440, 880]].forEach(([f, at]) => sfx.note(at, f, f, 2.3, 0.055, 'triangle'));
+                },
+                // 17 Jazz F lydian: F, C, E, B and G high up -- a major seventh with a raised fourth, bright over a deep root
+                () => {
+                    [[87.31, 0], [130.81, 140], [329.63, 330], [493.88, 520], [784, 760]].forEach(([f, at]) => sfx.note(at, f, f, 2.1, 0.055, 'triangle'));
+                    [493.88, 784].forEach((f) => sfx.note(760, f * 2, f * 2, 1.3, 0.012, 'sine'));
+                },
+                // 18 Shimmer: two glides coming down onto notes a fifth apart, and above them three pairs, each beating at its own pace
+                () => {
+                    sfx.note(0, 392, 293.66, 1.6, 0.05, 'sine');
+                    sfx.note(90, 587.33, 440, 1.6, 0.04, 'sine');
+                    [[659.25, 662], [783.99, 786.5], [987.77, 991.8]].forEach(([a, b], k) => {
+                        sfx.note(500 + k * 130, a, a, 1.3, 0.02, 'sine');
+                        sfx.note(500 + k * 130, b, b, 1.3, 0.02, 'sine');
+                    });
+                },
+                // 19 Deep space: the lowest of them, glides up in fifths from the bottom, and a pair of fifths high up beating against each other
+                () => {
+                    sfx.note(0, 65.41, 98, 1.9, 0.07, 'sine');
+                    sfx.note(110, 98, 146.83, 1.9, 0.06, 'sine');
+                    sfx.note(260, 130.81, 196, 1.9, 0.05, 'sine');
+                    [[329.63, 331.4], [493.88, 495.6]].forEach(([a, b]) => {
+                        sfx.note(700, a, a, 1.5, 0.022, 'sine');
+                        sfx.note(700, b, b, 1.5, 0.022, 'sine');
+                    });
+                },
+                // 20 Jazz suspended: G, D, F, C and A over it -- the third is left out, so the chord asks a question
+                () => {
+                    [[98, 0], [146.83, 160], [174.61, 330], [261.63, 520], [440, 760]].forEach(([f, at]) => sfx.note(at, f, f, 2.2, 0.055, 'triangle'));
+                    sfx.note(0, 49, 49, 2.2, 0.05, 'sine');
+                },
+                // 21 Jazz evening: E minor nine, wide and low, the top note put down last and left a long time
+                () => {
+                    [[82.41, 0], [123.47, 150], [196, 330], [293.66, 500], [370, 680], [493.88, 930]].forEach(([f, at]) => sfx.note(at, f, f, 2.2, 0.052, 'triangle'));
+                    sfx.note(930, 987.77, 987.77, 1.6, 0.015, 'sine');
+                }
+            ];
+            window.__playAchieve = (kind) => { if (typeof sfx !== 'undefined') (window.__achieveSounds[kind] || window.__achieveSounds[0])(); };
+            window.__achieveSound = () => window.__playAchieve(window.__soundKind || 0);
+            const ACHIEVEMENT_TEXT = {
+                en: 'Achievement unlocked!', ru: 'Достижение получено!', uk: 'Досягнення отримано!', es: '¡Logro desbloqueado!', fr: 'Succès débloqué !',
+                de: 'Erfolg freigeschaltet!', it: 'Obiettivo sbloccato!', pt: 'Conquista desbloqueada!', nl: 'Prestatie behaald!', pl: 'Osiągnięcie odblokowane!',
+                tr: 'Başarım kazanıldı!', ja: '実績を解除しました！', ko: '업적을 달성했습니다!', zh: '成就已解锁！', vi: 'Đã mở khóa thành tựu!'
+            };
+            // The achievement: the sign flies out of the bar to the middle of the screen, onto a plate with its words, and waits to be pressed; pressed,
+            // it goes (for now: what comes of it is not decided). Over the page, in the body, so that the catalog drawing the sets anew
+            // cannot take it away
+            const achieve = (svg, at) => {
+                if (document.querySelector('.achieve-veil')) return;
+
+                if (typeof UI_STRINGS !== 'undefined' && !UI_STRINGS.en.achievement) {
+                    Object.keys(ACHIEVEMENT_TEXT).forEach((tag) => { if (UI_STRINGS[tag]) UI_STRINGS[tag].achievement = ACHIEVEMENT_TEXT[tag]; });
+                }
+
+                window.__achieveSound();
+
+                const key = window.__barIconAt && window.__barIconAt(at);
+                const colour = SIGN_COLOURS[key] || '#ffd23f';
+                const owner = titled(svg.closest('.set-card'));
+                const light = document.documentElement.dataset.theme === 'light';
+                const zoom = document.body.currentCSSZoom || 1;
+                const veil = document.createElement('div');
+                veil.className = 'achieve-veil';
+                veil.style.cssText = `position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: ${light ? 'rgba(21, 48, 64, 0.34)' : 'rgba(3, 14, 21, 0.6)'}; cursor: pointer;`;
+                const title = typeof tr === 'function' ? tr('achievement', undefined, ACHIEVEMENT_TEXT.en) : ACHIEVEMENT_TEXT.en;
+                veil.innerHTML = `<div class="achieve-plate" style="box-sizing: border-box; width: 270px; max-width: calc(100% - 40px); display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 30px 22px 28px; border-radius: 28px; background: ${light ? 'linear-gradient(165deg, #fffdf8, #f3ece0 70%)' : 'linear-gradient(165deg, #17445f, #0f2b3c 65%)'}; border: 2px solid ${colour}; box-shadow: 0 0 0 5px ${colour}33, 0 0 60px ${colour}55, 0 26px 60px rgba(0, 0, 0, 0.5);">
+                        <span class="achieve-ring" style="position: relative; width: 190px; height: 150px; display: grid; place-items: center;">
+                            <span class="achieve-sky" style="position: absolute; inset: 0; pointer-events: none;"></span>
+                            <svg class="achieve-sign" width="84" height="84" viewBox="0 0 24 24" aria-hidden="true" style="position: relative; display: block; overflow: visible; filter: drop-shadow(0 0 12px ${colour}aa);">${svg.innerHTML}</svg>
+                        </span>
+                        <p class="achieve-title" style="margin: 0; font-size: 23px; font-weight: 900; line-height: 1.15; letter-spacing: -0.02em; text-align: center; text-wrap: balance; color: ${light ? '#0f2b3c' : '#fff'};">${title}</p>
+                    </div>`;
+                document.body.append(veil);
+
+                const plate = veil.querySelector('.achieve-plate');
+                const ring = veil.querySelector('.achieve-ring');
+                const sign = veil.querySelector('.achieve-sign');
+
+                // Out of the bar: the plate from where the sign stands, small, to the middle of the screen
+                const start = svg.getBoundingClientRect();
+                const end = plate.getBoundingClientRect();
+                const dx = (start.left + start.width / 2 - end.left - end.width / 2) / zoom;
+                const dy = (start.top + start.height / 2 - end.top - end.height / 2) / zoom;
+                veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+                plate.animate([
+                    { transform: `translate(${dx}px, ${dy}px) scale(${Math.max(0.05, start.width / end.width)})`, opacity: 0 },
+                    { opacity: 1, offset: 0.2 },
+                    { transform: 'scale(1.06)', offset: 0.78 },
+                    { transform: 'none', opacity: 1 }
+                ], { duration: 640, easing: 'cubic-bezier(0.3, 1, 0.5, 1)' });
+                // The sign beats on the plate
+                sign.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: 0.14 }, { transform: 'scale(1)', offset: 0.28 }, { transform: 'scale(1.15)', offset: 0.42 }, { transform: 'scale(1)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 1500, delay: 650, iterations: Infinity, easing: 'ease-in-out' });
+                // And round it little lights float up slowly, one after another, over and over: dots and small four-pointed stars
+                const sky = veil.querySelector('.achieve-sky');
+                const spark = (size, fill) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="display: block;"><path d="M12 1c.8 6.2 3.6 9.6 11 11-7.4 1.4-10.2 4.8-11 11-.8-6.2-3.6-9.6-11-11C8.4 10.6 11.2 7.2 12 1z" fill="${fill}"/></svg>`;
+                const lights = [colour, '#ffffff', '#ffd23f', colour, '#ffffff'];
+                for (let i = 0; i < 26; i++) {
+                    const light = document.createElement('span');
+                    const star = i % 3 === 0;
+                    const size = star ? 10 + Math.random() * 10 : 4 + Math.random() * 4;
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 38 + Math.random() * 52;
+                    const x = 95 + Math.cos(angle) * radius * 1.15 - size / 2;
+                    const y = 75 + Math.sin(angle) * radius * 0.85 - size / 2;
+                    light.style.cssText = `position: absolute; left: ${x}px; top: ${y}px; width: ${size}px; height: ${size}px; ${star ? '' : `border-radius: 50%; background: ${lights[i % lights.length]}; box-shadow: 0 0 6px ${lights[i % lights.length]};`} opacity: 0;`;
+                    if (star) light.innerHTML = spark(size, lights[i % lights.length]);
+                    sky.append(light);
+                    const rise = 18 + Math.random() * 30;
+                    const sway = (Math.random() - 0.5) * 26;
+                    light.animate([
+                        { transform: 'translate(0, 6px) scale(0.3)', opacity: 0 },
+                        { opacity: 0.95, offset: 0.35 },
+                        { transform: `translate(${sway}px, ${-rise}px) scale(1) rotate(${star ? 90 : 0}deg)`, opacity: 0 }
+                    ], { duration: 2400 + Math.random() * 2000, delay: 500 + Math.random() * 1400, iterations: Infinity, easing: 'ease-in-out' });
+                }
+
+                // A burst of bits at once, from the sign where it stands in the bar, as it is pressed (nothing more when it has come to the middle
+                // of the screen: the lights that float round it are enough)
+                const bits = [colour, '#ffffff', '#ffd23f', colour];
+                const burst = (cx, cy, count, delay, reachFrom, reachBy) => {
+                    for (let i = 0; i < count; i++) {
+                        const bit = document.createElement('span');
+                        const angle = (i / count) * Math.PI * 2 + Math.random() * 0.3;
+                        const reach = reachFrom + Math.random() * reachBy;
+                        const size = 4 + Math.random() * 4;
+                        bit.style.cssText = `position: fixed; left: ${cx / zoom - size / 2}px; top: ${cy / zoom - size / 2}px; width: ${size}px; height: ${size}px; border-radius: ${i % 3 ? '50%' : '1.5px'}; background: ${bits[i % bits.length]}; pointer-events: none;`;
+                        veil.append(bit);
+                        bit.animate([
+                            { transform: 'translate(0, 0) scale(1)', opacity: 0 },
+                            { opacity: 1, offset: 0.15 },
+                            { transform: `translate(${Math.cos(angle) * reach}px, ${Math.sin(angle) * reach}px) rotate(${Math.random() * 360}deg) scale(0.4)`, opacity: 0 }
+                        ], { duration: 750 + Math.random() * 350, delay: delay, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'backwards' }).finished.then(() => bit.remove(), () => bit.remove());
+                    }
+                };
+                burst(start.left + start.width / 2, start.top + start.height / 2, 16, 0, 40, 40);
+
+                let gone = false;
+                const leave = () => {
+                    if (gone) return;
+                    gone = true;
+                    document.removeEventListener('keydown', onKey);
+                    plate.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+                    // The achievement is got: the sign leaves the bar (it shrinks away, and the set is drawn again without it, the dot a ring as any
+                    // other that is not lit)
+                    window.__barCollected.add(owner + ':' + at);
+                    reached.delete(owner + ':' + at);
+                    const drawAgain = () => { if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); };
+                    if (svg.isConnected) svg.animate([{ transform: 'scale(1.25)', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], { duration: 380, easing: 'ease-in', fill: 'forwards' }).finished.then(drawAgain, drawAgain);
+                    else drawAgain();
+                    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => veil.remove(), () => veil.remove());
+                };
+                const onKey = (event) => { if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') leave(); };
+                document.addEventListener('keydown', onKey);
+                veil.addEventListener('click', leave);
             };
             let touched = null;
             // The set whose word was pressed last: the card that comes back is the card of its set
@@ -752,15 +1082,42 @@
                     if (was !== m.grow) window.__regrow();
                     return;
                 }
+                if (m && m.opt === 'baricons') {
+                    window.__barIcons = m.icons;
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
                 if (m && m.opt === 'opengames') { window.__applyOpen(m.n); return; }
                 if (m && m.opt === 'bankwords') { window.__applyBankWords(m.n); return; }
                 if (m && m.opt === 'calmode') { window.__calMode(m.value); return; }
+                if (m && m.opt === 'sound') { window.__soundKind = m.value; if (m.play !== undefined && window.__playAchieve) window.__playAchieve(m.play); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
                 if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hlabels' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
+                if (m.opt === 'bar') {
+                    flag('noicons', !!m.noicons);
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                }
                 flag(m.opt, m.on);
             });
-            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.2 7.2 8.4 9.1
-            if ((window.__asked.get('3') || 2) === 2) document.documentElement.dataset.bar = '1';
+            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.1.1 6.2.0 7.2 8.2 9.3
+            // Прогрессбар (3): 1 старый, 2 новый (the default), 3 новый без иконок (the same, and the dots that wear a sign -- the flame, the heart -- are rings)
+            if ((window.__asked.get('3') || 3) >= 2) document.documentElement.dataset.bar = '1';
+            if (window.__asked.get('3') === 2) document.documentElement.dataset.noicons = '1';
+            // 3.3.1..3.3.10: which element of the bar wears each sign (0..13, 0 = the sign is not shown). By default all ten, one to an element, from
+            // the second element on and in the order of the list
+            const BAR_SIGNS = [['fire', 2], ['heart', 3], ['gift', 4], ['star', 5], ['lock', 6], ['bolt', 7], ['crown', 8], ['trophy', 9], ['gem', 10], ['locked', 11]];
+            window.__barIcons = {};
+            BAR_SIGNS.forEach(([key, at], i) => {
+                const asked = window.__asked.get('3.3.' + (i + 1));
+                window.__barIcons[key] = Number.isFinite(asked) ? Math.min(13, Math.max(0, Math.round(asked))) : at;
+            });
+            // The sign of an element of the bar (the first of the signs that stand there), for the catalog to draw
+            // The signs already taken (the achievement is got): they are not drawn in the bar any more. Kept by the set and the element, while the page is
+            window.__barCollected = new Set();
+            window.__barIconAt = (dot, set) => {
+                if (set && window.__barCollected.has(set.title + ':' + dot)) return undefined;
+                return Object.keys(window.__barIcons).find((key) => window.__barIcons[key] === dot);
+            };
             document.documentElement.dataset.anim = String(window.__asked.get('4') || 5);
         })();
     </script>
@@ -800,9 +1157,12 @@
             // drawn in it are the first thing to see. It is pressed for the player, and a press that is not the player's does not turn the
             // figures into pictures (see below)
             const autoplay = () => {
-                if (window.__calPlayed) return;
-                const play = document.querySelector('button[data-cal="play"]');
-                const box = document.querySelector('.cal-scroll');
+                // Not in the calendar that has just been given (option 9.3): it is empty, there is nothing to play
+                if (window.__calPlayed || window.__calRevealed) return;
+                // Only the calendar of the card: the copy shown as a gift (option 9.3, a window over the page) is not it, and a press on its
+                // play button would land the gift at once
+                const play = document.querySelector('.onb-card button[data-cal="play"]');
+                const box = document.querySelector('.onb-card .cal-scroll');
                 // The calendar is mounted when its rows have their sizes (mountDays sets --pitch on the box)
                 if (!play || !box || !box.clientHeight || !box.style.getPropertyValue('--pitch')) return;
                 window.__calPlayed = true;
@@ -902,6 +1262,8 @@
                 };
                 requestAnimationFrame(step);
             };
+            // For the catalog's own scripts too (the card of a word that has just been taken scrolls the bank before it lands)
+            window.__bankGlide = glide;
             const toEnd = () => document.querySelectorAll('.bank-scroll:not([data-rowed])').forEach((bank) => {
                 if (!bank.clientWidth) return;
                 bank.dataset.rowed = '1';
@@ -913,7 +1275,7 @@
                     const last = words[words.length - 1];
                     // The right edge of the bank is put on the card after the last word (an empty place, or Add when the places are all taken)
                     const edge = last ? last.nextElementSibling || last : null;
-                    return edge ? Math.max(0, bank.scrollLeft + edge.getBoundingClientRect().right - bank.getBoundingClientRect().right) : bank.scrollWidth;
+                    return edge ? Math.max(0, bank.scrollLeft + edge.getBoundingClientRect().right - bank.getBoundingClientRect().right) : (bank.querySelector('.cal-place') ? 0 : bank.scrollWidth);
                 };
                 const place = () => {
                     // Not once somebody has taken hold of the bank
@@ -967,7 +1329,7 @@
         .opt-tip .opt-row .opt-pin { margin-left: auto; padding-left: 14px; }
         .opt-tip .opt-values { margin: 3px 0 2px 9px; padding-left: 7px; border-left: 2px solid #c7c7cf; }
         .opt-tip .opt-sum { display: flex; align-items: center; margin: 0 0 4px; padding: 3px 8px 5px; border-bottom: 1px solid #d4d4d8; background: #f4f4f5; border-radius: 5px 5px 0 0; }
-        .opt-tip .opt-sumtext { font-weight: 700; letter-spacing: .2px; }
+        .opt-tip .opt-sumtext { font-weight: 700; letter-spacing: .2px; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
         .opt-tip .opt-acts { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 14px; }
         .opt-tip .opt-pin { cursor: pointer; opacity: .3; filter: grayscale(1); }
         .opt-tip .opt-pin:hover { opacity: .7; }
@@ -1001,6 +1363,8 @@
            and a mouse dragged: see the script) in place of the rows that scroll up and down */
         /* The chips fill the whole height of the row, and the row clips (overflow): the bottom line of their outline sat right on the clip edge and came and
            went with the way the pixels fell when the slide ended. A pixel of room above and below, taken back by the margins, leaves them where they were */
+        /* The bank scrolls sideways only, so a wheel turned up and down over it goes on to the page (the row held it with overscroll-behavior: contain) */
+        html[data-bankrow="1"] .bank-scroll { overscroll-behavior-y: auto !important; }
         html[data-bankrow="1"] .bank-scroll { padding: 1px 0 !important; margin: -1px 0 !important; flex-wrap: nowrap !important; height: auto !important; align-content: center !important; overflow-x: scroll !important; overflow-y: hidden !important; scroll-snap-type: none !important; touch-action: pan-x pan-y; cursor: grab; }
         html[data-bankrow="1"] .bank-scroll > * { flex: none; }
         /* One row is low, and the calendar beside it is the taller of the two: the bank goes down so that the foot of its cards
@@ -1011,6 +1375,14 @@
            the months at the left of them (which is in the same box), and not while the calendar is moved (the play of the record) */
         .cal-scroll:hover .cal-date, .cal-scroll.is-scrolling .cal-date { opacity: 0 !important; }
         .cal-scroll .cal-grid:hover .cal-date { opacity: 1 !important; }
+        /* The picture of the calendar that is given (9.3) shows its dates: it is a picture of the grid, not the calendar to hover */
+        .cal-reveal-cal .cal-scroll .cal-date { opacity: 1 !important; }
+        /* Today in the picture of the gift breathes with a ring of light */
+        .cal-reveal-cal .cal-today { animation: cal-today-ring 1.7s ease-out 0.6s infinite; }
+        @keyframes cal-today-ring { 0% { box-shadow: 0 0 0 0 rgba(242, 184, 7, 0.75); } 70%, 100% { box-shadow: 0 0 0 6px rgba(242, 184, 7, 0); } }
+        /* The calendar that has just landed (9.3) keeps its dates for a moment, then they go out and only the cells stay */
+        .cal-scroll.cal-show-dates .cal-date { opacity: 1 !important; }
+        .cal-scroll.cal-fade-dates .cal-date { transition: opacity 0.5s ease-in !important; }
         /* 9.2 Календарь справа: the card of the calendar is turned round, the calendar and its three figures at the right edge and the heading
            with the bank at the left (the shifts that line the calendar up with the left edge of the strip go to the right edge) */
         html[data-calright="1"] .onb-body > div:has(.cal-scroll) { flex-direction: row-reverse; padding-right: 0 !important; padding-left: 0; }
@@ -1018,6 +1390,11 @@
         html[data-calright="1"] .onb-body > div:has(.cal-scroll) > div:last-child { margin-left: 0 !important; }
         /* "Word search 2" is hidden in the mockup, so that the rows of a set hold five tiles */
         .set-actions-group [data-game="search2"] { display: none !important; }
+        /* A sign in the bar can be pressed: the wave runs up to it */
+        .set-progress-step:has(svg) { cursor: pointer; }
+        /* A sign the bar has come to: a little larger, and it beats like a heart (two beats and a rest) */
+        .sign-reached { transform-origin: 50% 50%; animation: sign-heartbeat 1.3s ease-in-out infinite; }
+        @keyframes sign-heartbeat { 0% { transform: scale(1.25); } 14% { transform: scale(2.1); } 28% { transform: scale(1.25); } 42% { transform: scale(1.9); } 70%, 100% { transform: scale(1.25); } }
         /* The names under the games stand closer to the bottom edge of a set: the card's own space under them (13.7 less the 1.7 the row
            sinks into it) is 6 less, in every set, hidden games or not */
         .set-actions-group { margin-bottom: -7.7px !important; }
@@ -1100,7 +1477,7 @@
             const addressNow = () => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), SIGNS_LIST.map((sign) => sign.id + '.' + window.__barIcons[sign.key]), [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1)]).join(' '));
                 url.searchParams.delete('d');
                 [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
                     if (set.size) url.searchParams.set(key, [...set].join(' '));
@@ -1115,7 +1492,10 @@
             const FRAME = { id: '1', name: 'Смартфон', values: ['с рамкой', 'без рамки'], at: window.__asked.get('1') === 1 ? 0 : 1 };
             const WIDE = { id: '2', name: 'Широкий', values: ['нет', 'да'], at: window.__asked.get('2') === 2 ? 1 : 0 };
             // Прогрессбар: 1 старый, 2 новый (the default) -- the percent as an element of its own in place of the last segment
-            const BAR = { id: '3', name: 'Прогрессбар', values: ['старый', 'новый'], at: (window.__asked.get('3') || 2) === 2 ? 1 : 0 };
+            // 3.3.1..3.3.10: the signs the bar of the new look may wear, each with the number of the element it stands in (0 = none)
+            const SIGNS_LIST = [['fire', 'Огонь'], ['heart', 'Сердце'], ['gift', 'Подарок'], ['star', 'Звезда'], ['lock', 'Замок'], ['bolt', 'Молния'], ['crown', 'Корона'], ['trophy', 'Кубок'], ['gem', 'Алмаз'], ['locked', 'Закрытая игра']]
+                .map(([key, name], i) => ({ id: '3.3.' + (i + 1), key: key, name: name }));
+            const BAR = { id: '3', name: 'Прогрессбар', values: ['старый', 'новый без иконок', 'новый с иконками'], at: Math.min(2, Math.max(0, (window.__asked.get('3') || 3) - 1)) };
             // Анимация: 1 нет, 2 при изменении % (the wave only when the percent changed), 3 после каждого слова, 4 the same with the outlines only, 5 scale only (the default)
             const ANIM = { id: '4', name: 'Анимация прогресс-бара', values: ['нет', 'при изменении %', 'после каждого слова', 'после каждого слова, только контуры', 'после каждого слова, только масштаб'], at: Math.min(Math.max((window.__asked.get('4') || 5) - 1, 0), 4) };
             const LISTS = [FRAME, WIDE, BAR, ANIM];
@@ -1127,10 +1507,12 @@
             // 7 Банк слов в одну строку: a checkbox like 6, the values 1 (off, the default) and 2 (on)
             // 8 Количество слов в банке: a number from 0 to 9 (4 by default); in the address 8.4
             // 9 Без календаря и банка слов: a checkbox like 6 and 7, the values 1 (off, the default) and 2 (on)
-            const PLAIN = { id: '9', name: 'Календарь и банк слов', values: ['календарь слева', 'календарь справа', 'без календаря и банка слов', 'текст посередине'], at: Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 1) - 1)) };
-            const BANKN = { id: '8', name: 'Количество слов в банке', n: window.__asked.has('8') && Number.isFinite(window.__asked.get('8')) ? Math.min(9, Math.max(0, Math.round(window.__asked.get('8')))) : 4 };
+            // 10 Звук достижения: twenty-one sounds, the play button beside each lets it be heard without choosing it
+            const SOUND = { id: '10', name: 'Звук достижения', values: ['фанфара', 'колокольчики', 'аркада', 'волшебство', 'победа', 'виолончель', 'маримба', 'глубокий колокол', 'лидийский аккорд', 'челеста с эхом', 'космос', 'джаз-аккорд', 'кото', 'космос II', 'туман', 'джаз Dm9', 'джаз F лидийский', 'мерцание', 'глубокий космос', 'джаз sus', 'вечерний джаз'], at: window.__soundKind };
+            const PLAIN = { id: '9', name: 'Календарь и банк слов', values: ['календарь слева', 'календарь справа', 'без календаря и банка слов', 'текст посередине'], at: Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 3) - 1)) };
+            const BANKN = { id: '8', name: 'Количество слов в банке', n: window.__asked.has('8') && Number.isFinite(window.__asked.get('8')) ? Math.min(9, Math.max(0, Math.round(window.__asked.get('8')))) : 2 };
             // 6.1 Подписи «?»: a checkbox under 6, the values 1 (off) and 2 (on, the default); in the address 6.1.2
-            const LABELS = { id: '6.1', name: 'Подписи «?»', values: ['нет', 'да'], at: window.__asked.get('6.1') !== 1 ? 1 : 0 };
+            const LABELS = { id: '6.1', name: 'Подписи «?»', values: ['нет', 'да'], at: window.__asked.get('6.1') === 2 ? 1 : 0 };
             const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') !== 1 ? 1 : 0 };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
@@ -1140,7 +1522,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, ROWBANK, BANKN, PLAIN].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, ROWBANK, BANKN, PLAIN, SOUND].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1153,6 +1535,12 @@
                 render();
             };
 
+            // A sound of an achievement heard from the panel: here when this document is the catalog, in the frame by a message when it is the phone
+            const playSound = (kind) => {
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'sound', value: window.__soundKind, play: kind }, '*');
+                else if (window.__playAchieve) window.__playAchieve(kind);
+            };
             const set = (list, i) => {
                 // A press on a number asks for the next value or the previous one, so it may be past either end: round and round
                 i = (i + list.values.length) % list.values.length;
@@ -1170,6 +1558,14 @@
                     render();
                     return;
                 }
+                if (list === SOUND) {
+                    window.__soundKind = list.at;
+                    // The sound that has been chosen is heard once (in the frame, the page inside it plays it)
+                    playSound(list.at);
+                    remember();
+                    render();
+                    return;
+                }
                 if (list === PLAIN) {
                     window.__calMode(list.at);
                     if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'calmode', value: list.at }, '*');
@@ -1178,10 +1574,18 @@
                     return;
                 }
                 const name = list === BAR ? 'bar' : list === LABELS ? 'hlabels' : list === ROWBANK ? 'bankrow' : 'wide';
-                if (list.at === 1) document.documentElement.dataset[name] = '1';
+                // The progress bar has three values: the new one with its signs (2) and without them (3) are both "on"
+                const on = list === BAR ? list.at >= 1 : list.at === 1;
+                if (on) document.documentElement.dataset[name] = '1';
                 else delete document.documentElement.dataset[name];
+                if (list === BAR) {
+                    // The signs of the dots are drawn by the catalog when it draws a set, so the sets are drawn again
+                    if (list.at === 1) document.documentElement.dataset.noicons = '1';
+                    else delete document.documentElement.dataset.noicons;
+                    if (!inner && typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                }
                 if (name === 'bar' && window.__applyBar) window.__applyBar();
-                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: name, on: list.at === 1 }, '*');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: name, on: on, noicons: list === BAR && list.at === 1 }, '*');
                 remember();
                 render();
             };
@@ -1205,6 +1609,7 @@
                 render();
             };
             const tokensOf = (owner) => {
+                const ofSign = (sign) => ({ text: sign.id + '.' + window.__barIcons[sign.key], title: sign.name, step: (dir) => setSign(sign, window.__barIcons[sign.key] + dir) });
                 const ofList = (list) => ({ text: markOf(list, !!owner), title: list.name + ': ' + list.values[list.at], step: (dir) => set(list, list.at + dir) });
                 const ofOpen = { text: (owner ? '' : OPENG.id + '.') + OPENG.n, title: OPENG.name, step: (dir) => setOpenN(OPENG.n + dir) };
                 const ofBank = { text: (owner ? '' : BANKN.id + '.') + BANKN.n, title: BANKN.name, step: (dir) => setBankN(BANKN.n + dir) };
@@ -1212,8 +1617,9 @@
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner === BANKN) return [ofBank];
                 if (owner === OPENG) return [ofOpen];
+                if (owner === BAR) return [ofList(BAR)].concat(SIGNS_LIST.map(ofSign));
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat(DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(ROWBANK), ofBank, ofList(PLAIN)]);
+                return LISTS.map(ofList).concat(SIGNS_LIST.map(ofSign), DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND)]);
             };
             const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
 
@@ -1275,6 +1681,9 @@
                 return pin;
             };
             const fillTip = () => {
+                // The tree is built anew after every press, and a tree that scrolls (it is higher than the screen) was thrown back to its top by it:
+                // where it was scrolled to is kept and put back
+                const scrolledTo = tip.scrollTop;
                 tip.replaceChildren();
                 // First, apart from the lists: the chosen values as one line, with copy and the pin that shows them in the panel
                 const key = tipOwner ? tipOwner.id : '0';
@@ -1303,6 +1712,22 @@
                 };
                 const acts = document.createElement('span');
                 acts.className = 'opt-acts';
+                // Clear (the whole tree only): the options go back to the defaults, and the line of them goes out of the address (the page is opened
+                // again at it, as the defaults are read at the load)
+                if (!tipOwner) {
+                    const clear = document.createElement('span');
+                    clear.className = 'opt-copy';
+                    clear.textContent = '\u21BA';
+                    clear.title = 'Очистить: вернуть настройки по умолчанию';
+                    clear.style.cssText = 'font-size: 15px; line-height: 1;';
+                    clear.onclick = (ev) => {
+                        ev.stopPropagation();
+                        const url = new URL(location.href);
+                        url.searchParams.delete('o');
+                        location.assign(url);
+                    };
+                    acts.append(clear);
+                }
                 acts.append(copy, pinIcon(shownMarks.has(key), 'Убрать значения из панели', 'Показать значения в панели', () => toggle(shownMarks, key)));
                 sum.append(line, acts);
                 tip.append(sum);
@@ -1324,16 +1749,29 @@
                         b.className = i === list.at ? 'on' : '';
                         b.innerHTML = '<b>' + (i + 1) + '</b>' + value;
                         b.onclick = (ev) => { ev.stopPropagation(); set(list, i); };
+                        if (list === SOUND) {
+                            // A play button at the right of the row: the sound is heard, and not chosen by it
+                            const play = document.createElement('span');
+                            play.textContent = '\u25B6';
+                            play.title = 'Прослушать';
+                            play.style.cssText = 'margin-left: auto; padding: 0 6px; cursor: pointer; color: #3b82f6; font-size: 11px; line-height: 1.6;';
+                            play.onclick = (ev) => { ev.stopPropagation(); playSound(i); };
+                            b.append(play);
+                        }
                         values.append(b);
                     });
                     tip.append(row, values);
+                    // Inside the list of the values, under the one they belong to (3.3): the second level, indented once more
+                    if (list === BAR) values.append(signsGroup());
                 };
                 listsOf(tipOwner).forEach(drawList);
                 if (!tipOwner) {
                     tip.append(digitGroup(), headRow(HIDDEN), checkRow(LABELS), openRow(), checkRow(ROWBANK), bankRow());
                     drawList(PLAIN);
+                    drawList(SOUND);
                 }
                 placeTip();
+                tip.scrollTop = scrolledTo;
             };
             // Set from the panel: here when this document is the catalog, in the frame by a message when the catalog is in the phone
             const setBankN = (n) => {
@@ -1375,6 +1813,59 @@
                 row.append(control, pinIcon(pinned.has('8'), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, '8')));
                 wrap.append(row);
                 return wrap;
+            };
+            // The signs of the bar (3.3.1..3.3.10): a row each, with the number of the element it stands in (- number +); 0 puts it away
+            const applySigns = () => {
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'baricons', icons: window.__barIcons }, '*');
+                else if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+            };
+            const setSign = (sign, n) => {
+                window.__barIcons[sign.key] = Math.min(13, Math.max(0, Math.round(Number(n) || 0)));
+                applySigns();
+                remember();
+                render();
+            };
+            const signsGroup = () => {
+                const group = document.createElement('div');
+                group.className = 'opt-values';
+                SIGNS_LIST.forEach((sign) => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 2px 0;';
+                    const no = document.createElement('b');
+                    no.textContent = sign.id;
+                    no.style.cssText = 'flex: none; min-width: 38px; color: #71717a;';
+                    const name = document.createElement('span');
+                    name.textContent = sign.name;
+                    name.style.cssText = 'flex: 1;';
+                    const input = document.createElement('input');
+                    input.type = 'number';
+                    input.min = 0;
+                    input.max = 13;
+                    input.value = window.__barIcons[sign.key];
+                    input.style.cssText = 'width: 36px; padding: 0; font: inherit; text-align: center;';
+                    // The tree is left as it is while the number is typed (the field would be thrown away with it): the page and the panel only
+                    const change = (n) => {
+                        input.value = Math.min(13, Math.max(0, n));
+                        window.__barIcons[sign.key] = Number(input.value);
+                        applySigns();
+                        remember();
+                        render(true);
+                    };
+                    input.oninput = () => { const v = Number(input.value); if (input.value !== '' && v >= 0 && v <= 13) change(v); };
+                    input.onclick = (ev) => ev.stopPropagation();
+                    const small = (text, step) => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.textContent = text;
+                        b.style.cssText = 'width: 18px; justify-content: center; padding: 0; background: #ececf0; line-height: 1.2;';
+                        b.onclick = (ev) => { ev.stopPropagation(); change(Number(input.value) + step); };
+                        return b;
+                    };
+                    row.append(no, name, small('\u2212', -1), input, small('+', 1));
+                    group.append(row);
+                });
+                return group;
             };
             // The row "6 Скрытые игры": a heading with no value of its own
             const headRow = (list) => {
@@ -1529,8 +2020,12 @@
                 const ox = view ? view.offsetLeft : 0;
                 const oy = view ? view.offsetTop : 0;
                 tip.style.boxSizing = 'border-box';
-                tip.style.maxWidth = vw - 8 + 'px';
-                tip.style.minWidth = Math.min(170, vw - 8) + 'px';
+                // Never wider than the app (the phone in the frame, or the column the page is in) and than the screen,
+                const appBox = (document.querySelector('#phone') || document.body).getBoundingClientRect();
+                // and a margin of 20 at each side: on a phone there is room left to press beside the tree, to close it
+                const room = Math.min(vw, appBox.width || vw) - 40;
+                tip.style.maxWidth = room + 'px';
+                tip.style.minWidth = Math.min(170, room) + 'px';
                 tip.style.maxHeight = '';
                 tip.style.overflow = 'auto';
                 const r = tipAnchor.getBoundingClientRect();
@@ -1539,8 +2034,8 @@
                 // (it is never wider than the screen less the margins, see the max width above)
                 tip.style.left = Math.max(ox + 4, ox + (vw - box.width) / 2) + 'px';
                 tip.style.top = Math.max(oy + 4, r.bottom + 4) + 'px';
-                const room = oy + vh - parseFloat(tip.style.top) - 4;
-                if (box.height > room) tip.style.maxHeight = Math.max(80, room) + 'px';
+                const below = oy + vh - parseFloat(tip.style.top) - 4;
+                if (box.height > below) tip.style.maxHeight = Math.max(80, below) + 'px';
             };
             window.addEventListener('resize', placeTip);
             if (window.visualViewport) window.visualViewport.addEventListener('resize', placeTip);

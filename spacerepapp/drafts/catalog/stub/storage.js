@@ -81,14 +81,14 @@ const memoryKV = new Map([
         const now = Date.now();
         far.words = far.words.slice(12, 24).map((w, i) => ({ ...w, repetitions: repetitionsForStage(i < 10 ? 11 : 12, now) }));
         // A set with FEW words ready to be repeated (under nine, so that the number beside the total stays plain: no swelling, no hop):
-        // twelve words on the fifth stage, five of them with their time come and seven answered a minute ago, which wait
+        // twelve words on the second stage (only the first element of the bar is lit, so that the signs of the others can all be seen), five of them with their time come and seven answered a minute ago, which wait
         const few = buildTestSet();
         few.id = '1005';
         few.title = 'Набор с 5 готовыми';
         few.words = few.words.slice(24, 36).map((w, i) => {
-            const ripe = repetitionsForStage(5, now);
+            const ripe = repetitionsForStage(2, now);
             // Moved forward by the whole interval, the last answer comes to a minute ago: the next one is far off
-            const waiting = ripe.map((r) => ({ ...r, timestamp: r.timestamp + STAGE_INTERVALS[5] }));
+            const waiting = ripe.map((r) => ({ ...r, timestamp: r.timestamp + STAGE_INTERVALS[2] }));
             return { ...w, repetitions: i < 5 ? ripe : waiting };
         });
         const base = Date.now();
@@ -113,10 +113,10 @@ const memoryKV = new Map([
         const NINE = [['lighthouse', 'маяк'], ['harvest', 'урожай'], ['whisper', 'шёпот'], ['journey', 'путешествие'], ['compass', 'компас'],
             ['meadow', 'луг'], ['ember', 'уголёк'], ['anchor', 'якорь'], ['horizon', 'горизонт']]
             .map(([original, translation], i) => ({ original, translation, at: stamp - (8 - i) * 60000 }));
-        const asked = window.__asked && window.__asked.has('8') ? Math.round(Number(window.__asked.get('8'))) : 4;
+        const asked = window.__asked && window.__asked.has('8') ? Math.round(Number(window.__asked.get('8'))) : 2;
         const tray = {
             id: 'tray', tray: true, title: 'Tray', originalLang: 'en', translationLang: 'ru',
-            words: NINE.slice(0, Math.min(9, Math.max(0, Number.isFinite(asked) ? asked : 4))).map((word) => ({ ...word })),
+            words: NINE.slice(0, Math.min(9, Math.max(0, Number.isFinite(asked) ? asked : 2))).map((word) => ({ ...word })),
             createdAt: stamp - 9 * 60000, changedAt: stamp
         };
         window.__setBankWords = (n) => {

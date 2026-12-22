@@ -468,9 +468,18 @@ function calendar() {
      * The card, as markup: the calendar and its three figures on the left,
      * today and the bank on the right.
      */
-    function html(look) {
+    // `only`: the calendar column alone (the figures under it included), for the window that shows the calendar as a gift (see openReveal)
+    function html(look, only) {
         const c = COLOURS[look.dark ? 'dark' : 'light'];
         const s = read();
+
+        // The option 9.3 of the mockup: the card starts as the day alone; a press on it gives the calendar (openReveal), after which the
+        // card is the one of 9.1 -- the calendar at the left, the day smaller at the right -- but with no bank yet. The calendar that is
+        // given is empty (the days are not lived yet): only today stands out. `only` is the picture that flies out of the card, which is
+        // the empty calendar with nothing round it
+        const nocalMode = document.documentElement.dataset.nocal === '1' && !window.__calMeasuring;
+        const revealed = nocalMode && !!window.__calRevealed;
+        const blank = !!only || revealed;
 
         // The first page starts five weeks before the week of the first
         // answer, so that a new player opens on today with a little of the
@@ -493,7 +502,7 @@ function calendar() {
 
             // The next gift, small, on its day ahead. A gift to take is drawn
             // over the days instead, large -- see the button below.
-            if (!s.ready.length && rehearsal.gift === null && day === s.giftDay) {
+            if (!blank && !s.ready.length && rehearsal.gift === null && day === s.giftDay) {
                 cells.push(`<span class="cal-gift-try" data-day="${day}" style="${snap}display: grid; place-items: center; border-radius: 2.5px; font-size: 10px; line-height: 1; cursor: pointer;${ring}">🎁</span>`);
                 continue;
             }
@@ -501,7 +510,12 @@ function calendar() {
             let fill = day === s.today ? 'transparent' : c.empty;
             let ink = look.body;
 
-            if (day >= s.first && day <= s.today) {
+            if (blank) {
+                if (day === s.today) {
+                    fill = FACE.gold;
+                    ink = '#06281c';
+                }
+            } else if (day >= s.first && day <= s.today) {
                 if (n >= GOLD) {
                     fill = FACE.gold;
                     ink = '#06281c';
@@ -514,7 +528,7 @@ function calendar() {
                 }
             }
 
-            cells.push(`<span style="${snap}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; background: ${fill};${ring}"><span class="cal-date">${dateOf(day).getUTCDate()}</span></span>`);
+            cells.push(`<span${blank && day === s.today ? ' class="cal-today"' : ''} style="${snap}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; background: ${fill};${ring}"><span class="cal-date">${dateOf(day).getUTCDate()}</span></span>`);
         }
 
         // A month has the weeks whose last day is in it. Its name, turned, keeps
@@ -534,12 +548,15 @@ function calendar() {
         // A month with a single week here -- only ever the first or the last
         // -- goes unnamed: a turned name in eleven pixels is two letters of it.
         const year = dateOf(s.today).getUTCFullYear();
-        const labels = blocks.filter(block => block.rows > 1).map(block => {
+        const nowAt = dateOf(s.today);
+        const nowKey = nowAt.getUTCFullYear() * 12 + nowAt.getUTCMonth();
+        // The picture of the gift names the month of today alone (no other month, no year)
+        const labels = blocks.filter(block => block.rows > 1 && (!only || block.key === nowKey)).map(block => {
             const text = block.at.getUTCFullYear() === year ? monthName(block.at, 'long')
                 : `${monthName(block.at, 'short')} ’${String(block.at.getUTCFullYear()).slice(2)}`;
             const size = text.length > 9 ? 7.5 : text.length > 7 ? 8 : 9;
 
-            return `<span style="position: absolute; left: 0; top: calc(var(--pitch, 13px) * ${block.row}); width: 10px; height: calc(var(--pitch, 13px) * ${block.rows} - var(--gap, 2px));"><span style="position: sticky; top: 7px; display: block; width: 10px; height: calc(var(--pitch, 13px) * ${Math.min(4, block.rows)} - var(--gap, 2px)); overflow: hidden; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: ${size}px; font-weight: 700; line-height: 10px; color: ${look.body};">${esc(text)}</span></span>`;
+            return `<span${block.key === nowKey ? '' : ' data-extra'} style="position: absolute; left: 0; top: calc(var(--pitch, 13px) * ${block.row}); width: 10px; height: calc(var(--pitch, 13px) * ${block.rows} - var(--gap, 2px));"><span style="position: sticky; top: 7px; display: block; width: 10px; height: calc(var(--pitch, 13px) * ${Math.min(4, block.rows)} - var(--gap, 2px)); overflow: hidden; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: ${size}px; font-weight: 700; line-height: 10px; color: ${look.body};">${esc(text)}</span></span>`;
         }).join('');
 
         const arrow = (up, side) => `<svg class="cal-arrow ${up ? 'is-up' : 'is-down'}" width="10" height="7" viewBox="0 0 10 7" aria-hidden="true" style="${side}: 0; ${up ? 'top' : 'bottom'}: 0; fill: ${c.arrow};${side === 'left' ? ` background: ${look.ground};` : ''}"><path d="${up ? 'M5 1.5 8.5 5.5h-7z' : 'M1.5 1.5h7L5 5.5z'}" /></svg>`;
@@ -554,7 +571,10 @@ function calendar() {
         const n = s.count(s.today);
         const heading = n < PLAN ? tr('calMore', { n: PLAN - n }) : n < GOLD ? tr('calGold', { n: GOLD - n }) : tr('calGolden');
         // A rehearsal shows the nine segments full -- see rehearsal.
-        const trial = rehearsal.word && !(s.bank.pending > 0 && s.bank.offer.length > 0);
+        // The option 9.3, after the calendar has been given and before the first word is taken: the day's nine are full and the card jumps, waiting
+        // for the word (a press on the card gives the three to pick from, as in a rehearsal)
+        const giftWord = revealed && !window.__calBank;
+        const trial = giftWord || (rehearsal.word && !(s.bank.pending > 0 && s.bank.offer.length > 0));
         const segments = Array.from({ length: PLAN }, (_, i) => {
             const lit = trial ? FACE.done : n >= PLAN ? (i < n - PLAN ? FACE.gold : FACE.done) : (i < n ? FACE.done : c.unlit);
 
@@ -575,9 +595,10 @@ function calendar() {
         const b = s.bank;
 
         // The rehearsal's words after the bank's own, never struck.
-        const shown = b.words.concat(rehearsal.words);
+        // In 9.3 the bank is empty when it comes: the words it has are the ones taken here
+        const shown = revealed ? rehearsal.words.slice() : b.words.concat(rehearsal.words);
         const word = (w, i) => {
-            const off = i < b.words.length && i >= b.words.length - b.struck;
+            const off = !revealed && i < b.words.length && i >= b.words.length - b.struck;
 
             return `<button type="button" class="cal-word bubble-uneven" style="box-sizing: border-box; flex: none; height: 21px; display: inline-grid; justify-items: center; align-items: center; --bubble: ${off ? c.off : c.word}; color: ${off ? look.body : '#26343c'}; padding: 3px 8px; border: none; background: transparent; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2; cursor: pointer; scroll-snap-align: start;${off ? ` text-decoration: line-through; text-decoration-color: ${c.coral}; text-decoration-thickness: 2px;` : ''}"><span style="grid-area: 1 / 1;">${esc(w.original)}</span><span style="grid-area: 1 / 1; visibility: hidden;">${esc(w.translation)}</span></button>`;
         };
@@ -596,7 +617,9 @@ function calendar() {
         // other cards of the strip (the strip stands the card in the middle of that height). On the left the nine segments round the word
         // it earns, grown to the size of the card; on the right the heading, large, and under it the two counters as two pills (the
         // words right today and the mistakes). Nothing here is pressed but the bonus word
-        if (document.documentElement.dataset.nocal === '1' && !window.__calMeasuring) {
+        // The option 9.3 of the mockup: the card starts as the day alone; a press on it gives the calendar (openReveal), after which the
+        // card is the one of 9.1 -- the calendar at the left, the day smaller at the right -- but with no bank yet
+        if (nocalMode && !revealed && !only) {
             const pill = (text, colour) => `<span style="display: inline-block; padding: 4px 11px; border-radius: 999px; background: ${c.slot}; font-size: 13px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>`;
             const ring = segments.replace(/stroke-width="6"/g, 'stroke-width="4.6"');
             const bonusButton = ready
@@ -604,19 +627,19 @@ function calendar() {
                 : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'}; cursor: pointer;">${earned ? '✓' : '?'}</button>`;
 
             return `<div style="width: 100%; display: flex; gap: 18px; align-items: center; padding-right: 3.6px;">
-                <span style="flex: none; position: relative; width: 94px; height: 75px; display: grid; place-items: center;">
+                <span data-flip="ring" style="flex: none; position: relative; width: 94px; height: 75px; display: grid; place-items: center;">
                     <svg width="94" height="75" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${ring}</svg>
                     <span style="display: inline-block; transform: scale(1.6);">${bonusButton}</span>
                 </span>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
-                    <h2 style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
-                    <span style="display: inline-flex; gap: 8px; white-space: nowrap;">${pill('✓ ' + Math.min(n, 999), c.mint)}${pill('✕ ' + s.wrong, c.coral)}</span>
+                    <h2 data-flip="head" style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
+                    <span data-flip="pills" style="display: inline-flex; gap: 8px; white-space: nowrap;">${pill('✓ ' + Math.min(n, 999), c.mint)}${pill('✕ ' + s.wrong, c.coral)}</span>
                 </div>
             </div>`;
         }
 
-        return `<div style="display: flex; gap: 12px; align-items: stretch; padding-right: 3.6px;">
-                <div style="flex: none; position: relative; left: -3.6px;">
+        // blank: the first day with the calendar (9.3), so the three figures are one each
+        const leftCol = `<div data-flip="cal" style="flex: none; position: relative; left: -3.6px;">
                     <div style="position: relative;">
                         <div class="cal-scroll" data-open="${open}" style="height: calc(var(--pitch, 13px) * ${PAGE} - var(--gap, 2px)); overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
                             <div style="position: relative; display: flex; gap: 3px;">
@@ -624,14 +647,19 @@ function calendar() {
                                 <div class="cal-grid" style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: var(--week, ${WEEK}px); gap: var(--gap, ${GAP}px) 2px; align-content: start;">${cells.join('')}</div>
                             </div>
                         </div>
-                        ${arrow(true, 'left')}${arrow(false, 'left')}
-                        ${s.ready.length || rehearsal.gift !== null ? `<button type="button" class="cal-gift" data-day="${s.ready.length ? s.ready[0] : rehearsal.gift}"${s.ready.length ? '' : ' data-trial="1"'} aria-label="${esc(tr('calGift'))}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">🎁</button>` : ''}
+                        ${only ? '' : arrow(true, 'left') + arrow(false, 'left')}
+                        ${!blank && (s.ready.length || rehearsal.gift !== null) ? `<button type="button" class="cal-gift" data-day="${s.ready.length ? s.ready[0] : rehearsal.gift}"${s.ready.length ? '' : ' data-trial="1"'} aria-label="${esc(tr('calGift'))}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">🎁</button>` : ''}
                     </div>
-                    <div style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">
-                        ${stat('cal-total', 'prev', s.total, tr('calTotal'), c.mint)}${stat('cal-record', 'play', s.record, tr('calRecord'), c.gold)}${stat('cal-streak', 'next', s.streak, tr('calStreak'), c.coral)}
-                    </div>
-                </div>
-                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: -3.6px;">
+                    ${only ? '' : `<div data-extra style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">
+                        ${stat('cal-total', 'prev', blank ? 1 : s.total, tr('calTotal'), c.mint)}${stat('cal-record', 'play', blank ? 1 : s.record, tr('calRecord'), c.gold)}${stat('cal-streak', 'next', blank ? 1 : s.streak, tr('calStreak'), c.coral)}
+                    </div>`}
+                </div>`;
+
+        if (only) return leftCol;
+
+        return `<div style="display: flex; gap: 12px; align-items: stretch; padding-right: 3.6px; width: 100%; min-width: 0; box-sizing: border-box;">
+                ${leftCol}
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: -3.6px;${revealed && !window.__calBank ? ' justify-content: center;' : ''}">
                     ${document.documentElement.dataset.calold === '1' ? `
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 64px;">
                         <div style="min-width: 0;"><h2 style="margin: 0; font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2></div>
@@ -645,22 +673,22 @@ function calendar() {
                     </div>
                     ` : `
                     <div style="display: flex; align-items: center; gap: 13px; height: 64px;">
-                        <span style="flex: none; position: relative; width: 62px; height: 50px; display: grid; place-items: center;">
+                        <span data-flip="ring" style="flex: none; position: relative; width: 62px; height: 50px; display: grid; place-items: center;">
                             <svg width="62" height="50" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments.replace(/stroke-width="6"/g, 'stroke-width="4.8"')}</svg>
                             <span style="display: inline-block; transform: scale(1.12);">${bonusBtn}</span>
                         </span>
                         <div style="min-width: 0; display: flex; flex-direction: column; gap: 7px;">
-                            <h2 style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
-                            <span style="display: inline-flex; gap: 6px; white-space: nowrap;">${pillMark('✓ ' + Math.min(n, 999), c.mint)}${pillMark('✕ ' + s.wrong, c.coral)}</span>
+                            <h2 data-flip="head" style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
+                            <span data-flip="pills" style="display: inline-flex; gap: 6px; white-space: nowrap;">${pillMark('✓ ' + Math.min(n, 999), c.mint)}${pillMark('✕ ' + s.wrong, c.coral)}</span>
                         </div>
                     </div>
                     `}
-                    <div class="cal-bank" style="position: relative; margin-top: 10px;">
+                    ${revealed && !window.__calBank ? '' : `<div class="cal-bank" style="position: relative; margin-top: 10px;">
                         <span style="position: absolute; inset: -5px -6px; border: 1.5px dashed ${c.dash}; border-radius: 11px; pointer-events: none;"></span>
                         <div class="bank-scroll" style="display: flex; flex-wrap: wrap; gap: 5px 4px; align-content: flex-start; height: 47px; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">${shown.map(word).join('')}${place.repeat(Math.max(0, PLAN - shown.length))}${add}</div>
                         ${arrow(true, 'right')}${arrow(false, 'right')}
                         <div class="cal-bank-hint" hidden style="position: absolute; right: -6px; top: calc(100% + 9px); z-index: 6; max-width: 210px; padding: 6px 9px; border-radius: 9px; background: ${c.pop}; border: 1px solid ${c.dash}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font-size: 11.5px; font-weight: 600; line-height: 1.3; color: ${look.heading};">${esc(tr('bankNeed', { n: Math.max(1, PLAN - b.ready) }))}</div>
-                    </div>
+                    </div>`}
                 </div>
             </div>`;
     }
@@ -669,6 +697,9 @@ function calendar() {
     function hints(box, wrap) {
         const up = wrap.querySelector('.cal-arrow.is-up');
         const down = wrap.querySelector('.cal-arrow.is-down');
+
+        // The picture of the gift has no arrows
+        if (!up || !down) return () => {};
 
         return () => {
             up.classList.toggle('is-on', box.scrollTop > 1);
@@ -988,6 +1019,53 @@ function calendar() {
         });
     }
 
+    // The bank comes into the card (9.3), in two parts. First (growBank, when the word sets off): the bank is drawn, but none of it is shown --
+    // its frame, its places and Add are held back -- while the day's ring, heading and counters, which stood in the middle of the card while there
+    // was no bank, rise to the top of the right column; `was` holds where they stood. Then (revealBank, when the word has landed in its place):
+    // the frame grows round the word, and the places and Add come after it one by one
+    const bankParts = () => {
+        const bankBox = document.querySelector('.onb-card .cal-bank');
+        if (!bankBox) return null;
+
+        return { frame: bankBox.firstElementChild, places: [...bankBox.querySelectorAll('.cal-place')], add: bankBox.querySelector('.cal-bank-add') };
+    };
+
+    function growBank(was, scale) {
+        const parts = bankParts();
+
+        if (parts) [parts.frame, ...parts.places, parts.add].forEach((el) => { if (el) el.style.opacity = '0'; });
+
+        document.querySelectorAll('.onb-card [data-flip]').forEach((el) => {
+            const old = was[el.dataset.flip];
+            const now = el.getBoundingClientRect();
+            if (!old || el.dataset.flip === 'cal' || !now.width) return;
+
+            el.animate([
+                { transform: `translate(${(old.left - now.left) / scale}px, ${(old.top - now.top) / scale}px)` },
+                { transform: 'none' }
+            ], { duration: 520, easing: 'cubic-bezier(0.3, 1.1, 0.4, 1)' });
+        });
+    }
+
+    function revealBank() {
+        const parts = bankParts();
+        if (!parts) return;
+
+        const ease = 'cubic-bezier(0.3, 1.2, 0.5, 1)';
+
+        // The frame grows from the word outwards
+        parts.frame.style.opacity = '';
+        parts.frame.style.transformOrigin = '0 50%';
+        parts.frame.animate([{ opacity: 0, transform: 'scaleX(0.15)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease, fill: 'backwards' });
+
+        // And the places after it, one by one, Add the last
+        [...parts.places, parts.add].forEach((el, i) => {
+            if (!el) return;
+            el.style.opacity = '';
+            el.animate([{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 260 + i * 70, easing: ease, fill: 'backwards' });
+        });
+    }
+
     /*
      * The three words to pick from. The card flies out of its place and opens
      * into a window over the page, the three words in it as bubbles of a set
@@ -1075,13 +1153,25 @@ function calendar() {
             finish();
         };
 
-        // One taken: into the journal, and flown into the bank's first place,
-        // or into the bank where none shows.
+        // One taken: into the journal, and flown into the bank. The bank is drawn again at once, with the word in it but not shown, and the word
+        // that was pressed goes to where the bank has put it: it is the same card, which shrinks to the card of the bank on the way (the
+        // translation folds away, the type gets smaller, the colour turns into the bank's), and takes the place of the hidden one without a break.
+        // Where the place is is asked for on every frame: the bank scrolls and grows while the word is on its way
         const take = async (word) => {
             if (done) return;
             done = true;
 
             const chosen = bank.offer.find(w => w.original === word.dataset.word);
+
+            // The first word of the bank (9.3): the bank comes with it
+            const firstBank = trial && !!window.__calRevealed && !window.__calBank;
+            const wasAt = {};
+
+            if (firstBank) document.querySelectorAll('.onb-card [data-flip]').forEach((el) => { wasAt[el.dataset.flip] = el.getBoundingClientRect(); });
+
+            // Where the bank stood scrolled: the bank is drawn again with the word in it, and it is to stand where it stood, not at its start
+            const oldBank = document.querySelector('.onb-card .bank-scroll');
+            const keepLeft = oldBank ? oldBank.scrollLeft : 0;
 
             if (trial) {
                 rehearsal.word = false;
@@ -1090,32 +1180,149 @@ function calendar() {
                 await takeWord(chosen, bank.offer);
             }
 
-            const box = document.querySelector('.bank-scroll');
-            const slot = box && [...box.querySelectorAll('.cal-place')].find(el => {
-                const r = el.getBoundingClientRect();
-                const b = box.getBoundingClientRect();
-                return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
-            });
-            const target = (slot || box);
-            const from = word.getBoundingClientRect();
+            if (firstBank) {
+                window.__calBank = true;
+                (window.__onbRepaint || redraw)();
+                growBank(wasAt, scale);
+            } else if (trial) {
+                redraw();
+            } else {
+                changed();
+            }
 
+            // The card of the word in the bank: the last one of it
+            const chipNow = () => {
+                const box = document.querySelector('.onb-card .bank-scroll') || document.querySelector('.bank-scroll');
+                const chips = box ? box.querySelectorAll('.cal-word') : [];
+                return chips.length ? chips[chips.length - 1] : null;
+            };
+            // The drawn-again bank stands where the old one stood. If the place of the new word is out of sight there (scrolled away, or past
+            // the edge), it is scrolled to first, and the word is brought to the place in the time that takes. Done once for each bank drawn
+            let seenBank = null;
+            let FLY = 560;
+            const settleBank = () => {
+                const box = document.querySelector('.onb-card .bank-scroll');
+                if (!box || box === seenBank || firstBank) return;
+
+                seenBank = box;
+                box.dataset.rowed = '1';
+                box.scrollLeft = keepLeft;
+
+                const chip = chipNow();
+                if (!chip || !window.__bankGlide) return;
+
+                const a = chip.getBoundingClientRect();
+                const b = box.getBoundingClientRect();
+
+                if (a.left >= b.left - 1 && a.right <= b.right + 1) return;
+
+                FLY = 860;
+                window.__bankGlide(box, () => {
+                    const now = chipNow();
+                    const edge = now ? now.nextElementSibling || now : null;
+                    return edge ? Math.max(0, box.scrollLeft + edge.getBoundingClientRect().right - box.getBoundingClientRect().right) : box.scrollWidth;
+                });
+            };
+
+            settleBank();
+
+            const from = word.getBoundingClientRect();
+            const ghost = word.cloneNode(true);
+            const [original, translation] = ghost.children;
+            const natural = translation.offsetHeight;
+            const startFont = parseFloat(getComputedStyle(word.firstElementChild).fontSize);
+            const startPad = [6.8, 13];
+
+            ghost.style.cssText += `; position: fixed; z-index: 70; margin: 0; box-sizing: border-box; overflow: hidden; justify-content: center; pointer-events: none; animation: none; left: ${from.left / scale}px; top: ${from.top / scale}px; width: ${from.width / scale}px; height: ${from.height / scale}px;`;
+            translation.style.overflow = 'hidden';
+            document.body.append(ghost);
             word.style.animation = 'none';
+            word.style.visibility = 'hidden';
             words.filter(w => w !== word).forEach(w => w.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.8)' }], { duration: 200, fill: 'forwards' }));
             panel.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)', boxShadow: 'none' }], { duration: 260, fill: 'forwards' });
             veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 420, fill: 'forwards' });
 
-            if (target) {
-                const to = target.getBoundingClientRect();
-                await word.animate([{ transform: 'none' }, {
-                    transform: `translate(${(to.left + to.width / 2 - from.left - from.width / 2) / scale}px, ${(to.top + to.height / 2 - from.top - from.height / 2) / scale}px) scale(${Math.max(0.35, to.height / from.height)})`,
-                    opacity: 0.85
-                }], { duration: 480, easing: 'cubic-bezier(0.5, 0, 0.3, 1)', fill: 'forwards' }).finished;
+            // The card of the new word in the bank is, until the word lands, the empty place it takes: a place's width and colour, with the word in it
+            // not shown. It stretches to the width of the word while the word comes, and the cards after it move over with it (the bank had
+            // jumped to the new widths all at once). The first word of the bank has no place before it and is only held back
+            const SLOT = 36;
+            const stand = (chip) => {
+                chip.__stood = true;
+                const natural = chip.getBoundingClientRect().width / scale;
+
+                // What the card had of its own is kept to be put back: its colour (set in its style) and the translation, which is hidden
+                // under the word until a press
+                chip.__own = { bubble: chip.style.getPropertyValue('--bubble'), seen: [...chip.children].map((el) => el.style.visibility) };
+                chip.style.setProperty('--bubble', c.slot);
+                chip.style.overflow = 'hidden';
+                [...chip.children].forEach((el) => { el.style.visibility = 'hidden'; });
+                chip.__grow = chip.animate([{ width: `${SLOT}px` }, { width: `${natural}px` }], { duration: FLY * 0.8, easing: 'cubic-bezier(0.3, 0.9, 0.4, 1)', fill: 'both' });
+            };
+            const unstand = (chip) => {
+                if (chip.__grow) chip.__grow.cancel();
+                chip.__grow = null;
+                if (chip.__own.bubble) chip.style.setProperty('--bubble', chip.__own.bubble);
+                else chip.style.removeProperty('--bubble');
+                chip.style.overflow = '';
+                [...chip.children].forEach((el, i) => { el.style.visibility = chip.__own.seen[i]; });
+            };
+            const t0 = performance.now();
+            const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+            const mix = (a, b, p) => `color-mix(in srgb, ${a} ${(1 - p) * 100}%, ${b} ${p * 100}%)`;
+            let last = from;
+
+            await new Promise((resolve) => {
+                const frame = (now) => {
+                    const t = Math.min(1, (now - t0) / FLY);
+                    const p = ease(t);
+                    settleBank();
+
+                    const chip = chipNow();
+
+                    if (chip) {
+                        if (firstBank) chip.style.visibility = 'hidden';
+                        else if (!chip.__stood) stand(chip);
+
+                        const at = chip.getBoundingClientRect();
+                        const view = chip.closest('.bank-scroll').getBoundingClientRect();
+
+                        // While the place is out of the bank's window the word makes for the nearest point of it, and meets the place as the scroll
+                        // brings it in
+                        last = { left: Math.min(Math.max(at.left, view.left), Math.max(view.left, view.right - at.width)), top: at.top, width: at.width, height: at.height };
+                    }
+
+                    const left = from.left + (last.left - from.left) * p;
+                    const top = from.top + (last.top - from.top) * p;
+                    const width = from.width + (last.width - from.width) * p;
+                    const height = from.height + (last.height - from.height) * p;
+
+                    ghost.style.left = `${left / scale}px`;
+                    ghost.style.top = `${top / scale}px`;
+                    ghost.style.width = `${width / scale}px`;
+                    ghost.style.height = `${height / scale}px`;
+                    ghost.style.padding = `${startPad[0] + (3 - startPad[0]) * p}px ${startPad[1] + (8 - startPad[1]) * p}px`;
+                    ghost.style.gap = `${2.6 * (1 - p)}px`;
+                    ghost.style.setProperty('--bubble', mix(stone.fill, c.word, p));
+                    original.style.fontSize = `${startFont + (11 - startFont) * p}px`;
+                    original.style.color = mix(stone.ink, '#26343c', p);
+                    translation.style.maxHeight = `${natural * (1 - p)}px`;
+                    translation.style.opacity = String(Math.max(0, 1 - p * 1.7));
+
+                    if (t < 1) requestAnimationFrame(frame);
+                    else resolve();
+                };
+
+                requestAnimationFrame(frame);
+            });
+
+            const chip = chipNow();
+            if (chip) {
+                chip.style.visibility = '';
+                if (chip.__stood) unstand(chip);
             }
-
+            ghost.remove();
+            if (firstBank) revealBank();
             finish();
-
-            if (trial) redraw();
-            else changed();
         };
 
         const onKey = (event) => {
@@ -1131,6 +1338,176 @@ function calendar() {
         });
     }
 
+    // The words under the calendar that the gift shows, in every language of the interface (put into the app's table once, and read by tr()
+    // like any other string)
+    const REVEAL_TEXT = {
+        en: 'You got a calendar to track your progress',
+        ru: 'Вы получили календарь для отслеживания прогресса',
+        uk: 'Ви отримали календар для відстеження прогресу',
+        es: 'Has recibido un calendario para seguir tu progreso',
+        fr: 'Tu as reçu un calendrier pour suivre ta progression',
+        de: 'Du hast einen Kalender erhalten, um deinen Fortschritt zu verfolgen',
+        it: 'Hai ricevuto un calendario per tenere traccia dei progressi',
+        pt: 'Você recebeu um calendário para acompanhar o seu progresso',
+        nl: 'Je hebt een kalender gekregen om je voortgang bij te houden',
+        pl: 'Otrzymujesz kalendarz do śledzenia postępów',
+        tr: 'İlerlemeni takip etmek için bir takvim kazandın',
+        ja: '進捗を記録するカレンダーを手に入れました',
+        ko: '진행 상황을 기록하는 달력을 받았습니다',
+        zh: '你获得了一个用来追踪进度的日历',
+        vi: 'Bạn đã nhận được lịch để theo dõi tiến trình'
+    };
+
+    // The line under the picture of the calendar that is given, likewise
+    const REVEAL_TEXT2 = {
+        en: 'This day has made it into history!',
+        ru: 'Этот день попал в историю!',
+        uk: 'Цей день потрапив в історію!',
+        es: '¡Este día ha pasado a la historia!',
+        fr: 'Ce jour est entré dans l’histoire !',
+        de: 'Dieser Tag ist in die Geschichte eingegangen!',
+        it: 'Questo giorno è entrato nella storia!',
+        pt: 'Este dia entrou para a história!',
+        nl: 'Deze dag is in de geschiedenis gegaan!',
+        pl: 'Ten dzień przeszedł do historii!',
+        tr: 'Bu gün tarihe geçti!',
+        ja: 'この日は歴史に刻まれました！',
+        ko: '이 날은 역사에 남았습니다!',
+        zh: '这一天载入了历史！',
+        vi: 'Ngày này đã đi vào lịch sử!'
+    };
+
+    /*
+     * The calendar as a gift (the option 9.3 of the mockup, where the card starts as the day alone). A press on the card sends the
+     * calendar out of it to the middle of the screen, grown, with a line under it; a press anywhere then puts it where it lives: it flies
+     * there, and the day shrinks and moves to the right of it, into the card of 9.1 (without the bank, which comes later).
+     *
+     * The card is drawn again for the landing, and what moves is found by data-flip: the new elements start from where the old ones stood
+     * (and the calendar from where it hung on the screen) and come to their places. Over the whole page, in the body, as openPick is.
+     */
+    function openReveal(from) {
+        if (document.querySelector('.cal-reveal-veil') || !drawn) return;
+
+        // The sound of an achievement (the page's: it is the same for the signs of the bar)
+        if (window.__achieveSound) window.__achieveSound();
+
+        if (typeof UI_STRINGS !== 'undefined' && !UI_STRINGS.en.calReveal) {
+            Object.keys(REVEAL_TEXT).forEach((tag) => {
+                if (UI_STRINGS[tag]) { UI_STRINGS[tag].calReveal = REVEAL_TEXT[tag]; UI_STRINGS[tag].calReveal2 = REVEAL_TEXT2[tag]; }
+            });
+        }
+
+        const look = drawn.look;
+        const c = COLOURS[look.dark ? 'dark' : 'light'];
+        const scale = appScale();
+        const BIG = 1.7;
+        const veil = document.createElement('div');
+        const title = `margin: 0; font-size: 23px; font-weight: 900; line-height: 1.15; letter-spacing: -0.02em; text-align: center; text-wrap: balance; color: ${look.heading};`;
+        const note = `margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; text-align: center; text-wrap: balance; color: ${look.body};`;
+
+        // One plate holds the line above the calendar, the calendar and the line under it, so that the words are not lost on the veil
+        veil.className = 'cal-reveal-veil';
+        veil.style.cssText = `position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: ${look.dark ? 'rgba(3, 14, 21, 0.55)' : 'rgba(21, 48, 64, 0.3)'};`;
+        veil.innerHTML = `<div class="cal-reveal-plate" style="box-sizing: border-box; width: 310px; max-width: calc(100% - 28px); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 22px 24px; border-radius: 26px; background: linear-gradient(165deg, ${look.dark ? '#16405a' : '#fffdf8'}, ${look.ground} 60%); border: 1px solid ${c.dash}; box-shadow: 0 0 0 1px ${FACE.gold}40, 0 0 50px ${FACE.gold}33, 0 24px 60px rgba(0, 0, 0, 0.45); pointer-events: none;">
+                <span style="display: flex; align-items: center; gap: 10px;">${SPARK(15, FACE.gold)}${SPARK(26, FACE.gold)}${SPARK(15, FACE.gold)}</span>
+                <p class="cal-reveal-top" style="${title}">${esc(tr('calReveal2', undefined, REVEAL_TEXT2.en))}</p>
+                <div class="cal-reveal-frame" style="padding: 16px 18px; border-radius: 18px; border: 2px solid ${FACE.gold}; background: ${look.dark ? 'rgba(3, 14, 21, 0.28)' : 'rgba(168, 118, 0, 0.06)'}; box-shadow: 0 0 22px ${FACE.gold}30, inset 0 0 18px ${FACE.gold}12;">
+                    <div class="cal-reveal-fly" style="position: relative;"><div class="cal-reveal-cal" style="position: absolute; left: 0; top: 0; transform-origin: 0 0; scale: ${BIG};">${html(look, true)}</div></div>
+                </div>
+                <p class="cal-reveal-bottom" style="${note}">${esc(tr('calReveal', undefined, REVEAL_TEXT.en))}</p>
+            </div>`;
+        document.body.append(veil);
+
+        const plate = veil.querySelector('.cal-reveal-plate');
+        const fly = veil.querySelector('.cal-reveal-fly');
+        const cal = veil.querySelector('.cal-reveal-cal');
+
+        // The calendar takes its place in the layout at the size it has when grown (it is laid out small and scaled)
+        fly.style.width = `${cal.offsetWidth * BIG}px`;
+        fly.style.height = `${cal.offsetHeight * BIG}px`;
+
+        const box = cal.querySelector('.cal-scroll');
+        if (box) mountDays(box, cal);
+
+        // Out of the card: the plate from where the button is, small and not there yet, to the middle of the screen
+        const start = from.getBoundingClientRect();
+        const end = plate.getBoundingClientRect();
+        const dx = (start.left + start.width / 2 - end.left - end.width / 2) / scale;
+        const dy = (start.top + start.height / 2 - end.top - end.height / 2) / scale;
+        const small = Math.max(0.1, start.width / end.width);
+
+        veil.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, {}], { duration: 320 });
+        plate.animate([
+            { transform: `translate(${dx}px, ${dy}px) scale(${small})`, opacity: 0 },
+            { opacity: 1, offset: 0.25 },
+            { transform: 'none', opacity: 1 }
+        ], { duration: 560, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
+
+        let landed = false;
+
+        const land = () => {
+            if (landed) return;
+            landed = true;
+            document.removeEventListener('keydown', onKey);
+
+            // Where everything stands now: the elements of the day in the card, the calendar in the air
+            const was = {};
+            document.querySelectorAll('.onb-card [data-flip]').forEach((el) => { was[el.dataset.flip] = el.getBoundingClientRect(); });
+            was.cal = cal.querySelector('[data-flip="cal"]').getBoundingClientRect();
+
+            // The picture of the calendar leaves the plate (it flies on in the card, below); the plate with its words stays where it hung and fades
+            fly.style.visibility = 'hidden';
+            plate.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+
+            // The card is drawn as the card of 9.1 without the bank, at once
+            window.__calRevealed = true;
+            (window.__onbRepaint || redraw)();
+
+            const duration = 620;
+            const easing = 'cubic-bezier(0.3, 1.1, 0.4, 1)';
+
+            document.querySelectorAll('.onb-card [data-flip]').forEach((el) => {
+                const old = was[el.dataset.flip];
+                const now = el.getBoundingClientRect();
+                if (!old || !now.width || !now.height) return;
+
+                // The picture of the calendar is shorter than the calendar (the figures are not in it): the same scale on both axes
+                const down = old.width / now.width;
+
+                el.style.transformOrigin = '0 0';
+                el.animate([
+                    { transform: `translate(${(old.left - now.left) / scale}px, ${(old.top - now.top) / scale}px) scale(${down}, ${el.dataset.flip === 'cal' ? down : old.height / now.height})` },
+                    { transform: 'none' }
+                ], { duration, easing });
+            });
+
+            // What the calendar has that the picture had not -- the figures under it, the names of the other months -- comes in as it lands
+            document.querySelectorAll('.onb-card [data-extra]').forEach((el) => {
+                el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
+            });
+
+            // The dates stay in the cells for a moment after it has landed, and then go out: the cells stay, and today
+            const landedBox = document.querySelector('.onb-card .cal-scroll');
+            if (landedBox) {
+                landedBox.classList.add('cal-show-dates');
+                setTimeout(() => {
+                    landedBox.classList.add('cal-fade-dates');
+                    landedBox.classList.remove('cal-show-dates');
+                    setTimeout(() => landedBox.classList.remove('cal-fade-dates'), 700);
+                }, 700);
+            }
+
+            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 420, fill: 'forwards' }).finished.then(() => veil.remove(), () => veil.remove());
+        };
+
+        const onKey = (event) => {
+            if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') land();
+        };
+
+        document.addEventListener('keydown', onKey);
+        veil.addEventListener('click', land);
+    }
+
     function mount(root) {
         if (!drawn) return;
 
@@ -1140,14 +1517,34 @@ function calendar() {
         const bank = root.querySelector('.bank-scroll');
         if (bank) mountBank(bank);
 
+        // The card of the day alone (the option 9.3): any press on it gives the calendar, in place of the three words
+        const plain = document.documentElement.dataset.nocal === '1' && !window.__calRevealed && !root.querySelector('.cal-scroll');
         const bonus = root.querySelector('.cal-bonus');
-        if (bonus) bonus.addEventListener('click', () => openPick(bonus));
-
         const tryWord = root.querySelector('.cal-bonus-try');
-        if (tryWord) tryWord.addEventListener('click', () => {
-            rehearsal.word = true;
-            redraw();
-        });
+
+        // The calendar is given, the bank is not yet there: a press on the card (not on the calendar) gives the three words, and the one taken
+        // flies to the card and the bank grows from it (see openPick)
+        const afterGift = document.documentElement.dataset.nocal === '1' && !!window.__calRevealed && !window.__calBank && !!root.querySelector('.cal-scroll');
+
+        if (plain && (bonus || tryWord)) {
+            const card = root.firstElementChild;
+            card.style.cursor = 'pointer';
+            card.addEventListener('click', () => openReveal(bonus || tryWord));
+        } else if (afterGift && bonus) {
+            const card = root.firstElementChild;
+            card.style.cursor = 'pointer';
+            card.addEventListener('click', (event) => {
+                if (event.target.closest('[data-cal], .cal-scroll, .cal-arrow')) return;
+                openPick(bonus);
+            });
+        } else {
+            if (bonus) bonus.addEventListener('click', () => openPick(bonus));
+
+            if (tryWord) tryWord.addEventListener('click', () => {
+                rehearsal.word = true;
+                redraw();
+            });
+        }
 
         const tryGift = root.querySelector('.cal-gift-try');
         if (tryGift) tryGift.addEventListener('click', () => {
@@ -1163,6 +1560,8 @@ function calendar() {
     calendar.gensLeft = gensLeft;
     calendar.html = html;
     calendar.mount = mount;
+    // 9.3 starts over: no word taken in the rehearsal remains in the bank
+    calendar.reset = () => { rehearsal.word = false; rehearsal.words = []; };
     calendar.onChanged = (then) => { changed = then; };
     calendar.onRedraw = (then) => { redraw = then; };
     calendar.weekStartFor = weekStartFor;
