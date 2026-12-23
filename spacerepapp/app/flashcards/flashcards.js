@@ -1017,12 +1017,16 @@ function flashcards(container) {
     }
 
     /*
-     * The count on a box, `ready/total`, as a paper tag (the owner, 21
-     * November 2026: craftier than the round pill it was): cut to a point at
-     * the left with a hole punched in it, drawn round in the box's line,
-     * on cream paper -- mustard paper while cards are ready (the owner, 22
-     * November 2026; green until then) -- and hung a little askew, each box
-     * its own way.
+     * The count on a box as a paper tag (the owner, 21 November 2026:
+     * craftier than the round pill it was): cut to a point at the left with a
+     * hole punched in it, drawn round in the box's line, on cream paper, and
+     * hung a little askew, each box its own way.
+     *
+     * How many cards the box holds, and that only, on the same paper whatever
+     * it holds (the owner's mockup "таблички в коробках", 20 December 2026):
+     * how many of them are ready is said by the red tab standing up out of
+     * the box (see tabHtml). Until then the tag read `ready/total`, on
+     * mustard paper while cards were ready (22 November 2026; green before).
      *
      * The ink round it is the tag itself one pixel larger behind the paper:
      * a CSS border cannot follow the cut point, and a clip-path cuts a
@@ -1030,17 +1034,193 @@ function flashcards(container) {
      */
     function countTag(n, info) {
         const p = boxTone(n, info);
-        const ready = info.ready > 0;
-        const [top, foot] = ready ? p.tagReady : p.tag;
+        const [top, foot] = p.tag;
         const tip = 5.5;
         const cut = (point, shoulder) => `polygon(${shoulder}px 0, 100% 0, 100% 100%, ${shoulder}px 100%, ${point}px 50%)`;
         const tilt = (((n * 37) % 7) - 3) * 0.6;
 
         return `<span style="display: inline-flex; padding: 1px; background: ${p.boxLine}; clip-path: ${cut(0, tip)}; -webkit-clip-path: ${cut(0, tip)}; transform: rotate(${tilt}deg);">`
-            + `<span style="position: relative; display: inline-flex; align-items: baseline; padding: 1.8px 4.4px 1.6px ${tip + 4.2}px; background: linear-gradient(180deg, ${top}, ${foot}); color: ${ready ? p.tagReadyInk : p.tagInk}; clip-path: ${cut(0.4, tip - 0.6)}; -webkit-clip-path: ${cut(0.4, tip - 0.6)}; white-space: nowrap; font-variant-numeric: tabular-nums;">`
+            + `<span style="position: relative; display: inline-flex; align-items: baseline; padding: 1.8px 4.4px 1.6px ${tip + 4.2}px; background: linear-gradient(180deg, ${top}, ${foot}); color: ${p.tagInk}; clip-path: ${cut(0.4, tip - 0.6)}; -webkit-clip-path: ${cut(0.4, tip - 0.6)}; white-space: nowrap; font-variant-numeric: tabular-nums;">`
             + `<span style="position: absolute; left: ${tip - 1.4}px; top: 50%; width: 3.2px; height: 3.2px; margin-top: -1.6px; box-sizing: border-box; border-radius: 50%; background: ${p.kraftMid}; border: 0.8px solid ${p.boxLine};"></span>`
-            + `<span>${info.ready}</span><span style="opacity: 0.7;">/${info.total}</span>`
+            + `<span>${info.total}</span>`
             + `</span></span>`;
+    }
+
+    /*
+     * ---- The tab of a box with cards ready ----
+     *
+     * A red index tab standing up out of the cards at the right of the box,
+     * with how many of them are ready on it: which boxes have something to
+     * repeat, and how much, at a glance across the shelf (the owner's mockup
+     * "таблички в коробках", 20 December 2026 -- its paper tabs on the right,
+     * turned up out of the box with two bounces, at twice the speed, one wind
+     * for them all).
+     *
+     * It stands in the opening, so the front's top edge cuts it: the clip
+     * round it ends there, and the tab runs on below by TAB_FOOT, so that a
+     * turn about its foot never shows where it ends. Each box's tab sits and
+     * leans its own way, as tabs in a real stack do -- by the box's number,
+     * so that it stays put however often the shelf is drawn (the mockup drew
+     * them anew at every load).
+     *
+     * Not a part of the box's drawing (boxParts), and kept through its
+     * redraws (refreshBoxes): the number going down after every card is a
+     * figure changed in place, not a box drawn again, and a tab half way
+     * through its turn goes on turning.
+     */
+    const TAB_W = 28;
+    const TAB_FOOT = 14;
+    const TAB_TONE = { top: '#e8483c', foot: '#c22f27', line: '#7d1d18' };
+
+    // Where the tab of box `n` stands: its width -- more for three figures, as box 1 of a big set may hold -- how far
+    // right of the box's middle, its right side kept off the box's, and how far it leans
+    function tabPlace(n, ready, L) {
+        const w = TAB_W + Math.max(0, String(ready).length - 2) * 10;
+        const x = Math.min(20 + (n * 3) % 8, L.w / 2 - w / 2 - 3);
+        return { w, x, lean: ((n * 7) % 9 - 4) * 0.9 };
+    }
+
+    function tabHtml(n, ready, L) {
+        const { w, x, lean } = tabPlace(n, ready, L);
+        return `<span class="flashcards-tab-clip" style="position: absolute; left: 0; right: 0; top: 0; height: ${L.frontTop + 0.6}px; overflow: hidden; pointer-events: none;">`
+            + `<span class="flashcards-tab" data-lean="${lean}" style="position: absolute; left: 50%; margin-left: ${x - w / 2}px; top: ${L.rimTop + 2}px; width: ${w}px; height: ${L.frontTop - L.rimTop - 1.4 + TAB_FOOT}px; box-sizing: border-box; padding-top: 5px; display: flex; justify-content: center; border: 1px solid ${TAB_TONE.line}; border-bottom: none; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, ${TAB_TONE.top}, ${TAB_TONE.foot}); color: #fff; font-size: 17px; font-weight: 800; line-height: 1; transform: rotate(${lean}deg); transform-origin: 50% 100%;">${ready}</span></span>`;
+    }
+
+    // A new number on a tab that stays, without a turn
+    function numberTab(tab, n, ready, L) {
+        if (tab.textContent === String(ready)) return;
+
+        const { w, x } = tabPlace(n, ready, L);
+        tab.textContent = ready;
+        tab.style.width = `${w}px`;
+        tab.style.marginLeft = `${x - w / 2}px`;
+    }
+
+    /*
+     * A tab turned out of its box or into it, about its foot. Out: from lying
+     * in the box, towards its middle (it stands at the right), up past the
+     * upright and back, twice, coming to rest. In: a little lift away first,
+     * then down. The tab's lean is a part of the one rotation, rather than
+     * the `rotate` property over its transform: Safari before 14.1 has none.
+     * Lying it is wholly under the clip, at -90 degrees whatever its lean --
+     * with the lean in, one end of it showed a sliver above the front.
+     */
+    const TAB_LENGTH = 488;
+    const TAB_STAGGER = 22;
+    const TAB_LYING = 'rotate(-90deg)';
+
+    function turnTab(tab, out, delay) {
+        const lean = +tab.dataset.lean;
+        const up = (deg) => `rotate(${lean + deg}deg)`;
+        const frames = out
+            ? [{ transform: TAB_LYING, easing: 'ease-out' }, { transform: up(7), offset: 0.5, easing: 'ease-in-out' },
+                { transform: up(-3.5), offset: 0.68, easing: 'ease-in-out' }, { transform: up(1.5), offset: 0.82, easing: 'ease-in-out' },
+                { transform: up(-0.5), offset: 0.92, easing: 'ease-in-out' }, { transform: up(0) }]
+            : [{ transform: up(0), easing: 'ease-out' }, { transform: up(6), offset: 0.22, easing: 'ease-in' }, { transform: TAB_LYING }];
+
+        return tab.animate(frames, { duration: TAB_LENGTH, delay, fill: out ? 'backwards' : 'forwards' });
+    }
+
+    // One wind for all the tabs that turn together, as they set out: the card's whoosh (sfx.whoosh) a good step
+    // higher and a little different every time, its band climbing out and falling in
+    function tabWind(out, delay) {
+        const pitch = 1.3 * (0.85 + Math.random() * 0.4) * (0.94 + Math.random() * 0.12);
+        const length = Math.max(90, Math.min(260, TAB_LENGTH * 0.35)) * (0.85 + Math.random() * 0.3);
+        sfx.gust(delay, length, 0.085 * (0.8 + Math.random() * 0.4), pitch, !out);
+    }
+
+    /*
+     * The tabs come out of their boxes as the game opens (the owner, 23
+     * December 2026), half a second after the shelf is drawn (the owner, the
+     * same day): the shelf is seen first, and the first frames of a page are
+     * not the turn's. Once a page.
+     * The shelf is drawn again for the other theme and when the voices come
+     * to be known (voicesKnown) -- often while the tabs are on their way --
+     * and they go on from where they were: the moment they set out at is
+     * kept (tabsAt). Not with a card on the table as the page opens, its wash
+     * over the shelf.
+     */
+    const TAB_WAIT = 500;
+    let tabsAt = null;
+
+    function tabsOut() {
+        const tabs = Array.from(stageEl.querySelectorAll('.flashcards-tab'));
+
+        // The page's clock rather than the animations' own (document.timeline), whose zero is the same: that one
+        // stands at the last frame drawn, and while the page loads it was a good 0.2 s behind -- the tabs set out 0.3
+        // s after the shelf, not 0.5
+        const now = performance.now();
+
+        if (tabsAt === null) {
+            tabsAt = MOTION && !held && tabs.length ? now + TAB_WAIT : -Infinity;
+            if (tabsAt > now) tabWind(true, TAB_WAIT);
+        }
+
+        if (now > tabsAt + TAB_LENGTH + tabs.length * TAB_STAGGER) return;
+
+        tabs.forEach((tab, i) => { turnTab(tab, true, i * TAB_STAGGER).startTime = tabsAt; });
+    }
+
+    /*
+     * The tabs brought into line with what the boxes hold, after every redraw
+     * of the figures (refreshBoxes). A tab that stays gets its new number in
+     * place, with no turn: the count goes down card by card through a run
+     * (the owner). A box come to have cards ready turns its tab out, one left
+     * with none turns it in -- but not with a run out or the table up: the
+     * box a run is played from keeps its tab, down to 0 while its last card
+     * is on the table, until the run is put away -- played out, or the card
+     * put back -- and turns it in then only if nothing in it is left to
+     * repeat (the owner, 23 December 2026). Nor under the settings panel,
+     * until it goes (flashcards.covered). Called once more as the table goes
+     * (putAway), with the figures of the last redraw.
+     */
+    let tabCounts = null;
+
+    function placeTabs(counts) {
+        if (counts) tabCounts = counts;
+        if (!stageEl || !tabCounts) return;
+
+        const L = layoutOf();
+        const wait = covered || !!held || !!state.sessionPool || !!overlayEl();
+        const out = [];
+        const away = [];
+
+        stageEl.querySelectorAll('.flashcards-box').forEach(box => {
+            const n = +box.dataset.box;
+            const ready = tabCounts[n].ready;
+            const clip = box.querySelector('.flashcards-tab-clip');
+
+            // On its way in, and the box has cards ready again: up at once, which is rare enough to be plain
+            if (clip && clip.dataset.going && ready) {
+                clip.firstElementChild.getAnimations().forEach(a => a.cancel());
+                delete clip.dataset.going;
+            }
+
+            if (clip && clip.dataset.going) return;
+
+            if (clip) {
+                numberTab(clip.firstElementChild, n, ready, L);
+                if (!ready && !wait) away.push(clip);
+                return;
+            }
+
+            if (!ready || wait) return;
+
+            box.querySelector('.flashcards-badge').insertAdjacentHTML('beforebegin', tabHtml(n, ready, L));
+            out.push(box.querySelector('.flashcards-tab'));
+        });
+
+        away.forEach((clip, i) => {
+            clip.dataset.going = 'in';
+            if (!MOTION) return clip.remove();
+            turnTab(clip.firstElementChild, false, i * TAB_STAGGER).finished.then(() => clip.remove(), () => { });
+        });
+
+        if (!MOTION) return;
+
+        out.forEach((tab, i) => turnTab(tab, true, i * TAB_STAGGER));
+        if (out.length) tabWind(true, 0);
+        if (away.length) tabWind(false, 0);
     }
 
     /*
@@ -1310,7 +1490,7 @@ function flashcards(container) {
     function boxInner(n, info, L) {
         const parts = boxParts(n, info, L);
         drawnBox.set(n, parts);
-        return parts.art + parts.plate + parts.foot;
+        return parts.art + (info.ready ? tabHtml(n, info.ready, L) : '') + parts.plate + parts.foot;
     }
 
     /*
@@ -1800,7 +1980,10 @@ function flashcards(container) {
             const foot = box.querySelector('.flashcards-box-foot');
 
             if (!was || was.art !== parts.art || was.plate !== parts.plate || !foot) {
+                // The tab is not the drawing's: kept through it, turning if it was (see placeTabs)
+                const clip = box.querySelector('.flashcards-tab-clip');
                 box.innerHTML = parts.art + parts.plate + parts.foot;
+                if (clip) box.querySelector('.flashcards-badge').before(clip);
                 twinkle(box);
             } else if (was.foot !== parts.foot) {
                 foot.outerHTML = parts.foot;
@@ -1810,6 +1993,8 @@ function flashcards(container) {
             box.dataset.press = pressOf(n, info);
             box.setAttribute('aria-label', labelOf(n, info));
         });
+
+        placeTabs(counts);
     }
 
     /*
@@ -4161,6 +4346,10 @@ function flashcards(container) {
             if (overlay) overlay.remove();
             busy = false;
 
+            // The run put away: its box's tab goes in if nothing is left in it, and a box that came to have cards
+            // ready while it was out puts its tab out
+            placeTabs();
+
             // A box played out: every card that was ready in it has gone
             if (then === 'done') {
                 setTimeout(() => {
@@ -4261,6 +4450,9 @@ function flashcards(container) {
             layCard(held);
             showTable(true, true);
         }
+
+        tabCounts = null;
+        tabsOut();
 
         idleHops(drawn);
 
@@ -4413,7 +4605,7 @@ function flashcards(container) {
             tablePaper: '#fcf6e4', tablePaperBack: '#f5ecd6', boxPaper: '#e9dcc0', cardHalo: '0 10px 22px rgba(45, 28, 14, 0.36), 0 2px 4px rgba(45, 28, 14, 0.2)',
             brass: '#caa57f', brassLight: '#dcbc96', labelPaper: '#f9f0dd', labelInk: '#4a3628', stampInk: '#5a4331',
             pill: '#6f5644', pillInk: '#fbf3e3', ready: '#7d9e77', readyInk: '#ffffff',
-            tag: ['#f8edd4', '#ead9b6'], tagInk: '#5a4331', tagReady: ['#e4c068', '#d2a84b'], tagReadyInk: '#4a3410',
+            tag: ['#f8edd4', '#ead9b6'], tagInk: '#5a4331',
             flip: '#dc9470', flipEdge: '#ae6c4d', know: '#90bd99', knowEdge: '#679773',
             wash: 'rgba(72, 50, 30, 0.42)',
             upRay: '#a8d4a2', downRay: '#eda083',
@@ -4436,7 +4628,7 @@ function flashcards(container) {
             tablePaper: '#e6d7b8', tablePaperBack: '#ddcca9', boxPaper: '#e6d7b8', cardHalo: '0 0 26px rgba(255, 196, 120, 0.22), 0 10px 22px rgba(0, 0, 0, 0.5)',
             brass: '#957a5b', brassLight: '#a88c6b', labelPaper: '#d6c7a6', labelInk: '#2a1f16', stampInk: '#d8c6a2',
             pill: '#2e241d', pillInk: '#e8dbc2', ready: '#5d8357',
-            tag: ['#a99879', '#968566'], tagInk: '#251a11', tagReady: ['#b48e3e', '#9a7832'], tagReadyInk: '#1f1606',
+            tag: ['#a99879', '#968566'], tagInk: '#251a11',
             flip: '#c98466', flipEdge: '#94573f', know: '#7ea888', knowEdge: '#557a5e',
             wash: 'rgba(6, 8, 18, 0.55)',
             menuBg: '#e3d6ba'

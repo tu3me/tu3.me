@@ -5718,6 +5718,8 @@ function catalog(container) {
         crown: (c) => `<path d="M3 18.5 2 7l5.3 4.3L12 4l4.7 7.3L22 7l-1 11.5zM3.5 20h17v2h-17z" fill="${c}" />`,
         trophy: (c) => `<path d="M7 3h10v5.5a5 5 0 0 1-10 0zM10.5 13.4h3V17h2.6v2.6H7.9V17h2.6z" fill="${c}" /><path d="M7 5H4v2.2A3.2 3.2 0 0 0 7.2 10.4M17 5h3v2.2a3.2 3.2 0 0 1-3.2 3.2" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" />`,
         gem: (c) => `<path d="M6.3 3.5h11.4l4 5.4L12 21 2.3 8.9z" fill="${c}" />`,
+        // A key: a ring with a hole for the head, a shaft to the lower left and two teeth on it
+        key: (c) => `<path fill-rule="evenodd" d="M15.5 2.5a6 6 0 0 1 4.3 10.2 6 6 0 0 1-7 1.1L10.4 16.2l1.5 1.5-1.8 1.8-1.5-1.5-1.5 1.5 1.5 1.5-1.8 1.8L3.5 20.5l8.2-8.2A6 6 0 0 1 15.5 2.5zM16.3 6.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z" fill="${c}" />`,
         // A game that is locked, as simply as can be: its tile (a rounded square) with a lock in it -- a hint that the bar is to be filled up to here to open the game
         locked: (c) => `<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.2" fill="none" stroke="${c}" stroke-width="2.4" /><rect x="7.6" y="11.4" width="8.8" height="6.4" rx="1.5" fill="${c}" /><path d="M9.5 11.4V9.8a2.5 2.5 0 0 1 5 0v1.6" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" />`,
         heart: (c) => `<path d="M12 21.2s-7.6-4.7-9.4-9.4C1.4 8.4 3.6 4.6 7.3 4.6c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.7 0 5.9 3.8 4.7 7.2-1.8 4.7-9.4 9.4-9.4 9.4z" fill="${c}" />`

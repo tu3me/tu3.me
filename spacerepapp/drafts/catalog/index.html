@@ -506,6 +506,7 @@
                 }
                 const said = tr('hiddenHint' + (n % 2 + 1), undefined, HINT_TEXT.en[n % 2]);
                 morph(tile.querySelector('.set-tile'), said);
+                if (window.__ui) window.__ui.hint(tile.dataset.game, n);
             }, true);
             // The drawing of the icon turns into the words and back (always, in the icon of a hidden game), as the answer comes up in a magic ball: the drawing melts away into
             // the murk (it blurs and fades), and after a pause the words surface out of it, blurred at first, and clear where they stand.
@@ -689,13 +690,26 @@
                 if (at < 0) return;
                 // A sign the bar has come to (it beats): a press on it gives the achievement
                 if (step.querySelector('svg.sign-reached')) { achieve(step.querySelector('svg'), at + 1); return; }
+                // The wave runs, with its sound: a note for each element up to the sign, and a bright one at the sign
+                window.__ui.wave(at + 1, true);
                 const mode = Number(document.documentElement.dataset.anim) || 5;
                 wave(card, () => { }, mode === 3, mode === 4, mode < 3 || mode === 5, at);
+            });
+            // A press on the plate of the percent runs the wave along the whole bar, up to the plate, which pulses at the end of it -- with its
+            // sound, a note for each element and a bright one on the pulse
+            document.addEventListener('click', (e) => {
+                const pill = e.target.closest && e.target.closest('.set-progress-percent');
+                if (!pill) return;
+                const card = pill.closest('.set-card');
+                if (!card) return;
+                const mode = Number(document.documentElement.dataset.anim) || 5;
+                window.__ui.wave(stepsOf(card).length, true);
+                wave(card, () => { }, mode === 3, mode === 4, mode < 3 || mode === 5);
             });
             // The moment the bar comes to a sign (to be done for real later; for trying it out a right press on the sign does it, and the next one
             // takes it back): the sign takes its colour, grows a little and beats like a heart. Kept by the set and the element, and put on
             // again whenever the catalog draws the sets anew
-            const SIGN_COLOURS = { fire: '#ff7a2f', heart: '#ff4d6d', gift: '#b57cff', star: '#ffd23f', lock: '#5fb7ff', bolt: '#ffe14d', crown: '#f5b82e', trophy: '#ffb02e', gem: '#4fe0e8', locked: '#4fd18b' };
+            const SIGN_COLOURS = { fire: '#ff7a2f', heart: '#ff4d6d', gift: '#b57cff', star: '#ffd23f', lock: '#5fb7ff', bolt: '#ffe14d', crown: '#f5b82e', trophy: '#ffb02e', gem: '#4fe0e8', locked: '#4fd18b', key: '#e8b84a' };
             const reached = new Set();
             const applyReached = () => {
                 document.querySelectorAll('.set-card').forEach((card) => {
@@ -732,7 +746,7 @@
                 e.preventDefault();
                 const card = step.closest('.set-card');
                 const key = titled(card) + ':' + (stepsOf(card).indexOf(step) + 1);
-                if (reached.has(key)) reached.delete(key); else reached.add(key);
+                if (reached.has(key)) { reached.delete(key); window.__ui.unreach(); } else { reached.add(key); window.__ui.reach(); }
                 applyReached();
             });
             document.addEventListener('DOMContentLoaded', () => new MutationObserver(applyReached).observe(document.body, { childList: true, subtree: true }));
@@ -881,6 +895,36 @@
             ];
             window.__playAchieve = (kind) => { if (typeof sfx !== 'undefined') (window.__achieveSounds[kind] || window.__achieveSounds[0])(); };
             window.__achieveSound = () => window.__playAchieve(window.__soundKind || 0);
+            // The small sounds of what is done on the page (the app's own notes, core/sfx.js, under its switch of sound): the wave along the bar,
+            // a sign taken or let go, a window opening and closing, a card coming to its place
+            const SEMIS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
+            const heard = () => typeof sfx !== 'undefined';
+            window.__ui = {
+                // The wave over `n` elements of the bar: a note for each as the crest passes it, climbing the pentatonic scale; `end` adds a bright note
+                // at the end of it
+                wave: (n, end) => {
+                    if (!heard()) return;
+                    for (let i = 0; i < n; i++) sfx.bubble(SEMIS[Math.min(i, SEMIS.length - 1)] * 2, i * 35, true);
+                    if (end) sfx.note(n * 35 + 50, 1318.5, 1760, 0.4, 0.06, 'sine');
+                },
+                reach: () => { if (heard()) { sfx.note(0, 660, 990, 0.25, 0.07, 'sine'); sfx.note(110, 990, 1320, 0.35, 0.06, 'sine'); } },
+                unreach: () => { if (heard()) sfx.note(0, 700, 350, 0.25, 0.06, 'triangle'); },
+                open: () => { if (heard()) { sfx.bubble(10); sfx.bubble(14, 70); } },
+                close: () => { if (heard()) sfx.whoosh(0); },
+                land: (later) => { if (heard()) sfx.bubble(6, later || 0); },
+                // A press on the tile of a hidden game, with the words coming up in it: the drawing melts (a soft note sliding down), and as the words
+                // surface (600 ms on) a bell of the tile's own pitch rings, with its fifth a little after; the second phrase, an octave lower in the
+                // second bell, so that two presses in a row do not sound the same
+                hint: (game, n) => {
+                    if (!heard()) return;
+                    const pitch = { flashcards: 523.25, quiz: 587.33, wordcraft: 659.25, snake: 783.99, search: 880 }[game] || 659.25;
+                    const f = pitch * (n % 2 ? 1 : 1.5);
+                    sfx.note(0, f * 1.2, f * 0.6, 0.45, 0.035, 'sine');
+                    sfx.note(560, f, f, 0.8, 0.05, 'sine');
+                    sfx.note(560, f * 3, f * 3, 0.15, 0.012, 'sine');
+                    sfx.note(700, f * 1.5, f * 1.5, 0.7, 0.03, 'sine');
+                }
+            };
             const ACHIEVEMENT_TEXT = {
                 en: 'Achievement unlocked!', ru: 'Достижение получено!', uk: 'Досягнення отримано!', es: '¡Logro desbloqueado!', fr: 'Succès débloqué !',
                 de: 'Erfolg freigeschaltet!', it: 'Obiettivo sbloccato!', pt: 'Conquista desbloqueada!', nl: 'Prestatie behaald!', pl: 'Osiągnięcie odblokowane!',
@@ -982,6 +1026,7 @@
                 const leave = () => {
                     if (gone) return;
                     gone = true;
+                    window.__ui.close();
                     document.removeEventListener('keydown', onKey);
                     plate.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
                     // The achievement is got: the sign leaves the bar (it shrinks away, and the set is drawn again without it, the dot a ring as any
@@ -1105,7 +1150,7 @@
             if (window.__asked.get('3') === 2) document.documentElement.dataset.noicons = '1';
             // 3.3.1..3.3.10: which element of the bar wears each sign (0..13, 0 = the sign is not shown). By default all ten, one to an element, from
             // the second element on and in the order of the list
-            const BAR_SIGNS = [['fire', 2], ['heart', 3], ['gift', 4], ['star', 5], ['lock', 6], ['bolt', 7], ['crown', 8], ['trophy', 9], ['gem', 10], ['locked', 11]];
+            const BAR_SIGNS = [['fire', 2], ['heart', 3], ['gift', 4], ['star', 5], ['lock', 6], ['bolt', 7], ['crown', 8], ['trophy', 9], ['gem', 10], ['locked', 11], ['key', 12]];
             window.__barIcons = {};
             BAR_SIGNS.forEach(([key, at], i) => {
                 const asked = window.__asked.get('3.3.' + (i + 1));
@@ -1392,6 +1437,7 @@
         .set-actions-group [data-game="search2"] { display: none !important; }
         /* A sign in the bar can be pressed: the wave runs up to it */
         .set-progress-step:has(svg) { cursor: pointer; }
+        .set-progress-percent { cursor: pointer; }
         /* A sign the bar has come to: a little larger, and it beats like a heart (two beats and a rest) */
         .sign-reached { transform-origin: 50% 50%; animation: sign-heartbeat 1.3s ease-in-out infinite; }
         @keyframes sign-heartbeat { 0% { transform: scale(1.25); } 14% { transform: scale(2.1); } 28% { transform: scale(1.25); } 42% { transform: scale(1.9); } 70%, 100% { transform: scale(1.25); } }
@@ -1493,7 +1539,7 @@
             const WIDE = { id: '2', name: 'Широкий', values: ['нет', 'да'], at: window.__asked.get('2') === 2 ? 1 : 0 };
             // Прогрессбар: 1 старый, 2 новый (the default) -- the percent as an element of its own in place of the last segment
             // 3.3.1..3.3.10: the signs the bar of the new look may wear, each with the number of the element it stands in (0 = none)
-            const SIGNS_LIST = [['fire', 'Огонь'], ['heart', 'Сердце'], ['gift', 'Подарок'], ['star', 'Звезда'], ['lock', 'Замок'], ['bolt', 'Молния'], ['crown', 'Корона'], ['trophy', 'Кубок'], ['gem', 'Алмаз'], ['locked', 'Закрытая игра']]
+            const SIGNS_LIST = [['fire', 'Огонь'], ['heart', 'Сердце'], ['gift', 'Подарок'], ['star', 'Звезда'], ['lock', 'Замок'], ['bolt', 'Молния'], ['crown', 'Корона'], ['trophy', 'Кубок'], ['gem', 'Алмаз'], ['locked', 'Закрытая игра'], ['key', 'Ключ']]
                 .map(([key, name], i) => ({ id: '3.3.' + (i + 1), key: key, name: name }));
             const BAR = { id: '3', name: 'Прогрессбар', values: ['старый', 'новый без иконок', 'новый с иконками'], at: Math.min(2, Math.max(0, (window.__asked.get('3') || 3) - 1)) };
             // Анимация: 1 нет, 2 при изменении % (the wave only when the percent changed), 3 после каждого слова, 4 the same with the outlines only, 5 scale only (the default)

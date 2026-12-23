@@ -111,8 +111,12 @@ function sfx() {
     }
 
     // Wind, `length` ms from `delay` ms on: noise through a band that climbs
-    // and falls back, swelling to the middle and fading. `loud` 0.16 unless said
-    sfx.gust = (delay, length, loud) => {
+    // and falls back, swelling to the middle and fading. `loud` 0.16 unless
+    // said. `pitch` moves the band up or down, 1 as made, and `falling` sweeps
+    // it down instead, as of a thing going away: the tabs of Flashcards' boxes
+    // turning out and in (December 2026). Until then the tabs' mockup made
+    // its own winds, in an audio context of its own, for the band fixed here
+    sfx.gust = (delay, length, loud, pitch = 1, falling = false) => {
         const ctx = sound();
         if (!ctx) return;
 
@@ -122,9 +126,14 @@ function sfx() {
         const band = ctx.createBiquadFilter();
         band.type = 'bandpass';
         band.Q.value = 1.2;
-        band.frequency.setValueAtTime(400, t);
-        band.frequency.exponentialRampToValueAtTime(1800, t + d * 0.6);
-        band.frequency.exponentialRampToValueAtTime(700, t + d);
+        if (falling) {
+            band.frequency.setValueAtTime(1700 * pitch, t);
+            band.frequency.exponentialRampToValueAtTime(450 * pitch, t + d);
+        } else {
+            band.frequency.setValueAtTime(400 * pitch, t);
+            band.frequency.exponentialRampToValueAtTime(1800 * pitch, t + d * 0.6);
+            band.frequency.exponentialRampToValueAtTime(700 * pitch, t + d);
+        }
 
         const src = noise(ctx);
         src.connect(band).connect(swell(ctx, t, loud || 0.16, d * 0.5, d)).connect(out);

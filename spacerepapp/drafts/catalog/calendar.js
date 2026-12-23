@@ -1086,6 +1086,8 @@ function calendar() {
 
         if (!bank.offer.length || document.querySelector('.cal-pick-veil')) return;
 
+        if (window.__ui) window.__ui.open();
+
         const c = COLOURS[drawn.look.dark ? 'dark' : 'light'];
         const stone = (drawn.look.ramp || tokens.stages())[0];
         const veil = document.createElement('div');
@@ -1141,6 +1143,7 @@ function calendar() {
         const fold = async () => {
             if (done) return;
             done = true;
+            if (window.__ui) window.__ui.close();
 
             const back = cardNow();
             words.forEach(word => word.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }));
@@ -1160,6 +1163,8 @@ function calendar() {
         const take = async (word) => {
             if (done) return;
             done = true;
+            // A word got is an achievement: its sound, as the word is taken
+            if (window.__achieveSound) window.__achieveSound();
 
             const chosen = bank.offer.find(w => w.original === word.dataset.word);
 
@@ -1321,6 +1326,8 @@ function calendar() {
                 if (chip.__stood) unstand(chip);
             }
             ghost.remove();
+            // The card of the word is in its place in the bank: a soft pop
+            if (window.__ui) window.__ui.land(0);
             if (firstBank) revealBank();
             finish();
         };
@@ -1408,8 +1415,11 @@ function calendar() {
         // One plate holds the line above the calendar, the calendar and the line under it, so that the words are not lost on the veil
         veil.className = 'cal-reveal-veil';
         veil.style.cssText = `position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: ${look.dark ? 'rgba(3, 14, 21, 0.55)' : 'rgba(21, 48, 64, 0.3)'};`;
-        veil.innerHTML = `<div class="cal-reveal-plate" style="box-sizing: border-box; width: 310px; max-width: calc(100% - 28px); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 22px 24px; border-radius: 26px; background: linear-gradient(165deg, ${look.dark ? '#16405a' : '#fffdf8'}, ${look.ground} 60%); border: 1px solid ${c.dash}; box-shadow: 0 0 0 1px ${FACE.gold}40, 0 0 50px ${FACE.gold}33, 0 24px 60px rgba(0, 0, 0, 0.45); pointer-events: none;">
-                <span style="display: flex; align-items: center; gap: 10px;">${SPARK(15, FACE.gold)}${SPARK(26, FACE.gold)}${SPARK(15, FACE.gold)}</span>
+        // (the look of the plate is a layer of its own behind the rest: the plate and the words fade when the calendar is let go, and the calendar,
+        // which is the card's own calendar on its way, does not fade with them)
+        veil.innerHTML = `<div class="cal-reveal-plate" style="position: relative; isolation: isolate; box-sizing: border-box; width: 310px; max-width: calc(100% - 28px); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 22px 24px; pointer-events: none;">
+                <span class="cal-reveal-back" style="position: absolute; inset: 0; z-index: -1; border-radius: 26px; background: linear-gradient(165deg, ${look.dark ? '#16405a' : '#fffdf8'}, ${look.ground} 60%); border: 1px solid ${c.dash}; box-shadow: 0 0 0 1px ${FACE.gold}40, 0 0 50px ${FACE.gold}33, 0 24px 60px rgba(0, 0, 0, 0.45);"></span>
+                <span class="cal-reveal-spark" style="display: flex; align-items: center; gap: 10px;">${SPARK(15, FACE.gold)}${SPARK(26, FACE.gold)}${SPARK(15, FACE.gold)}</span>
                 <p class="cal-reveal-top" style="${title}">${esc(tr('calReveal2', undefined, REVEAL_TEXT2.en))}</p>
                 <div class="cal-reveal-frame" style="padding: 16px 18px; border-radius: 18px; border: 2px solid ${FACE.gold}; background: ${look.dark ? 'rgba(3, 14, 21, 0.28)' : 'rgba(168, 118, 0, 0.06)'}; box-shadow: 0 0 22px ${FACE.gold}30, inset 0 0 18px ${FACE.gold}12;">
                     <div class="cal-reveal-fly" style="position: relative;"><div class="cal-reveal-cal" style="position: absolute; left: 0; top: 0; transform-origin: 0 0; scale: ${BIG};">${html(look, true)}</div></div>
@@ -1449,55 +1459,87 @@ function calendar() {
             if (landed) return;
             landed = true;
             document.removeEventListener('keydown', onKey);
+            if (window.__ui) window.__ui.close();
 
-            // Where everything stands now: the elements of the day in the card, the calendar in the air
+            // Where everything stands now: the elements of the day in the card, and the calendar in the air (it is the one that goes on)
             const was = {};
             document.querySelectorAll('.onb-card [data-flip]').forEach((el) => { was[el.dataset.flip] = el.getBoundingClientRect(); });
-            was.cal = cal.querySelector('[data-flip="cal"]').getBoundingClientRect();
+            const airBox = cal.querySelector('.cal-scroll');
+            const air0 = airBox.getBoundingClientRect();
+            const elem0 = cal.getBoundingClientRect();
 
-            // The picture of the calendar leaves the plate (it flies on in the card, below); the plate with its words stays where it hung and fades
-            fly.style.visibility = 'hidden';
-            plate.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+            // The plate, the words and the frame go out where they hang; the calendar is left in the air
+            [veil.querySelector('.cal-reveal-back'), veil.querySelector('.cal-reveal-spark'), veil.querySelector('.cal-reveal-top'), veil.querySelector('.cal-reveal-bottom')]
+                .forEach((el) => el && el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
+            veil.querySelector('.cal-reveal-frame').animate([{}, { borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: '0 0 0 transparent' }], { duration: 300, fill: 'forwards' });
 
-            // The card is drawn as the card of 9.1 without the bank, at once
+            // The card is drawn as the card of 9.1 without the bank, at once, and its calendar is held back: the one in the air takes its place
             window.__calRevealed = true;
             (window.__onbRepaint || redraw)();
+
+            const cardCal = document.querySelector('.onb-card [data-flip="cal"]');
+            const cardBox = document.querySelector('.onb-card .cal-scroll');
+            if (cardCal) cardCal.style.visibility = 'hidden';
 
             const duration = 620;
             const easing = 'cubic-bezier(0.3, 1.1, 0.4, 1)';
 
+            // The rest of the card (the ring, the heading, the counters) comes from where it stood
             document.querySelectorAll('.onb-card [data-flip]').forEach((el) => {
+                if (el.dataset.flip === 'cal') return;
+
                 const old = was[el.dataset.flip];
                 const now = el.getBoundingClientRect();
                 if (!old || !now.width || !now.height) return;
 
-                // The picture of the calendar is shorter than the calendar (the figures are not in it): the same scale on both axes
-                const down = old.width / now.width;
-
                 el.style.transformOrigin = '0 0';
                 el.animate([
-                    { transform: `translate(${(old.left - now.left) / scale}px, ${(old.top - now.top) / scale}px) scale(${down}, ${el.dataset.flip === 'cal' ? down : old.height / now.height})` },
+                    { transform: `translate(${(old.left - now.left) / scale}px, ${(old.top - now.top) / scale}px) scale(${old.width / now.width}, ${old.height / now.height})` },
                     { transform: 'none' }
                 ], { duration, easing });
             });
 
-            // What the calendar has that the picture had not -- the figures under it, the names of the other months -- comes in as it lands
-            document.querySelectorAll('.onb-card [data-extra]').forEach((el) => {
-                el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
-            });
+            // The calendar flies: the same element, from where it hangs to where the card's calendar stands, shrinking by the way. It is placed so
+            // that its box of days comes onto the card's (the card's has the figures under it, the one in the air has not)
+            const settle = () => {
+                if (cardCal) cardCal.style.visibility = '';
 
-            // The dates stay in the cells for a moment after it has landed, and then go out: the cells stay, and today
-            const landedBox = document.querySelector('.onb-card .cal-scroll');
-            if (landedBox) {
-                landedBox.classList.add('cal-show-dates');
-                setTimeout(() => {
-                    landedBox.classList.add('cal-fade-dates');
-                    landedBox.classList.remove('cal-show-dates');
-                    setTimeout(() => landedBox.classList.remove('cal-fade-dates'), 700);
-                }, 700);
+                // What the card's calendar has that the one in the air had not comes in as the one in the air turns into it
+                document.querySelectorAll('.onb-card [data-extra], .onb-card .cal-arrow').forEach((el) => {
+                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+                });
+
+                // The dates stay in the cells for a moment, and then go out: the cells stay, and today
+                if (cardBox) {
+                    cardBox.classList.add('cal-show-dates');
+                    setTimeout(() => {
+                        cardBox.classList.add('cal-fade-dates');
+                        cardBox.classList.remove('cal-show-dates');
+                        setTimeout(() => cardBox.classList.remove('cal-fade-dates'), 700);
+                    }, 500);
+                }
+
+                veil.remove();
+            };
+
+            if (cardBox && cardBox.getBoundingClientRect().width) {
+                const to = cardBox.getBoundingClientRect();
+                const r = to.width / air0.width;
+                // Where the element has to stand for its box of days to stand at `to` (the box is at the offset air0 - elem0 in it, which shrinks by r)
+                const dx = (to.left - (air0.left - elem0.left) * r - elem0.left) / scale;
+                const dy = (to.top - (air0.top - elem0.top) * r - elem0.top) / scale;
+
+                if (window.__ui) window.__ui.land(duration * 0.6);
+
+                cal.animate([
+                    { translate: '0px 0px', scale: String(BIG) },
+                    { translate: `${dx}px ${dy}px`, scale: String(BIG * r) }
+                ], { duration, easing, fill: 'forwards' }).finished.then(settle, settle);
+            } else {
+                settle();
             }
 
-            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 420, fill: 'forwards' }).finished.then(() => veil.remove(), () => veil.remove());
+            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 420, fill: 'forwards' });
         };
 
         const onKey = (event) => {
