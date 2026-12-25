@@ -231,7 +231,8 @@ function onboarding() {
      * Sixty in front of all of it, which is less than a blink: it is not a
      * pause, it is the first thing not being already there when the card is.
      */
-    const AFTER = (i) => `animation: onb-mark 220ms ease-out ${60 + i * 90}ms both;`;
+    // (the mockup: twice as quick as the app's -- 140 ms a step, 45 ms apart, 30 in front)
+    const AFTER = (i) => `animation: onb-mark 140ms ease-out ${30 + i * 45}ms both;`;
 
     /*
      * No card draws arrows any more. The first one had two until 6 December
@@ -287,8 +288,12 @@ function onboarding() {
                 // More air under the heading than the other cards keep, because
                 // what stands under it here is not a sentence but a picture, and
                 // a picture butted up against a line of type reads as part of it.
-                return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 3.4px; margin-top: 6.8px;">${ladder.join('')}</div>
-                    <div style="display: flex; justify-content: space-between; margin-top: 5.1px; ${AFTER(ladder.length)}">${note(tr('onbNew'))}${note(tr('onbLearned'))}</div>`;
+                // The mockup: the rungs stand close, in a row of their own width at the left edge of the card, under the heading and in line with it
+                // (they used to be spread to both edges); the two words under them keep to the ends of that row
+                return `<div style="width: fit-content; max-width: 100%; margin: 6.8px 0 0;">
+                        <div style="display: flex; align-items: center; justify-content: flex-start; gap: 6px;">${ladder.join('')}</div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 5.1px; ${AFTER(ladder.length)}">${note(tr('onbNew'))}${note(tr('onbLearned'))}</div>
+                    </div>`;
             }
         },
         {
@@ -791,6 +796,65 @@ function onboarding() {
 
             slide(strip, cards, commit ? dir : 0, exists ? off : off / 3, held.ghosts, commit ? Math.abs(held.speed) : 0);
         };
+
+        /*
+         * Two fingers on a touchpad: a sideways swipe comes as wheel events with a deltaX. Enough of it turns the card, once -- the events
+         * go on for a second after the fingers are lifted (the momentum), and those do not turn a second one: the gesture is over when
+         * the wheel has been quiet for a moment. What goes up and down is the page's (it scrolls), and so is what goes sideways over the
+         * bank of the calendar in one row, which scrolls by itself.
+         */
+        let swept = 0;
+        let spent = false;
+        let quiet = 0;
+        let trough = Infinity;
+        let smooth = 0;
+        let way = 0;
+        let turnedAt = 0;
+        let against = 0;
+
+        strip.addEventListener('wheel', (event) => {
+            if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+            if (document.documentElement.dataset.bankrow === '1' && event.target.closest && event.target.closest('.bank-scroll')) return;
+
+            event.preventDefault();
+            clearTimeout(quiet);
+            quiet = setTimeout(() => { swept = 0; spent = false; trough = Infinity; smooth = 0; against = 0; }, 180);
+
+            const size = Math.abs(event.deltaX);
+            const now = performance.now();
+
+            // One swipe turns one card. The momentum that follows it dies away unevenly (the steps jump about), so it is judged by a smoothed size,
+            // and a new swipe is taken for one only when that size has come up to well over the lowest it fell to, and at least a slide has passed
+            // since the turn; or when the fingers have gone the other way for two steps running. Anything less is the tail of the swipe that turned
+            // the card, which two cards had come out of
+            smooth = smooth * 0.6 + size * 0.4;
+
+            if (spent) {
+                if (now - turnedAt > 120) trough = Math.min(trough, smooth);
+                against = Math.sign(event.deltaX) !== way ? against + 1 : 0;
+
+                if (now - turnedAt >= 320 && ((smooth >= trough * 2 + 14) || (against >= 2 && size > 12))) {
+                    spent = false;
+                    swept = 0;
+                    trough = Infinity;
+                    against = 0;
+                }
+            }
+
+            if (spent || sliding) return;
+
+            swept += event.deltaX;
+
+            if (Math.abs(swept) < 50) return;
+
+            spent = true;
+            way = Math.sign(swept);
+            trough = Infinity;
+            against = 0;
+            turnedAt = now;
+            go(strip, cards, swept > 0 ? 1 : -1);
+            swept = 0;
+        }, { passive: false });
 
         strip.addEventListener('pointerup', (event) => end(event, false));
         strip.addEventListener('pointercancel', (event) => end(event, true));

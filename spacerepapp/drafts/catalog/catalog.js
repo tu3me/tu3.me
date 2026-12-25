@@ -3108,6 +3108,16 @@ function catalog(container) {
 
         faces.forEach(fitCardFace);
 
+        // The mockup: a word whose timer is still running keeps its plate on the big card, in the same corner
+        const plate = ((bubbleOf(set.id, order) || overlay).querySelector('.bubble-timer-badge'));
+        if (plate) {
+            faces.forEach((face) => {
+                const copy = plate.cloneNode(true);
+                Object.assign(copy.style, { bottom: '-7px', right: '-3px', transform: 'scale(2)', zIndex: '1' });
+                face.append(copy);
+            });
+        }
+
         let turned = false;
         let busy = true;
         let gone = false;
@@ -3131,11 +3141,13 @@ function catalog(container) {
             if (!gone && sayWord) speech.say(word.original, lang, () => {}, false, Math.max(SOUND_LEAST, sayLevel));
         }, still ? 0 : CARD_GROW);
 
-        if (from) {
+        // The mockup (hiding signs): a card comes out of the words its own way, slipping down and flipping over
+        const leafed = !!from && !!window.__leaf && window.__leaf(cardEl, from, wash, buttons);
+        if (from && !leafed) {
             cardEl.animate([{ transform: from }, { transform: 'none' }], { duration: CARD_GROW, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
             buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: CARD_GROW, delay: CARD_GROW * 0.4, easing: 'ease-out', fill: 'backwards' });
         }
-        wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 0 : CARD_GROW, easing: 'ease-out' });
+        if (!leafed) wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 0 : CARD_GROW, easing: 'ease-out' });
         setTimeout(() => { busy = false; }, still ? 0 : CARD_GROW);
 
         function turn() {
@@ -3169,6 +3181,8 @@ function catalog(container) {
 
             const before = look.marks || [];
             store.recordRepetition({ setId: set.id, word }, result, 'catalog', { at: Date.now(), size: 1 });
+            // The mockup (the option 9.3): each review lights a segment of the ring of the first day
+            if (typeof calendar !== 'undefined' && calendar.reviewed) calendar.reviewed();
             const now = wordLook(word);
 
             // Flashcards' verdict: the chime of the stage the word has come to, or the mistake's tone
@@ -3181,9 +3195,18 @@ function catalog(container) {
             const pressed = result ? know : dunno;
             let landed = 0;
 
+            // The mockup: the side in view does not change its colours at once. The dot flies on to the card, and from where it has come to
+            // stand the card's new colour spreads in a circle, the words' colour spreading with it. Where a
+            // colour does not change (a word answered before its time keeps the one it has) nothing spreads
+            let spread = 0;
+
             faces.forEach((face, i) => {
-                face.style.backgroundColor = now.fill;
-                face.style.color = i ? now.sub : now.ink;
+                const ink = i ? now.sub : now.ink;
+                const later = !still && face === faces[turned ? 1 : 0];
+                if (!later) {
+                    face.style.backgroundColor = now.fill;
+                    face.style.color = ink;
+                }
 
                 const marks = face.querySelector('.word-card-marks');
                 const shown = !still && face === faces[turned ? 1 : 0];
@@ -3196,6 +3219,11 @@ function catalog(container) {
                 [...marks.querySelectorAll('use')].slice(same).forEach((mark, k) => {
                     landed = Math.max(landed, flyMark(mark, pressed, MARK_FLY_FIRST + k * MARK_FLY_NEXT));
                 });
+                if (later) {
+                    const at = Math.max(150, landed - MARK_FLY * 0.3);
+                    const words = (i ? look.sub : look.ink) === ink ? null : ink;
+                    spread = spreadColour(face, look.fill === now.fill ? null : now.fill, words, at, landed);
+                }
             });
 
             // The list held where it stands, and the answer saved and sent on
@@ -3203,7 +3231,7 @@ function catalog(container) {
             store.save().then(syncCatalog);
 
             // The last mark down and seen a moment, and never sooner than CARD_SEEN
-            setTimeout(() => putBack(true), Math.max(CARD_SEEN, landed + MARK_SEEN));
+            setTimeout(() => putBack(true), Math.max(CARD_SEEN, landed + MARK_SEEN, spread && spread + MARK_SEEN));
         }
 
         /*
@@ -3266,6 +3294,102 @@ function catalog(container) {
             }
         }
 
+        // New colours of a face -- the card's and the words' together -- as a circle growing from its last dot (from the middle of the row
+        // where there is none). What grows is a second face in the new colours, a child of the first with the same box and the same layout,
+        // so every letter of it stands exactly on its old one, and being opaque it hides the old one wholly: nothing shows through. (A copy
+        // of the words alone, placed by their rounded offsets, sat a fraction off.) `fill` and `ink` are the new colours, either null where
+        // that one stays; `down` is when the new dot lands. Hands back when the circle has covered the card, or nothing where neither changes
+        const SPREAD = 650;
+        function spreadColour(face, fill, ink, delay, down) {
+            if (!fill && !ink) return 0;
+
+            setTimeout(() => {
+                const row = face.querySelector('.word-card-marks');
+                const drawing = row.querySelector('svg');
+                const last = drawing && [...drawing.querySelectorAll('use')].pop();
+                const size = MARK_LINE * WORD_CARD_MARKS;
+                const x = last ? row.offsetLeft + (row.clientWidth - drawing.getAttribute('width')) / 2 + (+last.getAttribute('x') || 0) * WORD_CARD_MARKS + size / 2 : row.offsetLeft + row.clientWidth / 2;
+                const y = last ? row.offsetTop + (+last.getAttribute('y') || 0) * WORD_CARD_MARKS + size / 2 : row.offsetTop + row.clientHeight / 2;
+                const reach = Math.hypot(Math.max(x, face.clientWidth - x), Math.max(y, face.clientHeight - y));
+                const circle = (r) => `circle(${r}px at ${x}px ${y}px)`;
+
+                const next = face.cloneNode(true);
+                next.classList.remove('word-card-face');
+                Object.assign(next.style, {
+                    transform: 'none', transition: 'none', boxShadow: 'none', pointerEvents: 'none', clipPath: circle(0),
+                    backgroundColor: fill || face.style.backgroundColor, color: ink || face.style.color
+                });
+                face.append(next);
+                next.animate([{ clipPath: circle(0) }, { clipPath: circle(reach) }], { duration: SPREAD, easing: 'cubic-bezier(0.45, 0, 0.35, 1)', fill: 'forwards' });
+                // (the new dot, still on its way as the copy was made, shows in the copy when it lands)
+                setTimeout(() => next.querySelectorAll('use').forEach((use) => { use.style.visibility = ''; }), Math.max(0, down - delay));
+
+                setTimeout(() => {
+                    face.style.transition = 'none';
+                    // Nor may anything inside fade to the new colour: the speak button has a transition of its own, and as the copy left, it
+                    // showed the old colour once more and slid to the new one -- a blink
+                    face.querySelectorAll('*').forEach((el) => { el.style.transition = 'none'; });
+                    if (fill) face.style.backgroundColor = fill;
+                    if (ink) face.style.color = ink;
+                    next.remove();
+                }, SPREAD + 20);
+            }, delay);
+
+            return delay + SPREAD;
+        }
+
+        const TO_TIMER = 560;
+        const FROM_TIMER = 430;
+        function flyByTimer(mark, flyer, plate, { x, y, dx, dy, size }, delay) {
+            const at = within(plate);
+            // Where the plate is, seen from the mark's own place
+            const tx = at.x + plate.offsetWidth / 2 - size / 2 - x;
+            const ty = at.y + plate.offsetHeight / 2 - size / 2 - y;
+            const use = flyer.querySelector('use');
+            const ring = use.getAttribute('href');
+            use.setAttribute('href', ring.replace('ring', 'dot'));
+
+            const pose = (px, py, scale) => `translate(${px}px, ${py}px) scale(${scale})`;
+            mark.style.visibility = 'hidden';
+            // In a low arc: out of the button up into the lower part of the card, over, and down on to the plate from above, faster all the way
+            const bend = (t, from, one, two, to) => (1 - t) ** 3 * from + 3 * (1 - t) ** 2 * t * one + 3 * (1 - t) * t * t * two + t ** 3 * to;
+            const arc = Array.from({ length: 25 }, (_, i) => {
+                const t = Math.pow(i / 24, 1.25);
+                return {
+                    offset: i / 24,
+                    transform: pose(bend(t, dx, dx * 0.55, tx - 25, tx), bend(t, dy, ty - 70, ty - 62, ty), MARK_FLY_SIZE + (2.4 - MARK_FLY_SIZE) * t)
+                };
+            });
+            flyer.animate(arc, { duration: TO_TIMER, delay, easing: 'linear', fill: 'both' });
+
+            setTimeout(() => {
+                // It strikes the plate: the plate jolts, and what comes off it is a ring, shot to its place
+                use.setAttribute('href', ring);
+                sfx.note(0, 700, 1400, 0.1, 0.06, 'triangle');
+                plate.animate([{ transform: 'scale(2)' }, { transform: 'scale(2.8) rotate(9deg)' }, { transform: 'scale(1.85) rotate(-6deg)' }, { transform: 'scale(2)' }],
+                    { duration: 360, easing: 'ease-out' });
+                // One movement from the plate to the place: off fast and slowing all the way down, along one curve, swelling in the middle of
+                // it. It was made of legs with their own easings, and looked like two jumps
+                const off = Array.from({ length: 31 }, (_, i) => {
+                    const t = i / 30;
+                    const e = 1 - Math.pow(1 - t, 2.4);
+                    const u = 1 - e;
+                    const x = u * u * tx + 2 * u * e * tx * 0.45;
+                    const y = u * u * ty + 2 * u * e * (Math.min(0, ty * 0.5) - 6);
+                    return { offset: t, transform: pose(x, y, 2.4 - 1.4 * e + 0.6 * Math.sin(Math.PI * e)) };
+                });
+                flyer.animate(off, { duration: FROM_TIMER, easing: 'linear', fill: 'forwards' });
+            }, delay + TO_TIMER);
+
+            const down = delay + TO_TIMER + FROM_TIMER;
+            setTimeout(() => {
+                mark.style.visibility = '';
+                flyer.remove();
+            }, down);
+
+            return down;
+        }
+
         function flyMark(mark, button, delay) {
             const row = mark.closest('.word-card-marks');
             const drawing = mark.closest('svg');
@@ -3285,6 +3409,11 @@ function catalog(container) {
 
             // Out to the right of the straight line, by MARK_ARC of its length
             const side = Math.hypot(dx, dy) * MARK_ARC;
+
+            // An answer ahead of time, with the plate of the timer on the card: the dot goes for the plate first, is turned into a ring
+            // by it -- the plate is what makes the difference, and is seen to -- and only then goes to its place
+            const plate = mark.getAttribute('href').includes('ring') && row.parentElement.querySelector('.bubble-timer-badge');
+            if (plate) return flyByTimer(mark, flyer, plate, { x, y, dx, dy, size }, delay);
 
             mark.style.visibility = 'hidden';
             flyer.animate(MARK_PATH.map(({ way, bow, scale }, i) => ({
@@ -5727,6 +5856,9 @@ function catalog(container) {
 
     const signSvg = (kind, size, colour, opacity) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="display: block; flex: none; overflow: visible; opacity: ${opacity};">${SIGNS[kind](colour)}</svg>`;
 
+    // For the page's own drawings of the signs (the option 3.5, hunt.js)
+    window.__signSvg = signSvg;
+
     // The sign in the bar, a little larger than the dot it stands for, and the
     // lock on a tile, over a veil of the card's colour that says the drawing
     // under it is not to be pressed yet: 65% of the card's colour, and the lock
@@ -6709,6 +6841,8 @@ function catalog(container) {
             // A word with any repetition begins the set too, even a wrong one that leaves the first segment unlit: rings and "0%" all the same
             const begun = progress !== 0 || ladder.lit > 0 || set.words.some((word) => (word.repetitions || []).length > 0);
             const ringed = begun;
+            // Which elements are lit, for the signs that hide (the option 3.5)
+            (window.__barState = window.__barState || {})[set.title] = { lit: ladder.lit, ringed: ringed };
 
             const stepLook = (i) => {
                 const lit = i < ladder.lit;

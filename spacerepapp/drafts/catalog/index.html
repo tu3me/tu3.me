@@ -22,7 +22,9 @@
             // The address holds ONE parameter, the line of the options as the panel's title writes it: ?o=1.1 2.2 (a list's number, a dot,
             // the number of its value from 1). Read here, ahead of everything: window.__asked maps "1" -> 1, "2" -> 2
             window.__asked = new Map();
-            (query.get('o') || '').split(/[\s+]+/).filter(Boolean).forEach((token) => {
+            // The defaults: what an address does not say is taken from this line
+            const DEFAULTS = '1.2 2.1 3.3 4.5 3.3.0.2 3.3.1.-2 3.3.2.-3 3.3.3.-4 3.3.4.-5 3.3.5.-6 3.3.6.-7 3.3.7.-8 3.3.8.-9 3.3.9.10 3.3.10.11 3.3.11.12 3.4.2 3.4.1.2 5.1.25 5.2.63ca78 5.3.1 6.1.1 6.2.0 6.3.2 6.4.2 6.5.2 7.2 8.2 9.3 10.1 11.1';
+            `${DEFAULTS} ${query.get('o') || ''}`.split(/[\s+]+/).filter(Boolean).forEach((token) => {
                 const dot = token.lastIndexOf('.');
                 if (dot > 0) window.__asked.set(token.slice(0, dot), Number(token.slice(dot + 1)));
                 // The values that are not numbers of a value in a list (5.1.18, 5.2.ff8800 or 5.2.auto) as they were written
@@ -37,17 +39,101 @@
             // 6.2 Количество открытых игр (0..5, 0 by default): the first N games of a set keep their tiles and names, the others are outlines
             window.__openN = window.__asked.has('6.2') && Number.isFinite(window.__asked.get('6.2')) ? Math.min(5, Math.max(0, Math.round(window.__asked.get('6.2')))) : 0;
             // The tiles that are covered carry covered in their attribute (the page draws the sets again by itself, so they are marked again after each drawing)
+            // 3.4 Пунктир плашки процентов: a right press on the plate of the percent gives it a dashed outline (2 = on, the default; 1 = off, the press does
+            // nothing); 3.4.1 Случайные цвета пунктира: the dashes get a colour of their own at random (2 = on, the default)
+            window.__pillDash = { on: window.__asked.get('3.4') !== 1, random: window.__asked.get('3.4.1') !== 1 };
+            // 6.3 Пунктирные скрытые игры, 6.4 Случайные цвета, 6.5 Случайные иконки: three checkboxes (value 2 = on, the default; 1 = off)
+            if (window.__asked.get('6.3') !== 1) document.documentElement.dataset.hdash = '1';
+            if (window.__asked.get('6.4') !== 1) document.documentElement.dataset.hrand = '1';
+            // 6.5 Иконки of the covered tiles: 1 the old ones (each game's own), 2 the signs of the progress bar (the default), 3 random ones
+            window.__iconsMode = [1, 3].includes(window.__asked.get('6.5')) ? window.__asked.get('6.5') : 2;
+            // The colours and the drawings the covered tiles may be given at random: a row of a set (its five games) gets five different of each, and
+            // another row other ones, as far as the bank goes. Made once for a row and kept while the page is, since the sets are drawn again and again
+            const PALETTE = ['#ef6f5a', '#d9a520', '#9b72d4', '#4a90d9', '#2f9e6e', '#e86aa6', '#17a5b8', '#f08a24', '#7a8cf0', '#8bbf2f', '#d95b8c', '#3fb8a0'];
+            const line = (d, extra) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E${d}%3C/svg%3E")`;
+            const stroked = (d) => line(`%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E${d}%3C/g%3E`);
+            const solid = (d) => line(`%3Cg fill='%23000'%3E${d}%3C/g%3E`);
+            const RANDOM = [
+                'var(--ico-flashcards)', 'var(--ico-quiz)', 'var(--ico-wordcraft)', 'var(--ico-snake)', 'var(--ico-search)',
+                // heart
+                stroked(`%3Cpath d='M12 20.2s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.600c0 5.400-7.500 10-7.500 10z'/%3E`),
+                // moon
+                solid(`%3Cpath d='M20 14.600A8.600 8.600 0 0 1 9.400 4a8.600 8.600 0 1 0 10.600 10.600z'/%3E`),
+                // star
+                stroked(`%3Cpath d='M12 3.200l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 17.100 6.600 19.900l1.100-6.100L3.200 9.600l6.100-.8z'/%3E`),
+                // bolt
+                solid(`%3Cpath d='M13.200 2.400L5 13.600h6l-1.200 8L19 10.400h-6.200z'/%3E`),
+                // note
+                stroked(`%3Cpath d='M10.500 17V5.500l8.500-2V15'/%3E%3Cellipse cx='7.600' cy='17.200' rx='3' ry='2.400' fill='%23000'/%3E%3Cellipse cx='16.100' cy='15.200' rx='3' ry='2.400' fill='%23000'/%3E`),
+                // drop
+                solid(`%3Cpath d='M12 3C8.300 7.800 6 10.900 6 14.500a6 6 0 0 0 12 0c0-3.600-2.300-6.700-6-11.500z'/%3E`),
+                // leaf
+                stroked(`%3Cpath d='M5 19C5 10.500 10 5 19 5c0 9-5 14-14 14zM5 19l8-8'/%3E`),
+                // bell
+                solid(`%3Cpath d='M5.500 17.500c1.200-1.200 1.500-2.600 1.500-5.500a5 5 0 0 1 10 0c0 2.900.3 4.300 1.500 5.500zM10 19.500h4a2 2 0 0 1-4 0z'/%3E`),
+                // hourglass
+                stroked(`%3Cpath d='M7 3.500h10v3.600L13 12l4 4.900v3.600H7v-3.600L11 12 7 7.100z'/%3E`),
+                // sun
+                stroked(`%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2.500v2.600M12 18.900v2.600M2.500 12h2.600M18.900 12h2.600M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800'/%3E`),
+                // gem
+                stroked(`%3Cpath d='M7 4h10l4 5.500-9 10.500-9-10.500zM3 9.500h18M9.500 4L8 9.500l4 10.500 4-10.500L14.500 4'/%3E`),
+                // shield
+                stroked(`%3Cpath d='M12 3l7.500 3v5.500c0 4.500-3.200 8-7.500 9.500-4.300-1.500-7.500-5-7.500-9.500V6z'/%3E`)
+            ];
+            // 2: the drawings are the signs of the progress bar (3.3), the very ones that are later built into it -- as masks, so black
+            const SIGNS = ['fire', 'heart', 'gift', 'star', 'lock', 'bolt', 'crown', 'trophy', 'gem', 'locked', 'key'];
+            const drawing = (kind) => {
+                const svg = window.__signSvg(kind, 24, '#000', 1).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+                return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+            };
+            const shuffled = (list) => {
+                const a = list.slice();
+                for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+                return a;
+            };
+            const rows = new Map();
+            const seen = new Set();
+            window.__hiddenReroll = () => { rows.clear(); seen.clear(); };
+            const rowOf = (id) => {
+                if (!rows.has(id)) {
+                    let icons;
+                    let sig;
+                    let tries = 0;
+                    // The signs switched on in the panel come first (3.3.1...); a row has five games, so the rest make up the number
+                    const off = window.__barOff || {};
+                    do {
+                        // (3: any five of the bank of drawings; the old icons of 1 need none)
+                        icons = window.__iconsMode === 3 ? shuffled(RANDOM).slice(0, 5)
+                            : shuffled([...shuffled(SIGNS.filter((kind) => !off[kind])), ...shuffled(SIGNS.filter((kind) => off[kind]))].slice(0, 5));
+                        sig = icons.slice().sort().join();
+                    } while (seen.has(sig) && ++tries < 40);
+                    seen.add(sig);
+                    rows.set(id, { icons: icons, colours: shuffled(PALETTE).slice(0, 5) });
+                }
+                return rows.get(id);
+            };
             window.__applyOpen = (n) => {
                 if (n !== undefined) window.__openN = n;
                 const root = document.documentElement;
                 if (window.__openN < 5) root.dataset.hidden = '1'; else delete root.dataset.hidden;
                 if (window.__openN === 0) root.dataset.allhid = '1'; else delete root.dataset.allhid;
+                const randomColours = root.dataset.hrand === '1';
+                const mode = window.__iconsMode;
                 document.querySelectorAll('.set-actions-group').forEach((group) => {
                     let at = 0;
+                    const card = group.closest('.set-card');
+                    // (the signs are drawn by the catalog's script, which is read after this one)
+                    const row = (randomColours || mode !== 1) && card && window.__signSvg ? rowOf(card.dataset.setId) : null;
                     group.querySelectorAll('[data-game]').forEach((tile) => {
                         if (tile.dataset.game === 'search2') return;
-                        if (at++ >= window.__openN) { if (!tile.hasAttribute('data-covered')) tile.setAttribute('data-covered', ''); }
+                        const place = at;
+                        const covered = at++ >= window.__openN;
+                        if (covered) { if (!tile.hasAttribute('data-covered')) tile.setAttribute('data-covered', ''); }
                         else tile.removeAttribute('data-covered');
+                        // The colour and the drawing it is given at random are the tile's own, in its style; none when it is not asked for
+                        if (covered && row && randomColours) tile.style.setProperty('--game', row.colours[place]); else tile.style.removeProperty('--game');
+                        if (covered && row && mode !== 1) { tile.style.setProperty('--ico', mode === 3 ? row.icons[place] : drawing(row.icons[place])); tile.style.setProperty('--ico-size', '26px'); }
+                        else { tile.style.removeProperty('--ico'); tile.style.removeProperty('--ico-size'); }
                     });
                 });
             };
@@ -65,6 +151,7 @@
                 delete document.documentElement.dataset.calold;
                 // The card of the day alone starts as it was, with no calendar given (the press on it gives one)
                 window.__calRevealed = false;
+                window.__firstDayN = 0;
                 window.__calBank = false;
                 if (typeof calendar !== 'undefined' && calendar.reset) calendar.reset();
                 if (i === 1) document.documentElement.dataset.calright = '1';
@@ -73,6 +160,8 @@
                 // the card had in 9.1 before the ring was moved to the left of the heading)
                 if (i === 3) document.documentElement.dataset.calold = '1';
             };
+            // 11 Анимация карточки of a word on its way out of the words (hunt.js): 1 the flip (the default), 2 it flies small along an arc and grows at the end
+            window.__cardAnim = window.__asked.get('11') === 2 ? 2 : 1;
             window.__calMode(Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 3) - 1)));
             // 10 Звук достижения: 1..5, the sound the achievement makes (1 by default); see __achieveSounds
             window.__soundKind = Math.min(20, Math.max(0, (Number(window.__asked.get('10')) || 1) - 1));
@@ -710,10 +799,22 @@
             // takes it back): the sign takes its colour, grows a little and beats like a heart. Kept by the set and the element, and put on
             // again whenever the catalog draws the sets anew
             const SIGN_COLOURS = { fire: '#ff7a2f', heart: '#ff4d6d', gift: '#b57cff', star: '#ffd23f', lock: '#5fb7ff', bolt: '#ffe14d', crown: '#f5b82e', trophy: '#ffb02e', gem: '#4fe0e8', locked: '#4fd18b', key: '#e8b84a' };
+            window.__signColours = SIGN_COLOURS;
             const reached = new Set();
+            // The plate of the percent can be given a dashed outline by a right press (and take it back by another): a hint that something is to
+            // be hidden behind it one day. Kept by the set, and put on again when the set is drawn anew
+            const dashedPlates = new Map();
+            const DASH_COLOURS = ['#ef6f5a', '#d9a520', '#9b72d4', '#4a90d9', '#2f9e6e', '#e86aa6', '#17a5b8', '#f08a24'];
+            const dashColour = () => DASH_COLOURS[Math.floor(Math.random() * DASH_COLOURS.length)];
             const applyReached = () => {
                 document.querySelectorAll('.set-card').forEach((card) => {
                     const title = titled(card);
+                    const pct = card.querySelector('.set-progress-percent');
+                    if (pct) {
+                        const dashed = window.__pillDash.on && dashedPlates.has(title);
+                        pct.classList.toggle('pct-dashed', dashed);
+                        pct.style.outlineColor = dashed && window.__pillDash.random ? dashedPlates.get(title) : '';
+                    }
                     stepsOf(card).forEach((step, i) => {
                         const svg = step.querySelector('svg');
                         if (!svg) return;
@@ -741,6 +842,16 @@
                 });
             };
             document.addEventListener('contextmenu', (e) => {
+                const plate = e.target.closest && e.target.closest('.set-progress-percent');
+                if (plate && !window.__pillDash.on) return;
+                if (plate) {
+                    e.preventDefault();
+                    const owner = titled(plate.closest('.set-card'));
+                    if (dashedPlates.has(owner)) dashedPlates.delete(owner); else dashedPlates.set(owner, dashColour());
+                    applyReached();
+                    if (window.__ui) { if (dashedPlates.has(owner)) window.__ui.reach(); else window.__ui.unreach(); }
+                    return;
+                }
                 const step = e.target.closest && e.target.closest('.set-progress-step');
                 if (!step || !step.querySelector('svg')) return;
                 e.preventDefault();
@@ -750,6 +861,11 @@
                 applyReached();
             });
             document.addEventListener('DOMContentLoaded', () => new MutationObserver(applyReached).observe(document.body, { childList: true, subtree: true }));
+            // For the panel: the dashes are put on or taken off at once, and the colours are drawn anew when they are asked to be random
+            window.__applyPillDash = (reroll) => {
+                if (reroll) dashedPlates.forEach((_, title) => dashedPlates.set(title, dashColour()));
+                applyReached();
+            };
             // The sound of an achievement, from the app's own sounds (core/sfx.js): the chord of the prize rising, and a glitter over it. Also played
             // for the card with the question mark at the head of the page (the calendar given, in the calendar's own script)
             // Five sounds of an achievement to choose from (the option 10); built from the app's own notes (core/sfx.js)
@@ -1129,39 +1245,61 @@
                 }
                 if (m && m.opt === 'baricons') {
                     window.__barIcons = m.icons;
+                    window.__barOff = m.off || {};
+                    window.__hiddenReroll();
+                    window.__applyOpen();
                     if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
                     return;
                 }
                 if (m && m.opt === 'opengames') { window.__applyOpen(m.n); return; }
                 if (m && m.opt === 'bankwords') { window.__applyBankWords(m.n); return; }
                 if (m && m.opt === 'calmode') { window.__calMode(m.value); return; }
+                if (m && m.opt === 'pilldash') { window.__pillDash = { on: m.on, random: m.random }; window.__applyPillDash(m.reroll); return; }
+                if (m && m.opt === 'icons') { window.__iconsMode = m.value; window.__hiddenReroll(); window.__applyOpen(); return; }
+                if (m && m.opt === 'cardanim') { window.__cardAnim = m.value; return; }
                 if (m && m.opt === 'sound') { window.__soundKind = m.value; if (m.play !== undefined && window.__playAchieve) window.__playAchieve(m.play); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
-                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hlabels' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
+                if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hlabels' && m.opt !== 'hdash' && m.opt !== 'hrand' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
                 if (m.opt === 'bar') {
                     flag('noicons', !!m.noicons);
+                    flag('hunt', !!m.hunt);
+                    if (window.__huntReset) window.__huntReset();
                     if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
                 }
                 flag(m.opt, m.on);
+                if (m.opt === 'hdash' || m.opt === 'hrand') {
+                    if (m.on && m.opt !== 'hdash') window.__hiddenReroll();
+                    window.__applyOpen();
+                }
             });
-            // The defaults of the options (as the panel's title writes them): 1.2 2.1 3.2 4.5 5.1.25 5.2.63ca78 5.3.1 6.1.1 6.2.0 7.2 8.2 9.3
             // Прогрессбар (3): 1 старый, 2 новый (the default), 3 новый без иконок (the same, and the dots that wear a sign -- the flame, the heart -- are rings)
             if ((window.__asked.get('3') || 3) >= 2) document.documentElement.dataset.bar = '1';
             if (window.__asked.get('3') === 2) document.documentElement.dataset.noicons = '1';
+            // 3.3.0 Прячущиеся значки (2 = on, off by default), only with 3.3: the signs are not in the bar but hide behind the cards of the words
+            // (hunt.js)
+            if ((window.__asked.get('3') || 3) === 3 && window.__asked.get('3.3.0') === 2) document.documentElement.dataset.hunt = '1';
+            // The signs that have run into the bar (3.3.0), by the set and the element
+            window.__barReturned = new Set();
             // 3.3.1..3.3.10: which element of the bar wears each sign (0..13, 0 = the sign is not shown). By default all ten, one to an element, from
             // the second element on and in the order of the list
             const BAR_SIGNS = [['fire', 2], ['heart', 3], ['gift', 4], ['star', 5], ['lock', 6], ['bolt', 7], ['crown', 8], ['trophy', 9], ['gem', 10], ['locked', 11], ['key', 12]];
             window.__barIcons = {};
+            // A sign switched off in the panel is shown nowhere; in the address its element stands with a minus (3.3.4.-5)
+            window.__barOff = {};
             BAR_SIGNS.forEach(([key, at], i) => {
+                const raw = window.__askedRaw.get('3.3.' + (i + 1)) || '';
+                if (raw.startsWith('-')) window.__barOff[key] = true;
                 const asked = window.__asked.get('3.3.' + (i + 1));
-                window.__barIcons[key] = Number.isFinite(asked) ? Math.min(13, Math.max(0, Math.round(asked))) : at;
+                window.__barIcons[key] = Number.isFinite(asked) ? Math.min(13, Math.max(0, Math.round(Math.abs(asked)))) : at;
             });
             // The sign of an element of the bar (the first of the signs that stand there), for the catalog to draw
             // The signs already taken (the achievement is got): they are not drawn in the bar any more. Kept by the set and the element, while the page is
             window.__barCollected = new Set();
             window.__barIconAt = (dot, set) => {
                 if (set && window.__barCollected.has(set.title + ':' + dot)) return undefined;
-                return Object.keys(window.__barIcons).find((key) => window.__barIcons[key] === dot);
+                // 3.3.0: a sign is in the bar only once it has run there from the cards
+                if (set && document.documentElement.dataset.hunt === '1' && !window.__barReturned.has(set.title + ':' + dot)) return undefined;
+                return Object.keys(window.__barIcons).find((key) => !window.__barOff[key] && window.__barIcons[key] === dot);
             };
             document.documentElement.dataset.anim = String(window.__asked.get('4') || 5);
         })();
@@ -1362,19 +1500,28 @@
         })();
     </script>
     <script src="../drafts/catalog/stub/memory-storage.js"></script>
+    <script src="../drafts/catalog/hunt.js"></script>
     <script src="core/prepaint.js"></script>
     <link rel="stylesheet" href="core/app.css">
     <style>
         /* The options panel: text only, parts underlined with a dotted line (no boxes) */
         .opt-t { cursor: pointer; border-bottom: 1px dotted #a1a1aa; user-select: text; }
         #opts { display: block; white-space: nowrap; user-select: text; text-align: center; padding: 4px 8px; background: #0f172a; color: #fff; font: 11px/20px sans-serif; zoom: 1; height: 28px; box-sizing: border-box; overflow: hidden; }
-        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 170px; white-space: nowrap; padding: 4px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
+        .opt-tip { position: fixed; left: 0; top: 0; z-index: 10000; min-width: 170px; white-space: nowrap; padding: 4px 4px 18px; background: #fff; border: 1px solid #a1a1aa; border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font: 12px sans-serif; color: #27272a; text-align: left; }
         .opt-tip .opt-row { display: flex; align-items: center; padding: 3px 6px; border-radius: 4px; color: #18181b; font-weight: 700; background: #dcdce2; font-size: 12.5px; }
+        .opt-tip .opt-row.is-foldable { cursor: pointer; user-select: none; }
+        .opt-tip .opt-row.is-folded .opt-name::after { content: ' \25B8'; color: #71717a; }
         .opt-tip .opt-row b { display: inline-block; min-width: 22px; margin-right: 4px; color: #71717a; }
         .opt-tip .opt-row .opt-pin { margin-left: auto; padding-left: 14px; }
         .opt-tip .opt-values { margin: 3px 0 2px 9px; padding-left: 7px; border-left: 2px solid #c7c7cf; }
-        .opt-tip .opt-sum { display: flex; align-items: center; margin: 0 0 4px; padding: 3px 8px 5px; border-bottom: 1px solid #d4d4d8; background: #f4f4f5; border-radius: 5px 5px 0 0; }
-        .opt-tip .opt-sumtext { font-weight: 700; letter-spacing: .2px; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+        .opt-tip .opt-sum { position: sticky; top: -4px; left: 0; z-index: 3; display: flex; align-items: center; margin: 0 0 4px; padding: 3px 8px 5px; border-bottom: 1px solid #d4d4d8; background: #f4f4f5; border-radius: 5px 5px 0 0; }
+        .opt-tip .opt-sumtext { flex: 1 1 0; width: 0; min-width: 0; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; font-weight: 700; letter-spacing: .2px; }
+        .opt-tip .opt-sumtext::-webkit-scrollbar { display: none; }
+        /* The holder at the bottom right corner of the tree (outside it, since the tree scrolls): a drag sizes the tree; held still for a moment,
+           it frames the tree, and the drag carries it about */
+        .opt-tip.is-moving { outline: 3px solid #3b82f6; outline-offset: 1px; }
+        .opt-grip.is-moving { cursor: move; }
+        .opt-grip { position: fixed; z-index: 10001; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; border-radius: 0 0 8px 0; background: linear-gradient(135deg, transparent 0 45%, #71717a 45% 52%, transparent 52% 62%, #71717a 62% 69%, transparent 69% 79%, #71717a 79% 86%, transparent 86%) #f4f4f5; border-top-left-radius: 6px; user-select: none; -webkit-touch-callout: none; }
         .opt-tip .opt-acts { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 14px; }
         .opt-tip .opt-pin { cursor: pointer; opacity: .3; filter: grayscale(1); }
         .opt-tip .opt-pin:hover { opacity: .7; }
@@ -1438,6 +1585,7 @@
         /* A sign in the bar can be pressed: the wave runs up to it */
         .set-progress-step:has(svg) { cursor: pointer; }
         .set-progress-percent { cursor: pointer; }
+        .set-progress-percent.pct-dashed { outline: 2px dashed currentColor; outline-offset: 0; }
         /* A sign the bar has come to: a little larger, and it beats like a heart (two beats and a rest) */
         .sign-reached { transform-origin: 50% 50%; animation: sign-heartbeat 1.3s ease-in-out infinite; }
         @keyframes sign-heartbeat { 0% { transform: scale(1.25); } 14% { transform: scale(2.1); } 28% { transform: scale(1.25); } 42% { transform: scale(1.9); } 70%, 100% { transform: scale(1.25); } }
@@ -1466,7 +1614,13 @@
         /* With open games in the row the names' place is there anyway: a covered game keeps it empty (or with its "?", see 6.1) */
         html:not([data-allhid="1"]) .set-actions-group [data-game][data-covered] .set-tile-label { display: block !important; visibility: hidden; }
         .set-actions-group [data-game][data-covered] .set-tile::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 3px solid var(--game, #94a3b8); border-radius: 16.67px; pointer-events: none; }
-        .set-actions-group [data-game][data-covered] .set-tile::before { content: ""; position: absolute; inset: 3px; pointer-events: none; background: center / 26px 26px no-repeat; }
+        /* The drawing is a mask, painted in the colour of the tile (--game): so that the colour can be another (6.4) and the drawing another (6.5) */
+        html { --ico-flashcards: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef6f5a' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2.5'/%3E%3Cpath d='M12 7.5 16 12 12 16.5 8 12Z'/%3E%3C/svg%3E"); --ico-quiz: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9a520' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='5.5' cy='6' r='2'/%3E%3Ccircle cx='5.5' cy='12' r='2'/%3E%3Ccircle cx='5.5' cy='18' r='2'/%3E%3Cpath d='M11 6h9M11 12h9M11 18h9'/%3E%3C/svg%3E"); --ico-wordcraft: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b72d4' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='2.5' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='9.25' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='16' y='8' width='5.5' height='8' rx='1.4'/%3E%3C/svg%3E"); --ico-snake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12 14.4 14.4 12 22.5 9.6 14.4 1.5 12 9.6 9.6Z' fill='%234a90d9'/%3E%3C/svg%3E"); --ico-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a6 6 0 0 0-2.4 11.5L7.5 22h9l-2.1-8.5A6 6 0 0 0 12 2Z' fill='%232f9e6e'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game][data-covered] .set-tile::before { content: ""; position: absolute; inset: 3px; pointer-events: none; background: var(--game, #94a3b8); -webkit-mask: var(--ico) center / var(--ico-size, 26px) var(--ico-size, 26px) no-repeat; mask: var(--ico) center / var(--ico-size, 26px) var(--ico-size, 26px) no-repeat; }
+        /* 6.3 Пунктирные скрытые игры: every outline is dashed (the quiz's was, the snake's was dotted) */
+        html[data-hdash="1"] .set-actions-group [data-game][data-covered] .set-tile::after { border-style: dashed !important; }
+        /* 6.4: the question mark under a game is in the colour of its tile */
+        html[data-hrand="1"] .set-actions-group [data-game][data-covered] .set-tile-label { color: var(--game) !important; }
         /* 6.1: the names' place under the tiles is kept, and a single question mark stands in it for a name, in every set */
         html[data-hlabels="1"] .set-actions-group [data-game][data-covered] .set-tile-label { display: grid !important; visibility: visible; margin-bottom: -4px; position: relative; }
         html[data-hlabels="1"] .set-actions-group [data-game][data-covered] .set-tile-face { visibility: hidden !important; }
@@ -1476,13 +1630,13 @@
         /* A different look for each of the five, to choose from, none of them with a question mark: flashcards -- a solid outline and
            the back of a card (a diamond on it); quiz -- dashed, three answers with their circles left blank; wordcraft -- solid, the
            empty boxes of a word to be found; snake -- dotted, a sparkle; search -- solid, a keyhole */
-        .set-actions-group [data-game="flashcards"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef6f5a' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2.5'/%3E%3Cpath d='M12 7.5 16 12 12 16.5 8 12Z'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="flashcards"] { --ico: var(--ico-flashcards); }
         .set-actions-group [data-game="quiz"][data-covered] .set-tile::after { border-style: dashed; }
-        .set-actions-group [data-game="quiz"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9a520' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='5.5' cy='6' r='2'/%3E%3Ccircle cx='5.5' cy='12' r='2'/%3E%3Ccircle cx='5.5' cy='18' r='2'/%3E%3Cpath d='M11 6h9M11 12h9M11 18h9'/%3E%3C/svg%3E"); }
-        .set-actions-group [data-game="wordcraft"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b72d4' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='2.5' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='9.25' y='8' width='5.5' height='8' rx='1.4'/%3E%3Crect x='16' y='8' width='5.5' height='8' rx='1.4'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="quiz"] { --ico: var(--ico-quiz); }
+        .set-actions-group [data-game="wordcraft"] { --ico: var(--ico-wordcraft); }
         .set-actions-group [data-game="snake"][data-covered] .set-tile::after { border-style: dotted; }
-        .set-actions-group [data-game="snake"][data-covered] .set-tile::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12 14.4 14.4 12 22.5 9.6 14.4 1.5 12 9.6 9.6Z' fill='%234a90d9'/%3E%3C/svg%3E"); }
-        .set-actions-group [data-game="search"][data-covered] .set-tile::before { background-size: 24px 24px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a6 6 0 0 0-2.4 11.5L7.5 22h9l-2.1-8.5A6 6 0 0 0 12 2Z' fill='%232f9e6e'/%3E%3C/svg%3E"); }
+        .set-actions-group [data-game="snake"] { --ico: var(--ico-snake); }
+        .set-actions-group [data-game="search"] { --ico: var(--ico-search); --ico-size: 24px; }
         /* The words run to the same margin as the rest of the set, and there is room under the last bubbles before the line */
         html[data-wide="1"] .set-words-frame { margin-left: 0 !important; margin-right: 0 !important; padding: 0 0 5px !important; }
         html[data-wide="1"] .set-words-frame::before, html[data-wide="1"] .set-words-frame::after { display: none !important; }
@@ -1518,13 +1672,23 @@
         (() => {
             if (window.__framed) return;
             const query = new URLSearchParams(location.search);
+            // Where the window of the options was carried to and the size it was given (null: its own). They go into the address, tp=x,y and
+            // ts=w,h, and are read from it, so that the window opens the same after a reload or from a saved address
+            const pair = (name, keys) => {
+                const n = (query.get(name) || '').split(',').map(Number);
+                return query.has(name) && n.length === 2 && n.every(Number.isFinite) ? { [keys[0]]: n[0], [keys[1]]: n[1] } : null;
+            };
+            let tipPos = pair('tp', ['x', 'y']);
+            let tipSize = pair('ts', ['w', 'h']);
             // The address of this page with the line of the options as it stands now, and what is pinned (p -- the pinned lists, v --
             // the elements whose numbers are shown in the panel); the parameters of the older addresses (f, w) go out
             const addressNow = () => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => list.id + '.' + (list.at + 1)).concat(DIGIT.kids.map((kid) => kidText(kid)), SIGNS_LIST.map((sign) => sign.id + '.' + window.__barIcons[sign.key]), [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1)]).join(' '));
                 url.searchParams.delete('d');
+                if (tipPos) url.searchParams.set('tp', Math.round(tipPos.x) + ',' + Math.round(tipPos.y));
+                if (tipSize) url.searchParams.set('ts', Math.round(tipSize.w) + ',' + Math.round(tipSize.h));
                 [['p', pinned], ['v', shownMarks]].forEach(([key, set]) => {
                     if (set.size) url.searchParams.set(key, [...set].join(' '));
                     else url.searchParams.delete(key);
@@ -1542,6 +1706,9 @@
             const SIGNS_LIST = [['fire', 'Огонь'], ['heart', 'Сердце'], ['gift', 'Подарок'], ['star', 'Звезда'], ['lock', 'Замок'], ['bolt', 'Молния'], ['crown', 'Корона'], ['trophy', 'Кубок'], ['gem', 'Алмаз'], ['locked', 'Закрытая игра'], ['key', 'Ключ']]
                 .map(([key, name], i) => ({ id: '3.3.' + (i + 1), key: key, name: name }));
             const BAR = { id: '3', name: 'Прогрессбар', values: ['старый', 'новый без иконок', 'новый с иконками'], at: Math.min(2, Math.max(0, (window.__asked.get('3') || 3) - 1)) };
+            // 3.3.0, under 3.3: a checkbox
+            const HUNT = { id: '3.3.0', name: 'Прячущиеся значки', values: ['нет', 'да'], at: window.__asked.get('3.3.0') === 2 ? 1 : 0 };
+            const signText = (sign) => (window.__barOff[sign.key] ? '-' : '') + window.__barIcons[sign.key];
             // Анимация: 1 нет, 2 при изменении % (the wave only when the percent changed), 3 после каждого слова, 4 the same with the outlines only, 5 scale only (the default)
             const ANIM = { id: '4', name: 'Анимация прогресс-бара', values: ['нет', 'при изменении %', 'после каждого слова', 'после каждого слова, только контуры', 'после каждого слова, только масштаб'], at: Math.min(Math.max((window.__asked.get('4') || 5) - 1, 0), 4) };
             const LISTS = [FRAME, WIDE, BAR, ANIM];
@@ -1555,10 +1722,18 @@
             // 9 Без календаря и банка слов: a checkbox like 6 and 7, the values 1 (off, the default) and 2 (on)
             // 10 Звук достижения: twenty-one sounds, the play button beside each lets it be heard without choosing it
             const SOUND = { id: '10', name: 'Звук достижения', values: ['фанфара', 'колокольчики', 'аркада', 'волшебство', 'победа', 'виолончель', 'маримба', 'глубокий колокол', 'лидийский аккорд', 'челеста с эхом', 'космос', 'джаз-аккорд', 'кото', 'космос II', 'туман', 'джаз Dm9', 'джаз F лидийский', 'мерцание', 'глубокий космос', 'джаз sus', 'вечерний джаз'], at: window.__soundKind };
+            const CARD = { id: '11', name: 'Анимация карточки', values: ['флип', 'сложная траектория'], at: window.__cardAnim - 1 };
             const PLAIN = { id: '9', name: 'Календарь и банк слов', values: ['календарь слева', 'календарь справа', 'без календаря и банка слов', 'текст посередине'], at: Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 3) - 1)) };
             const BANKN = { id: '8', name: 'Количество слов в банке', n: window.__asked.has('8') && Number.isFinite(window.__asked.get('8')) ? Math.min(9, Math.max(0, Math.round(window.__asked.get('8')))) : 2 };
             // 6.1 Подписи «?»: a checkbox under 6, the values 1 (off) and 2 (on, the default); in the address 6.1.2
             const LABELS = { id: '6.1', name: 'Подписи «?»', values: ['нет', 'да'], at: window.__asked.get('6.1') === 2 ? 1 : 0 };
+            // 6.3 Пунктирные скрытые игры, 6.4 Случайные цвета, 6.5 Случайные иконки: checkboxes under 6, off by default (the values 1 off, 2 on)
+            const DASH = { id: '6.3', name: 'Пунктирные скрытые игры', values: ['нет', 'да'], at: window.__asked.get('6.3') !== 1 ? 1 : 0 };
+            const RANDC = { id: '6.4', name: 'Случайные цвета', values: ['нет', 'да'], at: window.__asked.get('6.4') !== 1 ? 1 : 0 };
+            const RANDI = { id: '6.5', name: 'Иконки', values: ['старые', 'из набора значков', 'случайные'], at: window.__iconsMode - 1 };
+            // 3.4 Пунктир плашки процентов (the right press): a checkbox, on by default; 3.4.1 under it, Случайные цвета пунктира, off by default
+            const DASHPILL = { id: '3.4', name: 'Пунктир плашки процентов', values: ['нет', 'да'], at: window.__pillDash.on ? 1 : 0 };
+            const RANDDASH = { id: '3.4.1', name: 'Случайные цвета пунктира', values: ['нет', 'да'], at: window.__pillDash.random ? 1 : 0 };
             const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') !== 1 ? 1 : 0 };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
@@ -1568,7 +1743,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, ROWBANK, BANKN, PLAIN, SOUND].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, DASH, RANDC, RANDI, DASHPILL, RANDDASH, ROWBANK, BANKN, PLAIN, SOUND, CARD].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1592,7 +1767,7 @@
                 i = (i + list.values.length) % list.values.length;
                 if (list === FRAME) {
                     FRAME.at = i;
-                    location.assign(addressNow());
+                    reopenAt(addressNow());
                     return;
                 }
                 list.at = i;
@@ -1600,6 +1775,45 @@
                 if (list === ANIM) {
                     document.documentElement.dataset.anim = String(list.at + 1);
                     if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'anim', value: list.at + 1 }, '*');
+                    remember();
+                    render();
+                    return;
+                }
+                if (list === DASHPILL || list === RANDDASH) {
+                    window.__pillDash = { on: DASHPILL.at === 1, random: RANDDASH.at === 1 };
+                    const reroll = list === RANDDASH && list.at === 1;
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'pilldash', on: window.__pillDash.on, random: window.__pillDash.random, reroll: reroll }, '*');
+                    else window.__applyPillDash(reroll);
+                    remember();
+                    render();
+                    return;
+                }
+                if (list === HUNT) {
+                    const hunt = BAR.at === 2 && HUNT.at === 1;
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'bar', on: BAR.at >= 1, noicons: BAR.at === 1, hunt: hunt }, '*');
+                    else {
+                        if (hunt) document.documentElement.dataset.hunt = '1';
+                        else delete document.documentElement.dataset.hunt;
+                        if (window.__huntReset) window.__huntReset();
+                        if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    }
+                    remember();
+                    render();
+                    return;
+                }
+                if (list === RANDI) {
+                    window.__iconsMode = list.at + 1;
+                    const inner = document.querySelector('#phone iframe');
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'icons', value: window.__iconsMode }, '*');
+                    else { window.__hiddenReroll(); window.__applyOpen(); }
+                    remember();
+                    render();
+                    return;
+                }
+                if (list === CARD) {
+                    window.__cardAnim = list.at + 1;
+                    const inner = document.querySelector('#phone iframe');
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'cardanim', value: window.__cardAnim }, '*');
                     remember();
                     render();
                     return;
@@ -1619,7 +1833,7 @@
                     render();
                     return;
                 }
-                const name = list === BAR ? 'bar' : list === LABELS ? 'hlabels' : list === ROWBANK ? 'bankrow' : 'wide';
+                const name = list === BAR ? 'bar' : list === LABELS ? 'hlabels' : list === DASH ? 'hdash' : list === RANDC ? 'hrand' : list === ROWBANK ? 'bankrow' : 'wide';
                 // The progress bar has three values: the new one with its signs (2) and without them (3) are both "on"
                 const on = list === BAR ? list.at >= 1 : list.at === 1;
                 if (on) document.documentElement.dataset[name] = '1';
@@ -1628,10 +1842,18 @@
                     // The signs of the dots are drawn by the catalog when it draws a set, so the sets are drawn again
                     if (list.at === 1) document.documentElement.dataset.noicons = '1';
                     else delete document.documentElement.dataset.noicons;
+                    if (list.at === 2 && HUNT.at === 1) document.documentElement.dataset.hunt = '1';
+                    else delete document.documentElement.dataset.hunt;
+                    if (window.__huntReset) window.__huntReset();
                     if (!inner && typeof catalog !== 'undefined' && catalog.render) catalog.render();
                 }
                 if (name === 'bar' && window.__applyBar) window.__applyBar();
-                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: name, on: on, noicons: list === BAR && list.at === 1 }, '*');
+                // The look of the covered games (dashes, colours, drawings) is put on the tiles again; the random ones are drawn anew when switched on
+                if (name === 'hdash' || name === 'hrand') {
+                    if (list.at === 1 && name !== 'hdash') window.__hiddenReroll();
+                    window.__applyOpen();
+                }
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: name, on: on, noicons: list === BAR && list.at === 1, hunt: list === BAR && list.at === 2 && HUNT.at === 1 }, '*');
                 remember();
                 render();
             };
@@ -1655,7 +1877,7 @@
                 render();
             };
             const tokensOf = (owner) => {
-                const ofSign = (sign) => ({ text: sign.id + '.' + window.__barIcons[sign.key], title: sign.name, step: (dir) => setSign(sign, window.__barIcons[sign.key] + dir) });
+                const ofSign = (sign) => ({ text: sign.id + '.' + signText(sign), title: sign.name, step: (dir) => setSign(sign, window.__barIcons[sign.key] + dir) });
                 const ofList = (list) => ({ text: markOf(list, !!owner), title: list.name + ': ' + list.values[list.at], step: (dir) => set(list, list.at + dir) });
                 const ofOpen = { text: (owner ? '' : OPENG.id + '.') + OPENG.n, title: OPENG.name, step: (dir) => setOpenN(OPENG.n + dir) };
                 const ofBank = { text: (owner ? '' : BANKN.id + '.') + BANKN.n, title: BANKN.name, step: (dir) => setBankN(BANKN.n + dir) };
@@ -1663,9 +1885,9 @@
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner === BANKN) return [ofBank];
                 if (owner === OPENG) return [ofOpen];
-                if (owner === BAR) return [ofList(BAR)].concat(SIGNS_LIST.map(ofSign));
+                if (owner === BAR) return [ofList(BAR), ofList(HUNT)].concat(SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)]);
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat(SIGNS_LIST.map(ofSign), DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND)]);
+                return LISTS.map(ofList).concat([ofList(HUNT)], SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)], DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(DASH), ofList(RANDC), ofList(RANDI), ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND), ofList(CARD)]);
             };
             const linesOf = (owner) => tokensOf(owner).map((t) => t.text).join(' ');
 
@@ -1674,7 +1896,24 @@
             let tip = null;
             let tipOwner = null;
             let tipAt = null;
-            const close = () => { if (tip) { tip.remove(); tip = null; tipOwner = null; } };
+            // Where the tree was carried to and the size it was given (null: its own place and size). Kept while the page is, so that the tree stays
+            // as it was left when it is built anew after a press, and when it is closed and opened again
+            // (tipPos and tipSize, at the top, are also written into the address)
+            let grip = null;
+            // Some presses open the page again (the frame, the clear button): the tree that was open is noted, and opened again as it was
+            // Noted in window.name, which lives as long as the tab: the storage of the page is a stub kept in memory here (stub/memory-storage.js)
+            const REOPEN = 'catalog-mockup-tree:';
+            const reopenAt = (url) => {
+                if (tip) {
+                    const line = tip.querySelector('.opt-sumtext');
+                    window.name = REOPEN + JSON.stringify({ owner: tipOwner ? tipOwner.id : '0', pos: tipPos, size: tipSize, top: tip.scrollTop, left: line ? line.scrollLeft : 0 });
+                }
+                location.assign(url);
+            };
+            const close = () => {
+                if (tip) { tip.remove(); tip = null; tipOwner = null; }
+                if (grip) { grip.remove(); grip = null; }
+            };
 
             // One title in the panel: its label (a press opens the tree under it) and, when switched on, its numbers
             const title = (owner) => {
@@ -1730,6 +1969,8 @@
                 // The tree is built anew after every press, and a tree that scrolls (it is higher than the screen) was thrown back to its top by it:
                 // where it was scrolled to is kept and put back
                 const scrolledTo = tip.scrollTop;
+                const oldLine = tip.querySelector('.opt-sumtext');
+                const lineAt = oldLine ? oldLine.scrollLeft : 0;
                 tip.replaceChildren();
                 // First, apart from the lists: the chosen values as one line, with copy and the pin that shows them in the panel
                 const key = tipOwner ? tipOwner.id : '0';
@@ -1738,6 +1979,12 @@
                 const line = document.createElement('span');
                 line.className = 'opt-sumtext';
                 line.textContent = linesOf(tipOwner);
+                // A wheel over the line turns it sideways (it is one line, longer than the tree is wide)
+                line.addEventListener('wheel', (ev) => {
+                    if (Math.abs(ev.deltaY) <= Math.abs(ev.deltaX) || line.scrollWidth <= line.clientWidth) return;
+                    ev.preventDefault();
+                    line.scrollLeft += ev.deltaY;
+                }, { passive: false });
                 const copy = document.createElement('span');
                 copy.className = 'opt-copy';
                 copy.textContent = '\u{1F4CB}';
@@ -1770,7 +2017,12 @@
                         ev.stopPropagation();
                         const url = new URL(location.href);
                         url.searchParams.delete('o');
-                        location.assign(url);
+                        // The window too goes back to its own place and size (before reopenAt, which carries them over to the new page)
+                        url.searchParams.delete('tp');
+                        url.searchParams.delete('ts');
+                        tipPos = null;
+                        tipSize = null;
+                        reopenAt(url);
                     };
                     acts.append(clear);
                 }
@@ -1781,7 +2033,8 @@
                 const drawList = (list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
                     if (list === OPENG) { tip.append(openRow()); return; }
-                    if (list === LABELS || list === ROWBANK) { tip.append(checkRow(list)); return; }
+                    if (list === LABELS || list === DASH || list === RANDC || list === DASHPILL || list === RANDDASH || list === ROWBANK) { tip.append(checkRow(list)); return; }
+                    if (list === RANDI) { tip.append(iconsRow()); return; }
                     if (list === BANKN) { tip.append(bankRow()); return; }
                     const row = document.createElement('div');
                     row.className = 'opt-row';
@@ -1808,16 +2061,19 @@
                     });
                     tip.append(row, values);
                     // Inside the list of the values, under the one they belong to (3.3): the second level, indented once more
-                    if (list === BAR) values.append(signsGroup());
+                    if (list === BAR) { values.append(signsGroup()); values.append(checkRow(DASHPILL), checkRow(RANDDASH)); }
                 };
                 listsOf(tipOwner).forEach(drawList);
                 if (!tipOwner) {
-                    tip.append(digitGroup(), headRow(HIDDEN), checkRow(LABELS), openRow(), checkRow(ROWBANK), bankRow());
+                    tip.append(digitGroup(), headRow(HIDDEN), checkRow(LABELS), openRow(), checkRow(DASH), checkRow(RANDC), iconsRow(), checkRow(ROWBANK), bankRow());
                     drawList(PLAIN);
                     drawList(SOUND);
+                    drawList(CARD);
                 }
+                foldable();
                 placeTip();
                 tip.scrollTop = scrolledTo;
+                line.scrollLeft = lineAt;
             };
             // Set from the panel: here when this document is the catalog, in the frame by a message when the catalog is in the phone
             const setBankN = (n) => {
@@ -1863,8 +2119,8 @@
             // The signs of the bar (3.3.1..3.3.10): a row each, with the number of the element it stands in (- number +); 0 puts it away
             const applySigns = () => {
                 const inner = document.querySelector('#phone iframe');
-                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'baricons', icons: window.__barIcons }, '*');
-                else if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'baricons', icons: window.__barIcons, off: window.__barOff }, '*');
+                else { window.__hiddenReroll(); window.__applyOpen(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
             };
             const setSign = (sign, n) => {
                 window.__barIcons[sign.key] = Math.min(13, Math.max(0, Math.round(Number(n) || 0)));
@@ -1875,6 +2131,20 @@
             const signsGroup = () => {
                 const group = document.createElement('div');
                 group.className = 'opt-values';
+                // 3.3.0 ahead of the signs: a checkbox in the place where theirs are
+                const huntRow = document.createElement('div');
+                huntRow.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 2px 0;';
+                huntRow.innerHTML = '<b style="flex: none; min-width: 38px; color: #71717a;">3.3.0</b>';
+                const huntBox = document.createElement('input');
+                huntBox.type = 'checkbox';
+                huntBox.checked = HUNT.at === 1;
+                huntBox.style.margin = '0';
+                huntBox.onclick = (ev) => ev.stopPropagation();
+                huntBox.onchange = () => set(HUNT, huntBox.checked ? 1 : 0);
+                const huntName = document.createElement('span');
+                huntName.textContent = HUNT.name;
+                huntRow.append(huntBox, huntName);
+                group.append(huntRow);
                 SIGNS_LIST.forEach((sign) => {
                     const row = document.createElement('div');
                     row.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 2px 0;';
@@ -1908,7 +2178,21 @@
                         b.onclick = (ev) => { ev.stopPropagation(); change(Number(input.value) + step); };
                         return b;
                     };
-                    row.append(no, name, small('\u2212', -1), input, small('+', 1));
+                    // The checkbox shows the sign or puts it away, its element kept
+                    const shown = document.createElement('input');
+                    shown.type = 'checkbox';
+                    shown.checked = !window.__barOff[sign.key];
+                    shown.title = 'Показывать значок';
+                    shown.style.margin = '0';
+                    shown.onclick = (ev) => ev.stopPropagation();
+                    shown.onchange = () => {
+                        if (shown.checked) delete window.__barOff[sign.key];
+                        else window.__barOff[sign.key] = true;
+                        applySigns();
+                        remember();
+                        render(true);
+                    };
+                    row.append(no, shown, name, small('\u2212', -1), input, small('+', 1));
                     group.append(row);
                 });
                 return group;
@@ -1973,8 +2257,9 @@
             const checkRow = (list) => {
                 const wrap = document.createElement('div');
                 // A sub-option (6.1) stands a little in from its parent's edge
-                if (list === LABELS) wrap.style.paddingLeft = '14px';
-                const plain = list === LABELS;
+                if (list === LABELS || list === DASH || list === RANDC) wrap.style.paddingLeft = '14px';
+                if (list === RANDDASH) wrap.style.paddingLeft = '14px';
+                const plain = list === LABELS || list === DASH || list === RANDC || list === DASHPILL || list === RANDDASH;
                 const row = document.createElement('div');
                 row.className = 'opt-row';
                 row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
@@ -1986,6 +2271,28 @@
                 box.onchange = () => set(list, box.checked ? 1 : 0);
                 row.append(box, pinIcon(pinned.has(list.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, list.id)));
                 wrap.append(row);
+                return wrap;
+            };
+            // 6.5: a row with its number and pin, standing in under 6, and its three values under it
+            const iconsRow = () => {
+                const wrap = document.createElement('div');
+                wrap.style.paddingLeft = '14px';
+                const row = document.createElement('div');
+                row.className = 'opt-row';
+                row.style.background = 'none';
+                row.innerHTML = '<b>' + RANDI.id + '</b><span class="opt-name">' + RANDI.name + '</span>';
+                row.append(pinIcon(pinned.has(RANDI.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, RANDI.id)));
+                const values = document.createElement('div');
+                values.className = 'opt-values';
+                RANDI.values.forEach((value, i) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = i === RANDI.at ? 'on' : '';
+                    b.innerHTML = '<b>' + (i + 1) + '</b>' + value;
+                    b.onclick = (ev) => { ev.stopPropagation(); set(RANDI, i); };
+                    values.append(b);
+                });
+                wrap.append(row, values);
                 return wrap;
             };
             // The option 5, "Прыгающая цифра": a row with its number and a pin like the lists have, and under it its two settings, numbered 5.1 and
@@ -2058,33 +2365,146 @@
             // wider than the screen less a margin, and when it is taller than the room under the title it scrolls inside itself. The screen
             // is the visible part of it (visualViewport), which is smaller than the window when the page is zoomed on a phone
             let tipAnchor = null;
+            // The visible part of the screen
+            const screenBox = () => {
+                const view = window.visualViewport;
+                return { vw: view ? view.width : innerWidth, vh: view ? view.height : innerHeight, ox: view ? view.offsetLeft : 0, oy: view ? view.offsetTop : 0 };
+            };
             const placeTip = () => {
                 if (!tip || !tipAnchor) return;
-                const view = window.visualViewport;
-                const vw = view ? view.width : innerWidth;
-                const vh = view ? view.height : innerHeight;
-                const ox = view ? view.offsetLeft : 0;
-                const oy = view ? view.offsetTop : 0;
+                const { vw, vh, ox, oy } = screenBox();
+                // Never taller than 90% of the screen
+                const tallest = Math.floor(vh * 0.9);
                 tip.style.boxSizing = 'border-box';
-                // Never wider than the app (the phone in the frame, or the column the page is in) and than the screen,
-                const appBox = (document.querySelector('#phone') || document.body).getBoundingClientRect();
-                // and a margin of 20 at each side: on a phone there is room left to press beside the tree, to close it
-                const room = Math.min(vw, appBox.width || vw) - 40;
-                tip.style.maxWidth = room + 'px';
-                tip.style.minWidth = Math.min(170, room) + 'px';
-                tip.style.maxHeight = '';
                 tip.style.overflow = 'auto';
+                // Its own width: the app's (the phone in the frame, or the column the page is in) or the screen's, the smaller, less a margin of 20
+                // at each side, so that on a phone there is room left to press beside the tree, to close it. A width given by hand may be any, up to
+                // the screen's
+                const appBox = (document.querySelector('#phone') || document.body).getBoundingClientRect();
+                const own = Math.min(vw, appBox.width || vw) - 40;
+                tip.style.maxWidth = vw - 8 + 'px';
+                tip.style.width = (tipSize ? Math.min(tipSize.w, vw - 8) : own) + 'px';
+                tip.style.height = tipSize ? Math.min(tipSize.h, tallest) + 'px' : '';
+                tip.style.maxHeight = tallest + 'px';
                 const r = tipAnchor.getBoundingClientRect();
                 const box = tip.getBoundingClientRect();
-                // Always in the middle of the screen across, whichever title opened it: it stands in one place and cannot run past an edge
-                // (it is never wider than the screen less the margins, see the max width above)
-                tip.style.left = Math.max(ox + 4, ox + (vw - box.width) / 2) + 'px';
-                tip.style.top = Math.max(oy + 4, r.bottom + 4) + 'px';
-                const below = oy + vh - parseFloat(tip.style.top) - 4;
-                if (box.height > below) tip.style.maxHeight = Math.max(80, below) + 'px';
+                if (tipPos) {
+                    // Where it was carried to, kept on the screen
+                    tip.style.left = Math.min(Math.max(ox, tipPos.x), Math.max(ox, ox + vw - box.width)) + 'px';
+                    tip.style.top = Math.min(Math.max(oy, tipPos.y), Math.max(oy, oy + vh - box.height)) + 'px';
+                } else {
+                    // Centred across the screen, under the panel's title, and no lower than the screen
+                    tip.style.left = Math.max(ox + 4, ox + (vw - box.width) / 2) + 'px';
+                    tip.style.top = Math.max(oy + 4, r.bottom + 4) + 'px';
+                    const below = oy + vh - parseFloat(tip.style.top) - 4;
+                    if (box.height > below) {
+                        tip.style.maxHeight = Math.max(80, Math.min(tallest, below)) + 'px';
+                    }
+                }
+                placeGrip();
             };
-            window.addEventListener('resize', placeTip);
-            if (window.visualViewport) window.visualViewport.addEventListener('resize', placeTip);
+            const placeGrip = () => {
+                if (!tip || !grip) return;
+                const box = tip.getBoundingClientRect();
+                grip.style.left = box.right - 19 + 'px';
+                grip.style.top = box.bottom - 19 + 'px';
+            };
+            // The holder: a drag sizes the tree from its corner. Held still for a moment first, it frames the tree, and the drag carries it about
+            const HOLD = 450;
+            const takeGrip = (event) => {
+                if (event.button > 0 || !tip) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const from = tip.getBoundingClientRect();
+                const x = event.clientX;
+                const y = event.clientY;
+                const handle = grip;
+                const tree = tip;
+                let mode = null;
+                const timer = setTimeout(() => {
+                    mode = 'move';
+                    tree.classList.add('is-moving');
+                    handle.classList.add('is-moving');
+                }, HOLD);
+                try { handle.setPointerCapture(event.pointerId); } catch (e) { /* the pointer is gone */ }
+                const moved = (ev) => {
+                    const dx = ev.clientX - x;
+                    const dy = ev.clientY - y;
+                    if (!mode) {
+                        // A finger is never quite still: a few pixels do not make a drag of it yet
+                        if (Math.hypot(dx, dy) < 6) return;
+                        clearTimeout(timer);
+                        mode = 'size';
+                    }
+                    if (mode === 'move') {
+                        tipPos = { x: from.left + dx, y: from.top + dy };
+                    } else {
+                        const { vw, vh } = screenBox();
+                        // The corner it is pulled by moves, the other stays
+                        tipPos = { x: from.left, y: from.top };
+                        tipSize = { w: Math.min(Math.max(220, from.width + dx), vw - 8), h: Math.min(Math.max(120, from.height + dy), Math.floor(vh * 0.9)) };
+                    }
+                    placeTip();
+                };
+                const done = () => {
+                    clearTimeout(timer);
+                    tree.classList.remove('is-moving');
+                    handle.classList.remove('is-moving');
+                    handle.removeEventListener('pointermove', moved);
+                    handle.removeEventListener('pointerup', done);
+                    handle.removeEventListener('pointercancel', done);
+                    if (mode) remember();
+                };
+                handle.addEventListener('pointermove', moved);
+                handle.addEventListener('pointerup', done);
+                handle.addEventListener('pointercancel', done);
+            };
+            const makeGrip = () => {
+                grip = document.createElement('div');
+                grip.className = 'opt-grip';
+                grip.title = 'Изменить размер; долгое нажатие — переместить';
+                grip.addEventListener('click', (ev) => ev.stopPropagation());
+                // A long press of a finger is not to open the menu of the browser
+                grip.addEventListener('contextmenu', (ev) => ev.preventDefault());
+                grip.addEventListener('pointerdown', takeGrip);
+                document.documentElement.append(grip);
+            };
+            // The options of the first level (1, 2, ... -- no dot in the number) fold up at a press on their title; which ones are folded is kept
+            // while the page is. What folds is the list of values under the title; under 6 it is the rows of 6.1...6.5, which stand beside it
+            const folded = new Set();
+            const numberOf = (el) => {
+                const row = el.matches('.opt-row') ? el : el.querySelector(':scope > .opt-row');
+                return row ? row.querySelector('b').textContent : '';
+            };
+            const foldable = () => {
+                tip.querySelectorAll('.opt-row').forEach((row) => {
+                    const id = row.querySelector('b').textContent;
+                    if (id.includes('.')) return;
+                    const under = [];
+                    for (let el = row.nextElementSibling; el; el = el.nextElementSibling) {
+                        if (el.matches('.opt-values')) under.push(el);
+                        else if (numberOf(el).startsWith(id + '.')) under.push(el);
+                        else break;
+                    }
+                    // (a checkbox and a number have nothing under them)
+                    if (!under.length) return;
+                    const show = () => {
+                        const shut = folded.has(id);
+                        row.classList.toggle('is-folded', shut);
+                        under.forEach((el) => { el.style.display = shut ? 'none' : ''; });
+                    };
+                    row.classList.add('is-foldable');
+                    row.title = 'Свернуть / развернуть';
+                    row.addEventListener('click', (ev) => {
+                        if (ev.target.closest('input, button, .opt-pin')) return;
+                        if (folded.has(id)) folded.delete(id);
+                        else folded.add(id);
+                        show();
+                        placeTip();
+                    });
+                    show();
+                });
+            };
             const openTip = (owner, anchor) => {
                 tipOwner = owner;
                 tipAnchor = anchor;
@@ -2093,6 +2513,7 @@
                 tip.addEventListener('click', (ev) => ev.stopPropagation());
                 // On <html>, like the panel: the body is zoomed by the app, and a tree inside it would be placed and sized in the zoomed units
                 document.documentElement.append(tip);
+                makeGrip();
                 fillTip();
             };
             document.addEventListener('click', close);
@@ -2100,6 +2521,22 @@
             // On <html>, ahead of the body: the body is zoomed by the app (app.css) and not in the phone, and a panel inside it
             // changed its size and place with the mode -- it jumped when the option was switched
             document.documentElement.prepend(bar);
+            window.addEventListener('load', () => {
+                let was = null;
+                if (window.name.startsWith(REOPEN)) {
+                    try { was = JSON.parse(window.name.slice(REOPEN.length)); } catch (e) { /* not ours */ }
+                    window.name = '';
+                }
+                if (!was || tip) return;
+                const anchor = bar.querySelector('.opt-t[data-owner="' + was.owner + '"]');
+                if (!anchor) return;
+                tipPos = was.pos;
+                tipSize = was.size;
+                openTip(was.owner === '0' ? null : byId.get(was.owner), anchor);
+                tip.scrollTop = was.top;
+                const line = tip.querySelector('.opt-sumtext');
+                if (line) line.scrollLeft = was.left;
+            });
             new MutationObserver(() => { if (!bar.isConnected) document.documentElement.prepend(bar); }).observe(document.documentElement, { childList: true });
 
             if (window.__phone) {

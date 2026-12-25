@@ -568,7 +568,9 @@ function calendar() {
 
         // Today: the words to go and the nine segments round the word they
         // earn; past nine, what is left to gold, the segments turning gold.
-        const n = s.count(s.today);
+        // The option 9.3: the day is a new one, and its words are counted by the reviews of the cards of words made here (see calendar.reviewed), from
+        // none; each review lights one segment of the ring
+        const n = nocalMode ? (window.__firstDayN || 0) : s.count(s.today);
         const heading = n < PLAN ? tr('calMore', { n: PLAN - n }) : n < GOLD ? tr('calGold', { n: GOLD - n }) : tr('calGolden');
         // A rehearsal shows the nine segments full -- see rehearsal.
         // The option 9.3, after the calendar has been given and before the first word is taken: the day's nine are full and the card jumps, waiting
@@ -585,7 +587,8 @@ function calendar() {
         // A word to pick and words to pick it from: the card jumps, and is
         // pressed -- see openPick. Otherwise it is the word today earns, or
         // the tick once it is earned.
-        const ready = (s.bank.pending > 0 && s.bank.offer.length > 0) || trial;
+        // (9.3, before the calendar is given: the nine words are in, and the card of the day jumps; a press on it gives the calendar)
+        const ready = (s.bank.pending > 0 && s.bank.offer.length > 0) || trial || (nocalMode && !revealed && n >= PLAN);
         const note = (text, colour) => `<span style="font-size: 11px; font-weight: 600; color: ${colour};">${text}</span>`;
 
         // The bank: the word alone on each bubble and its translation under a
@@ -633,7 +636,7 @@ function calendar() {
                 </span>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
                     <h2 data-flip="head" style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
-                    <span data-flip="pills" style="display: inline-flex; gap: 8px; white-space: nowrap;">${pill('✓ ' + Math.min(n, 999), c.mint)}${pill('✕ ' + s.wrong, c.coral)}</span>
+                    <span data-flip="pills" style="display: inline-flex; gap: 8px; white-space: nowrap;">${pill('✓ ' + Math.min(n, 999), c.mint)}${pill('✕ ' + (nocalMode ? 0 : s.wrong), c.coral)}</span>
                 </div>
             </div>`;
         }
@@ -668,7 +671,7 @@ function calendar() {
                                 <svg width="50" height="40" viewBox="0 0 50 40" style="position: absolute; inset: 0;">${segments}</svg>
                                 ${bonusBtn}
                             </span>
-                            <span style="display: inline-flex; gap: 8px; white-space: nowrap; line-height: 1;">${note('✓ ' + Math.min(n, 999), c.mint)}${note('✕ ' + s.wrong, c.coral)}</span>
+                            <span style="display: inline-flex; gap: 8px; white-space: nowrap; line-height: 1;">${note('✓ ' + Math.min(n, 999), c.mint)}${note('✕ ' + (nocalMode ? 0 : s.wrong), c.coral)}</span>
                         </div>
                     </div>
                     ` : `
@@ -679,7 +682,7 @@ function calendar() {
                         </span>
                         <div style="min-width: 0; display: flex; flex-direction: column; gap: 7px;">
                             <h2 data-flip="head" style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${esc(heading)}</h2>
-                            <span data-flip="pills" style="display: inline-flex; gap: 6px; white-space: nowrap;">${pillMark('✓ ' + Math.min(n, 999), c.mint)}${pillMark('✕ ' + s.wrong, c.coral)}</span>
+                            <span data-flip="pills" style="display: inline-flex; gap: 6px; white-space: nowrap;">${pillMark('✓ ' + Math.min(n, 999), c.mint)}${pillMark('✕ ' + (nocalMode ? 0 : s.wrong), c.coral)}</span>
                         </div>
                     </div>
                     `}
@@ -1466,12 +1469,14 @@ function calendar() {
             document.querySelectorAll('.onb-card [data-flip]').forEach((el) => { was[el.dataset.flip] = el.getBoundingClientRect(); });
             const airBox = cal.querySelector('.cal-scroll');
             const air0 = airBox.getBoundingClientRect();
-            const elem0 = cal.getBoundingClientRect();
+            // The frame goes with the calendar, as one thing: it is what flies (the calendar is in it)
+            const frame = veil.querySelector('.cal-reveal-frame');
+            const elem0 = frame.getBoundingClientRect();
 
-            // The plate, the words and the frame go out where they hang; the calendar is left in the air
+            // The plate and the words go out where they hang; the calendar in its yellow frame is left in the air, and goes on
             [veil.querySelector('.cal-reveal-back'), veil.querySelector('.cal-reveal-spark'), veil.querySelector('.cal-reveal-top'), veil.querySelector('.cal-reveal-bottom')]
                 .forEach((el) => el && el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
-            veil.querySelector('.cal-reveal-frame').animate([{}, { borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: '0 0 0 transparent' }], { duration: 300, fill: 'forwards' });
+            frame.style.transformOrigin = '0 0';
 
             // The card is drawn as the card of 9.1 without the bank, at once, and its calendar is held back: the one in the air takes its place
             window.__calRevealed = true;
@@ -1502,6 +1507,8 @@ function calendar() {
             // The calendar flies: the same element, from where it hangs to where the card's calendar stands, shrinking by the way. It is placed so
             // that its box of days comes onto the card's (the card's has the figures under it, the one in the air has not)
             const settle = () => {
+                // The calendar in the air gives way to the card's own, in the same place; the frame is left round it, and melts away
+                cal.style.visibility = 'hidden';
                 if (cardCal) cardCal.style.visibility = '';
 
                 // What the card's calendar has that the one in the air had not comes in as the one in the air turns into it
@@ -1519,21 +1526,34 @@ function calendar() {
                     }, 500);
                 }
 
-                veil.remove();
+                const gone = () => veil.remove();
+                frame.animate([{}, { borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: '0 0 0 transparent' }], { duration: 520, easing: 'ease-out', fill: 'forwards' }).finished.then(gone, gone);
             };
 
             if (cardBox && cardBox.getBoundingClientRect().width) {
                 const to = cardBox.getBoundingClientRect();
-                const r = to.width / air0.width;
+                let r = to.width / air0.width;
                 // Where the element has to stand for its box of days to stand at `to` (the box is at the offset air0 - elem0 in it, which shrinks by r)
-                const dx = (to.left - (air0.left - elem0.left) * r - elem0.left) / scale;
-                const dy = (to.top - (air0.top - elem0.top) * r - elem0.top) / scale;
+                let dx = (to.left - (air0.left - elem0.left) * r - elem0.left) / scale;
+                let dy = (to.top - (air0.top - elem0.top) * r - elem0.top) / scale;
+
+                // Tried out and corrected twice, for the rounding of the zoomed page: put as it will stand, the box is read, and the shift is made up
+                for (let i = 0; i < 2; i++) {
+                    frame.style.translate = `${dx}px ${dy}px`;
+                    frame.style.scale = String(r);
+                    const q = airBox.getBoundingClientRect();
+                    frame.style.translate = '';
+                    frame.style.scale = '';
+                    r *= to.width / q.width;
+                    dx += (to.left - q.left) / scale;
+                    dy += (to.top - q.top) / scale;
+                }
 
                 if (window.__ui) window.__ui.land(duration * 0.6);
 
-                cal.animate([
-                    { translate: '0px 0px', scale: String(BIG) },
-                    { translate: `${dx}px ${dy}px`, scale: String(BIG * r) }
+                frame.animate([
+                    { translate: '0px 0px', scale: '1' },
+                    { translate: `${dx}px ${dy}px`, scale: String(r) }
                 ], { duration, easing, fill: 'forwards' }).finished.then(settle, settle);
             } else {
                 settle();
@@ -1549,6 +1569,48 @@ function calendar() {
         document.addEventListener('keydown', onKey);
         veil.addEventListener('click', land);
     }
+
+    // The ring of the day (the data-flip="ring" of the card of 9.3): the segments that have come to be lit are drawn in with a short fade, one
+    // after another, and the card is drawn again at once for the rest of it (the heading, the counters, the jump of the button at nine)
+    function fillDay(to, quiet) {
+        const from = window.__firstDayN || 0;
+        if (to <= from) return;
+
+        window.__firstDayN = to;
+        (window.__onbRepaint || redraw)();
+
+        const parts = document.querySelectorAll('.onb-card [data-flip="ring"] svg path');
+        for (let i = from; i < Math.min(to, parts.length); i++) {
+            parts[i].animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: (i - from) * 70, easing: 'ease-out', fill: 'backwards' });
+        }
+
+        if (window.__ui && !quiet) window.__ui.wave(Math.min(to, PLAN) - from, to >= PLAN);
+    }
+
+    // The crest goes from segment to segment: each swells and lightens a little in its own colour (white with a glow was too bright), a note for each, and the button in the middle pulses at the end
+    function waveRing(box) {
+        const STEP = 70;
+        const parts = [...box.querySelectorAll('svg path[stroke-dasharray]')];
+        parts.forEach((part) => {
+            const calm = { strokeWidth: part.getAttribute('stroke-width'), filter: 'brightness(1)' };
+            const crest = { offset: 0.4, strokeWidth: String(Number(part.getAttribute('stroke-width')) * 1.4), filter: 'brightness(1.4)' };
+            part.animate([calm, crest, calm], { duration: 340, delay: parts.indexOf(part) * STEP, easing: 'ease-out' });
+        });
+        // (the button keeps the scale it stands at)
+        const middle = box.querySelector(':scope > span');
+        if (middle) {
+            middle.animate([{ scale: '1' }, { scale: '1.35', offset: 0.35 }, { scale: '1' }], { duration: 600, delay: parts.length * STEP, easing: 'ease-out' });
+        }
+        if (window.__ui) window.__ui.wave(parts.length, true);
+    }
+
+    // A word of the cards has been reviewed (the catalog calls this after each answer): in 9.3 it lights one segment of the day's ring
+    calendar.reviewed = () => {
+        if (document.documentElement.dataset.nocal !== '1' || window.__calMeasuring || window.__calRevealed) return;
+
+        // (without a sound of its own: the answer has one, and the two lay over each other)
+        fillDay((window.__firstDayN || 0) + 1, true);
+    };
 
     function mount(root) {
         if (!drawn) return;
@@ -1571,7 +1633,18 @@ function calendar() {
         if (plain && (bonus || tryWord)) {
             const card = root.firstElementChild;
             card.style.cursor = 'pointer';
-            card.addEventListener('click', () => openReveal(bonus || tryWord));
+            // Pressed before the nine words are in, the card gives nothing (there is the ring to fill first); once they are, it gives the calendar
+            card.addEventListener('click', (event) => {
+                if ((window.__firstDayN || 0) >= PLAN) openReveal(bonus || tryWord);
+                // Too soon, and it is the card with the question mark that is pressed: a wave runs round the ring, as along the bar at a press
+                // on its sign, to say that all of its segments are to be filled
+                else if (event.target.closest('[data-flip="ring"]')) waveRing(event.target.closest('[data-flip="ring"]'));
+            });
+            // The short way, for trying it out: a right press fills the whole ring at once, and the card jumps, with no cards of words reviewed
+            card.addEventListener('contextmenu', (event) => {
+                event.preventDefault();
+                fillDay(PLAN);
+            });
         } else if (afterGift && bonus) {
             const card = root.firstElementChild;
             card.style.cursor = 'pointer';
