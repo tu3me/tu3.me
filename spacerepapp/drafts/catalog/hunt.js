@@ -448,8 +448,8 @@
         }, DIP * 0.6 + startled);
     };
 
-    // Into the bar: off at once, up to its element -- but it may first ram two or three wrong ones (none to three, at random), bouncing off
-    // each, before it finds its own, shrinks and loses its colour, and is the sign of the bar from then on. The element is given its sign
+    // Into the bar: off at once, up to its element -- but it may first ram elements other signs already sit in, bouncing off each, before
+    // it finds its own, shrinks and loses its colour, and is the sign of the bar from then on. The element is given its sign
     // where it stands, without the sets being drawn anew: the card of the word is opened after this
     const toBar = async (set, title, kind, from, seen) => {
         const dot = window.__barIcons[kind];
@@ -485,19 +485,16 @@
         };
         const rush = 'cubic-bezier(0.45, 0.05, 0.85, 0.6)';
         const way = (x) => (x >= here[0] ? 1 : -1);
-        // It casts about close by, not from one end of the bar to the other: the misses are picked backwards from its own element, each next to
-        // the one tried after it, over one element once at most, and none further than three places from its own
-        const path = [dot - 1];
-        let skipped = false;
-        for (let n = Math.floor(Math.random() * 4); n > 0; n--) {
-            const near = (skipped ? [-1, 1] : [-2, -1, 1, 2]).map((d) => path[0] + d)
-                .filter((i) => steps[i] && steps[i].offsetWidth && !path.includes(i) && Math.abs(i - (dot - 1)) <= 3);
-            if (!near.length) break;
-            const next = near[Math.floor(Math.random() * near.length)];
-            skipped = skipped || Math.abs(next - path[0]) > 1;
-            path.unshift(next);
+        // It never rams an empty element. Where other signs sit close by (within three places -- it does not fling about the whole bar),
+        // half the time it first tries those taken ones -- one to three of them, coming up to its own last -- and the other half goes
+        // straight to its place
+        const taken = steps.filter((el, i) => i !== dot - 1 && Math.abs(i - (dot - 1)) <= 3 && el.offsetWidth && el.querySelector('svg'));
+        const misses = [];
+        if (taken.length && Math.random() < 0.5) {
+            const far = (el) => Math.abs(steps.indexOf(el) - (dot - 1));
+            const count = 1 + Math.floor(Math.random() * Math.min(3, taken.length));
+            misses.push(...taken.sort((p, q) => far(p) - far(q)).slice(0, count).reverse());
         }
-        const misses = path.slice(0, -1).map((i) => steps[i]);
         const tries = misses.length;
         // Fear grows with every miss: each leg, the bounce and the last dash are quicker than the ones before
         const haste = (i) => Math.pow(0.62, i);
