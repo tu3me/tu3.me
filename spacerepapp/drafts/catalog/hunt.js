@@ -301,7 +301,7 @@
 
     /*
      * A press on a card with a sign behind it: the card opens at once, as any card here does (see flip), and meanwhile the sign it has bared takes fright (SEEN: it jumps, shakes once) and dashes off under a
-     * card above (DASH), which lifts a little to let it in, or from the first row into the bar. The page is dimmed only once it is gone.
+     * card above (DASH), which lifts a little to let it in, or from the first row into the bar. The page is dimmed as the card comes, the sign seen through the veil.
      * While it sits and runs the sign is an element lying under all the cards of the set (they are stacked from nought down, so it is put
      * far below them): no clipping, the cards themselves cover it.
      */
@@ -387,6 +387,11 @@
             under.el.style.zIndex = String((parseInt(to.style.zIndex, 10) || 0) - 1);
             if (typeof sfx !== 'undefined') sfx.note(0, 500, 1900, 0.13, 0.05, 'triangle');
             dust(set.querySelector('.set-words-bubbles'), x0, y0, ux, uy);
+            // The card it makes for is knocked as the sign gets in under it, not before: a quick bob up and back. (The dash speeds up, so
+            // it is at the card's edge late in its time)
+            setTimeout(() => {
+                to.animate([{ translate: '0 0' }, { translate: '0 -5px', offset: 0.35 }, { translate: '0 2px', offset: 0.7 }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
+            }, run * 0.85);
             icon.animate([
                 { transform: shape(0.7, 1.3, -14 * way) },
                 { transform: shape(1.7, 0.6, 16 * way), offset: 0.25 },
@@ -430,8 +435,6 @@
         const startled = fright(set, under);
         setTimeout(() => {
             if (window.__ui) window.__ui.open();
-            // The card it makes for lifts, so that it is seen to go in under it
-            to.animate([{ translate: '0 0' }, { translate: '0 -6px', offset: 0.45 }, { translate: '0 -6px', offset: 0.75 }, { translate: '0 0' }], { duration: DASH + 140, delay: WIND, easing: 'ease-in-out' });
             scurry(set, under, x1, y1, to).finally(() => {
                 under.el.remove();
                 if (window.__ui) window.__ui.land(0);
@@ -565,6 +568,10 @@
     const DROP = 110;
     const SLOW = 1650;
     const DEEP = 135;
+    // The page dims quickly and late: the veil is done just as the big card (coming in `arrives` ms) stands in its place. Sign or no
+    // sign: a sign making off is seen through the veil well enough, and held back the veil left the big card on a bright page
+    const DIM = 220;
+    const dimAt = (wash, arrives) => wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DIM, delay: Math.max(0, arrives - DIM), easing: 'ease-in-out', fill: 'backwards' });
     const flip = (cardEl, wash, buttons, [dx, dy, sx, sy], gone, slow) => {
         const inOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
         // The flip takes the middle of the way; edge on exactly half way through it, where it comes round from the other edge
@@ -603,16 +610,7 @@
                 .finished.finally(() => copy.remove());
         }
         buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: long * 0.75, easing: 'ease-out', fill: 'backwards' });
-        // With a sign making off, the page stays bright until it is gone, to be seen doing it
-        if (gone) {
-            wash.style.opacity = '0';
-            gone.then(() => {
-                wash.style.opacity = '';
-                wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
-            });
-        } else {
-            wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: long, easing: 'ease-out' });
-        }
+        dimAt(wash, long);
         return true;
     };
     // A sign making for the bar that the big card would cover: it takes as long as it takes (up to three wrong elements first), so the
@@ -641,6 +639,7 @@
             wash.style.opacity = '';
             // (the card was put away meanwhile)
             if (!cardEl.isConnected) { copy.remove(); return; }
+            dimAt(wash, RISE);
             // The way on, from there: still turning the same way, the last of the fall spent as it sets off up
             const turn = (q) => 1 - Math.pow(1 - q, 1.6);
             const angle = (q) => at.angle + (-180 - at.angle) * turn(q);
@@ -667,7 +666,6 @@
                 return { offset: q / half, transform: pose(f.x - dx, f.y - dy, angle(q), f.wide / sx, f.tall / sy) };
             }), { duration: RISE * half, fill: 'forwards' }).finished.finally(() => { sink.cancel(); copy.remove(); });
             buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: RISE * 0.75, easing: 'ease-out', fill: 'backwards' });
-            wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: RISE, easing: 'ease-out' });
         }, ADMIRE));
         return true;
     };
@@ -758,9 +756,7 @@
         }), { duration: FLY, fill: 'forwards' });
         const unseen = [cardEl, buttons];
         unseen.forEach((el) => { el.style.opacity = '0'; el.style.pointerEvents = 'none'; });
-        // (with a sign on the run the page is not dimmed until the card grows)
-        if (gone) wash.style.opacity = '0';
-        else wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FLY + GROW, easing: 'ease-in' });
+        dimAt(wash, FLY + GROW);
         const grow = () => {
             const from = at(1);
             unseen.forEach((el) => { el.style.opacity = ''; el.style.pointerEvents = ''; });
@@ -788,10 +784,6 @@
                 return { offset: q / HALF, transform: pose(f.x - dx, f.y - dy, angle(q), f.wide / sx, f.tall / sy) };
             }), { duration: GROW * HALF, fill: 'forwards' }).finished.finally(() => { way.cancel(); copy.remove(); });
             buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: GROW * 0.75, easing: 'ease-out', fill: 'backwards' });
-            if (gone) {
-                wash.style.opacity = '';
-                wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GROW, easing: 'ease-out' });
-            }
         };
         way.finished.then(grow, grow);
         return true;
