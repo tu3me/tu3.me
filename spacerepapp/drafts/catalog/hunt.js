@@ -37,11 +37,24 @@
         top: { turn: 0, hid: [0, TALL], out: (d) => [0, d] },
         bottom: { turn: 180, hid: [0, -TALL], out: (d) => [0, -d] },
         left: { turn: -42, hid: [TALL, 0], out: (d) => [d, 0] },
-        right: { turn: 42, hid: [-TALL, 0], out: (d) => [-d, 0] }
+        right: { turn: 42, hid: [-TALL, 0], out: (d) => [-d, 0] },
+        // (the top right corner: only for a look towards the sound of a bar, whose percent stands up there)
+        corner: { turn: 45, hid: [-TALL, TALL], out: (d) => [-d * 0.7, d * 0.7] }
     };
     const shift = ([x, y], turn) => `translate(${x}px, ${y}px) rotate(${turn}deg)`;
     const stand = (peeker, card) => {
         const side = peeker.__side;
+        if (side === 'corner') {
+            // (the window reaches over the card: what is in there is behind it anyway, and the sign comes out from under the very corner)
+            const box = SIZE + 8;
+            peeker.style.left = Math.round(card.offsetLeft + card.offsetWidth - box * 0.6) + 'px';
+            peeker.style.top = Math.round(card.offsetTop - box * 0.62) + 'px';
+            peeker.style.width = box + 'px';
+            peeker.style.height = box + 'px';
+            peeker.firstChild.style.transform = shift(SIDES.corner.hid, SIDES.corner.turn);
+            peeker.dataset.card = String(cardsOf(card.closest('.set-card')).indexOf(card));
+            return;
+        }
         const flat = side === 'top' || side === 'bottom';
         const wide = flat ? SIZE + 6 : TALL;
         const high = flat ? TALL : SIZE + 2;
@@ -63,53 +76,71 @@
     const OUTLINE = ['0.5px 0', '-0.5px 0', '0 0.5px', '0 -0.5px'].map((at) => `drop-shadow(${at} 0 var(--sign-line, #000))`).join(' ');
 
     // While it looks out, the sign lies over the neighbouring cards, to be seen the better, and only its own card is over it: for that time
-    // the card is lifted above the rest and the sign put just below it
+    // the card is lifted above the rest and the sign put just below it. Several signs may be out at once (at a curious sound all of them
+    // are), so the lifted ones are stacked as they lie: a lower row over an upper one, and in a row the left over the right, the way the
+    // signs look then. With one height for all of them a sign from a lower row was covered by the lifted card of the row above
+    const lifted = new Set();
+    const restack = () => {
+        const cards = [...new Set([...lifted].map((one) => one.card))]
+            .sort((a, b) => (Math.abs(a.offsetTop - b.offsetTop) > 10 ? a.offsetTop - b.offsetTop : b.offsetLeft - a.offsetLeft));
+        // (two steps to a card, the sign under its own; few enough to stay under what flies over the page)
+        cards.forEach((card, i) => { card.style.zIndex = String(13 + 2 * i); });
+        lifted.forEach((one) => { one.el.style.zIndex = String(12 + 2 * cards.indexOf(one.card)); });
+    };
     const peekOver = (card, el, ms) => {
         if (!card.__lifts) {
             card.__z = card.style.zIndex;
             card.__lifts = 0;
         }
         card.__lifts++;
-        card.style.zIndex = '12';
-        el.style.zIndex = '11';
+        const one = { card, el };
+        lifted.add(one);
+        restack();
         setTimeout(() => {
+            lifted.delete(one);
             el.style.zIndex = '-1000';
             if (!--card.__lifts) card.style.zIndex = card.__z;
+            restack();
         }, ms);
     };
 
     // One look out: from behind the card, at a side taken at random, a little further or less, and back. Mostly it only looks; now and then
     // it gives one short wag while it is out. For as long as it feels like: often a quick glance, never longer than a second and a half
     // `brief` is what is seen just after a run: it does not put its head out, only its edge flickers there -- it has only just got away
-    const peep = (peeker, card, from, brief) => {
-        const names = Object.keys(SIDES);
+    // `keen` is a look towards a curious sound: 'sniff' is longer, further out, and always with the wag; 'glance' is one quick look and gone
+    const peep = (peeker, card, from, brief, keen) => {
+        const names = ['top', 'bottom', 'left', 'right'];
         peeker.__side = from || names[Math.floor(Math.random() * names.length)];
         peeker.__along = 0.28 + Math.random() * 0.44;
         stand(peeker, card);
-        const long = brief ? 230 + Math.random() * 110 : 600 + Math.random() * 900;
+        const long = brief ? 230 + Math.random() * 110 : keen === 'sniff' ? 1300 + Math.random() * 600 : keen ? 900 + Math.random() * 400 : 600 + Math.random() * 900;
         peekOver(card, peeker, long);
         const side = SIDES[peeker.__side];
-        const d = 2 + Math.random() * 5;
+        const d = keen === 'sniff' ? 1 + Math.random() * 2 : 2 + Math.random() * 5;
         const far = side.out(d);
         // (a flicker: a few pixels out of the whole height of the sign's box)
         const show = 0.2 + Math.random() * 0.08;
         const reach = brief ? side.hid.map((v, n) => v + (far[n] - v) * show) : far;
-        // (out and back take their own time whatever the stay: a long look is not a slow one)
-        const move = Math.min(brief ? 0.45 : 0.4, (brief ? 130 : 260) / long);
+        // (out and back take their own time whatever the stay: a long look is not a slow one. Each way has a speed of its own, taken at
+        // random: one pops out and creeps back, another peers out slowly and whips away. A flicker is quick both ways)
+        const pace = () => (brief ? 130 : 150 + Math.random() * 400);
+        const rise = Math.min(brief ? 0.45 : 0.4, pace() / long);
+        const fall = Math.min(brief ? 0.45 : 0.4, pace() / long);
         // (the wag: a lean to one side and back past upright, a third of a second or so in the middle of the look, one look in five)
         const wag = [];
-        if (!brief && Math.random() < 0.2) {
+        if (keen === 'sniff' || (!keen && !brief && Math.random() < 0.2)) {
             const lean = (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 6);
-            const half = Math.min((1 - 2 * move) / 2, (130 + Math.random() * 60) / long);
+            const half = Math.min(0.5 - Math.max(rise, fall), (130 + Math.random() * 60) / long);
             [[-half, 0], [-half / 2, lean], [half / 2, -lean * 0.6], [half, 0]].forEach(([at, turn]) => {
                 wag.push({ transform: shift(reach, side.turn + turn), offset: 0.5 + at });
             });
         }
+        peeker.firstChild.getAnimations().forEach((old) => old.cancel());
         peeker.firstChild.animate([
             { transform: shift(side.hid, side.turn) },
-            { transform: shift(reach, side.turn), offset: move },
+            { transform: shift(reach, side.turn), offset: rise },
             ...wag,
-            { transform: shift(reach, side.turn), offset: 1 - move },
+            { transform: shift(reach, side.turn), offset: 1 - fall },
             { transform: shift(side.hid, side.turn) }
         ], { duration: long, easing: 'ease-in-out' });
     };
@@ -131,6 +162,30 @@
             peep(peeker, card);
             later(peeker, 3500 + Math.random() * 7000);
         }, wait);
+    };
+
+    // A curious sound (the wave of a bar, run by a press on its percent): every sign in hiding looks out to see what it is, each in its own
+    // way. Some are out as the wave starts, some when it is half way along, some when it has all but reached the percent; some stay to sniff
+    // at it, others only glance and are gone. The three moments are dealt round in a random order, so that each of them has its takers
+    window.__signsCurious = () => {
+        const all = [...document.querySelectorAll('.set-card .sign-peek')]
+            .map((peeker) => ({ peeker, order: Math.random() }))
+            .sort((a, b) => a.order - b.order);
+        all.forEach(({ peeker }, i) => {
+            const set = peeker.closest('.set-card');
+            const card = cardsOf(set)[Number(peeker.dataset.card)];
+            if (!shown(card)) return;
+
+            // (the start, the middle and the end of the wave, in milliseconds from the press: from, and how much further at random)
+            const [from, spread] = [[0, 100], [240, 180], [560, 380]][i % 3];
+            clearTimeout(peeker.__timer);
+            peeker.__timer = setTimeout(() => {
+                if (!peeker.isConnected) return;
+                // (out of the side the sound comes from, above and to the right: the top right corner, the right edge or the top one)
+                if (!busy()) peep(peeker, card, ['corner', 'right', 'top'][Math.floor(Math.random() * 3)], false, Math.random() < 0.55 ? 'sniff' : 'glance');
+                later(peeker, 3500 + Math.random() * 7000);
+            }, from + Math.random() * spread);
+        });
     };
 
     const sync = () => {
@@ -243,26 +298,28 @@
         // Never from middle to middle (on long cards that is a long run in the open): from just inside the edge facing the neighbour to just
         // inside the neighbour's nearest one, so that all that is seen is a flicker in the gap between the two
         const near1 = (box, side) => (side > 0 ? box.right - SIZE - 1 : box.left + 1);
-        const x0 = near1(a, way);
-        const x1 = near1(b, -way);
         const gap = (way > 0 ? (a.right + b.left) / 2 : (a.left + b.right) / 2) - SIZE / 2;
         const rand = (lo, hi) => lo + Math.random() * (hi - lo);
         const level = (box, name) => (name === 'top' ? box.top + 1 : name === 'bottom' ? box.bottom - SIZE - 1 : box.y);
-        // By which corners: a hop over them, a duck under them, straight through the gap, or across it from one height to the other
-        const [from0, to0, over] = [
-            ['top', 'top', -rand(7, 12)],
-            ['bottom', 'bottom', rand(7, 12)],
-            ['middle', 'middle', rand(-4, 4)],
-            ['top', 'bottom', rand(-4, 4)],
-            ['bottom', 'top', rand(-4, 4)]
+        // By which way: a hop over the corners, a duck under them, straight through the gap, or a longer leap from the top edge of one card
+        // to the top edge of the other (or from the bottom to the bottom). The last two start and end a way in from the facing sides, by the
+        // share `inset` of each card's length -- not from the middle, but from the part that looks where it is going
+        const [from0, to0, over, inset] = [
+            ['top', 'top', -rand(7, 12), 0],
+            ['bottom', 'bottom', rand(7, 12), 0],
+            ['middle', 'middle', rand(-4, 4), 0],
+            ['top', 'top', -rand(20, 28), rand(0.2, 0.35)],
+            ['bottom', 'bottom', rand(20, 28), rand(0.2, 0.35)]
         ][Math.floor(Math.random() * 5)];
+        const x0 = near1(a, way) - way * (a.right - a.left) * inset;
+        const x1 = near1(b, -way) + way * (b.right - b.left) * inset;
         const y0 = level(a, from0);
         const y1 = level(b, to0);
         const turn = way * rand(10, 24);
-        const dash = rand(520, 800);
+        const dash = rand(380, 1150);
         // It never runs blind: first it looks out over (or under) its own card by the corner it means to leave by, peeps towards the
         // neighbour and about, ducks, and only then dashes -- or, now and then, thinks better of it and stays
-        const wary = rand(750, 1100);
+        const wary = rand(550, 1450);
         const back = Math.random() < 0.15;
         const under = from0 === 'bottom';
         const out = under ? a.bottom - rand(7, 9) : a.top - SIZE + rand(7, 9);
@@ -292,7 +349,19 @@
         runner.innerHTML = sign(kind, SIZE);
         set.querySelector('.set-words-bubbles').append(runner);
         peekOver(from, runner, wary);
+        // For the dash the two cards are lifted and the sign put just under them, over all the rest: it comes out from under the one and
+        // goes in under the other, and a leap over the top is not hidden by the row above
+        const ends = [from, to.el];
+        const lift = back ? 0 : setTimeout(() => {
+            ends.forEach((card) => { card.style.zIndex = '31'; });
+            runner.style.zIndex = '30';
+        }, wary + 5);
         runner.animate(steps, { duration: total, easing: 'linear', fill: 'forwards' }).finished.finally(() => {
+            clearTimeout(lift);
+            if (!back) {
+                ends.forEach((card) => { card.style.zIndex = card.__z || ''; });
+                restack();
+            }
             runner.remove();
             settle(set, title, kind, back ? row[here].i : to.i, 1800 + Math.random() * 4000);
         });

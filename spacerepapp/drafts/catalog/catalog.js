@@ -3182,7 +3182,7 @@ function catalog(container) {
             const before = look.marks || [];
             store.recordRepetition({ setId: set.id, word }, result, 'catalog', { at: Date.now(), size: 1 });
             // The mockup (the option 9.3): each review lights a segment of the ring of the first day
-            if (typeof calendar !== 'undefined' && calendar.reviewed) calendar.reviewed();
+            if (typeof calendar !== 'undefined' && calendar.reviewed) calendar.reviewed(result);
             const now = wordLook(word);
 
             // Flashcards' verdict: the chime of the stage the word has come to, or the mistake's tone
