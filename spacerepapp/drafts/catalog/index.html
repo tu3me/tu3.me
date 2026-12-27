@@ -23,7 +23,7 @@
             // the number of its value from 1). Read here, ahead of everything: window.__asked maps "1" -> 1, "2" -> 2
             window.__asked = new Map();
             // The defaults: what an address does not say is taken from this line
-            const DEFAULTS = '1.2 2.1 3.3 4.5 5.1.25 5.2.63ca78 5.3.1 3.3.0.2 3.3.1.-2 3.3.2.-3 3.3.3.-4 3.3.4.-5 3.3.5.-6 3.3.6.-7 3.3.7.-8 3.3.8.-9 3.3.9.10 3.3.10.11 3.3.11.12 3.4.2 3.4.1.2 6.1.1 6.2.0 6.3.2 6.4.2 6.5.2 7.2 8.2 9.3 10.1 11.1 12.5 12.0.9 12.6.200 12.7.26 12.8.20 12.9.1 12.5.3 12.5.4.0 12.5.6.0 12.6.1.4 12.6.2.9 12.6.3.10 12.6.4.20 12.6.5.20';
+            const DEFAULTS = '1.2 2.1 3.3 4.5 5.1.25 5.2.63ca78 5.3.1 3.3.0.2 3.3.1.-2 3.3.2.-3 3.3.3.-4 3.3.4.-5 3.3.5.-6 3.3.6.-7 3.3.7.-8 3.3.8.-9 3.3.9.10 3.3.10.11 3.3.11.12 3.4.2 3.4.1.2 6.1.1 6.2.0 6.3.2 6.4.2 6.5.2 7.2 8.2 9.3 10.1 11.1 12.5 12.0.9 12.6.200 12.7.3 12.8.1 12.10.26 12.10.1.8 12.11.20 12.11.1.5 12.9.1 12.5.3 12.5.4.0 12.5.6.0 12.6.1.4 12.6.2.9 12.6.3.10 12.6.4.20 12.6.5.20';
             `${DEFAULTS} ${query.get('o') || ''}`.split(/[\s+]+/).filter(Boolean).forEach((token) => {
                 const dot = token.lastIndexOf('.');
                 if (dot > 0) window.__asked.set(token.slice(0, dot), Number(token.slice(dot + 1)));
@@ -145,6 +145,20 @@
             if (window.__asked.get('7') !== 1) document.documentElement.dataset.bankrow = '1';
             // Календарь и банк слов (9): 1 the calendar at the left (the default), 2 at the right, 3 no calendar and no bank, the card of the day
             // alone. Kept in the attributes calright and nocal of the page (see __calMode, which the panel and the messages call)
+            // The right answers (12.10) and the mistakes (12.11) of the day and how many of each were early (12.10.1, 12.11.1), as the options have
+            // them: what the address says, or what was typed in the panel since. The day starts with them answered; the answers to the cards
+            // go on top of that on the page only and are written nowhere
+            const optionPair = (ids) => ids.map((id) => Math.max(0, Math.round(window.__asked.get(id)) || 0));
+            const dayFromOptions = () => {
+                window.__tally = window.__tally || optionPair(['12.10', '12.11']);
+                window.__early = window.__early || optionPair(['12.10.1', '12.11.1']);
+                const [right, wrong] = window.__tally;
+                const all = right + wrong;
+                window.__ringLog = Array.from({ length: all }, (_, i) => Math.floor((i + 1) * wrong / all) === Math.floor(i * wrong / all));
+                window.__firstDayN = all;
+                window.__firstDayWrong = wrong;
+                [window.__earlyRight, window.__earlyWrong] = window.__early;
+            };
             window.__calMode = (i) => {
                 delete document.documentElement.dataset.calright;
                 delete document.documentElement.dataset.nocal;
@@ -154,6 +168,7 @@
                 window.__firstDayN = 0;
                 window.__firstDayWrong = 0;
                 window.__ringLog = [];
+                window.__earlyRight = window.__earlyWrong = 0;
                 window.__calBank = false;
                 if (typeof calendar !== 'undefined' && calendar.reset) calendar.reset();
                 if (i === 1) document.documentElement.dataset.calright = '1';
@@ -161,6 +176,7 @@
                 // 4: the calendar at the left, the heading in the middle of the card between the calendar and the ring at its right edge (the layout
                 // the card had in 9.1 before the ring was moved to the left of the heading)
                 if (i === 3) document.documentElement.dataset.calold = '1';
+                dayFromOptions();
             };
             // 11 Анимация карточки of a word on its way out of the words (hunt.js): 1 the flip (the default), 2 it flies small along an arc and grows at the end
             window.__cardAnim = window.__asked.get('11') === 2 ? 2 : 1;
@@ -171,6 +187,10 @@
             window.__ringMode = [2, 3, 4, 5].includes(window.__asked.get('12')) ? window.__asked.get('12') : 1;
             // 12.6 in the address: the coefficient of the layers of 12.5, in hundredths (110 is 1.1)
             window.__ringGrowth = window.__asked.has('12.6') && window.__asked.get('12.6') > 0 ? window.__asked.get('12.6') / 100 : 1;
+            // 12.7: the set of the rewards and of their colours -- 1 the six there were at first, 2 four (the default), 3 five
+            window.__ringColors = [1, 3].includes(window.__asked.get('12.7')) ? window.__asked.get('12.7') : 2;
+            // 12.8: what stands in the middle of the ring and keeps the reward -- 1 the card of a word (the default), 2 a box
+            document.documentElement.dataset.ringbox = { 2: '1', 3: '2' }[window.__asked.get('12.8')] || '';
             // 12.9 in the address: the box "0 круглое" of the list of option 12, a circle for any of its values
             window.__ringRound = window.__asked.get('12.9') === 1;
             // 12.5.1-10: the rewards for the rings closed in 12.5 -- 1 none (the default), 2 a square, and on the word that names the reward: 3 its colour, 4 a hard shadow of it, 5 a dashed line of it, 6 its colour in the letters over a shadow of the plain one, 7 an outline of it, 8 its colour in the letters inside a plain outline, 9 letters running down into its colour, 10 running from left to right into it
@@ -190,14 +210,6 @@
             // (and, as 12.0, how many segments it is cut into: nine by default, two at least, no upper limit -- it is a mockup to try things on)
             window.__ringSize = window.__asked.has('12.0') && Number.isFinite(window.__asked.get('12.0')) ? Math.max(2, Math.round(window.__asked.get('12.0'))) : 9;
             window.__calMode(Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 3) - 1)));
-            // The right answers (12.7) and the mistakes (12.8) of the day, as the address has them: the day starts with them answered
-            {
-                const [right, wrong] = ['12.7', '12.8'].map((id) => Math.max(0, Math.round(window.__asked.get(id)) || 0));
-                const all = right + wrong;
-                window.__ringLog = Array.from({ length: all }, (_, i) => Math.floor((i + 1) * wrong / all) === Math.floor(i * wrong / all));
-                window.__firstDayN = all;
-                window.__firstDayWrong = wrong;
-            }
             // 10 Звук достижения: 1..5, the sound the achievement makes (1 by default); see __achieveSounds
             window.__soundKind = Math.min(20, Math.max(0, (Number(window.__asked.get('10')) || 1) - 1));
             // The panel of the page outside the frame tells the screen inside it by a message: from a local file (file://) the frame is
@@ -412,8 +424,6 @@
                 playing.set(card, timers);
                 const at = (ms, fn) => timers.push(nativeTimeout(fn, ms));
                 const last = steps.length - 1;
-                // (this one too is a wave along the bar: the first progress of a set)
-                if (window.__signsCurious) window.__signsCurious();
                 steps.forEach((s, i) => {
                     if (!w.target.steps[i]) return;
                     at(START + i * STEP, () => { s.style.cssText = w.target.steps[i][0]; s.innerHTML = w.target.steps[i][1]; });
@@ -775,9 +785,6 @@
             const wave = (card, after, glow = true, outline = false, plain = false, last) => {
                 const pill = card.querySelector('.set-progress-percent');
                 const steps = last === undefined ? stepsOf(card) : stepsOf(card).slice(0, last + 1);
-                // (whatever has run it -- a press on the percent or on a sign, an answer -- the signs hiding behind the cards of the words hear
-                // the wave and look out: see hunt.js)
-                if (window.__signsCurious) window.__signsCurious();
                 steps.forEach((step, i) => {
                     // `outline` (the animation 4): the simplest one -- the fill stays, the segment swells, and the colour of its own contour (the ring of
                     // an empty one, the hairline of a lit one; a dot with none gets a line of its own colour) goes to white and back
@@ -823,6 +830,9 @@
                 if (step.querySelector('svg.sign-reached')) { achieve(step.querySelector('svg'), at + 1); return; }
                 // The wave runs, with its sound: a note for each element up to the pressed one, and a bright one there
                 window.__ui.wave(at + 1, true);
+                // The signs hiding behind the cards of the words hear a wave the user has run and look out (see hunt.js); a wave that runs by
+                // itself, after a card has come back, does not bring them out
+                if (window.__signsCurious) window.__signsCurious();
                 const mode = Number(document.documentElement.dataset.anim) || 5;
                 wave(card, () => { }, mode === 3, mode === 4, mode < 3 || mode === 5, at);
             });
@@ -835,6 +845,7 @@
                 if (!card) return;
                 const mode = Number(document.documentElement.dataset.anim) || 5;
                 window.__ui.wave(stepsOf(card).length, true);
+                if (window.__signsCurious) window.__signsCurious();
                 wave(card, () => { }, mode === 3, mode === 4, mode < 3 || mode === 5);
             });
             // The moment the bar comes to a sign (to be done for real later; for trying it out a right press on the sign does it, and the next one
@@ -1249,7 +1260,7 @@
                             releaseReady(c);
                             if (popped === true) pop();
                         };
-                        if (titled(c) === touched && ((mode === 2 && changed) || mode >= 3)) wave(c, () => settle(true), mode === 2, mode === 4, mode === 5);
+                        if (window.__cardAnswered && titled(c) === touched && ((mode === 2 && changed) || mode >= 3)) wave(c, () => settle(true), mode === 2, mode === 4, mode === 5);
                         else settle();
                     });
                     watch = null;
@@ -1301,8 +1312,9 @@
                 if (m && m.opt === 'pilldash') { window.__pillDash = { on: m.on, random: m.random }; window.__applyPillDash(m.reroll); return; }
                 if (m && m.opt === 'icons') { window.__iconsMode = m.value; window.__hiddenReroll(); window.__applyOpen(); return; }
                 if (m && m.opt === 'cardanim') { window.__cardAnim = m.value; return; }
-                if (m && m.opt === 'tally') { if (typeof calendar !== 'undefined' && calendar.tally) calendar.tally(m.right, m.wrong); return; }
-                if (m && m.opt === 'ring') { window.__ringMode = m.value; window.__ringSize = m.size; window.__ringGrowth = m.growth; window.__ringRound = m.round; window.__ringAward = m.award; window.__ringBlur = m.blur; window.__ringEdge = m.edge; window.__ringBend = m.bend; window.__ringLine = m.thick; window.__ringPopLine = m.popLine; window.__ringPopGap = m.popGap; if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); return; }
+                if (m && m.opt === 'tally') { window.__tally = [m.right, m.wrong]; if (typeof calendar !== 'undefined' && calendar.tally) calendar.tally(m.right, m.wrong); return; }
+                if (m && m.opt === 'early') { window.__early = [m.right, m.wrong]; if (typeof calendar !== 'undefined' && calendar.early) calendar.early(m.right, m.wrong); return; }
+                if (m && m.opt === 'ring') { window.__ringColors = m.colors; window.__ringMode = m.value; window.__ringSize = m.size; window.__ringGrowth = m.growth; window.__ringRound = m.round; window.__ringAward = m.award; window.__ringBlur = m.blur; window.__ringEdge = m.edge; window.__ringBend = m.bend; window.__ringLine = m.thick; window.__ringPopLine = m.popLine; window.__ringPopGap = m.popGap; if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); return; }
                 if (m && m.opt === 'sound') { window.__soundKind = m.value; if (m.play !== undefined && window.__playAchieve) window.__playAchieve(m.play); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
                 if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hlabels' && m.opt !== 'hdash' && m.opt !== 'hrand' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
@@ -1624,6 +1636,18 @@
         .cal-scroll.cal-fade-dates .cal-date { transition: opacity 0.5s ease-in !important; }
         /* 9.2 Календарь справа: the card of the calendar is turned round, the calendar and its three figures at the right edge and the heading
            with the bank at the left (the shifts that line the calendar up with the left edge of the strip go to the right edge) */
+        /* The band that shows round the ring under the pointer (12.6.4) stands a little above its card when the ring is at the top of it, and the
+           header of the page, which stays put over the cards, cut it off. The lowest 3px of the header, the air under the logo, are not
+           painted; its box is as it was, so that nothing moves (a margin in their place ran into the card's own, and the card went up) */
+        .dict-header { clip-path: inset(-2px 0 3px 0); }
+        /* 12.8.2: a box with a lid and a bow in place of the card in the middle of the ring; the mark of the card ("?", the tick) is on
+           its body. The box itself is drawn in calendar.js (--box), in the colour of the day, as the card is */
+        html[data-ringbox="1"] .onb-card :is(.cal-bonus, .cal-bonus-try) { width: 28px !important; height: 27px !important; padding: 9px 0 0 !important; line-height: 1; background: var(--box) center / 100% 100% no-repeat !important; }
+        /* 12.8.3: the craft box; it has no question mark, only the tick once earned */
+        html[data-ringbox="2"] .onb-card :is(.cal-bonus, .cal-bonus-try) { width: 28px !important; height: 27px !important; padding: 10px 0 0 !important; line-height: 1; background: var(--cube) center / 100% 100% no-repeat !important; }
+        html[data-ringbox="2"] .onb-card .cal-q { visibility: hidden; }
+        html[data-ringbox="2"] .onb-card :is(.cal-bonus, .cal-bonus-try)::before, html[data-ringbox="2"] .onb-card :is(.cal-bonus, .cal-bonus-try)::after { display: none !important; }
+        html[data-ringbox="1"] .onb-card :is(.cal-bonus, .cal-bonus-try)::before, html[data-ringbox="1"] .onb-card :is(.cal-bonus, .cal-bonus-try)::after { display: none !important; }
         html[data-calright="1"] .onb-body > div:has(.cal-scroll) { flex-direction: row-reverse; padding-right: 0 !important; padding-left: 0; }
         html[data-calright="1"] .onb-body > div:has(.cal-scroll) > div:first-child { left: 0 !important; }
         html[data-calright="1"] .onb-body > div:has(.cal-scroll) > div:last-child { margin-left: 0 !important; }
@@ -1731,11 +1755,11 @@
             // the elements whose numbers are shown in the panel); the parameters of the older addresses (f, w) go out
             // The settings of the ring beyond its kind (12.0 and 12.5 to 12.9): one list for the address and for the first line of the panel,
             // which showed the kind alone
-            const ringParts = (tally = tallyNow()) => [RING.id + '.0.' + window.__ringSize, RING.id + '.6.' + Math.round(window.__ringGrowth * 100), RING.id + '.7.' + tally[0], RING.id + '.8.' + tally[1], RING.id + '.9.' + (window.__ringRound ? 1 : 0), RING.id + '.5.' + window.__ringAward, RING.id + '.5.4.' + (window.__ringBlur[4] ? 1 : 0), RING.id + '.5.6.' + (window.__ringBlur[6] ? 1 : 0), RING.id + '.6.1.' + window.__ringEdge, RING.id + '.6.2.' + window.__ringBend, RING.id + '.6.3.' + Math.round(window.__ringLine * 10), RING.id + '.6.4.' + Math.round(window.__ringPopLine * 10), RING.id + '.6.5.' + Math.round(window.__ringPopGap * 10)];
-            const addressNow = (tally = tallyNow()) => {
+            const ringParts = (tally = tallyNow(), early = earlyNow()) => [RING.id + '.0.' + window.__ringSize, RING.id + '.6.' + Math.round(window.__ringGrowth * 100), RING.id + '.7.' + window.__ringColors, RING.id + '.8.' + (Number(document.documentElement.dataset.ringbox || 0) + 1), RING.id + '.10.' + tally[0], RING.id + '.10.1.' + early[0], RING.id + '.11.' + tally[1], RING.id + '.11.1.' + early[1], RING.id + '.9.' + (window.__ringRound ? 1 : 0), RING.id + '.5.' + window.__ringAward, RING.id + '.5.4.' + (window.__ringBlur[4] ? 1 : 0), RING.id + '.5.6.' + (window.__ringBlur[6] ? 1 : 0), RING.id + '.6.1.' + window.__ringEdge, RING.id + '.6.2.' + window.__ringBend, RING.id + '.6.3.' + Math.round(window.__ringLine * 10), RING.id + '.6.4.' + Math.round(window.__ringPopLine * 10), RING.id + '.6.5.' + Math.round(window.__ringPopGap * 10)];
+            const addressNow = (tally = tallyNow(), early) => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early)]).join(' '));
                 url.searchParams.delete('d');
                 if (tipPos) url.searchParams.set('tp', Math.round(tipPos.x) + ',' + Math.round(tipPos.y));
                 if (tipSize) url.searchParams.set('ts', Math.round(tipSize.w) + ',' + Math.round(tipSize.h));
@@ -1745,11 +1769,11 @@
                 });
                 return url;
             };
-            const remember = (tally) => {
-                history.replaceState(history.state, '', addressNow(tally));
+            const remember = (tally, early) => {
+                history.replaceState(history.state, '', addressNow(tally, early));
                 // (the line at the head of the tree too: most settings of the ring do not draw the tree anew)
                 const line = tip && tip.querySelector('.opt-sumtext');
-                if (line) line.textContent = linesOf(tipOwner, tally);
+                if (line) line.textContent = linesOf(tipOwner, tally, early);
             };
 
             // The lists. Смартфон: 1 с рамкой, 2 без рамки (the default); it is a different document, so the page is opened again.
@@ -1877,7 +1901,7 @@
                 if (list === RING) {
                     window.__ringMode = list.at + 1;
                     const inner = document.querySelector('#phone iframe');
-                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                     remember();
                     render();
                     return;
@@ -1955,8 +1979,8 @@
             };
             // The line at the head of the tree: the options exactly as they stand in the address, to be pasted into one -- taken from the address
             // itself, so that the two cannot differ. A tree of one title shows its own part of it
-            const linesOf = (owner, tally) => {
-                const all = addressNow(tally).searchParams.get('o').split(' ');
+            const linesOf = (owner, tally, early) => {
+                const all = addressNow(tally, early).searchParams.get('o').split(' ');
                 return 'o=' + (owner ? all.filter((token) => token.startsWith(owner.id + '.')) : all).join('+');
             };
 
@@ -1979,6 +2003,8 @@
                 }
                 location.assign(url);
             };
+            // How far each tree was scrolled, kept while the page is and written nowhere else: opened again, it stands where it was left
+            const tipScrolled = new Map();
             const close = () => {
                 if (tip) { tip.remove(); tip = null; tipOwner = null; }
                 if (grip) { grip.remove(); grip = null; }
@@ -2115,7 +2141,7 @@
                     const values = document.createElement('div');
                     values.className = 'opt-values';
                     // Above the values of 12, as its 0: a box that goes with any of them
-                    if (list === RING) values.append(roundRow());
+                    if (list === RING) values.append(roundRow(), earlyRow());
                     list.values.forEach((value, i) => {
                         const b = document.createElement('button');
                         b.type = 'button';
@@ -2138,7 +2164,7 @@
                             b.style.flex = '1';
                             b.style.minWidth = '0';
                             line.append(b, growthControl());
-                            values.append(line, awardRows(), edgeRows());
+                            values.append(line, awardRows(), edgeRows(), colorRows(), objectRows());
                         } else values.append(b);
                     });
                     tip.append(row, values);
@@ -2217,7 +2243,7 @@
                 box.onchange = () => {
                     window.__ringRound = box.checked;
                     const inner = document.querySelector('#phone iframe');
-                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                     else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                     remember();
                 };
@@ -2238,7 +2264,7 @@
                         window.__ringAward = i + 1;
                         [...box.querySelectorAll('button')].forEach((other, k) => { other.className = k === i ? 'on' : ''; });
                         const inner = document.querySelector('#phone iframe');
-                        if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                        if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                         else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                         remember();
                     };
@@ -2258,13 +2284,65 @@
                     check.onchange = () => {
                         window.__ringBlur[i + 1] = check.checked;
                         const inner = document.querySelector('#phone iframe');
-                        if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                        if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                         else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                         remember();
                     };
                     label.append(check, 'размытие');
                     line.append(b, label);
                     box.append(line);
+                });
+                return box;
+            };
+            // 7: the set of the rewards -- their names, their colours and what each is given for
+            const colorRows = () => {
+                const box = document.createElement('div');
+                const head = document.createElement('div');
+                head.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: #18181b;';
+                head.innerHTML = '<b style="min-width: 14px; color: #71717a;">7</b>цвета окантовки';
+                box.append(head);
+                ['старые, 6 цветов', 'новые, 4 цвета', 'новые, 5 цветов'].forEach((name, i) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = window.__ringColors === i + 1 ? 'on' : '';
+                    b.style.cssText = 'display: flex; width: 100%; box-sizing: border-box; padding-left: 26px;';
+                    b.innerHTML = '<b style="min-width: 22px; margin-right: 4px;">7.' + (i + 1) + '</b>' + name;
+                    b.onclick = (ev) => {
+                        ev.stopPropagation();
+                        window.__ringColors = i + 1;
+                        [...box.querySelectorAll('button')].forEach((other, k) => { other.className = k === i ? 'on' : ''; });
+                        const inner = document.querySelector('#phone iframe');
+                        if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                        else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
+                        remember();
+                    };
+                    box.append(b);
+                });
+                return box;
+            };
+            // 8: what stands in the middle of the ring. The look alone, so nothing is drawn anew
+            const objectRows = () => {
+                const box = document.createElement('div');
+                const head = document.createElement('div');
+                head.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: #18181b;';
+                head.innerHTML = '<b style="min-width: 14px; color: #71717a;">8</b>объект внутри кольца';
+                box.append(head);
+                const now = () => Number(document.documentElement.dataset.ringbox || 0);
+                ['карточка', 'коробка с бантом', 'крафтовая коробка'].forEach((name, i) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = now() === i ? 'on' : '';
+                    b.style.cssText = 'display: flex; width: 100%; box-sizing: border-box; padding-left: 26px;';
+                    b.innerHTML = '<b style="min-width: 22px; margin-right: 4px;">8.' + (i + 1) + '</b>' + name;
+                    b.onclick = (ev) => {
+                        ev.stopPropagation();
+                        document.documentElement.dataset.ringbox = i ? String(i) : '';
+                        const inner = document.querySelector('#phone iframe');
+                        try { if (inner) inner.contentDocument.documentElement.dataset.ringbox = i ? String(i) : ''; } catch (error) { }
+                        [...box.querySelectorAll('button')].forEach((other, k) => { other.className = k === i ? 'on' : ''; });
+                        remember();
+                    };
+                    box.append(b);
                 });
                 return box;
             };
@@ -2285,7 +2363,7 @@
                         window.__ringEdge = i + 1;
                         [...box.querySelectorAll('button')].forEach((other, k) => { other.className = k === i ? 'on' : ''; });
                         const inner = document.querySelector('#phone iframe');
-                        if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                        if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                         else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                         remember();
                     };
@@ -2298,14 +2376,14 @@
                         line.append(b, stepper(window.__ringBend, 0, 'Радиус скругления уголков', '#222', (v) => {
                             window.__ringBend = v;
                             const inner = document.querySelector('#phone iframe');
-                            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                             else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                             remember();
                         }));
                         line.append(stepper(window.__ringLine, 0.5, 'Толщина контура уголков', '#222', (v) => {
                             window.__ringLine = Math.min(6, v);
                             const inner = document.querySelector('#phone iframe');
-                            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                             else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                             remember();
                         }, 0.5));
@@ -2321,7 +2399,7 @@
                         b.style.textAlign = 'left';
                         const redrawn = () => {
                             const inner = document.querySelector('#phone iframe');
-                            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                             else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                             remember();
                         };
@@ -2336,22 +2414,30 @@
             const growthControl = () => stepper(window.__ringGrowth, 0.1, 'Коэффициент роста слоя', '#222', (v) => {
                 window.__ringGrowth = v;
                 const inner = document.querySelector('#phone iframe');
-                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                 else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                 remember();
             }, 0.1);
-            // The right answers and the mistakes of the day, typed or stepped in the panel instead of reviewing card after card
-            // (as they stand on the page, where it can be read: the cards may have been reviewed since they were typed)
-            const tallyNow = () => {
-                const frame = document.querySelector('#phone iframe');
-                try {
-                    const page = frame ? frame.contentWindow : window;
-                    const wrong = page.__firstDayWrong || 0;
-                    window.__tally = [Math.max(0, (page.__firstDayN || 0) - wrong), wrong];
-                } catch (error) {
-                    window.__tally = window.__tally || [0, 0];
-                }
-                return window.__tally;
+            // The right answers and the mistakes of the day as the options have them: typed or stepped here, they make the day anew. (What the
+            // cards add while one plays is not in them: they were written from the page, and a play was kept by the next press in the panel)
+            const tallyNow = () => window.__tally;
+            // Of those, the early ones (12.7.1, 12.8.1), as they stand on the page
+            const earlyNow = () => window.__early;
+            const earlyRow = () => {
+                const row = document.createElement('div');
+                row.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: #18181b;';
+                row.innerHTML = '<b style="min-width: 14px; color: #71717a;"></b>из них ранних';
+                earlyNow();
+                row.append(...['#1f8469', '#c4452f'].map((colour, k) => stepper(window.__early[k], 0, k ? 'Ранних среди ошибочных' : 'Ранних среди верных', colour, (v) => {
+                    window.__early[k] = v;
+                    const [right, wrong] = window.__early;
+                    const frame = document.querySelector('#phone iframe');
+                    const typed = window.__early.slice();
+                    if (frame && frame.contentWindow) frame.contentWindow.postMessage({ opt: 'early', right, wrong }, '*');
+                    else if (typeof calendar !== 'undefined' && calendar.early) calendar.early(right, wrong);
+                    remember(undefined, typed);
+                })));
+                return row;
             };
             const tallyControls = () => {
                 tallyNow();
@@ -2369,7 +2455,7 @@
             const sizeControl = () => stepper(window.__ringSize, 2, 'Сегментов в кольце', '#222', (v) => {
                 window.__ringSize = v;
                 const inner = document.querySelector('#phone iframe');
-                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ring', colors: window.__ringColors, value: window.__ringMode, size: window.__ringSize, growth: window.__ringGrowth, round: window.__ringRound, award: window.__ringAward, blur: window.__ringBlur, edge: window.__ringEdge, bend: window.__ringBend, thick: window.__ringLine, popLine: window.__ringPopLine, popGap: window.__ringPopGap }, '*');
                 else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                 remember();
             });
@@ -2767,6 +2853,10 @@
                 document.documentElement.append(tip);
                 makeGrip();
                 fillTip();
+                const id = owner ? owner.id : '0';
+                const box = tip;
+                box.scrollTop = tipScrolled.get(id) || 0;
+                box.addEventListener('scroll', () => { tipScrolled.set(id, box.scrollTop); });
             };
             document.addEventListener('click', close);
             render();

@@ -3182,7 +3182,7 @@ function catalog(container) {
             const before = look.marks || [];
             store.recordRepetition({ setId: set.id, word }, result, 'catalog', { at: Date.now(), size: 1 });
             // The mockup (the option 9.3): each review lights a segment of the ring of the first day
-            if (typeof calendar !== 'undefined' && calendar.reviewed) calendar.reviewed(result);
+            if (typeof calendar !== 'undefined' && calendar.reviewed) calendar.reviewed(result, !!spacedRepetitions.getWordProgress(word).answers.at(-1)?.early);
             const now = wordLook(word);
 
             // Flashcards' verdict: the chime of the stage the word has come to, or the mistake's tone
@@ -3464,6 +3464,8 @@ function catalog(container) {
         function putBack(answered) {
             if (gone) return;
             gone = true;
+            // (the mockup's bar reacts to a card that comes back answered only, not to one put back by a press beside it: see index.html)
+            window.__cardAnswered = answered;
             busy = true;
             document.removeEventListener('keydown', keys);
 
@@ -7478,6 +7480,11 @@ function catalog(container) {
          * legend for bubbles, and those are defined beside the bubbles.
          */
         onboarding.setLook({
+            // (the mockup: the plate of a timer and the jump of a ready word, for the words of the second card)
+            timerPaper: palette.timerPaper,
+            timerInk: palette.timerInk,
+            timerEdge: palette.timerEdge,
+            bounce: BOUNCE_MS,
             heading: t.ink,
             body: t.muted,
             softColor: t.muted,

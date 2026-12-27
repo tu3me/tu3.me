@@ -265,8 +265,11 @@ function onboarding() {
         {
             id: 'start',
             moment: () => true,
+            // (the mockup: the two things the app is made of each in a colour of its own)
             title: () => tr('onbStartTitle'),
-            body: () => text(tr('onbStartBody', { this: tr('onbThis') }))
+            body: () => text(tr('onbStartBody', { this: tr('onbThis') })
+                .replace('интервальным повторением', (words) => `<span style="color: ${look.dark ? '#7cc4ff' : '#1f6fc2'};">${words}</span>`)
+                .replace('игровыми механиками', (words) => `<span style="color: ${look.dark ? '#c4a6ff' : '#7a4fd1'};">${words}</span>`))
         },
         {
             id: 'colours',
@@ -279,10 +282,19 @@ function onboarding() {
                 // drawn, which is also the order they arrive in.
                 const ladder = [];
 
+                // (the mockup: each word says what it asks of one. The second waits: it wears the plate of a running timer, as a word on a
+                // set does; the third is ready to be repeated, and jumps as such words do)
+                const ru = tr('onbNew') === 'новое';
+                const NOTES = [tr('onbNew'), ru ? 'подождать' : 'wait', ru ? 'повторить' : 'repeat', tr('onbLearned') + '!'];
+
                 RUNGS.forEach((s, i) => {
                     if (i) ladder.push(arrow(AFTER(ladder.length)));
 
-                    ladder.push(chip(stage[s].fill, stage[s].ink, AFTER(ladder.length)));
+                    const plate = i !== 1 ? '' : `<span class="bubble-timer-badge" style="position: absolute; right: -6px; bottom: -5px; font-size: 9.2px; font-weight: 800; line-height: 1; padding: 1px 3.6px; border-radius: 10.2px; white-space: nowrap; letter-spacing: -0.2px; border: 1px solid ${look.timerEdge}; background: ${look.timerPaper}; color: ${look.timerInk}; ${AFTER(ladder.length)}">${ru ? '4м' : '4m'}</span>`;
+                    const jump = i === 2 ? ` animation: bounce ${look.bounce}ms ease-in-out infinite;` : '';
+
+                    // (the jump is on a box of its own: the word itself has the fade of its arrival for its animation)
+                    ladder.push(`<span style="position: relative; display: inline-flex;"><span style="display: inline-flex;${jump}">${chip(stage[s].fill, stage[s].ink, AFTER(ladder.length))}</span>${plate}<span style="position: absolute; top: calc(100% + 5.1px); left: 50%; translate: -50%; white-space: nowrap; ${AFTER(ladder.length)}">${note(NOTES[i])}</span></span>`);
                 });
 
                 // More air under the heading than the other cards keep, because
@@ -290,9 +302,9 @@ function onboarding() {
                 // a picture butted up against a line of type reads as part of it.
                 // The mockup: the rungs stand close, in a row of their own width at the left edge of the card, under the heading and in line with it
                 // (they used to be spread to both edges); the two words under them keep to the ends of that row
-                return `<div style="width: fit-content; max-width: 100%; margin: 6.8px 0 0;">
-                        <div style="display: flex; align-items: center; justify-content: flex-start; gap: 6px;">${ladder.join('')}</div>
-                        <div style="display: flex; justify-content: space-between; margin-top: 5.1px; ${AFTER(ladder.length)}">${note(tr('onbNew'))}${note(tr('onbLearned'))}</div>
+                return `${text(tr('onbNew') === 'новое' ? 'С каждым повторением:' : 'With every repetition:')}
+                    <div style="width: fit-content; max-width: 100%; margin: 6.8px 0 0;">
+                        <div style="display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding-bottom: 20px;">${ladder.join('')}</div>
                     </div>`;
             }
         },
@@ -317,7 +329,8 @@ function onboarding() {
             id: 'free',
             moment: () => true,
             title: () => tr('onbFreeTitle', { free: `<span style="color: ${look.ok};">${tr('onbFreeWord')}</span>` }),
-            body: () => text(tr('onbPromise'))
+            // (the mockup: no long dash, the congratulation is a sentence of its own)
+            body: () => text(tr('onbPromise').replace('Поздравляем — вы', 'Поздравляем! Вы'))
         },
         {
             /*

@@ -90,15 +90,30 @@ function calendar() {
         dark: { empty: '#1d3f52', slot: '#1a4154', dash: '#4a7186', unlit: '#2f5669', arrow: '#5c7c8f', word: '#eef1f3', off: '#2b5062', pop: '#1a4154', mint: '#4fd1a5', gold: '#f2b807', coral: '#ef6f5a' },
         light: { empty: '#e3d9c8', slot: '#e3d9c8', dash: '#b9a782', unlit: '#d3c5ab', arrow: '#a8977c', word: '#ffffff', off: '#e8dfd0', pop: '#ffffff', mint: '#1f8469', gold: '#a87600', coral: '#c63f2a' }
     };
-    const AWARD = { emerald: '#1fae6a', silver: '#c9d3dc', gold: '#f2b807', ruby: '#9b1b4a', diamond: '#8fe6ff', amethyst: '#a463e0' };
-    // What a full ring of `length` answers is worth by the mistakes among them (12.5.2, 12.5.3), a sixth of the ring to each, from the
-    // lowest: up to a sixth of mistakes is an amethyst, up to two a diamond, then ruby, gold, silver, and emerald for more than five sixths
-    const MEDALS = ['emerald', 'silver', 'gold', 'ruby', 'diamond', 'amethyst'];
+    // The rewards, lowest first, in three sets (12.7 in the address, "7 цвета окантовки" in the panel): the six stones and metals there
+    // were at first (1), and four whose names sound of themselves in any language (2, the default) -- silver, gold, diamond and the
+    // perfect day, which keeps the violet the amethyst had. AWARD and MEDALS are those of the set chosen: see useSet
+    const SETS = {
+        1: { emerald: '#3ddc84', silver: '#d6deea', gold: '#ffcc4d', ruby: '#f2557f', diamond: '#8be4f7', amethyst: '#b794f6' },
+        2: { silver: '#aebfd6', gold: '#ffcc4d', diamond: '#8be4f7', perfect: '#b794f6' },
+        // (the four with a ruby in the middle, for a richer palette to draw in the calendar with: 3)
+        3: { silver: '#aebfd6', gold: '#ffcc4d', ruby: '#f2557f', diamond: '#8be4f7', perfect: '#b794f6' }
+    };
+    let AWARD = SETS[2];
+    let MEDALS = Object.keys(AWARD);
+    const useSet = () => {
+        AWARD = SETS[window.__ringColors] || SETS[2];
+        MEDALS = Object.keys(AWARD);
+    };
+    // What a full ring of `length` answers is worth by the mistakes among them (12.5.2, 12.5.3): an equal share of the ring to each reward
+    // of the set, the best for the fewest mistakes. Of six that is a sixth each, from amethyst to emerald; of four or five a quarter or a fifth each, from the
+    // perfect day to silver. The arcs of 12.6.3 are the same shares, so a dot always stands on the arc of its own colour
     const medalFor = (reds, length) => MEDALS[MEDALS.length - Math.max(1, Math.ceil(reds * MEDALS.length / length))];
 
     // The best of what the rings of the day have earned, or null where none has been closed (or the option is off). It is what the day is
     // called in the card and the colour it stands in the calendar. `log` is the answers in their order, where it is known
     const dayMedal = (right, wrong, size, log) => {
+        useSet();
         if (!(window.__ringAward > 1) || window.__ringMode !== 5) return null;
 
         const total = right + wrong;
@@ -118,6 +133,33 @@ function calendar() {
             if (!best || MEDALS.indexOf(medal) > MEDALS.indexOf(best)) best = medal;
             from += length;
         }
+    };
+
+    // Pictures drawn with days (the mockup: the calendar is meant to be painted in by the colours of the days, and there is more than a year
+    // of empty weeks behind): creatures of 7 by 7 in the colours of the rewards, a page of the calendar each. s silver, g gold, d diamond,
+    // p the perfect day, k an eye
+    const CREATURES = [
+        ['..p.p..', '.ppppp.', 'ppkpkpp', 'ppppppp', 'p.ppp.p', 'p.p.p.p', '..p.p..'],
+        ['g.....g', 'gg...gg', 'ggggggg', 'gkgggkg', 'gggsggg', '.ggggg.', '..ggg..'],
+        ['..ddd..', '.ddddd.', 'dkddkdd', 'ddddddd', 'ddddddd', 'ddddddd', 'd.d.d.d'],
+        ['..ppp..', '.ppppp.', '.pkpkp.', '.ppppp.', 'ppppppp', 'p.p.p.p', 'p.p.p.p'],
+        ['s.....s', 'sssssss', 'sgksgks', 'sssgsss', '.sssss.', '.sssss.', '..g.g..'],
+        ['.......', '..ddd.d', '.dddddd', 'dkddddd', '.dddddd', '..ddd.d', '.......'],
+        ['...g...', '.sssss.', '.sdsds.', '.sssss.', 'sssssss', 's.sss.s', '..s.s..'],
+        ['..ggg..', '.ggggg.', '.gkgkg.', 'ggpppgg', 'ggggggg', '.ggggg.', '..p.p..'],
+        ['.......', 'dd...dd', 'dkdddkd', 'ddddddd', 'dpppppd', '.ddddd.', 'dd...dd']
+    ];
+    // (the colours are those of the set of rewards chosen, 12.7: of four, or of six, where some creatures take the ruby and the emerald
+    // the four have not got -- by their place in the list)
+    const SIX = { 3: { p: 'ruby' }, 6: { d: 'ruby' }, 7: { p: 'ruby' }, 8: { d: 'emerald', p: 'ruby' } };
+    const pixel = (dot, at) => {
+        if (dot === 'k') return null;
+        const six = MEDALS.length === 6;
+        // (the ruby creatures stay ruby in the set of five; a colour the set has not got falls back to the usual one)
+        const own = SIX[at] && SIX[at][dot];
+        const name = own && AWARD[own] ? own : { s: 'silver', g: 'gold', d: 'diamond', p: six ? 'amethyst' : 'perfect' }[dot];
+
+        return AWARD[name];
     };
 
     const FACE = { done: '#4fd1a5', gold: '#f2b807', missed: '#ef6f5a99' };
@@ -552,6 +594,7 @@ function calendar() {
      */
     // `only`: the calendar column alone (the figures under it included), for the window that shows the calendar as a gift (see openReveal)
     function html(look, only) {
+        useSet();
         const c = COLOURS[look.dark ? 'dark' : 'light'];
         const s = read();
 
@@ -596,27 +639,41 @@ function calendar() {
             let fill = day === s.today ? 'transparent' : c.empty;
             let ink = look.body;
 
+            // (nothing but the colours of the rewards, 12.7, is ever in the calendar: a day missed has none)
             if (blank) {
                 if (day === s.today) {
-                    fill = FACE.gold;
+                    fill = AWARD.gold;
                     ink = '#06281c';
                 }
             } else if (day >= s.first && day <= s.today) {
                 if (n >= GOLD) {
-                    fill = FACE.gold;
+                    fill = AWARD.gold;
                     ink = '#06281c';
                 } else if (s.kept(day)) {
-                    fill = FACE.done;
+                    fill = AWARD.silver;
                     ink = '#06281c';
-                } else if (day < s.today) {
-                    fill = FACE.missed;
-                    ink = '#fff';
+                }
+            }
+
+            // The pages the record plays through (every seven weeks from the very first), those wholly before the one the calendar opens
+            // on, the nearest first: one creature on each, on the days that have nothing of their own to show
+            const page = Math.floor(i / 7 / PAGE);
+            const back = Math.floor(open / PAGE) - page;
+            if (back >= 1 && (page === 0 || back <= CREATURES.length) && (blank || day < s.first)) {
+                // (the very first page holds no picture: one does not know yet that days can be drawn with, one just studies and skips a
+                // day now and then -- a mess of rewards and missed days, which are left empty, the same on every redraw)
+                if (page === 0) {
+                    const luck = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
+                    if (luck > 0.35) fill = AWARD[MEDALS[Math.floor((luck - 0.35) / 0.65 * MEDALS.length)]];
+                } else {
+                    const dot = CREATURES[back - 1][Math.floor(i / 7) % PAGE][i % 7];
+                    if (dot !== '.') fill = pixel(dot, back - 1) || fill;
                 }
             }
 
             if (medal && day === s.today) {
                 fill = AWARD[medal];
-                ink = medal === 'ruby' || medal === 'amethyst' ? '#fff' : '#06281c';
+                ink = medal === 'ruby' || medal === 'amethyst' || medal === 'perfect' ? '#fff' : '#06281c';
             }
 
             cells.push(`<span${blank && day === s.today ? ' class="cal-today"' : ''} style="${snap}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; background: ${fill};${ring}"><span class="cal-date">${dateOf(day).getUTCDate()}</span></span>`);
@@ -667,7 +724,7 @@ function calendar() {
         const heading = n < size ? tr('calMore', { n: size - n }) : n < top ? tr('calGold', { n: top - n }) : tr('calGolden');
         // A day with a reward is named after the best one
         const en = !(document.documentElement.lang || '').startsWith('ru');
-        const NAMES = { emerald: ['Emerald day!', 'Изумрудный день!'], silver: ['Silver day!', 'Серебряный день!'], gold: ['', ''], ruby: ['Ruby day!', 'Рубиновый день!'], diamond: ['Diamond day!', 'Бриллиантовый день!'], amethyst: ['Amethyst day!', 'Аметистовый день!'] };
+        const NAMES = { perfect: ['Perfect day!', 'Идеальный день!'], emerald: ['Emerald day!', 'Изумрудный день!'], silver: ['Silver day!', 'Серебряный день!'], gold: ['', ''], ruby: ['Ruby day!', 'Рубиновый день!'], diamond: ['Diamond day!', 'Бриллиантовый день!'], amethyst: ['Amethyst day!', 'Аметистовый день!'] };
         // (gold keeps the words of the app's own golden day)
         const named = !medal ? '' : medal === 'gold' ? tr('calGolden') : NAMES[medal][en ? 0 : 1];
         // The word that names the reward -- the first one of the heading -- carries its colour: in the letters (12.5.3), in a hard shadow
@@ -697,6 +754,18 @@ function calendar() {
             : esc(title);
         // In 12.5.2 a square of that colour stands in the row under the heading, before the two counters, as high as they are
         const medalSquare = (side) => (medal && window.__ringAward === 2 ? `<span class="cal-medal" style="flex: none; align-self: center; width: ${side}px; height: ${side}px; border-radius: ${side / 4}px; background: ${AWARD[medal]};"></span>` : '');
+        // What a plate of the counters says: the answers made in their time with a full dot and the early ones with a ring, the same two
+        // marks as on the card of a word (there in grey and red, here in the green and the red of the plates)
+        const counts = (all, kind, colour) => {
+            const early = Math.min(all, nocalMode ? window[kind] || 0 : 0);
+            const dot = (shape) => `<svg viewBox="0 0 10 10" width="0.62em" height="0.62em" style="margin-right: 0.3em;" aria-hidden="true">${shape}</svg>`;
+
+            // (a count of none is not shown, nor its dot; a plate with neither is not there at all -- see pill)
+            return [
+                [all - early, `<circle cx="5" cy="5" r="5" fill="${colour}" />`],
+                [early, `<circle cx="5" cy="5" r="3.5" fill="none" stroke="${colour}" stroke-width="3" />`]
+            ].filter(([count]) => count > 0).map(([count, shape]) => `${dot(shape)}${Math.min(count, 999)}`).join('<span style="display: inline-block; width: 0.6em;"></span>');
+        };
         // A rehearsal shows the nine segments full -- see rehearsal.
         // The option 9.3, after the calendar has been given and before the first word is taken: the day's nine are full and the card jumps, waiting
         // for the word (a press on the card gives the three to pick from, as in a rehearsal)
@@ -736,6 +805,8 @@ function calendar() {
             return `<path d="${outlineIn(0)}" pathLength="90" fill="none" stroke="${lit}" stroke-width="6" stroke-dasharray="0 ${i * unit} ${unit} 1000" mask="url(#${cuts.id})" />`;
         }).join('');
         const full = right + wrong >= size;
+        // (the radius of what is left free in the middle of the ring, in the units of the drawing: what stands there is sized by it)
+        let hole = ROUND - 2.3;
         // 12.5, layers: when a ring is full, the next answer brings another one, to be coloured by it. The newest is the outer one, on the outline
         // itself; the older ones are drawn in towards the card, closer together the more of them there are. Each is coloured by its own
         // answers, the same way. (Oldest first in the drawing, so that a segment keeps its place in the list as layers are added)
@@ -760,6 +831,9 @@ function calendar() {
             // middle, as far as the question card there: the room was standing empty while the layers got hair thin
             const step = layers > 1 ? Math.min(5, 14.5 / (layers - 1)) : 0;
             const thin = Math.min(3.6, step * 0.7);
+            if (layers > 1) hole = ROUND - (2.3 + (step - thin) + thin / 2 + (layers - 2) * step) - thin / 2;
+            // (the dots of the rewards go after all the layers, or the outer ones lay over the dots of the inner)
+            const dots = [];
             segments = Array.from({ length: layers }, (_, k) => {
                 const depth = layers - 1 - k;
                 const width = layers === 1 ? 6 : depth ? thin : 4.6;
@@ -777,7 +851,7 @@ function calendar() {
                     return `<path d="${outlineIn(inset)}" pathLength="90" fill="none" stroke="${lit}" stroke-width="${width}" stroke-dasharray="0 ${i * share} ${share} 1000" mask="url(#${cuts.id})" />`;
                 }).join('');
 
-                // A full ring is rewarded (12.5.2, 12.5.3): a dot a little wider than the ring, so that it stands out, where its green meets its
+                // A full ring is rewarded (12.5.2, 12.5.3): a dot wider than the ring, so that it stands out, where its green meets its
                 // red, in the colour of the reward (see medalFor)
                 let medal = '';
                 if (window.__ringAward > 1 && mine.length === length) {
@@ -789,11 +863,15 @@ function calendar() {
                     const across = width === 6 ? 4.6 : width;
 
                     // (round, so that it looks right wherever on the outline it stands)
-                    medal = `<circle class="ring-medal" cx="${spot.x}" cy="${spot.y}" r="${across * 1.5 / 2}" fill="${colour}" stroke="#102a3a" stroke-width="0.6" style="transform-box: fill-box; transform-origin: center;" />`;
+                    // (the colour is twice as wide as the ring it stands on; the white contour of 0.6 goes outside that: laid over the
+                    // edge it ate into the dot, which looked hardly wider than the ring)
+                    medal = `<circle class="ring-medal" cx="${spot.x}" cy="${spot.y}" r="${across + 0.3}" fill="${colour}" stroke="#fff" stroke-width="0.6" style="transform-box: fill-box; transform-origin: center;" />`;
                 }
 
-                return `${cuts.html}<g class="ring-layer" data-inset="${inset}" style="transform-origin: 25px 20px;">${paths}${medal}</g>`;
-            }).join('');
+                if (medal) dots.push(`<g class="ring-dots" data-k="${k}" style="transform-origin: 25px 20px;">${medal}</g>`);
+
+                return `${cuts.html}<g class="ring-layer" data-inset="${inset}" style="transform-origin: 25px 20px;">${paths}</g>`;
+            }).join('') + dots.join('');
         }
         // 12.4: once the segments of the start are all coloured, an arrow comes out from under the card in the middle and points at where the
         // green ones meet the red ones; it follows that place as it shifts. (Groups and lines, no paths: the paths of the ring are its segments)
@@ -818,7 +896,7 @@ function calendar() {
             const arm = Math.min(half * 0.5, half - bend);
             const corner = `M ${-half} ${-arm} V ${-half + bend} Q ${-half} ${-half} ${-half + bend} ${-half} H ${-arm}`;
 
-            segments += `<g class="ring-frame" transform="translate(25 20)">${['amethyst', 'emerald', 'gold', 'ruby'].map((name, i) => `<path data-frame d="${corner}" transform="rotate(${i * 90})" fill="none" stroke="${AWARD[name]}" stroke-width="${window.__ringLine || 1}" stroke-linecap="round" />`).join('')}</g>`;
+            segments += `<g class="ring-frame" transform="translate(25 20)">${(MEDALS.length === 6 ? ['amethyst', 'emerald', 'gold', 'ruby'] : AWARD.ruby ? ['perfect', 'gold', 'ruby', 'diamond'] : ['perfect', 'silver', 'gold', 'diamond']).map((name, i) => `<path data-frame d="${corner}" transform="rotate(${i * 90})" fill="none" stroke="${AWARD[name]}" stroke-width="${window.__ringLine || 1}" stroke-linecap="round" />`).join('')}</g>`;
         }
         // 12.6, 3: a thin band round the circle tells where the green has to meet the red for each reward: six equal parts from the top in the
         // colours of the rewards -- anticlockwise, the way the mistakes go, from amethyst down to emerald. It is there from the first answer:
@@ -868,32 +946,62 @@ function calendar() {
 
         // The bonus word's button (what it is: the word to pick, or the one that is earned) and the small pill of a counter, for the card in both of
         // its shapes: with the calendar (the ring at the left of the heading and the pills under it, as in the card of the day alone) and without it
+        // What stands in the middle of the ring, the card of a word or the box (12.8), takes the colour of the day: that of the reward
+        // earned, once the ring has one. Before that it is gold while it waits and green once taken
+        const dayColour = medal ? AWARD[medal] : null;
+        const dayInk = medal === 'ruby' || medal === 'amethyst' || medal === 'perfect' ? '#fff' : null;
+        // (the box, drawn here in that colour: the ribbon is white on a ruby one, its own coral would be lost)
+        // (the other box, 8.3: a flat box of the craft kind, as the rest of the app is -- edges cut by hand, not quite straight, a brown
+        // line round them as on the timer plates, a lid and a strip of tape; no bow and no question mark)
+        const cubeOf = (colour) => {
+            const line = 'stroke="#4a3323" stroke-width="1.2" stroke-linejoin="round"';
+            const body = 'M3.6 10.6Q14 9.8 24.5 10.4Q25.3 17 24.4 24Q23.9 25.3 22.3 25.3Q14 26 5.4 25.4Q3.9 25.2 3.7 23.8Q3 17 3.6 10.6Z';
+            const lid = 'M2.2 5.6Q14 3.8 25.6 4.6Q26.9 4.8 26.8 6.2L26.9 10.4Q26.8 11.7 25.4 11.7Q14 11.4 2.8 12.3Q1.3 12.3 1.3 10.9L1 7.1Q1 5.8 2.2 5.6Z';
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 27" preserveAspectRatio="none">`
+                + `<path d="${body}" fill="${colour}" ${line}/><path d="M4.2 12.4Q14 11.8 24 12.2L23.9 14.2Q14 13.7 4.1 14.5Z" fill="#4a3323" fill-opacity=".16"/>`
+                + `<path d="${lid}" fill="${colour}" ${line}/><path d="${lid}" fill="#fff" fill-opacity=".16"/>`
+                + `<path d="M11.6 4.9 16.6 4.6 16.8 17.6 15.5 16.7 14.2 17.9 12.9 16.8 11.7 17.7Z" fill="#fdf3dc" fill-opacity=".75"/></svg>`;
+
+            return `url(data:image/svg+xml,${encodeURIComponent(svg).replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27')})`;
+        };
+        const boxOf = (colour) => {
+            const ribbon = colour === '#f2557f' ? '#fff' : '#ef6f5a';
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 27" preserveAspectRatio="none">`
+                + `<rect x="3" y="11" width="22" height="15" rx="2.5" fill="${colour}"/><rect x="3" y="13" width="22" height="2" fill="#000" fill-opacity=".12"/>`
+                + `<rect x="1" y="6" width="26" height="7" rx="2" fill="${colour}"/><rect x="1" y="6" width="26" height="7" rx="2" fill="#fff" fill-opacity=".2"/>`
+                + `<rect x="12" y="6" width="4" height="7" fill="${ribbon}"/>`
+                + `<path d="M14 6C11 0 5 1 7 4.5C8 6 11 6 14 6ZM14 6C17 0 23 1 21 4.5C20 6 17 6 14 6Z" fill="${ribbon}"/></svg>`;
+
+            return `url(data:image/svg+xml,${encodeURIComponent(svg).replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27')})`;
+        };
+        // (how many times over its size at many layers the object in the middle of the ring of 12.5 stands: by the room left free there)
+        const grown = window.__ringRound ? Math.max(0.74, Math.min(1.45, 0.74 + (hole - 8.4) * 0.055)) / 0.74 : 1;
         const bonusBtn = ready
-            ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: #3a2800; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;">?</button>`
-            : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'}; cursor: pointer;">${earned ? '✓' : '?'}</button>`;
-        const pillMark = (text, colour) => `<span style="display: inline-block; padding: 3px 9px; border-radius: 999px; background: ${c.slot}; font-size: 11.5px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>`;
+            ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${dayColour || FACE.gold}; --box: ${boxOf(dayColour || FACE.gold)}; --cube: ${cubeOf(dayColour || FACE.gold)}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${dayInk || '#3a2800'}; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;"><span class="cal-q">?</span></button>`
+            : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${dayColour || (earned ? FACE.done : FACE.gold)}; --box: ${boxOf(dayColour || (earned ? FACE.done : FACE.gold))}; --cube: ${cubeOf(dayColour || (earned ? FACE.done : FACE.gold))}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${dayInk || (earned ? '#06281c' : '#3a2800')}; cursor: pointer;">${earned ? '✓' : '<span class="cal-q">?</span>'}</button>`;
+        const pillMark = (text, colour) => (text ? `<span style="display: inline-block; padding: 3px 9px; border-radius: 999px; background: ${c.slot}; font-size: 11.5px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
 
         // The mockup (the option 9 of the page): the card without the calendar, the bank and the three figures, the day alone, as tall as the
         // other cards of the strip (the strip stands the card in the middle of that height). On the left the nine segments round the word
-        // it earns, grown to the size of the card; on the right the heading, large, and under it the two counters as two pills (the
+        // it earns, grown to the size of the card; on the right the heading, large, and under it the day's tally (data-flip="tally") as two pills (the
         // words right today and the mistakes). Nothing here is pressed but the bonus word
         // The option 9.3 of the mockup: the card starts as the day alone; a press on it gives the calendar (openReveal), after which the
         // card is the one of 9.1 -- the calendar at the left, the day smaller at the right -- but with no bank yet
         if (nocalMode && !revealed && !only) {
-            const pill = (text, colour) => `<span style="display: inline-block; padding: 4px 11px; border-radius: 999px; background: ${c.slot}; font-size: 13px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>`;
+            const pill = (text, colour) => (text ? `<span style="display: inline-block; padding: 4px 11px; border-radius: 999px; background: ${c.slot}; font-size: 13px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
             const ring = segments.replace(/stroke-width="6"/g, 'stroke-width="4.6"');
             const bonusButton = ready
-                ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: #3a2800; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;">?</button>`
-                : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${earned ? FACE.done : FACE.gold}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${earned ? '#06281c' : '#3a2800'}; cursor: pointer;">${earned ? '✓' : '?'}</button>`;
+                ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${dayColour || FACE.gold}; --box: ${boxOf(dayColour || FACE.gold)}; --cube: ${cubeOf(dayColour || FACE.gold)}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${dayInk || '#3a2800'}; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;"><span class="cal-q">?</span></button>`
+                : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${dayColour || (earned ? FACE.done : FACE.gold)}; --box: ${boxOf(dayColour || (earned ? FACE.done : FACE.gold))}; --cube: ${cubeOf(dayColour || (earned ? FACE.done : FACE.gold))}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${dayInk || (earned ? '#06281c' : '#3a2800')}; cursor: pointer;">${earned ? '✓' : '<span class="cal-q">?</span>'}</button>`;
 
             return `<div style="width: 100%; display: flex; gap: 18px; align-items: center; padding-right: 3.6px;">
                 <span data-flip="ring" style="flex: none; position: relative; width: 94px; height: 75px; display: grid; place-items: center;">
                     <svg width="94" height="75" viewBox="0 0 50 40" style="position: absolute; inset: 0; overflow: visible;">${ring}</svg>
-                    <span style="display: inline-block; transform: scale(${window.__ringMode === 5 ? 1.05 : 1.6});">${bonusButton}</span>
+                    <span class="ring-hold" style="display: inline-block; transform: scale(${window.__ringMode === 5 ? 1.05 * grown : 1.6});">${bonusButton}</span>
                 </span>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
                     <h2 data-flip="head" style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${headingHtml}</h2>
-                    <span data-flip="pills" style="display: inline-flex; gap: 8px; white-space: nowrap;">${medalSquare(22)}${pill('✓ ' + Math.min(balance ? right : n, 999), c.mint)}${pill('✕ ' + (balance ? wrong : nocalMode ? 0 : s.wrong), c.coral)}</span>
+                    <span data-flip="tally" style="display: inline-flex; gap: 8px; white-space: nowrap;">${medalSquare(22)}${pill(counts(balance ? right : n, '__earlyRight', c.mint), c.mint)}${pill(counts(balance ? wrong : nocalMode ? 0 : s.wrong, '__earlyWrong', c.coral), c.coral)}</span>
                 </div>
             </div>`;
         }
@@ -928,20 +1036,20 @@ function calendar() {
                                 <svg width="50" height="40" viewBox="0 0 50 40" style="position: absolute; inset: 0; overflow: visible;">${segments}</svg>
                                 ${bonusBtn}
                             </span>
-                            <span style="display: inline-flex; gap: 8px; white-space: nowrap; line-height: 1;">${medalSquare(11)}${note('✓ ' + Math.min(n, 999), c.mint)}${note('✕ ' + (nocalMode ? 0 : s.wrong), c.coral)}</span>
+                            <span style="display: inline-flex; gap: 8px; white-space: nowrap; line-height: 1;">${medalSquare(11)}${note(counts(n, '__earlyRight', c.mint), c.mint)}${note(counts(nocalMode ? 0 : s.wrong, '__earlyWrong', c.coral), c.coral)}</span>
                         </div>
                     </div>
                     ` : `
                     <!-- With the bank under it the row of the ring is at the top of the card, and the circle (wider than its place) stuck out
-                         above the calendar beside it: it stands that much lower, its top in line with the calendar's -->
+                         above the calendar beside it: it stands that much lower, its top in line with the calendar's. -->
                     <div style="display: flex; align-items: center; gap: 13px; height: 64px;">
                         <span data-flip="ring" style="${window.__ringRound && !(revealed && !window.__calBank) ? 'translate: 0 2px; ' : ''}flex: none; position: relative; width: 62px; height: 50px; display: grid; place-items: center;">
                             <svg width="62" height="50" viewBox="0 0 50 40" style="position: absolute; inset: 0; overflow: visible;">${segments.replace(/stroke-width="6"/g, 'stroke-width="4.6"')}</svg>
-                            <span style="display: inline-block; transform: scale(${window.__ringMode === 5 ? 0.74 : 1.12});">${bonusBtn}</span>
+                            <span class="ring-hold" style="display: inline-block; transform: scale(${window.__ringMode === 5 ? 0.74 * grown : 1.12});">${bonusBtn}</span>
                         </span>
                         <div style="min-width: 0; display: flex; flex-direction: column; gap: 7px;">
                             <h2 data-flip="head" style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${headingHtml}</h2>
-                            <span data-flip="pills" style="display: inline-flex; gap: 6px; white-space: nowrap;">${medalSquare(19)}${pillMark('✓ ' + Math.min(right, 999), c.mint)}${pillMark('✕ ' + wrong, c.coral)}</span>
+                            <span data-flip="tally" style="display: inline-flex; gap: 6px; white-space: nowrap;">${medalSquare(19)}${pillMark(counts(right, '__earlyRight', c.mint), c.mint)}${pillMark(counts(wrong, '__earlyWrong', c.coral), c.coral)}</span>
                         </div>
                     </div>
                     `}
@@ -1085,7 +1193,15 @@ function calendar() {
             playing = 0;
 
             if (button.dataset.cal !== 'play') {
-                jump(standing() + (button.dataset.cal === 'prev' ? -PAGE : PAGE));
+                // (by the same pages as the record plays, whatever week it stands at, so that a picture drawn on a page comes whole; the
+                // page it opens on is between two of them and is kept as a stop of its own)
+                const at = standing();
+                const last = (Math.floor(drawn.open / PAGE) - 1) * PAGE;
+                const back = button.dataset.cal === 'prev';
+                let to = back ? Math.ceil(at / PAGE - 1) * PAGE : (Math.floor(at / PAGE) + 1) * PAGE;
+                if (back && at > last && at <= drawn.open) to = last;
+                if (!back && at < drawn.open && to > last) to = drawn.open;
+                jump(to);
                 stood = standing();
                 return;
             }
@@ -1769,7 +1885,7 @@ function calendar() {
             // The calendar flies: the same element, from where it hangs to where the card's calendar stands, shrinking by the way. It is placed so
             // that its box of days comes onto the card's (the card's has the figures under it, the one in the air has not)
             const settle = () => {
-                // The calendar in the air gives way to the card's own, in the same place; the frame is left round it, and melts away
+                // The calendar in the air gives way to the card's own, in the same place; the frame has melted away on the way here
                 cal.style.visibility = 'hidden';
                 if (cardCal) cardCal.style.visibility = '';
 
@@ -1788,8 +1904,13 @@ function calendar() {
                 }
 
                 const gone = () => veil.remove();
-                frame.animate([{}, { borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: '0 0 0 transparent' }], { duration: 520, easing: 'ease-out', fill: 'forwards' }).finished.then(gone, gone);
+                melt.finished.then(gone, gone);
             };
+
+            // The frame melts while the calendar is on its way, so that it takes its place with none round it; the dimming of the screen
+            // goes with it
+            const melt = frame.animate([{}, { borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: '0 0 0 transparent' }], { duration: duration * 0.8, easing: 'ease-out', fill: 'forwards' });
+            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: duration, easing: 'ease-in-out', fill: 'forwards' });
 
             if (cardBox && cardBox.getBoundingClientRect().width) {
                 const to = cardBox.getBoundingClientRect();
@@ -1845,6 +1966,8 @@ function calendar() {
         const stood = arrow() && { transform: arrow().style.transform, turn: Number(arrow().dataset.turn) };
         const medals = () => document.querySelectorAll('.onb-card .ring-medal');
         const had = medals().length;
+        const held = document.querySelector('.onb-card .ring-hold');
+        const heldAt = held && held.style.transform;
         window.__firstDayN = to;
         (window.__onbRepaint || redraw)();
 
@@ -1863,6 +1986,10 @@ function calendar() {
         });
 
         // A layer more (12.5): the ones there were draw in towards the card, and the new one settles round them from outside
+        // (and what stands in the middle makes itself smaller along with the room left there)
+        const hold = document.querySelector('.onb-card .ring-hold');
+        if (heldAt && hold && hold.style.transform !== heldAt) hold.animate([{ transform: heldAt }, { transform: hold.style.transform }], { duration: 450, delay: 700, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards' });
+
         const rings = layers();
         if (insets.length && rings.length > insets.length) {
             rings.forEach((layer, k) => {
@@ -1871,7 +1998,8 @@ function calendar() {
                 const from = was === undefined
                     ? { opacity: 0, transform: 'scale(1.2)' }
                     : { transform: window.__ringRound ? `scale(${(roundRadius() - was) / (roundRadius() - now)})` : `scale(${(43 - 2 * was) / (43 - 2 * now)}, ${(33 - 2 * was) / (33 - 2 * now)})` };
-                layer.animate([from, { opacity: 1, transform: 'none' }], { duration: 450, delay: 700, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards' });
+                // (its dot, which lies above all the layers, moves with it)
+                [layer, document.querySelector(`.onb-card [data-flip="ring"] .ring-dots[data-k="${k}"]`)].forEach((part) => part && part.animate([from, { opacity: 1, transform: 'none' }], { duration: 450, delay: 700, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards' }));
             });
         }
 
@@ -1912,13 +2040,16 @@ function calendar() {
         if (window.__ui) window.__ui.wave(parts.length, true);
     }
 
-    // A word of the cards has been reviewed (the catalog calls this after each answer): in 9.3 it lights one segment of the day's ring
-    calendar.reviewed = (result) => {
-        if (document.documentElement.dataset.nocal !== '1' || window.__calMeasuring || window.__calRevealed) return;
+    // A word of the cards has been reviewed (the catalog calls this after each answer): in 9.3 it lights one segment of the day's ring, before
+    // the calendar is given and after. Kept on the page alone: after a reload the day is again what the options say
+    calendar.reviewed = (result, early) => {
+        if (document.documentElement.dataset.nocal !== '1' || window.__calMeasuring) return;
 
         window.__lastWrong = !result;
         (window.__ringLog = window.__ringLog || [])[window.__firstDayN || 0] = !!result;
         if (!result) window.__firstDayWrong = (window.__firstDayWrong || 0) + 1;
+        // (the ones made ahead of their time, counted apart for the plates)
+        if (early) window[result ? '__earlyRight' : '__earlyWrong'] = (window[result ? '__earlyRight' : '__earlyWrong'] || 0) + 1;
         // (without a sound of its own: the answer has one, and the two lay over each other)
         fillDay((window.__firstDayN || 0) + 1, true);
     };
@@ -1927,6 +2058,13 @@ function calendar() {
     // come as reviews of cards do (the ring answers to them the same way, all at once), the new mistakes spread among the new right ones;
     // fewer take the latest ones of that kind back
     // (with the calendar given as well: the ring beside it is the same day's ring, and the panel has to reach it there too)
+    // Of the right answers and the mistakes of the day, how many were made ahead of their time (typed in the panel)
+    calendar.early = (right, wrong) => {
+        window.__earlyRight = right;
+        window.__earlyWrong = wrong;
+        (window.__onbRepaint || redraw)();
+    };
+
     calendar.tally = (right, wrong) => {
         const log = Array.from({ length: window.__firstDayN || 0 }, (_, i) => (window.__ringLog || [])[i] !== false);
         const have = { true: log.filter(Boolean).length, false: log.filter((answer) => !answer).length };
@@ -2032,96 +2170,39 @@ function calendar() {
             });
         }
 
-        // 12.5.3-5: a press on the word of the reward lets the dots of its colour out of their places: each wanders about inside the ring by a way
-        // of its own, now and then a little outside it, and comes back home. (A short pulse in place was too little to see)
+        // 12.5.3-5: a press on the word of the reward sends the dots of its colour each round a small circle about its own place and back.
+        // (A short pulse in place was too little to see; wide wanderings about the whole ring were more than was wanted)
         if (card) card.addEventListener('click', (event) => {
             const word = event.target.closest('.cal-reward-word');
             const svg = card.querySelector('[data-flip="ring"] svg');
             if (!word || !svg) return;
-            // (the word answers every press with its pop, whether or not there is anything left to let out)
-            const heard = typeof sfx !== 'undefined';
-            if (heard) sfx.bubble(6);
-
             const dots = [...svg.querySelectorAll('.ring-medal')].filter((dot) => dot.getAttribute('fill') === word.dataset.colour && !dot.__away);
             if (!dots.length) return;
-            // (the flight has one sound for all of them, taken at random from the achievement sounds 10.14 to 10.21 of the options)
-            if (window.__playAchieve) window.__playAchieve(13 + Math.floor(Math.random() * 8));
+            // (one sound for the whole flight and nothing else, at the press or on the way home: the achievement sound 10.15 of the options)
+            if (window.__playAchieve) window.__playAchieve(14);
 
-            // (the size of the ring itself, taken before anything has left it)
-            const box = svg.getBBox();
-            const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-            const rand = (lo, hi) => lo + Math.random() * (hi - lo);
             // Over the question card in the middle while they are about, not behind it; presses still go to the card
             svg.style.zIndex = '3';
             svg.style.pointerEvents = 'none';
-            // Ways to fly, dealt out in a random order so that the dots of one press do not all go the same one
-            const ways = ['ring', 'eight', 'roam', 'roam'].sort(() => Math.random() - 0.5);
-            dots.forEach((dot, index) => {
-                const kind = ways[index % ways.length];
+            // (how far from its place a dot circles, in the units of the drawing: about its own width across the circle)
+            const reach = 4;
+            const smooth = (v) => v * v * v * (v * (v * 6 - 15) + 10);
+            dots.forEach((dot) => {
                 dot.__away = true;
                 svg.append(dot);
-                const home = { x: Number(dot.getAttribute('cx')), y: Number(dot.getAttribute('cy')) };
-                // An unhurried flight round the ring, one way or the other: a circle that slowly breathes in and out, with one or two wide
-                // swerves on it. Few and wide on purpose: two or three quick turns with tight loops looked like jerking about. Whole turns, so
-                // that it comes home the way it left; all of it random, no two alike
                 const way = Math.random() < 0.5 ? -1 : 1;
-                const from = Math.atan2((home.y - centre.y) / box.height, (home.x - centre.x) / box.width);
-                const reach = Math.hypot((home.x - centre.x) * 2 / box.width, (home.y - centre.y) * 2 / box.height);
-                const turns = 1;
-                const middle = rand(0.42, 0.55);
-                const sweep = rand(0.06, 0.12);
-                const sweeps = rand(0.8, 1.4);
-                const loop = rand(0.04, 0.06);
-                const loops = rand(1, 1.6);
-                const phase = rand(0, Math.PI * 2);
-                const shift = rand(0, Math.PI * 2);
-                // (each grows to a size of its own while it is about, never smaller than at home)
-                const big = rand(2.6, 4.2);
-                // (off with no start at all and back with no stop: neither speed nor its change jumps anywhere)
-                const smooth = (v) => v * v * v * (v * (v * 6 - 15) + 10);
-                // Where it would be at `u` of its way (0 to 1), in halves of the ring from its middle. Not always round the ring: a figure of
-                // eight through the middle, tilted as it falls, or roaming wherever two slow swings each way take it
-                const tilt = rand(0, Math.PI);
-                const [fx, fy, gx, gy] = [rand(0.4, 0.8), rand(0.4, 0.8), rand(1, 1.4), rand(1, 1.4)];
-                const [px, py, qx, qy] = [rand(0, 7), rand(0, 7), rand(0, 7), rand(0, 7)];
-                const paths = {
-                    eight: (u) => {
-                        const angle = way * Math.PI * 2 * u + phase;
-                        const long = Math.sin(angle) * 0.55;
-                        const wide = Math.sin(angle * 2) * 0.28;
-                        return [long * Math.cos(tilt) - wide * Math.sin(tilt), long * Math.sin(tilt) + wide * Math.cos(tilt)];
-                    },
-                    roam: (u) => [
-                        0.4 * Math.sin(px + fx * Math.PI * 2 * u) + 0.14 * Math.sin(qx + way * gx * Math.PI * 2 * u),
-                        0.4 * Math.cos(py + fy * Math.PI * 2 * u) + 0.14 * Math.sin(qy + gy * Math.PI * 2 * u)
-                    ]
-                };
-                const at = { x: (home.x - centre.x) * 2 / box.width, y: (home.y - centre.y) * 2 / box.height };
-                const frames = Array.from({ length: 181 }, (_, i) => {
-                    const t = i / 180;
-                    const free = smooth(Math.min(1, t / 0.3, (1 - t) / 0.3));
-                    const u = (1 - Math.cos(Math.PI * t)) / 2;
-                    let px1, py1;
-                    if (kind === 'ring') {
-                        // (round the ring it leaves along the ring too, not straight across to where the circle is)
-                        const angle = from + way * turns * Math.PI * 2 * u;
-                        const far = reach + (middle + sweep * Math.sin(shift + sweeps * Math.PI * 2 * t) - reach) * free;
-                        const curl = phase - way * loops * Math.PI * 2 * t;
-                        px1 = Math.cos(angle) * far + Math.cos(curl) * loop * free;
-                        py1 = Math.sin(angle) * far + Math.sin(curl) * loop * free;
-                    } else {
-                        const [toX, toY] = paths[kind](u);
-                        px1 = at.x + (toX - at.x) * free;
-                        py1 = at.y + (toY - at.y) * free;
-                    }
-                    const x = centre.x + px1 * box.width / 2 - home.x;
-                    const y = centre.y + py1 * box.height / 2 - home.y;
-                    return { translate: `${x.toFixed(2)}px ${y.toFixed(2)}px`, scale: (1 + (big - 1) * free).toFixed(3) };
+                const from = Math.random() * Math.PI * 2;
+                // Out from the place, once round it and home again: the way out and the way back take a quarter of a turn each, so that it
+                // neither starts nor stops with a jerk
+                const frames = Array.from({ length: 61 }, (_, i) => {
+                    const t = i / 60;
+                    const far = reach * smooth(Math.min(1, t / 0.25, (1 - t) / 0.25));
+                    const angle = from + way * Math.PI * 3 * t;
+                    // (a little bigger while it is about, growing and coming back with the way out and home)
+                    return { translate: `${(Math.cos(angle) * far).toFixed(2)}px ${(Math.sin(angle) * far).toFixed(2)}px`, scale: (1 + 0.35 * far / reach).toFixed(3) };
                 });
-                const long = rand(1500, 1900);
-                dot.animate(frames, { duration: long, easing: 'linear' }).finished.finally(() => {
+                dot.animate(frames, { duration: 900, easing: 'linear' }).finished.finally(() => {
                     delete dot.__away;
-                    if (heard && dot.isConnected) sfx.bubble(Math.floor(rand(0, 10)), 0, true);
                     if (![...svg.querySelectorAll('.ring-medal')].some((one) => one.__away)) {
                         svg.style.zIndex = '';
                         svg.style.pointerEvents = '';
@@ -2130,7 +2211,7 @@ function calendar() {
             });
         });
 
-        const tryGift = root.querySelector('.cal-gift-try');
+const tryGift = root.querySelector('.cal-gift-try');
         if (tryGift) tryGift.addEventListener('click', () => {
             rehearsal.gift = Number(tryGift.dataset.day);
             grown.delete(tryGift.dataset.day);
