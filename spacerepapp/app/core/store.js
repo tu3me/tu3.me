@@ -613,6 +613,13 @@ function store() {
     // A generation given by a gift of the calendar, named by the gift's day.
     const takeGift = (day) => add({ type: 'genGift', day: day });
 
+    // A freeze given by a gift of the calendar, named the same way; it is spent by the calendar itself, on a day missed,
+    // which is read off the days and written nowhere -- see calendar.js.
+    const takeFreeze = (day) => add({ type: 'freezeGift', day: day });
+
+    // The calendar itself, given by the first ring of the day ever closed and taken by a press -- see calendar.js.
+    const takeCalendar = () => add({ type: 'calendar' });
+
     const entryKey = (entry) => `${entry.type}|${entry.at}`;
 
     // The entries another device has, put beside ours. Answers whether any
@@ -632,6 +639,8 @@ function store() {
     store.inventory = () => inventory;
     store.spend = spend;
     store.takeGift = takeGift;
+    store.takeFreeze = takeFreeze;
+    store.takeCalendar = takeCalendar;
     store.mergeInventory = mergeInventory;
     store.replaceInventory = (list) => {
         inventory = Array.isArray(list) ? list.slice() : [];

@@ -84,10 +84,31 @@ nav();
  * enough — a person changing a setting — that the extra read costs nothing worth
  * measuring.
  */
-async function saveSetting(key, value) {
-    const saved = (await storage.get('settings')) || {};
-    saved[key] = value;
-    return storage.set('settings', saved);
+/*
+ * And the writes go one after another, through one queue: a read and a write
+ * of the record are two steps apart, and two writes in flight at once had the
+ * later one put back what the earlier one had changed. After an answer in the
+ * catalog the strip, the hunt for a hidden game and the catalog itself each
+ * write a key, and the hunt's sign was put back to where it had been before
+ * (27 December 2026).
+ */
+let settingsWriting = Promise.resolve();
+
+// Several keys changed in one read and one write, in the same queue -- sync's languages
+function updateSettings(change) {
+    const write = async () => {
+        const saved = (await storage.get('settings')) || {};
+        change(saved);
+        return storage.set('settings', saved);
+    };
+
+    settingsWriting = settingsWriting.then(write, write);
+
+    return settingsWriting;
+}
+
+function saveSetting(key, value) {
+    return updateSettings(saved => { saved[key] = value; });
 }
 
 function theme() {

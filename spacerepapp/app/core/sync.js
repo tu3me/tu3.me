@@ -158,21 +158,21 @@ function sync() {
     }
 
     // One read of the settings record and one write, the way saveSetting does
-    // it -- three saveSetting calls in a row would be three of each.
-    async function takeLangs(theirs) {
-        const settings = (await storage.get('settings')) || {};
+    // it -- three saveSetting calls in a row would be three of each -- and in
+    // saveSetting's queue, so that neither puts back what the other wrote (see
+    // updateSettings in base.js).
+    function takeLangs(theirs) {
+        return updateSettings(settings => {
+            settings.myLang = theirs.myLang;
+            settings.learnLangs = theirs.learnLangs || [];
+            settings.langsChangedAt = theirs.changedAt || 0;
+            settings.langsAsked = true;
 
-        settings.myLang = theirs.myLang;
-        settings.learnLangs = theirs.learnLangs || [];
-        settings.langsChangedAt = theirs.changedAt || 0;
-        settings.langsAsked = true;
-
-        // Nothing here means nothing was said, not that the choice was undone: a
-        // record written by a device from before this, or kept by a server that
-        // does not know the field yet.
-        if (theirs.uiLang) settings.uiLang = theirs.uiLang;
-
-        return storage.set('settings', settings);
+            // Nothing here means nothing was said, not that the choice was undone: a
+            // record written by a device from before this, or kept by a server that
+            // does not know the field yet.
+            if (theirs.uiLang) settings.uiLang = theirs.uiLang;
+        });
     }
 
     // Ids compared as text on both sides: a set's id is a string of digits

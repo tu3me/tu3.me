@@ -116,6 +116,26 @@ function onboarding() {
     let place = 0;
 
     /*
+     * The strip turns forward by itself as flashcards are answered (the owner,
+     * 27 December 2026): the second card after two answers, the third after
+     * four, the fourth -- the summary, with the ring of the day -- after six.
+     * Repeats of one card count as well. Only forward, and only as a mark is
+     * passed: a reader who has paged further is not taken back, and one who
+     * has paged back to read again is not taken away until the next mark.
+     *
+     * The mark passed last is written down (settings.onboardingAuto), so that a
+     * page opened again does not turn the strip a second time for it. Where
+     * nothing is written -- a reader from before -- the marks already passed
+     * count as passed, and nothing turns.
+     */
+    const AUTO_MARKS = [2, 4, 6];
+    let autoStep = null;
+
+    const answersGiven = () => store.allSets().reduce((n, set) => (set.tray || set.traybank ? n
+        : n + (set.words || []).reduce((m, w) => m + ((w.repetitions && w.repetitions.length) || 0), 0)), 0);
+    const stepFor = (count) => AUTO_MARKS.filter(mark => count >= mark).length;
+
+    /*
      * Which way the last arrow went, so the card comes in from that side.
      *
      * Spent by the draw that follows it and not kept: the catalog redraws itself
@@ -225,10 +245,12 @@ function onboarding() {
      * older, which is the whole of what that card has to say.
      *
      * The step is short enough that the run is one movement and not a queue.
-     * Sixty in front of all of it, which is less than a blink: it is not a
+     * Thirty in front of all of it, which is less than a blink: it is not a
      * pause, it is the first thing not being already there when the card is.
+     * Twice as quick since the catalog's mockup of December 2026 -- 140 a
+     * part, 45 apart; 220 and 90 after 60 until then.
      */
-    const AFTER = (i) => `animation: onb-mark 220ms ease-out ${60 + i * 90}ms both;`;
+    const AFTER = (i) => `animation: onb-mark 140ms ease-out ${30 + i * 45}ms both;`;
 
     /*
      * No card draws arrows any more. The first one had two until 6 December
@@ -262,7 +284,11 @@ function onboarding() {
             id: 'start',
             moment: () => true,
             title: () => tr('onbStartTitle'),
-            body: () => text(tr('onbStartBody', { this: tr('onbThis') }))
+            // The two things the app is made of each in a colour of its own (the catalog's mockup, December 2026):
+            // marked in each language's sentence, where it names them
+            body: () => text(tr('onbStartBody', { this: tr('onbThis') })
+                .replace(/<rep>(.*?)<\/rep>/, (all, words) => `<span style="color: ${look.dark ? '#7cc4ff' : '#1f6fc2'};">${words}</span>`)
+                .replace(/<game>(.*?)<\/game>/, (all, words) => `<span style="color: ${look.dark ? '#c4a6ff' : '#7a4fd1'};">${words}</span>`))
         },
         {
             id: 'colours',
@@ -275,17 +301,27 @@ function onboarding() {
                 // drawn, which is also the order they arrive in.
                 const ladder = [];
 
+                // What each rung asks of one, under it (the catalog's mockup, December 2026): the second waits -- it
+                // wears the plate of a running timer, as a word on a set does -- and the third is ready to be
+                // repeated, and hops as such words do. The hop is on a box of its own: the word itself has the fade
+                // of its arrival for its animation
+                const NOTES = [tr('onbNew'), tr('onbWait'), tr('onbRepeat'), `${tr('onbLearned')}!`];
+
                 RUNGS.forEach((s, i) => {
                     if (i) ladder.push(arrow(AFTER(ladder.length)));
 
-                    ladder.push(chip(stage[s].fill, stage[s].ink, AFTER(ladder.length)));
+                    const plate = i !== 1 ? '' : `<span class="bubble-timer-badge" style="position: absolute; right: -6px; bottom: -5px; font-size: 9.2px; font-weight: 800; line-height: 1; padding: 1px 3.6px; border-radius: 10.2px; white-space: nowrap; letter-spacing: -0.2px; border: 1px solid ${look.timerEdge}; background: ${look.timerPaper}; color: ${look.timerInk}; ${AFTER(ladder.length)}">${look.timer ? look.timer() : ''}</span>`;
+                    const hop = i === 2 ? ` animation: bounce ${look.bounce}ms ease-in-out infinite;` : '';
+
+                    ladder.push(`<span style="position: relative; display: inline-flex;"><span style="display: inline-flex;${hop}">${chip(stage[s].fill, stage[s].ink, AFTER(ladder.length))}</span>${plate}<span style="position: absolute; top: calc(100% + 5.1px); left: 50%; translate: -50%; white-space: nowrap; ${AFTER(ladder.length)}">${note(NOTES[i])}</span></span>`);
                 });
 
-                // More air under the heading than the other cards keep, because
-                // what stands under it here is not a sentence but a picture, and
-                // a picture butted up against a line of type reads as part of it.
-                return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 3.4px; margin-top: 6.8px;">${ladder.join('')}</div>
-                    <div style="display: flex; justify-content: space-between; margin-top: 5.1px; ${AFTER(ladder.length)}">${note(tr('onbNew'))}${note(tr('onbLearned'))}</div>`;
+                // A line saying what the rungs are, and the rungs close together in a row of their own width at the
+                // left edge, in line with the heading (spread to both edges until the mockup), the words under them
+                return `${text(tr('onbEvery'))}
+                    <div style="width: fit-content; max-width: 100%; margin: 6.8px 0 0;">
+                        <div style="display: flex; align-items: center; justify-content: flex-start; gap: 6px; padding-bottom: 20px;">${ladder.join('')}</div>
+                    </div>`;
             }
         },
         {
@@ -328,6 +364,8 @@ function onboarding() {
             moment: answered,
             title: null,
             body: () => calendar.html(look),
+            // As tall as it is once it holds the calendar and the bank: the strip is that tall from the start
+            measure: () => calendar.html(look, false, true),
             mount: (root) => calendar.mount(root),
             urgent: () => calendar.giftReady()
         }
@@ -424,7 +462,9 @@ function onboarding() {
     function settle(card, was) {
         const now = getComputedStyle(card).height;
 
-        if (!was || was === now) return;
+        // Within a pixel is no change: the strip holds one height for every card (see `tallest`), and a fraction of a
+        // pixel between two of them started the clip all the same, cutting the card's bottom edge for a moment
+        if (!was || Math.abs(parseFloat(was) - parseFloat(now)) < 1) return;
 
         card.style.height = was;
         card.style.overflow = 'hidden';
@@ -488,78 +528,334 @@ function onboarding() {
          */
         const enter = from ? ` --onb-from: ${from > 0 ? 10 : -10}px; animation: onb-turn 180ms ease-out;` : '';
 
-        // A card with no title of its own -- the calendar -- is its body alone
-        const title = heading(card);
-
-        strip.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;">
-                ${title ? `<h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};${enter}">${title}</h2>` : ''}
-                <div class="onb-body" style="${title ? 'margin-top: 5.1px;' : ''}${enter}">${card.body()}</div>
-            </div>
-            <div class="onb-nav" style="position: absolute; top: 100%; left: 3.6px; right: 0; width: fit-content; margin: ${NAV_DROP - 20.5 / 2}px auto 0; display: flex; align-items: center;">
-                ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}
-            </div>`;
+        tallest = measure(strip, cards);
+        strip.innerHTML = `${cardHtml(card, enter)}${navHtml(cards)}`;
 
         settle(strip.querySelector('.onb-card'), was);
 
         if (card.mount) card.mount(strip.querySelector('.onb-body'));
 
+        wire(strip, cards);
+    }
+
+    /*
+     * The strip is as tall as its tallest card, whichever card stands (the
+     * catalog's mockup, December 2026): the height does not move between
+     * cards, and nothing under the strip with it. Every card is drawn once in
+     * a hidden copy of the strip's width and measured -- the calendar's card
+     * as it is with the calendar and the bank in it, even before it holds them
+     * (see `measure` on it), so that the strip does not grow the day it does.
+     * A card with a heading keeps the heading and the text in the middle of
+     * that height, and so does the day alone; the calendar fills it and stands
+     * at the top.
+     */
+    let tallest = 0;
+
+    function measure(strip, cards) {
+        const ghost = document.createElement('div');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.cssText = 'position: absolute; left: 0; top: 0; width: 100%; visibility: hidden; pointer-events: none; z-index: -1;';
+        strip.append(ghost);
+
+        let most = 0;
+        cards.forEach(card => {
+            const title = heading(card);
+            ghost.innerHTML = `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px;">
+                ${title ? `<h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em;">${title}</h2>` : ''}
+                <div class="onb-body" style="${title ? 'margin-top: 5.1px;' : ''}">${(card.measure || card.body)()}</div>
+            </div>`;
+            most = Math.max(most, parseFloat(getComputedStyle(ghost.firstElementChild).height) || 0);
+        });
+
+        ghost.remove();
+        return most;
+    }
+
+    // A card as the strip draws it, standing or coming in: its heading, if it has one, and its body
+    const CENTRE = ' display: flex; flex-direction: column; justify-content: center;';
+
+    function cardHtml(card, enter) {
+        const title = heading(card);
+        const html = card.body();
+
+        // The day alone -- the calendar's card before it holds the calendar -- in the middle of the strip's height
+        const alone = !title && html.includes('cal-day-alone') ? ` min-height: ${tallest}px; display: flex; align-items: center;` : '';
+
+        return `<div class="onb-card" style="position: relative; padding: 0 0 0 3.6px; min-height: ${tallest}px;${title ? CENTRE : ''}">
+                ${title ? `<h2 class="onb-title" style="margin: 0; font-size: 30.5px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; color: ${look.heading};${enter || ''}">${title}</h2>` : ''}
+                <div class="onb-body" style="${title ? 'margin-top: 5.1px;' : ''}${alone}${enter || ''}">${html}</div>
+            </div>`;
+    }
+
+    const navHtml = (cards) => `<div class="onb-nav" style="position: absolute; top: 100%; left: 3.6px; right: 0; width: fit-content; margin: ${NAV_DROP - 20.5 / 2}px auto 0; display: flex; align-items: center;">
+                ${step(true, place === 0)}${pips(cards.length, place)}${step(false, place === cards.length - 1)}
+            </div>`;
+
+    function wire(strip, cards) {
         strip.querySelectorAll('.onb-step').forEach(btn => btn.addEventListener('click', () => {
             go(strip, cards, btn.dataset.back === '1' ? -1 : 1);
         }));
+    }
+
+    /*
+     * Cards are turned by sliding, and a swipe is that slide held in the hand
+     * (the catalog's mockup, December 2026; until then the new card was drawn
+     * in place, its words sliding in a little).
+     *
+     * The card standing goes off to the left -- to the right, going back --
+     * and the next comes in from the other side, by itself in SLIDE ms for an
+     * arrow. A finger, or a mouse dragged, takes hold of the same movement:
+     * the card follows it across and the neighbour comes in a card's width
+     * off and moves with it; let go past a quarter of the width, or in a quick
+     * flick, and the turn is finished from where it was left at the speed it
+     * was going; short of that, the cards go back. Past either end the card
+     * gives a third of the way, and goes back.
+     *
+     * The card that came in stays where it stands, and is wired up as the
+     * card (arrive): drawn again, the calendar and the bank under it were
+     * rebuilt on the last frame, their scrolls back at the start for a moment.
+     */
+    const SLIDE = 260;
+    let sliding = false;
+
+    // The card a turn brings in: drawn and mounted beside the strip's card, a card's width off to one side
+    function neighbour(strip, card) {
+        const ghost = document.createElement('div');
+
+        ghost.className = 'onb-ghost';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.cssText = 'position: absolute; left: 0; top: 0; width: 100%; pointer-events: none;';
+        ghost.innerHTML = cardHtml(card, '');
+        strip.append(ghost);
+
+        // Mounted before the slide and not after it: the calendar scrolls to its page and the bank to its end only by
+        // the mount, and a card that came in without them went through all of it on the last frame
+        if (card.mount) card.mount(ghost.querySelector('.onb-body'));
+
+        return ghost;
+    }
+
+    // One card on, or one back, from where the cards stand (`from`, in the strip's own pixels: 0 for an arrow) to the
+    // end of the turn; with `dir` 0, back to where they were. `speed` is the hand's, in pixels a millisecond
+    function slide(strip, cards, dir, from, ghosts, speed) {
+        const standing = strip.querySelector('.onb-card');
+        const width = strip.offsetWidth;
+        const to = dir === 0 ? 0 : -dir * width;
+        const move = Math.abs(to - from);
+        const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1
+            : Math.max(110, Math.min(SLIDE, move / width * SLIDE, speed ? move / speed : SLIDE));
+        const moving = [[standing, 0]];
+
+        if (ghosts.next) moving.push([ghosts.next, width]);
+        if (ghosts.prev) moving.push([ghosts.prev, -width]);
+
+        sliding = true;
+        strip.style.overflowX = 'clip';
+
+        moving.forEach(([el, base]) => el.animate([
+            { transform: `translateX(${base + from}px)` },
+            { transform: `translateX(${base + to}px)` }
+        ], { duration, easing: 'ease-out', fill: 'forwards' }));
+
+        // By a timer rather than the animation's end, which a page out of sight never reaches
+        setTimeout(() => {
+            moving.forEach(([el]) => {
+                el.getAnimations().forEach(run => run.cancel());
+                el.style.transform = '';
+            });
+            strip.style.overflowX = '';
+            sliding = false;
+
+            const arrived = dir > 0 ? ghosts.next : dir < 0 ? ghosts.prev : null;
+            [ghosts.next, ghosts.prev].forEach(ghost => { if (ghost && ghost !== arrived) ghost.remove(); });
+
+            if (dir === 0) return;
+
+            place = Math.min(Math.max(place + dir, 0), cards.length - 1);
+            arrive(strip, cards, arrived);
+        }, duration + 20);
+    }
+
+    // The card that has slid in becomes the strip's card where it stands: the old one goes, and the new is given what
+    // paint gives a card -- the mark of reading, and the arrows and the dots of its place
+    function arrive(strip, cards, ghost) {
+        const card = cards[place];
+        const nav = strip.querySelector('.onb-nav');
+
+        if (!ghost || !nav) {
+            if (ghost) ghost.remove();
+            paint(strip, cards);
+            return;
+        }
+
+        mark(card);
+        remember(card);
+
+        // The card is not taken out of the copy it came in: a node moved loses its scroll offsets (the calendar went back
+        // to its first page). The copy takes the place of the old card in the flow
+        strip.querySelector('.onb-card').remove();
+        ghost.className = 'onb-arrived';
+        ghost.removeAttribute('aria-hidden');
+        ghost.style.cssText = 'position: relative;';
+        nav.outerHTML = navHtml(cards);
+        wire(strip, cards);
     }
 
     // One card on, or one back, and nothing past either end.
     function go(strip, cards, dir) {
         const next = Math.min(Math.max(place + dir, 0), cards.length - 1);
 
-        if (next === place) return;
+        if (next === place || sliding) return;
 
-        turn = dir;
-        place = next;
-        paint(strip, cards);
+        const ghost = neighbour(strip, cards[next]);
+        slide(strip, cards, dir, 0, dir > 0 ? { next: ghost } : { prev: ghost }, 0);
     }
 
     /*
      * A swipe across the strip turns the card, the way the arrows do (the
      * owner, 6 December 2026): left for the next, right for the one before,
-     * as pages turn under a finger.
+     * as pages turn under a finger -- held in the hand since the catalog's
+     * mockup (see slide).
      *
-     * A swipe is forty pixels across and at least twice as far across as
-     * down. Anything more upright is the page being scrolled, and the strip
-     * leaves that to the browser -- touch-action: pan-y on the strip, so that
-     * a finger going up and down scrolls as before and one going sideways is
-     * the strip's to read. A scroll that took the finger over shows up as a
-     * pointercancel, which forgets the start.
+     * It starts when the finger has gone eight pixels sideways, and half as
+     * far again sideways as up or down: anything more upright is the page
+     * being scrolled, and the strip leaves that to the browser -- touch-action:
+     * pan-y on the strip. A scroll that took the finger over shows up as a
+     * pointercancel, which sends the cards back. A drag that begins on the
+     * bank is the bank's: it scrolls sideways by itself.
      *
      * On the strip rather than on a card, because the card is drawn again on
-     * every turn and the strip is not; and on its own events, without
-     * capturing the pointer. A finger is held by the element it went down on
-     * anyway, so its lift comes back here; a mouse is not, and capturing it
-     * would take the clicks away from the arrows it is there to press.
+     * every turn and the strip is not. The pointer is captured only once a
+     * drag has begun: captured from the start, it would take the clicks away
+     * from the arrows.
      */
-    const SWIPE = 40;
-
     function swipeable(strip, cards) {
         let from = null;
+        const zoomOf = () => strip.currentCSSZoom || 1;
+
+        // Where the cards stand for a hand `off` pixels along: the card, and the neighbour it uncovers
+        const follow = (off) => {
+            const width = strip.offsetWidth;
+            const has = off < 0 ? place < cards.length - 1 : place > 0;
+            const shown = has ? off : off / 3;
+
+            strip.querySelector('.onb-card').style.transform = `translateX(${shown}px)`;
+
+            if (off < 0 && has && !from.ghosts.next) from.ghosts.next = neighbour(strip, cards[place + 1]);
+            if (off > 0 && has && !from.ghosts.prev) from.ghosts.prev = neighbour(strip, cards[place - 1]);
+            if (from.ghosts.next) from.ghosts.next.style.transform = `translateX(${width + shown}px)`;
+            if (from.ghosts.prev) from.ghosts.prev.style.transform = `translateX(${-width + shown}px)`;
+        };
 
         strip.addEventListener('pointerdown', (event) => {
-            if (event.button > 0) return;
-            from = { x: event.clientX, y: event.clientY, id: event.pointerId };
+            if (event.button > 0 || sliding) return;
+            if (event.target.closest && event.target.closest('.bank-scroll')) return;
+            from = { x: event.clientX, y: event.clientY, id: event.pointerId, dx: 0, started: false, ghosts: {}, last: { x: event.clientX, t: performance.now() }, speed: 0 };
         });
 
-        strip.addEventListener('pointerup', (event) => {
+        strip.addEventListener('pointermove', (event) => {
             if (!from || event.pointerId !== from.id) return;
 
-            const dx = event.clientX - from.x;
+            from.dx = event.clientX - from.x;
             const dy = event.clientY - from.y;
-            from = null;
 
-            if (Math.abs(dx) < SWIPE || Math.abs(dx) < 2 * Math.abs(dy)) return;
+            if (!from.started) {
+                if (Math.abs(from.dx) < 8 || Math.abs(from.dx) < 1.5 * Math.abs(dy)) return;
 
-            go(strip, cards, dx < 0 ? 1 : -1);
+                from.started = true;
+                strip.style.overflowX = 'clip';
+                strip.style.userSelect = 'none';
+                try { strip.setPointerCapture(event.pointerId); } catch (e) { /* the pointer is gone */ }
+            }
+
+            const now = performance.now();
+            if (now - from.last.t > 30) {
+                from.speed = (event.clientX - from.last.x) / (now - from.last.t) / zoomOf();
+                from.last = { x: event.clientX, t: now };
+            }
+
+            follow(from.dx / zoomOf());
         });
 
-        strip.addEventListener('pointercancel', () => { from = null; });
+        const end = (event, cancelled) => {
+            if (!from || event.pointerId !== from.id) return;
+
+            const held = from;
+            from = null;
+            if (!held.started) return;
+
+            strip.style.userSelect = '';
+
+            const off = held.dx / zoomOf();
+            const exists = off < 0 ? place < cards.length - 1 : place > 0;
+
+            // A quarter of the width, or a flick quick enough the same way, finishes the turn
+            const flick = Math.abs(held.speed) > 0.35 && Math.sign(held.speed) === Math.sign(off);
+            const commit = !cancelled && exists && (Math.abs(off) > strip.offsetWidth / 4 || flick);
+
+            slide(strip, cards, commit ? (off < 0 ? 1 : -1) : 0, exists ? off : off / 3, held.ghosts, commit ? Math.abs(held.speed) : 0);
+        };
+
+        strip.addEventListener('pointerup', (event) => end(event, false));
+        strip.addEventListener('pointercancel', (event) => end(event, true));
+
+        /*
+         * Two fingers on a touchpad: a sideways swipe comes as wheel events with
+         * a deltaX, and enough of it turns the card, once. The events go on for
+         * a second after the fingers are lifted (the momentum) and die away
+         * unevenly, so the size is smoothed, and a new swipe is taken for one
+         * only when that size has come up well over the lowest it fell to, at
+         * least a slide after the turn -- or when the fingers have gone the
+         * other way two steps running. Anything less is the tail of the swipe
+         * that turned the card, which two cards had come out of. Up and down is
+         * the page's, and sideways over the bank is the bank's.
+         */
+        let swept = 0;
+        let spent = false;
+        let quiet = 0;
+        let trough = Infinity;
+        let smooth = 0;
+        let way = 0;
+        let turnedAt = 0;
+        let against = 0;
+
+        strip.addEventListener('wheel', (event) => {
+            if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+            if (event.target.closest && event.target.closest('.bank-scroll')) return;
+
+            event.preventDefault();
+            clearTimeout(quiet);
+            quiet = setTimeout(() => { swept = 0; spent = false; trough = Infinity; smooth = 0; against = 0; }, 180);
+
+            const size = Math.abs(event.deltaX);
+            const now = performance.now();
+            smooth = smooth * 0.6 + size * 0.4;
+
+            if (spent) {
+                if (now - turnedAt > 120) trough = Math.min(trough, smooth);
+                against = Math.sign(event.deltaX) !== way ? against + 1 : 0;
+
+                if (now - turnedAt >= 320 && (smooth >= trough * 2 + 14 || (against >= 2 && size > 12))) {
+                    spent = false;
+                    swept = 0;
+                    trough = Infinity;
+                    against = 0;
+                }
+            }
+
+            if (spent || sliding) return;
+
+            swept += event.deltaX;
+            if (Math.abs(swept) < 50) return;
+
+            way = Math.sign(swept);
+            spent = true;
+            turnedAt = now;
+            trough = Infinity;
+            against = 0;
+            swept = 0;
+            go(strip, cards, way > 0 ? 1 : -1);
+        }, { passive: false });
     }
 
     /*
@@ -684,6 +980,7 @@ function onboarding() {
 
     onboarding.setSaved = (settings) => {
         at = (settings && settings.onboardingAt) || null;
+        autoStep = settings && Number.isInteger(settings.onboardingAuto) ? settings.onboardingAuto : null;
 
         read.clear();
         ((settings && settings.onboardingRead) || []).forEach(id => read.add(id));
@@ -718,6 +1015,18 @@ function onboarding() {
         decide(cards);
 
         if (!live || cards.length === 0) return null;
+
+        // A mark of the answers passed since the last one turns the strip on to its card, if it stands short of it
+        const step = stepFor(answersGiven());
+        if (autoStep === null) autoStep = step;
+        if (step > autoStep) {
+            autoStep = step;
+            save('onboardingAuto', step);
+            if (step > place) {
+                place = step;
+                turn = 1;
+            }
+        }
 
         place = Math.min(place, cards.length - 1);
 

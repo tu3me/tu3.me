@@ -33,6 +33,7 @@ const SHELL = [
     'i18n.js',
     'calendar.js',
     'onboarding.js',
+    'hunt.js',
     'catalog.js',
     'web.js',
     'core/app.css',

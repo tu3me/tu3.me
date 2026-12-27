@@ -1611,6 +1611,45 @@ function catalog(container) {
     });
     calendar.onRedraw(() => catalog.render());
 
+    // The game a set has just opened, for its tile to come up out of the outline as the set is drawn with it (hunt.arrive)
+    let arriving = null;
+
+    hunt.use({
+        drawSign: (kind, size, colour, opacity) => signSvg(kind, size, colour, opacity),
+        // A dot of the bar made the sign where it stands, the set not drawn again: the sign has just run into it
+        signStep: (step, sign) => {
+            step.style.cssText = stepStyle({ colour: 'transparent', edge: '', width: step.style.width === '100%' ? '100%' : `${STEP_SIZE}px`, height: STEP_SIZE });
+            step.innerHTML = barSignHtml(sign);
+        },
+        signInk: () => signInk(),
+        opened: (setId, game) => {
+            arriving = setId !== undefined ? { set: String(setId), game } : null;
+            syncCatalog();
+            catalog.render();
+        }
+    });
+
+    // The pair the piggy bank is made in, before it has a word of its own: the first language learned that the
+    // table of vocab.js has, read in the reader's own -- see calendar.js
+    calendar.setPair(() => {
+        const learn = learnLangs.find(tag => vocab.has(tag)) || learnLangs[0];
+        return learn && myLang ? { learn: learn, own: myLang } : null;
+    });
+
+    /*
+     * The freezes the calendar's gifts brought, kept for a day missed (calendar.js): a snowflake each, in a row left of
+     * the gear (the owner, 27 December 2026). The place where more of what a player has collected is to stand, and
+     * some day the button of a menu of it all.
+     */
+    function freezesHtml() {
+        const n = calendar.freezes();
+        if (!n) return '';
+
+        const one = `<span style="display: inline-flex; padding: 3px; border-radius: 50%; background: ${palette.softBg}; border: 1px solid ${palette.softBorder};">${calendar.freezeSvg(14)}</span>`;
+
+        return `<span class="dict-freezes" role="img" aria-label="${escapeText(tr('freezesHeld', { n }))}" style="display: inline-flex; align-items: center; gap: 3px; margin-right: 6px;">${one.repeat(n)}</span>`;
+    }
+
     function genHtml(id) {
         const gen = aiGen(id);
 
@@ -2654,10 +2693,10 @@ function catalog(container) {
     }
 
     /*
-     * A set's words cut to three rows (WORDS_ROWS): the bubbles past them are
-     * hidden, and a chip at the end of the third says how many, "+12". It
-     * takes a place in the row like a bubble, so as many of the third row's
-     * last bubbles go behind it as it needs room; pressed, the set stands
+     * A set's words cut to the rows that leave it within MAX_SET_HEIGHT: the
+     * bubbles past them are hidden, and a chip at the end of the last says how
+     * many, "+12". It takes a place in the row like a bubble, so as many of the
+     * row's last bubbles go behind it as it needs room; pressed, the set stands
      * whole, the chip after its last word with a chevron that says a press
      * folds it back (the owner, 12 December 2026). Open, the chip is the
      * chevron alone: nothing is behind it then, and "+12" over a set shown
@@ -2702,16 +2741,28 @@ function catalog(container) {
         const bubbles = [...box.querySelectorAll('.word-bubble-card')];
         bubbles.forEach(b => { b.style.display = ''; });
 
-        // The first bubble of the row after the last one shown. None, and the
-        // words fit -- or are not laid out at all, in a card not on the screen,
-        // where every top is nought: wordsWatch comes back when it has a width.
-        let shown = -1;
-        for (let i = 0, rows = 0, top = -Infinity; i < bubbles.length; i++) {
+        // The first bubble of every row, as the browser has laid them out --
+        // none are laid out in a card not on the screen, where every top is
+        // nought: wordsWatch comes back when it has a width
+        const starts = [];
+        for (let i = 0, top = -Infinity; i < bubbles.length; i++) {
             const at = bubbles[i].offsetTop;
-            if (at > top + 1 && ++rows > WORDS_ROWS) { shown = i; break; }
+            if (at > top + 1) starts.push(i);
             top = Math.max(top, at);
         }
-        if (shown < 0) return;
+
+        // The set stands as high as it stands; no taller than the limit, there is nothing to cut
+        const high = card.offsetHeight;
+        if (starts.length < 2 || high <= MAX_SET_HEIGHT) return;
+
+        // The most rows that leave it within the limit: a row cut takes its height off the set, and what is under the
+        // last row kept is the same whichever it is, so the one reading of the layout says it. (The mockup laid the
+        // words out and measured the set for every row it tried.) The chip stands in the last row kept -- see below
+        const bottomOf = (row) => Math.max(...bubbles.slice(starts[row], starts[row + 1]).map(b => b.offsetTop + b.offsetHeight));
+        const lowest = bottomOf(starts.length - 1);
+        let rows = starts.length - 1;
+        while (rows > 1 && lowest - bottomOf(rows - 1) < high - MAX_SET_HEIGHT) rows--;
+        let shown = starts[rows];
 
         const id = card.dataset.setId;
         const open = wordsOpen.has(id);
@@ -2724,7 +2775,7 @@ function catalog(container) {
         for (let i = shown; i < bubbles.length; i++) bubbles[i].style.display = 'none';
         count.textContent = bubbles.length - shown;
 
-        // On the third row, or one more of its bubbles goes behind it. On a
+        // On the last row kept, or one more of its bubbles goes behind it. On a
         // row of its own it stands below the bottom of the last one shown;
         // beside it, centred on the line, it starts above that bottom.
         while (shown > 1) {
@@ -2750,7 +2801,7 @@ function catalog(container) {
             foldWords(card);
 
             // Folded from far down a long set, the chip comes up to where the
-            // third row ends, which can be above the screen: it is brought into
+            // rows kept end, which can be above the screen: it is brought into
             // sight, so the set that was shut is the one in front of the reader.
             const now = box.querySelector('.set-words-more');
             if (open && now) now.scrollIntoView({ block: 'nearest' });
@@ -3041,16 +3092,129 @@ function catalog(container) {
      * (see app.css). A bubble folded out of sight has no box: the card then
      * only fades where it stands.
      */
-    function cardOnto(cardEl, bubble) {
+    function cardBox(cardEl, bubble) {
         const to = bubble && bubble.getBoundingClientRect();
         const at = cardEl.getBoundingClientRect();
         if (!to || !to.width || !at.width) return null;
 
         const zoom = at.width / WORD_CARD_W;
-        const dx = (to.left + to.width / 2 - (at.left + at.width / 2)) / zoom;
-        const dy = (to.top + to.height / 2 - (at.top + at.height / 2)) / zoom;
 
-        return `translate(${dx}px, ${dy}px) scale(${to.width / at.width}, ${to.height / at.height})`;
+        return {
+            dx: (to.left + to.width / 2 - (at.left + at.width / 2)) / zoom,
+            dy: (to.top + to.height / 2 - (at.top + at.height / 2)) / zoom,
+            sx: to.width / at.width,
+            sy: to.height / at.height
+        };
+    }
+
+    function cardOnto(cardEl, bubble) {
+        const box = cardBox(cardEl, bubble);
+
+        return box ? `translate(${box.dx}px, ${box.dy}px) scale(${box.sx}, ${box.sy})` : null;
+    }
+
+    /*
+     * The card out of its bubble (the catalog's mockup, 25 December 2026): one
+     * even movement -- it slips down, turns over once about the level axis and,
+     * growing, sweeps to the middle of the screen, the path and the growth one
+     * curve, sampled, with no stops on the way. Until it is edge on, what is
+     * seen is a copy of the bubble, its words their own size; the big card
+     * takes its place at the moment neither can be read. Without the copy the
+     * big card's words showed at once, shrunk: a jump of the text. The page
+     * dims quickly and late, done just as the card stands in its place: a sign
+     * making off from under the card (below) is seen through it well enough.
+     *
+     * With the sign of a hidden game found behind the bubble (`slow`, see
+     * hunt.pressedWord) the move takes longer and grows late: the card first
+     * only slips away down and sets off for the middle well into the move, so
+     * that the sign has made off from where the card lay before the big card
+     * gets there. Hands back how long the move is, nothing where the bubble
+     * has no box (folded out of sight).
+     */
+    const FLIP = 650;
+    const FLIP_SLOW = 1650;
+    const FLIP_DROP = 110;
+    const FLIP_DEEP = 135;
+    const FLIP_DIM = 220;
+
+    // The turn takes the middle of the way: edge on exactly half way through it
+    const FLIP_FROM = 0.08;
+    const FLIP_TO = 0.82;
+
+    function flipOut(cardEl, bubble, wash, buttons, slow) {
+        const box = cardBox(cardEl, bubble);
+        if (!box) return 0;
+
+        const { dx, dy, sx, sy } = box;
+        const long = slow ? FLIP_SLOW : FLIP;
+        const drop = slow ? FLIP_DEEP : FLIP_DROP;
+        const inOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+        const pose = (x, y, angle, kx, ky) => `perspective(900px) translate(${x}px, ${y}px) rotateX(${angle}deg) scale(${kx}, ${ky})`;
+
+        const at = (p) => {
+            const e = inOut(slow ? Math.max(0, (p - 0.42) / 0.58) : p);
+            const u = 1 - e;
+            const grown = slow ? Math.pow(inOut(Math.max(0, (p - 0.55) / 0.45)), 1.3) : Math.pow(e, 1.4);
+
+            return {
+                x: slow ? u * dx : u * u * dx + 2 * u * e * dx,
+                // Quick to get off its place, to bare it, and still drifting down a little as the rise begins: it never stands still
+                y: slow ? (dy + drop * Math.sin(Math.PI / 2 * Math.min(1, p / 0.55))) * u : u * u * dy + 2 * u * e * (dy + drop),
+                kx: sx + (1 - sx) * grown,
+                ky: sy + (1 - sy) * grown
+            };
+        };
+        const turned = (p) => {
+            const q = Math.min(1, Math.max(0, (p - FLIP_FROM) / (FLIP_TO - FLIP_FROM)));
+            return 180 * q * q * (3 - 2 * q);
+        };
+
+        const half = (FLIP_FROM + FLIP_TO) / 2;
+        const times = Array.from({ length: 33 }, (_, i) => i / 32).filter(p => Math.abs(p - half) > 0.005);
+        const before = [...times.filter(p => p < half), half];
+        const after = [half, ...times.filter(p => p > half)];
+        const twin = twinOf(bubble);
+
+        cardEl.animate([
+            ...before.map(p => ({ offset: p, opacity: twin ? 0 : 1, transform: pose(at(p).x, at(p).y, -turned(p), at(p).kx, at(p).ky) })),
+            ...after.map(p => ({ offset: p, opacity: 1, transform: pose(at(p).x, at(p).y, 180 - turned(p), at(p).kx, at(p).ky) }))
+        ], { duration: long });
+
+        if (twin) {
+            twin.animate(before.map(p => ({ offset: p / half, transform: pose(at(p).x - dx, at(p).y - dy, -turned(p), at(p).kx / sx, at(p).ky / sy) })),
+                { duration: long * half, fill: 'forwards' });
+
+            // By a timer rather than the animation's end, which a page out of sight never reaches
+            setTimeout(() => twin.remove(), long * half + 20);
+        }
+
+        buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: long * 0.75, easing: 'ease-out', fill: 'backwards' });
+        wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FLIP_DIM, delay: Math.max(0, long - FLIP_DIM), easing: 'ease-in-out', fill: 'backwards' });
+
+        return long;
+    }
+
+    // A copy of a bubble laid over the page exactly where it is, over the card's wash, in the look it has there
+    function twinOf(bubble) {
+        if (!bubble.isConnected) return null;
+
+        const scale = appScale();
+        const r = bubble.getBoundingClientRect();
+        const look = getComputedStyle(bubble);
+        const copy = bubble.cloneNode(true);
+
+        ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color'].forEach(name => { copy.style[name] = look[name]; });
+        Object.assign(copy.style, {
+            position: 'fixed', left: `${r.left / scale}px`, top: `${r.top / scale}px`, width: `${r.width / scale}px`, height: `${r.height / scale}px`,
+            margin: '0', animation: 'none', transform: 'none', translate: 'none', visibility: 'visible', zIndex: '101', pointerEvents: 'none'
+        });
+        copy.classList.remove('word-bubble-card');
+
+        // Its ragged edge goes by its place among the words, which the copy no longer has
+        copy.style.setProperty('--bubble-edge', look.getPropertyValue('--bubble-edge'));
+        document.body.append(copy);
+
+        return copy;
     }
 
     function openWordCard(set, order) {
@@ -3058,6 +3222,12 @@ function catalog(container) {
 
         const word = set.words[order];
         if (!word) return;
+
+        // The sign of a hidden game behind this word makes off as the card comes out, and the card is slower for it
+        const found = hunt.pressedWord(set, bubbleOf(set.id, order), ladderOf(set.words).lit);
+
+        // The set's bar and plate stay as they are until the card is back -- see `holding`
+        holding = holdOf(set);
 
         const lang = set.originalLang;
         const transLang = set.translationLang;
@@ -3090,15 +3260,26 @@ function catalog(container) {
 
         faces.forEach(fitCardFace);
 
+        // A word whose time has not come yet keeps the plate of its timer on the big card, in the same corner as on its
+        // bubble (the catalog's mockup, 25 December 2026): an answer before its time goes by it -- see flyByTimer
+        const plate = bubbleOf(set.id, order) && bubbleOf(set.id, order).querySelector('.bubble-timer-badge');
+        if (plate) faces.forEach(face => {
+            const copy = plate.cloneNode(true);
+            Object.assign(copy.style, { bottom: '-7px', right: '-3px', transform: 'scale(2)', zIndex: '1' });
+            face.append(copy);
+        });
+
         let turned = false;
         let busy = true;
         let gone = false;
 
         wordCard = { close: () => putBack(false) };
 
-        // Out of the bubble, which the card has taken off the shelf while it is out
+        // Out of the bubble, which the card has taken off the shelf while it is out: the move is made before the bubble
+        // is hidden, a copy of it being what is seen setting off (see flipOut)
         const bubble = bubbleOf(set.id, order);
-        const from = still ? null : cardOnto(cardEl, bubble);
+        const out = still || !bubble ? 0 : flipOut(cardEl, bubble, wash, buttons, found);
+        const arrives = out || (still ? 0 : CARD_GROW);
         if (bubble) bubble.style.visibility = 'hidden';
 
         /*
@@ -3111,14 +3292,10 @@ function catalog(container) {
         rustle();
         setTimeout(() => {
             if (!gone && sayWord) speech.say(word.original, lang, () => {}, false, Math.max(SOUND_LEAST, sayLevel));
-        }, still ? 0 : CARD_GROW);
+        }, arrives);
 
-        if (from) {
-            cardEl.animate([{ transform: from }, { transform: 'none' }], { duration: CARD_GROW, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
-            buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: CARD_GROW, delay: CARD_GROW * 0.4, easing: 'ease-out', fill: 'backwards' });
-        }
-        wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 0 : CARD_GROW, easing: 'ease-out' });
-        setTimeout(() => { busy = false; }, still ? 0 : CARD_GROW);
+        if (!out) wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: arrives, easing: 'ease-out' });
+        setTimeout(() => { busy = false; }, arrives);
 
         function turn() {
             if (busy) return;
@@ -3162,13 +3339,21 @@ function catalog(container) {
 
             const pressed = result ? know : dunno;
             let landed = 0;
+            let spread = 0;
 
+            // The side in view does not change its colours at once (the catalog's mockup, 25 December 2026): the mark
+            // flies on to the card, and from where it has come to stand the card's new colour spreads in a circle, the
+            // words' colour with it -- see spreadColour. The side out of sight takes them as they are
             faces.forEach((face, i) => {
-                face.style.backgroundColor = now.fill;
-                face.style.color = i ? now.sub : now.ink;
+                const ink = i ? now.sub : now.ink;
+                const shown = !still && face === faces[turned ? 1 : 0];
+
+                if (!shown) {
+                    face.style.backgroundColor = now.fill;
+                    face.style.color = ink;
+                }
 
                 const marks = face.querySelector('.word-card-marks');
-                const shown = !still && face === faces[turned ? 1 : 0];
                 const was = shown ? marksAt(marks) : [];
 
                 marks.innerHTML = marksSvg(now.marks, WORD_CARD_MARK_ROOM, WORD_CARD_MARKS);
@@ -3178,14 +3363,119 @@ function catalog(container) {
                 [...marks.querySelectorAll('use')].slice(same).forEach((mark, k) => {
                     landed = Math.max(landed, flyMark(mark, pressed, MARK_FLY_FIRST + k * MARK_FLY_NEXT));
                 });
+
+                // A colour that does not change does not spread: a word answered before its time keeps the one it has
+                const words = (i ? look.sub : look.ink) === ink ? null : ink;
+                spread = spreadColour(face, look.fill === now.fill ? null : now.fill, words, Math.max(150, landed - MARK_FLY * 0.3), landed);
             });
 
             // The list held where it stands, and the answer saved and sent on
             heldOrder = [...container.querySelectorAll('.set-card[data-set-id]')].map(card => card.dataset.setId);
             store.save().then(syncCatalog);
 
-            // The last mark down and seen a moment, and never sooner than CARD_SEEN
-            setTimeout(() => putBack(true), Math.max(CARD_SEEN, landed + MARK_SEEN));
+            // The last mark down and the colour spread, and seen a moment, and never sooner than CARD_SEEN
+            setTimeout(() => putBack(true), Math.max(CARD_SEEN, landed + MARK_SEEN, spread && spread + MARK_SEEN));
+        }
+
+        /*
+         * New colours of a face -- the card's and the words' together -- as a circle growing from its last mark (from
+         * the middle of the row where there is none). What grows is a second face in the new colours, a copy of the
+         * first laid in it with the same box and the same layout, so that every letter of it stands exactly on its old
+         * one, and being opaque it hides the old one wholly: nothing shows through (a copy of the words alone, placed by
+         * their rounded offsets, sat a fraction off). `fill` and `ink` are the new colours, either null where that one
+         * stays; `down` is when the new mark lands. Hands back when the circle has covered the card, nothing where
+         * neither colour changes.
+         */
+        const SPREAD = 650;
+
+        function spreadColour(face, fill, ink, delay, down) {
+            if (!fill && !ink) return 0;
+
+            setTimeout(() => {
+                const row = face.querySelector('.word-card-marks');
+                const drawing = row.querySelector('svg');
+                const last = drawing && [...drawing.querySelectorAll('use')].pop();
+                const size = MARK_LINE * WORD_CARD_MARKS;
+                const x = last ? row.offsetLeft + (row.clientWidth - drawing.getAttribute('width')) / 2 + (+last.getAttribute('x') || 0) * WORD_CARD_MARKS + size / 2 : row.offsetLeft + row.clientWidth / 2;
+                const y = last ? row.offsetTop + (+last.getAttribute('y') || 0) * WORD_CARD_MARKS + size / 2 : row.offsetTop + row.clientHeight / 2;
+                const reach = Math.hypot(Math.max(x, face.clientWidth - x), Math.max(y, face.clientHeight - y));
+                const circle = (r) => `circle(${r}px at ${x}px ${y}px)`;
+
+                const next = face.cloneNode(true);
+                next.classList.remove('word-card-face');
+                Object.assign(next.style, {
+                    transform: 'none', transition: 'none', boxShadow: 'none', pointerEvents: 'none', clipPath: circle(0),
+                    backgroundColor: fill || face.style.backgroundColor, color: ink || face.style.color
+                });
+                face.append(next);
+                next.animate([{ clipPath: circle(0) }, { clipPath: circle(reach) }], { duration: SPREAD, easing: 'cubic-bezier(0.45, 0, 0.35, 1)', fill: 'forwards' });
+
+                // The new mark, still on its way as the copy was made, shows in the copy when it lands
+                setTimeout(() => next.querySelectorAll('use').forEach(use => { use.style.visibility = ''; }), Math.max(0, down - delay));
+
+                setTimeout(() => {
+                    // Nor may anything inside fade to the new colour: the speaker has a transition of its own, and as
+                    // the copy left it showed the old colour once more and slid to the new one -- a blink
+                    face.style.transition = 'none';
+                    face.querySelectorAll('*').forEach(el => { el.style.transition = 'none'; });
+                    if (fill) face.style.backgroundColor = fill;
+                    if (ink) face.style.color = ink;
+                    next.remove();
+                }, SPREAD + 20);
+            }, delay);
+
+            return delay + SPREAD;
+        }
+
+        /*
+         * An answer before its time, with the plate of the timer on the card (the catalog's mockup, 25 December 2026):
+         * the mark leaves the button as a plain dot and goes for the plate first, in a low arc -- up into the lower part
+         * of the card, over, and down on to the plate from above, faster all the way. It strikes the plate, which jolts,
+         * and what comes off it is a ring, shot to its place in one movement, off fast and slowing all the way, swelling
+         * in the middle of it (made of legs with easings of their own it looked like two jumps). The plate is what makes
+         * the difference, and is seen to.
+         */
+        const TO_TIMER = 560;
+        const FROM_TIMER = 430;
+
+        function flyByTimer(mark, flyer, plate, { x, y, dx, dy, size }, delay) {
+            const at = within(plate);
+            const tx = at.x + plate.offsetWidth / 2 - size / 2 - x;
+            const ty = at.y + plate.offsetHeight / 2 - size / 2 - y;
+            const use = flyer.querySelector('use');
+            const ring = use.getAttribute('href');
+            const pose = (px, py, scale) => `translate(${px}px, ${py}px) scale(${scale})`;
+            const bend = (t, from, one, two, to) => (1 - t) ** 3 * from + 3 * (1 - t) ** 2 * t * one + 3 * (1 - t) * t * t * two + t ** 3 * to;
+
+            use.setAttribute('href', ring.replace('ring', 'dot'));
+            mark.style.visibility = 'hidden';
+
+            flyer.animate(Array.from({ length: 25 }, (_, i) => {
+                const t = Math.pow(i / 24, 1.25);
+                return { offset: i / 24, transform: pose(bend(t, dx, dx * 0.55, tx - 25, tx), bend(t, dy, ty - 70, ty - 62, ty), MARK_FLY_SIZE + (2.4 - MARK_FLY_SIZE) * t) };
+            }), { duration: TO_TIMER, delay, easing: 'linear', fill: 'both' });
+
+            setTimeout(() => {
+                use.setAttribute('href', ring);
+                sfx.note(0, 700, 1400, 0.1, 0.06, 'triangle');
+                plate.animate([{ transform: 'scale(2)' }, { transform: 'scale(2.8) rotate(9deg)' }, { transform: 'scale(1.85) rotate(-6deg)' }, { transform: 'scale(2)' }],
+                    { duration: 360, easing: 'ease-out' });
+
+                flyer.animate(Array.from({ length: 31 }, (_, i) => {
+                    const t = i / 30;
+                    const e = 1 - Math.pow(1 - t, 2.4);
+                    const u = 1 - e;
+                    return { offset: t, transform: pose(u * u * tx + 2 * u * e * tx * 0.45, u * u * ty + 2 * u * e * (Math.min(0, ty * 0.5) - 6), 2.4 - 1.4 * e + 0.6 * Math.sin(Math.PI * e)) };
+                }), { duration: FROM_TIMER, easing: 'linear', fill: 'forwards' });
+            }, delay + TO_TIMER);
+
+            const down = delay + TO_TIMER + FROM_TIMER;
+            setTimeout(() => {
+                mark.style.visibility = '';
+                flyer.remove();
+            }, down);
+
+            return down;
         }
 
         /*
@@ -3265,6 +3555,10 @@ function catalog(container) {
 
             const flyer = $(table, `<svg viewBox="0 0 10 10" width="${size}" height="${size}" aria-hidden="true" style="position: absolute; left: ${x}px; top: ${y}px; overflow: visible; pointer-events: none; z-index: 2;"><use href="${mark.getAttribute('href')}" width="10" height="10" /></svg>`);
 
+            // A ring -- the answer before its time -- goes by the plate of the timer, where the card has one
+            const plate = mark.getAttribute('href').includes('ring') && row.parentElement.querySelector('.bubble-timer-badge');
+            if (plate) return flyByTimer(mark, flyer, plate, { x, y, dx, dy, size }, delay);
+
             // Out to the right of the straight line, by MARK_ARC of its length
             const side = Math.hypot(dx, dy) * MARK_ARC;
 
@@ -3322,13 +3616,19 @@ function catalog(container) {
 
             if (!answered) rustle();
 
+            const ms = still ? 0 : CARD_SHRINK;
+
+            // Answered, the set's drawing that puts the card back runs what catches its bar up, from when it lands;
+            // unanswered, there is nothing to catch up
+            if (answered && holding) holding.landsAt = performance.now() + ms + 20;
+            else holding = null;
+
             if (answered) render();
 
             const target = bubbleOf(set.id, order);
             if (target) target.style.visibility = 'hidden';
 
             const onto = still ? null : cardOnto(cardEl, target);
-            const ms = still ? 0 : CARD_SHRINK;
 
             buttons.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.5, easing: 'ease-in', fill: 'forwards' });
             wash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
@@ -3343,6 +3643,9 @@ function catalog(container) {
                 if (landed) landed.style.visibility = '';
                 if (bubble) bubble.style.visibility = '';
                 wordCard = null;
+
+                // (a set not drawn since -- gone from the list -- leaves its hold behind)
+                if (holding && holding.setId === String(set.id)) holding = null;
             }, ms + 20);
         }
     }
@@ -3504,6 +3807,7 @@ function catalog(container) {
                 ${WORDMARK}
             </h1>
             <div class="dict-header-actions" style="display: flex; align-items: center;">
+                ${langsAsked ? freezesHtml() : ''}
                 ${langsAsked ? `<button class="dict-settings-btn" id="settings-btn" style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: ${GEAR_BOX}px; height: ${GEAR_BOX}px; margin-right: -4.3px; padding: 0; background: ${settingsOpen ? palette.cardBg : 'transparent'}; border: none; border-radius: 50%; cursor: pointer; color: ${palette.softColor}; transition: all 0.2s; will-change: scale;" aria-label="${tr('settings')}">${GEAR}</button>` : ''}
             </div>
         </div>`);
@@ -3712,11 +4016,6 @@ function catalog(container) {
         if (settingsOpen) renderSettings(container, unfold === 'settings');
 
         if (viewFor !== null) viewMenu(false);
-
-        // The redraw emptied the container, and the hand was inside it. Put back
-        // here rather than at the one entry the page calls, so that it comes back
-        // from every way it can be taken away.
-        showHint();
 
         if (growing.length) growTiles(growing);
     }
@@ -5617,61 +5916,31 @@ function catalog(container) {
      * A game can be kept off it (ROW_HIDDEN) and stay where it is otherwise,
      * its page included. Wordcraft was, from 26 November 2026, so that the
      * five left stood in one line; it is back from 12 December (the owner's
-     * calls, both), and a sixth game starts the row's second line.
+     * calls, both). Word search 2 is off it from 27 December 2026: put off, it
+     * needs more work (the owner), and the five games of a row are the ones a
+     * set opens one after another (see HIDDEN_ORDER).
      */
-    const ROW_HIDDEN = [];
+    const ROW_HIDDEN = ['search2'];
 
     const ROW_GAMES = GAMES.filter(g => !ROW_HIDDEN.includes(g.id))
         .filter(g => !g.soon).concat(GAMES.filter(g => g.soon));
 
     /*
-     * The games a set opens up as it is learnt: the first in the row from the
-     * start, and each of the next four when the set's bar lights a dot of its
-     * own -- the third, the fifth, the seventh and the ninth of its thirteen
-     * (the owner, 26 November 2026; for an hour that day the third, fifth,
-     * seventh and tenth). Until then the game wears a lock on its tile and does
-     * not start, and its dot wears a small lock in the bar until it is lit --
-     * once the set has any progress at all; a set at nought shows its bar as
-     * it always did.
+     * The games a set opens up as it is learnt (the owner, 27 December 2026):
+     * every one hidden at first, opened one by one through the hunt for its
+     * sign -- see hunt.js, and hunt.ORDER for the order, Quiz first. A hidden
+     * game is an outline in a colour with a sign in it, and a press on it says
+     * so, in words that surface in it (hunt.pressHidden).
      *
-     * Two more dots wear a sign of their own the same way, and open nothing:
-     * the eleventh a flame and the last, the thirteenth, a heart (DOT_SIGNS).
-     * They were locks for a while the same day, with no game behind them.
-     *
-     * A dot is lit by the set's best word (see ladderOf), and that is all that
-     * opens a game: nothing is kept, so what is open is worked out from the
-     * words every time a set is drawn, on each set by itself. A word that slips
-     * back can close a game again; the dot it lit goes dark with it, and the
-     * two say the same thing.
-     *
-     * By place in the row, not by name: the second game is the third dot's,
-     * whichever game that is. A game past the last dot is open from the start
-     * -- there is no dot for it -- and so is one still to come (`soon`), which
-     * starts nothing anyway.
+     * From 26 November to 12 December 2026 the first game of the row was open
+     * from the start and each of the next four opened when the set's bar lit
+     * the third, fifth, seventh and ninth dot, a lock on the tile and on the
+     * dot until then, worked out from the words at each draw: a word that
+     * slipped back closed its game again. From 12 to 27 December every game
+     * was open from the start, and the eleventh dot wore a flame and the
+     * thirteenth a heart, which opened nothing.
      */
-    const LOCK_DOTS = [3, 5, 7, 9];
-    const DOT_SIGNS = { 11: 'fire', 13: 'heart' };
-
-    /*
-     * Every game open from the start, whatever the bar has lit (the owner, 12 December 2026). The gates stay written down
-     * (LOCK_DOTS, gateOf) to be turned back on; while this holds, no game is locked and no dot of the bar wears a lock that
-     * would promise to open what is open already.
-     */
-    const ALL_GAMES_OPEN = true;
-
-    // What a dot of the bar wears until it is lit, if anything
-    const signOf = (dot) => !ALL_GAMES_OPEN && LOCK_DOTS.includes(dot) ? 'lock' : DOT_SIGNS[dot];
-
-    const gateOf = (game) => {
-        const place = ROW_GAMES.filter(g => !g.soon).indexOf(game);
-        return place > 0 ? LOCK_DOTS[place - 1] : undefined;
-    };
-
-    const lockedBy = (game, ladder) => {
-        if (ALL_GAMES_OPEN) return false;
-        const dot = gateOf(game);
-        return dot !== undefined && ladder.lit < dot;
-    };
+    const hiddenIn = (game, set) => !game.soon && hunt.hidden(set, game.id);
 
     /*
      * The signs, drawn, on one grid of 24 and standing on the same line, near
@@ -5688,20 +5957,41 @@ function catalog(container) {
         lock: (c) => `<path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" />`
             + `<rect x="4.5" y="10.5" width="15" height="11" rx="2.5" fill="${c}" />`,
         fire: (c) => `<path d="M12 2.5C13 6.2 18 8.6 18 14.6a6 6 0 0 1-12 0c0-2.9 1.4-4.8 2.8-6.2.1 2 1 3.4 2.2 3.9-.1-3.5-.4-6.4 1-9.8z" fill="${c}" transform="translate(12 12) scale(1.3) translate(-12 -12)" />`,
-        heart: (c) => `<path d="M12 21.2s-7.6-4.7-9.4-9.4C1.4 8.4 3.6 4.6 7.3 4.6c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.7 0 5.9 3.8 4.7 7.2-1.8 4.7-9.4 9.4-9.4 9.4z" fill="${c}" />`
+        heart: (c) => `<path d="M12 21.2s-7.6-4.7-9.4-9.4C1.4 8.4 3.6 4.6 7.3 4.6c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.7 0 5.9 3.8 4.7 7.2-1.8 4.7-9.4 9.4-9.4 9.4z" fill="${c}" />`,
+        // The signs a hidden game may wear besides (the catalog's mockup, December 2026): see hunt.js
+        gift: (c) => `<path fill-rule="evenodd" d="M3.5 10.5h7.5v10H3.5zM13 10.5h7.5v10H13zM2.5 6.5H11v3.2H2.5zM13 6.5h8.5v3.2H13zM11.8 6.5C9 6.7 6.2 5.4 7.2 3.6c1-1.7 4 .1 4.6 2.9zM12.2 6.5c2.8.2 5.6-1.1 4.6-2.9-1-1.7-4 .1-4.6 2.9z" fill="${c}" />`,
+        star: (c) => `<path d="M12 2.2l2.9 6.2 6.7.9-4.9 4.7 1.2 6.7L12 17.5l-5.9 3.2 1.2-6.7-4.9-4.7 6.7-.9z" fill="${c}" />`,
+        bolt: (c) => `<path d="M13.6 1.8 5 13.4h6.1l-1.6 8.8L19 10.2h-6.3z" fill="${c}" />`,
+        crown: (c) => `<path d="M3 18.5 2 7l5.3 4.3L12 4l4.7 7.3L22 7l-1 11.5zM3.5 20h17v2h-17z" fill="${c}" />`,
+        trophy: (c) => `<path d="M7 3h10v5.5a5 5 0 0 1-10 0zM10.5 13.4h3V17h2.6v2.6H7.9V17h2.6z" fill="${c}" /><path d="M7 5H4v2.2A3.2 3.2 0 0 0 7.2 10.4M17 5h3v2.2a3.2 3.2 0 0 1-3.2 3.2" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" />`,
+        gem: (c) => `<path d="M6.3 3.5h11.4l4 5.4L12 21 2.3 8.9z" fill="${c}" />`,
+        key: (c) => `<path fill-rule="evenodd" d="M15.5 2.5a6 6 0 0 1 4.3 10.2 6 6 0 0 1-7 1.1L10.4 16.2l1.5 1.5-1.8 1.8-1.5-1.5-1.5 1.5 1.5 1.5-1.8 1.8L3.5 20.5l8.2-8.2A6 6 0 0 1 15.5 2.5zM16.3 6.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z" fill="${c}" />`
     };
 
     const signSvg = (kind, size, colour, opacity) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="display: block; flex: none; overflow: visible; opacity: ${opacity};">${SIGNS[kind](colour)}</svg>`;
 
+    /*
+     * A hidden game's tile: a dashed outline in the colour the set dealt it,
+     * with its sign in the middle, and no name under it, the place of the
+     * name kept so that the row stands as it does with the names. The words a
+     * press brings up lie over the sign, unseen until then.
+     */
+    function hiddenTileBtn(set, game) {
+        const look = hunt.look(set, game.id);
+        const face = `<span class="hidden-outline" style="position: absolute; inset: 0; box-sizing: border-box; border: 3px dashed ${look.colour}; border-radius: ${TILE_RADIUS}px;"></span>`
+            + `<span class="hidden-icon" style="position: absolute; inset: 0; display: grid; place-items: center;">${signSvg(look.kind, TILE_LOCK, look.colour, 1)}</span>`
+            + `<span class="hidden-words" aria-hidden="true" style="position: absolute; inset: 3px; display: grid; place-items: center; text-align: center; padding: 0 1px; color: ${look.colour}; font-size: 9.5px; font-weight: 800; line-height: 1.05; overflow-wrap: anywhere; opacity: 0; pointer-events: none;"></span>`;
+
+        return tileBtn('set-hidden-btn', face, '', `data-game="${game.id}" aria-label="${escapeText(tr('hiddenHint1'))}"`, false);
+    }
+
     // The sign in the bar, a little larger than the dot it stands for, and the
-    // lock on a tile, over a veil of the card's colour that says the drawing
-    // under it is not to be pressed yet: 65% of the card's colour, and the lock
-    // 26 across (the owner, the same day; 55% and 20 at first, which left the
-    // locked games too bright beside the open one and the lock too small).
+    // sign of a hidden game on its tile, 26 across (the owner, 26 November
+    // 2026, when it was a lock over the game; 20 at first, too small).
     //
-    // Both in the card's ink, and seen through: whole, the light theme's ink
-    // made them the darkest things on the card (reported by the owner, the
-    // same day). A share of the ink rather than a lighter colour of each
+    // The empty dots' rings are a share of the card's ink: whole, the light
+    // theme's ink made them the darkest things on the card (reported by the
+    // owner, the same day). A share rather than a lighter colour of each
     // theme's, so the one number does for both.
     const STEP_LOCK = 11;
     const TILE_LOCK = 26;
@@ -5714,7 +6004,310 @@ function catalog(container) {
     // of its grid of 24 (the owner, 26 November 2026) -- a little less than the
     // dot, so an empty one reads as a place still to fill rather than as a dot
     const STEP_RING_SIZE = STEP_LOCK * (21.5 - 2.1) / 24;
-    const TILE_LOCK_INK = 0.5;
+
+    // The hairline of a lit dot, or the ring of an empty one: both drawn as
+    // shadows, which take nothing from the dot's size. A border would eat into
+    // a dot nine pixels across, and half a pixel of one is not a thing the box
+    // model can hold; a spread shadow sits outside the box, follows the rounding
+    // and costs the layout nothing.
+    const stepShadow = (look) => look.edge ? `0 0 0 0.5px ${look.edge}`
+        : look.ring ? `inset 0 0 0 ${STEP_RING}px ${fade(palette.hint, STEP_LOCK_INK)}`
+        : '';
+
+    /*
+     * Nothing here eases. A segment arrives at its state the moment its turn
+     * comes, whole.
+     *
+     * The shape did not ease when it was a height -- four pixels to eleven is
+     * seven pixels of change, and a screen can only show it seven ways, so half
+     * a second of it was a strip climbing a staircase -- and a dot drawing out
+     * into a bar keeps the same snap, so a row read at a glance has nothing
+     * half-made in it. Colour could -- two hundred and fifty-six levels a
+     * channel is smooth enough -- and it was fading for a while, but a fade
+     * under a snap reads as the segment arriving twice. The wave is the
+     * animation; each segment is one beat of it.
+     *
+     * Each segment is a share of the row with the dot or the bar in the middle
+     * of it -- see SEGMENTS.
+     */
+    const stepStyle = (look) => `flex: none; display: flex; align-items: center; justify-content: center; width: ${look.width}; height: ${look.height}px; border-radius: ${look.height / 2}px;`
+        + ` background-color: ${look.colour};`
+        + (stepShadow(look) ? ` box-shadow: ${stepShadow(look)};` : '');
+
+    // The sign of a set's hunt in its bar (hunt.js): in the ink of the empty dots until its dot is lit -- it loses its
+    // colour as it runs into the bar -- and then in its colour, beating, to be pressed (the catalog's mockup)
+    const signInk = () => fade(palette.hint, STEP_LOCK_INK);
+    const barSignHtml = (sign) => signSvg(sign.kind, STEP_LOCK, sign.reached ? sign.colour : signInk(), 1)
+        .replace('<svg ', `<svg class="hunt-bar-sign${sign.reached ? ' sign-reached' : ''}" `);
+
+    // The run of a bar, when the catalog opens and after a set's first answer: BAR_RUN_STEP from one segment to the
+    // next (60 until the catalog's mockup of December 2026, which halved it), from BAR_RUN_FROM, or BAR_FIRST_FROM
+    // after the card has landed. And the wave along a bar answered again or pressed, BAR_WAVE_STEP from one to the next
+    const BAR_RUN_STEP = 30;
+    const BAR_RUN_FROM = 150;
+    const BAR_FIRST_FROM = 200;
+    const BAR_WAVE_STEP = 35;
+
+    // The type of the plate by the title, and of the percent in the bar
+    const PLATE_TYPE = 10.8;
+
+    // A set has begun once anything in it is answered -- see renderSetCard
+    const begunOf = (set, progress, ladder) => progress !== 0 || ladder.lit > 0 || set.words.some(w => (w.repetitions || []).length > 0);
+
+    /*
+     * While a card of a set's words is out (openWordCard), the set's bar and
+     * plate as they were when it came out; `landsAt` is when the card, put back
+     * answered, lands in its bubble, and the set's next drawing (the one that
+     * puts it back) runs what catches the bar up from then on. A redraw in
+     * between -- a sync -- draws the set as it was, so the answer is not seen
+     * on the bar before the card is back.
+     */
+    let holding = null;
+
+    function holdOf(set) {
+        const progress = spacedRepetitions.calculateSetProgress(set.words);
+
+        return {
+            setId: String(set.id),
+            percent: progress,
+            ready: readyOf(set, store.viewOf(set)),
+            begun: begunOf(set, progress, ladderOf(set.words)),
+            landsAt: 0
+        };
+    }
+
+    /*
+     * The wave along a set's bar (the catalog's mockup, its option 4.5): each
+     * element swells in its turn, BAR_WAVE_STEP after the one before it, the
+     * swelling alone -- no colour changes. `last`: it runs only to that element
+     * (from nought) and ends there, the element swelling more and holding a
+     * moment -- a press on it. Without, it runs the whole bar and ends in the
+     * pulse of the percent, with `then` at that moment.
+     */
+    function barWave(card, last, then) {
+        const steps = [...card.querySelectorAll('.set-progress-step')];
+        const pill = card.querySelector('.set-progress-percent');
+        const run = last === undefined ? steps : steps.slice(0, last + 1);
+
+        if (stillMotion()) {
+            if (then) then();
+            return;
+        }
+
+        run.forEach((step, i) => step.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)', offset: 0.4 }, { transform: 'scale(1)' }],
+            { duration: 340, delay: i * BAR_WAVE_STEP, easing: 'ease-out' }));
+
+        if (last !== undefined) {
+            if (run[last]) run[last].animate([{ transform: 'scale(1)' }, { transform: 'scale(2)', offset: 0.35 }, { transform: 'scale(1)' }],
+                { duration: 650, delay: (run.length - 1) * BAR_WAVE_STEP + 180, easing: 'ease-out' });
+            return;
+        }
+
+        setTimeout(() => {
+            if (then) then();
+            if (pill) pulse(pill);
+        }, run.length * BAR_WAVE_STEP + 120);
+    }
+
+    // One springy swelling of the percent: it overshoots, dips under its size and settles, lifted over its neighbours meanwhile
+    function pulse(el) {
+        el.style.position = 'relative';
+        el.style.zIndex = '3';
+        el.animate([
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.5)', offset: 0.22 },
+            { transform: 'scale(0.9)', offset: 0.5 },
+            { transform: 'scale(1.1)', offset: 0.72 },
+            { transform: 'scale(1)' }
+        ], { duration: 700, easing: 'ease-out' });
+        setTimeout(() => { el.style.zIndex = ''; }, 720);
+    }
+
+    // The notes of a wave run by a press: one for each element as the crest passes it, up the pentatonic scale, and a
+    // bright one at the end of it. Twenty at most: more are one noise
+    const WAVE_SEMIS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
+
+    function waveNotes(n) {
+        const notes = Math.min(n, 20);
+
+        for (let i = 0; i < notes; i++) sfx.bubble(WAVE_SEMIS[Math.min(i, WAVE_SEMIS.length - 1)] * 2, i * BAR_WAVE_STEP, true);
+        sfx.note(notes * BAR_WAVE_STEP + 50, 1318.5, 1760, 0.4, 0.06, 'sine');
+    }
+
+    /*
+     * The percent coming into a bar that runs in: it starts as the dot it
+     * replaces, grows to its size while the bar fills -- the others giving way
+     * a little at a time, so there is no jump -- and takes its colours and its
+     * number as the run reaches it, `from` and `to` ms from now.
+     */
+    function growPill(pill, dot, from, to) {
+        const width = pill.offsetWidth;
+        const height = pill.offsetHeight;
+        const final = { backgroundColor: pill.style.backgroundColor, color: pill.style.color };
+
+        pill.style.overflow = 'hidden';
+        pill.animate([
+            { width: `${dot.size}px`, height: `${dot.size}px`, padding: '0px' },
+            { width: `${width}px`, height: `${height}px`, padding: '2.6px 5px' }
+        ], { duration: Math.max(1, to - from), delay: from, easing: 'linear', fill: 'backwards' });
+        pill.animate([
+            { backgroundColor: dot.colour, color: 'transparent' },
+            { backgroundColor: final.backgroundColor, color: final.color }
+        ], { duration: 200, delay: to, easing: 'ease-out', fill: 'backwards' });
+        setTimeout(() => { pill.style.overflow = ''; }, to + 200);
+    }
+
+    /*
+     * The plate by a set's title: the number of its words, and of those ready
+     * to be repeated -- answered before, and their time come -- as "7 / 56"
+     * (the catalog's mockup, December 2026; the percent moved into the bar).
+     * From READY_MIN ready words on -- a run of Flashcards -- the number is
+     * large and green, and hops where the set's words hop (the view's
+     * `bounce`): time to repeat. It comes the size of the plate's type and
+     * swells to its own with a spring a moment after the plate has risen into
+     * the upper four fifths of the screen, with a pop, each pop of the page a
+     * step higher up the scale; a set's number that has swollen once stays at
+     * its size while the page is. A press on the plate says what the number
+     * is (showReadyTip).
+     */
+    const READY_MIN = 9;
+    const READY_SIZE = 25;
+    const READY_INK = '#63ca78';
+    const READY_TUNE = [0, 2, 4, 7, 9, 12, 14, 16];
+    const readyHop = () => `bounce-word ${BOUNCE_MS}ms ease-in-out infinite`;
+    const readyGrown = new Set();
+    let readyPops = 0;
+    let readyFoot = null;
+
+    const readyOf = (set, view) => view.srs ? set.words.filter(w => (w.repetitions || []).length > 0 && spacedRepetitions.isWordDue(w)).length : 0;
+
+    // The share of the number's box under its baseline, measured once: small, it is scaled about the baseline, so
+    // that it stands on the line of the text beside it (about the bottom of the box it dropped below that line)
+    function readyFootOf() {
+        if (readyFoot !== null) return readyFoot;
+
+        const probe = document.createElement('span');
+        probe.style.cssText = `position: absolute; visibility: hidden; display: inline-block; font-size: ${READY_SIZE}px; font-weight: 900; line-height: ${READY_SIZE}px; height: ${READY_SIZE}px;`;
+        probe.innerHTML = '0<i style="display: inline-block; width: 0; height: 0;"></i>';
+        document.body.append(probe);
+        const box = probe.getBoundingClientRect();
+        const line = probe.lastChild.getBoundingClientRect();
+        probe.remove();
+
+        readyFoot = box.height ? Math.min(0.5, Math.max(0, (box.bottom - line.bottom) / box.height)) : 0.2;
+        return readyFoot;
+    }
+
+    // The number's box is as tall as its type, with margins giving back what it would take of the plate's line
+    function plateInner(total, ready, setId, bounce) {
+        if (!ready) return `${total}`;
+        if (ready < READY_MIN) return `${ready} / ${total}`;
+
+        const still = stillMotion();
+        const small = !still && !readyGrown.has(String(setId));
+        const hop = bounce && !still;
+        const style = `display: inline-block; font-size: ${READY_SIZE}px; font-weight: 900; color: ${READY_INK}; line-height: ${READY_SIZE}px; height: ${READY_SIZE}px; margin: -${(READY_SIZE * 0.344).toFixed(2)}px 0; vertical-align: baseline;`
+            + (small ? ` transform-origin: 50% ${((1 - readyFootOf()) * 100).toFixed(2)}%; transform: scale(${(PLATE_TYPE / READY_SIZE).toFixed(3)});` : ' transform-origin: 50% 100%;')
+            + (hop && !small ? ` animation: ${readyHop()};` : '');
+
+        return `<span class="ready-digit"${small ? ' data-small="1"' : ''}${hop ? ' data-hop="1"' : ''} style="${style}">${ready}</span> / ${total}`;
+    }
+
+    function setPlate(plate, total, ready, setId, bounce) {
+        if (!plate || !plate.isConnected) return;
+
+        plate.innerHTML = plateInner(total, ready, setId, bounce);
+        if (ready) plate.dataset.ready = ready;
+        else delete plate.dataset.ready;
+        plate.style.cursor = ready ? 'pointer' : '';
+        watchReady(plate);
+    }
+
+    // The plates whose number waits to swell, by set: a set drawn again lets the old plate go
+    const readyWatched = new Map();
+    const readyWatch = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        readyWatch.unobserve(entry.target);
+        setTimeout(() => growReady(entry.target), 200);
+    }), { rootMargin: '0px 0px -20% 0px' }) : null;
+
+    function watchReady(plate) {
+        const card = plate && plate.closest('.set-card');
+        if (!card || !readyWatch) return;
+
+        const id = card.dataset.setId;
+        const old = readyWatched.get(id);
+        if (old && old !== plate) readyWatch.unobserve(old);
+        readyWatched.delete(id);
+
+        if (!plate.querySelector('.ready-digit[data-small]')) return;
+        readyWatched.set(id, plate);
+        readyWatch.observe(plate);
+    }
+
+    function growReady(plate) {
+        const digit = plate.querySelector('.ready-digit[data-small]');
+        const card = plate.closest('.set-card');
+        if (!digit || !card || !plate.isConnected) return;
+
+        readyGrown.add(card.dataset.setId);
+        readyWatched.delete(card.dataset.setId);
+        delete digit.dataset.small;
+        digit.style.transform = '';
+
+        sfx.bubble(READY_TUNE[Math.min(readyPops++, READY_TUNE.length - 1)] * 2);
+
+        // An overshooting spring, about the baseline as it was small about it; the hop, from the foot, once at its size
+        digit.animate([{ transform: `scale(${PLATE_TYPE / READY_SIZE})` }, { transform: 'scale(1)' }], { duration: 250, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
+        setTimeout(() => {
+            digit.style.transformOrigin = '50% 100%';
+            if (digit.dataset.hop) digit.style.animation = readyHop();
+        }, 250);
+    }
+
+    /*
+     * What the number on a plate is: a press on a plate with ready words puts
+     * a few words under it. They stay a few seconds and go with the next press
+     * anywhere or a scroll; fixed to the screen on <html>, not <body>, which is
+     * zoomed, and kept inside the screen.
+     */
+    let readyTip = null;
+
+    function closeReadyTip() {
+        if (!readyTip) return;
+        readyTip.el.remove();
+        clearTimeout(readyTip.timer);
+        readyTip = null;
+    }
+
+    function showReadyTip(plate) {
+        const same = readyTip && readyTip.plate === plate;
+        closeReadyTip();
+        if (same) return;
+
+        const tip = document.createElement('div');
+        tip.className = 'ready-tip';
+        tip.textContent = tr('readyTip', { n: READY_MIN });
+        tip.style.cssText = `position: fixed; z-index: 2147483000; box-sizing: border-box; width: 230px; padding: 8px 10px; border-radius: 8px; background: #1f2937; color: #fff; font: 13px/1.35 ${getComputedStyle(document.body).fontFamily}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); pointer-events: none;`;
+        document.documentElement.append(tip);
+
+        const view = window.visualViewport;
+        const vw = view ? view.width : innerWidth;
+        const vh = view ? view.height : innerHeight;
+        const at = plate.getBoundingClientRect();
+        const width = Math.min(230, vw - 8);
+        const below = at.bottom + 6;
+
+        tip.style.width = `${width}px`;
+        tip.style.left = `${Math.max(4, Math.min(at.left, vw - width - 4))}px`;
+        tip.style.top = `${below + tip.offsetHeight > vh - 4 ? Math.max(4, at.top - 6 - tip.offsetHeight) : below}px`;
+        readyTip = { el: tip, plate, timer: setTimeout(closeReadyTip, 4500) };
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+        if (readyTip && !(e.target.closest && e.target.closest('.set-progress-text') === readyTip.plate)) closeReadyTip();
+    }, true);
+    window.addEventListener('scroll', closeReadyTip, true);
 
     // Whether a game was left unfinished on a set, which is a question about
     // both halves of it: the same game on another set is a game that was never
@@ -5951,28 +6544,8 @@ function catalog(container) {
     const NAME_LINES = 1.02;
     const NAME_HEIGHT = 2 * NAME_SIZE * NAME_LINES;
 
-    // A lock pressed: a turn either way from where the shackle hangs, and back
-    function shakeLock(svg) {
-        if (!svg) return;
-
-        svg.style.transformOrigin = '50% 30%';
-        svg.animate([
-            { transform: 'rotate(0deg)' },
-            { transform: 'rotate(-14deg)' },
-            { transform: 'rotate(11deg)' },
-            { transform: 'rotate(-6deg)' },
-            { transform: 'rotate(0deg)' }
-        ], { duration: 420, easing: 'ease-out' });
-    }
-
-    function tileBtn(cls, face, label, attrs, resuming, locked) {
+    function tileBtn(cls, face, label, attrs, resuming) {
         const swap = resuming ? ' set-tile-swap' : '';
-
-        // Beside the face and not in it: the game draws its face into the tile
-        // again when it grows it (see growTiles), and would draw over the lock
-        const lock = locked
-            ? `<span class="set-tile-lock" aria-hidden="true" style="position: absolute; top: 0; left: 50%; width: ${TILE}px; height: ${TILE}px; margin-left: -${TILE / 2}px; display: grid; place-items: center; border-radius: ${TILE_RADIUS}px; background: ${palette.cardBg}a6; z-index: 2; pointer-events: none;">${signSvg('lock', TILE_LOCK, palette.title, TILE_LOCK_INK)}</span>`
-            : '';
 
         return `<button class="${cls}" ${attrs} style="position: relative; flex: 0 0 calc((100% - ${(ROW_PLACES - 1) * ROW_GAP}px) / ${ROW_PLACES}); min-width: 0; padding: 0; background: none; border: none; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5.1px;">
             <span class="set-tile" style="display: block; position: relative; width: ${TILE}px; height: ${TILE}px; flex: none;">${face}</span>
@@ -5980,7 +6553,6 @@ function catalog(container) {
                 <span class="set-tile-face" lang="en" style="grid-area: 1 / 1; justify-self: stretch; text-align: center; line-height: ${NAME_LINES}; overflow-wrap: anywhere; hyphens: auto;">${label}</span>
                 ${resuming ? `<span class="set-tile-face set-tile-face-alt" style="grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; white-space: nowrap;">${CONTINUE}</span>` : ''}
             </span>
-            ${lock}
         </button>`;
     }
 
@@ -6011,10 +6583,17 @@ function catalog(container) {
     const WORDS_REACH = 6;
 
     /*
-     * How much of a set's words stands open: three rows, and the rest behind a
-     * last chip in the third, "+" and how many are behind it, which opens the
-     * set whole; open, the chip stands after the last word with a chevron, and
-     * folds it back (the owner, 12 December 2026). See foldWords.
+     * How much of a set's words stands open: as many rows as leave the whole
+     * set no taller than MAX_SET_HEIGHT of the layout's pixels, the chip
+     * included, and never fewer than one (the catalog's mockup, December 2026),
+     * and the rest behind a last chip in the last row, "+" and how many are
+     * behind it, which opens the set whole; open, the chip stands after the last
+     * word with a chevron, and folds it back (the owner, 12 December 2026). See
+     * foldWords.
+     *
+     * From 12 to 27 December 2026 it was three rows, whatever they were: a set
+     * whose bubbles show the word alone, a line each, stood half as tall as one
+     * that shows the translation under it.
      *
      * From 26 November 2026 until then the words stood in a box 300 of the
      * app's pixels tall and what was over that scrolled inside the set, a shade
@@ -6022,7 +6601,7 @@ function catalog(container) {
      * inside a page that scrolls is two scrolls under one finger, and the
      * words past the fold were found by nobody who did not already know.
      */
-    const WORDS_ROWS = 3;
+    const MAX_SET_HEIGHT = 350;
 
     /*
      * A title takes as many lines as it needs, at one size whatever its length (the
@@ -6628,8 +7207,8 @@ function catalog(container) {
             // A third, a chevron, folded the bubbles away and brought them back,
             // from 4 to 26 November 2026, when the owner had it taken away: the
             // bubbles scrolled inside the set by then, and a long set no longer
-            // stretched the list. A long set stands three rows tall now, and
-            // opens from a chip after them -- see WORDS_ROWS.
+            // stretched the list. A long set stands no taller than
+            // MAX_SET_HEIGHT now, and opens from a chip after its words.
             const buttons = `<button class="set-edit-btn" aria-label="${tr('edit')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
                             <svg class="set-edit-svg" width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                         </button>
@@ -6640,92 +7219,97 @@ function catalog(container) {
             // Which of the tiles on this card is the one that was left open.
             const unfinished = (game) => openOn(game, set.id);
 
-            // Where the bar animates from: the progress this set had when the
-            // running session started, kept in active_session rather than on the set.
-            // Where the bar starts before it runs to `progress`: at nothing when
-            // the catalog is opened, so the bars fill, and at the real value on
-            // the redraws the screen does to itself.
-            //
-            // The number beside it is not animated. A bar sweeping to its length
-            // reads as one motion; a digit counting up beside it reads as a
-            // second, slower one, and the eye ends up watching the wrong one.
+            // The number beside the bar is not animated. A bar sweeping to its
+            // length reads as one motion; a digit counting up beside it reads
+            // as a second, slower one, and the eye ends up watching the wrong one.
             const ladder = ladderOf(set.words);
 
+            /*
+             * Whether the set has begun: anything in it answered, even a
+             * mistake that lights nothing (the catalog's mockup, December
+             * 2026; a percent above nought until then). From then on its bar
+             * is the bar of a set with progress -- the rings of what is still
+             * to fill, and the percent, "0%" included: one answer in a long set
+             * is under half a percent.
+             *
+             * While a card of the set's words is out, the bar and the plate
+             * stay as they were when it came out, and catch up once it has
+             * landed back in its bubble -- see `holding`. The segments of a set
+             * that has begun are drawn as they are now all the same; what waits
+             * is the percent and the number of ready words, which come with the
+             * wave, and the whole bar of a set answered for the first time,
+             * which runs in from the dots it had.
+             */
+            const held = holding && holding.setId === String(set.id) ? holding : null;
+            const landing = held && held.landsAt ? Math.max(0, held.landsAt - performance.now()) : null;
+            const begunNow = begunOf(set, progress, ladder);
+            const begun = held && landing === null ? held.begun : begunNow;
+            const firstRun = landing !== null && !held.begun && begunNow;
+            const percentShown = held ? held.percent : progress;
+            const readyNow = readyOf(set, view);
+            const readyShown = held ? held.ready : readyNow;
+            const rungs = begun ? ladder : { lit: 0, grown: 0 };
+            if (landing !== null) holding = null;
+
             // The three states of one segment, and the style that draws any of
-            // them. Shared by the markup below and by the timeout that runs
-            // the bar up when the catalog opens, so there is one description
-            // of what a segment looks like rather than two that must agree.
+            // them (stepStyle). Shared by the markup below and by the timeouts
+            // that run the bar in, so there is one description of what a
+            // segment looks like rather than two that must agree.
             //
-            // A dot with a sign that is not lit yet is the sign instead, once
-            // the set has any progress -- a lock, a flame or a heart, see
-            // LOCK_DOTS. It is the sign from the first frame, so the wave runs
-            // past it: it is the state the dot ends in, and a lock that came and
-            // went at every opening would say a game was locked that is not.
+            // A dot the sign of the set's hunt stands on is the sign instead (see
+            // hunt.js): in the ink of the empty dots, and in its own colour,
+            // beating, once the dot is lit.
             //
             // And a dot with nothing on it, not lit, is a ring once the set has
-            // any progress (the owner, 26 November 2026): the rings are what is
-            // still to fill, in the ink and the share of the signs. At nought the
-            // dots stay the resting colour, filled -- the bar as it always was.
-            // The rings are the waiting state too, so the wave fills them.
-            const ringed = progress !== 0;
+            // begun (the owner, 26 November 2026): the rings are what is still
+            // to fill. Before, the dots stay the resting colour, filled -- the
+            // bar as it always was.
+            const ringed = begun;
+
+            // The sign of the set's hunt, once it has come into the bar (hunt.js)
+            const hunted = hunt.barSign(set, ladder.lit);
 
             const stepLook = (i) => {
-                const lit = i < ladder.lit;
-                const sign = !lit && ringed ? signOf(i + 1) : undefined;
+                const lit = i < rungs.lit;
+                const sign = hunted && hunted.dot === i + 1 ? hunted.kind : undefined;
                 const ring = !lit && !sign && ringed;
                 const colour = sign || ring ? 'transparent' : lit ? getStageColors(i + FIRST_RUNG).fill : palette.stepIdle;
 
                 return {
                     colour,
                     edge: (lit && palette.stepEdge) ? shade(colour, palette.stepEdge) : '',
-                    width: i < ladder.grown ? '100%' : `${ring ? STEP_RING_SIZE : STEP_SIZE}px`,
+                    width: i < rungs.grown ? '100%' : `${ring ? STEP_RING_SIZE : STEP_SIZE}px`,
                     height: ring ? STEP_RING_SIZE : STEP_SIZE,
                     sign,
-                    ring
+                    ring,
+                    lit
                 };
             };
 
-            const waiting = ringed
-                ? { colour: 'transparent', edge: '', width: `${STEP_RING_SIZE}px`, height: STEP_RING_SIZE, ring: true }
-                : { colour: palette.stepIdle, edge: '', width: `${STEP_SIZE}px`, height: STEP_SIZE };
-
-            // The hairline of a lit dot, or the ring of an empty one: both drawn
-            // as shadows, which take nothing from the dot's size -- see below
-            const stepShadow = (look) => look.edge ? `0 0 0 0.5px ${look.edge}`
-                : look.ring ? `inset 0 0 0 ${STEP_RING}px ${fade(palette.hint, STEP_LOCK_INK)}`
-                : '';
-
             /*
-             * Nothing here eases. A segment arrives at its state the moment
-             * its turn comes, whole.
-             *
-             * The shape did not ease when it was a height -- four pixels to
-             * eleven is seven pixels of change, and a screen can only show it
-             * seven ways, so half a second of it was a strip climbing a
-             * staircase -- and a dot drawing out into a bar keeps the same
-             * snap, so a row read at a glance has nothing half-made in it.
-             * Colour could —
-             * two hundred and fifty-six levels a channel is smooth enough —
-             * and it was fading for a while, but a fade under a snap reads as
-             * the segment arriving twice. The wave below is the animation;
-             * each segment is one beat of it.
+             * The percent is the bar's last element (the catalog's mockup, its
+             * option 3.3): it takes the place of the thirteenth dot, and the
+             * look of what that dot would be -- the plate as it is over a ring,
+             * the number in the colour of a lit dot, the plate filled with the
+             * colour of a lit strip and the number white on it. The plate by
+             * the title keeps the number of words, and of the ready ones.
              */
-            // The hairline is a shadow rather than a border: a border would eat
-            // into a dot nine pixels across, and half a pixel of one is not a
-            // thing the box model can hold. A spread shadow sits outside the
-            // box, follows the rounding and costs the layout nothing.
-            //
-            // Each segment is a share of the row with the dot or the bar in
-            // the middle of it -- see SEGMENTS.
-            const stepStyle = (look) => `flex: none; display: flex; align-items: center; justify-content: center; width: ${look.width}; height: ${look.height}px; border-radius: ${look.height / 2}px;`
-                + ` background-color: ${look.colour};`
-                + (stepShadow(look) ? ` box-shadow: ${stepShadow(look)};` : '');
+            const dots = begun ? SEGMENTS - 1 : SEGMENTS;
+            const pillLook = (look) => !look.lit ? { bg: palette.progressPlate, ink: palette.barText }
+                : look.width === '100%' ? { bg: look.colour, ink: '#fff' }
+                : { bg: palette.progressPlate, ink: look.colour };
+            const pill = pillLook(stepLook(SEGMENTS - 1));
 
-            // Drawn empty and coloured in a frame later, so the boxes light up
+            // Drawn empty and coloured in a frame later, so the dots light up
             // when the catalog opens rather than being found already lit. The
             // redraws the screen does to itself skip that and draw the end
-            // state — see the timeout below.
+            // state -- see the timeouts below. Empty is nothing at all where
+            // the set has begun: the ring comes with the colour, as the
+            // hairline of a lit dot does, and a sign at its own turn.
             const grows = intro;
+            const idleLook = { colour: palette.stepIdle, edge: '', width: `${STEP_SIZE}px`, height: STEP_SIZE };
+            const emptyLook = ringed ? { colour: 'transparent', edge: '', width: `${STEP_RING_SIZE}px`, height: STEP_RING_SIZE } : idleLook;
+            const firstLook = (i) => firstRun ? idleLook : grows && !stepLook(i).sign ? emptyLook : stepLook(i);
 
             // The tiles plain at first, to grow what the set has won -- see
             // growTiles.
@@ -6735,7 +7319,7 @@ function catalog(container) {
                 <div class="set-card-header" style="display: flex; gap:4.3px; justify-content: space-between; align-items: center; margin: -${HEAD_LIFT}px 0 6.8px;">
                     <div class="set-title-group" style="display: flex; align-items: center; gap: 6.8px; min-width: 0;">
                         <h4 class="set-title" style="margin: 0; padding: ${TITLE_AIR}px 0; min-width: 0; line-height: ${TITLE_LINE}px; font-size: 15.4px; color: ${palette.title}; font-weight: 700; overflow-wrap: anywhere;">${set.title}</h4>
-                        <span class="set-progress-text" style="flex-shrink: 0; background: ${palette.progressPlate}; color: ${palette.barText}; font-size: 10.8px; font-weight: 800; padding: 2.6px 6.8px; border-radius: 999px; line-height: 1; display: inline-block;">${totalWords}${progress === 0 ? '' : ` · ${progress}%`}</span>
+                        <span class="set-progress-text"${readyShown ? ` data-ready="${readyShown}"` : ''} style="flex-shrink: 0; background: ${palette.progressPlate}; color: ${palette.barText}; font-size: ${PLATE_TYPE}px; font-weight: 800; padding: 2.6px 6.8px; border-radius: 999px; line-height: 1; display: inline-block;${readyShown ? ' cursor: pointer;' : ''}">${plateInner(totalWords, readyShown, set.id, view.bounce)}</span>
                     </div>
                     <div class="set-btn-group" style="display: flex; align-items: center; gap: 1.7px; flex: none;">
                         ${buttons}
@@ -6743,8 +7327,9 @@ function catalog(container) {
                 </div>
 
                 <div class="set-progress-bar" style="display: flex; align-items: center; gap: 3.4px; height: ${STEP_SIZE}px; margin-bottom: ${BUBBLE_ROOM}px;">
-                    ${Array.from({ length: SEGMENTS }, (_, i) => `<div style="flex: 1; display: flex; justify-content: center;"><div class="set-progress-step"
-                        style="${stepStyle(grows && !stepLook(i).sign ? waiting : stepLook(i))}">${stepLook(i).sign ? signSvg(stepLook(i).sign, STEP_LOCK, palette.hint, STEP_LOCK_INK) : ''}</div></div>`).join('')}
+                    ${Array.from({ length: dots }, (_, i) => `<div style="flex: 1; display: flex; justify-content: center;"><div class="set-progress-step"
+                        style="${stepStyle(firstLook(i))}${grows && stepLook(i).sign ? ' visibility: hidden;' : ''}">${stepLook(i).sign ? barSignHtml(hunted) : ''}</div></div>`).join('')}
+                    ${begun ? `<span class="set-progress-percent" style="flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 2.6px 5px; border-radius: 999px; background: ${pill.bg}; color: ${pill.ink}; font-size: ${PLATE_TYPE}px; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;">${percentShown}%</span>` : ''}
                 </div>
 
                 <div class="set-words-frame" style="margin: 0 -${BUBBLE_ROOM + WORDS_REACH}px;">
@@ -6753,11 +7338,9 @@ function catalog(container) {
 
                 <div class="set-actions-group" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10.2px ${ROW_GAP}px; padding-top: ${15.4 - BUBBLE_ROOM + TILES_SINK}px; margin-bottom: -${TILES_SINK}px;">
                     ${ROW_GAMES.map(g => {
-                        const locked = !g.soon && lockedBy(g, ladder);
-                        const cls = g.soon ? 'set-soon-btn' : locked ? 'set-locked-btn' : 'set-play-btn';
+                        if (hiddenIn(g, set)) return hiddenTileBtn(set, g);
 
-                        // A locked game has no way back in either, and does not say so
-                        return tileBtn(cls, '', g.title, `data-game="${g.id}"`, !locked && unfinished(g), locked);
+                        return tileBtn(g.soon ? 'set-soon-btn' : 'set-play-btn', '', g.title, `data-game="${g.id}"`, unfinished(g));
                     }).join('')}
                 </div>
             `);
@@ -6780,44 +7363,108 @@ function catalog(container) {
             }
 
             /*
-             * The first frame lands as a row of waiting strips, and then the
-             * real state runs in — one segment at a time, left to right.
+             * The first frame lands as a row of empty dots, and then the real
+             * state runs in -- one segment at a time, left to right.
              *
              * All thirteen at once was the first go, and thirteen strips
              * growing in lockstep reads as one block changing height: the row
              * is the thing that moves and the segments are not visible as
              * parts of it. Started one after another it is a wave running down
-             * the ladder, which is both nicer to watch and truer — that is the
+             * the ladder, which is both nicer to watch and truer -- that is the
              * order a word climbs the rungs in.
              *
              * The step is short enough that the wave is one motion rather
-             * than a queue: the segments snap 60ms apart, which is close to
-             * the rate the eye stops counting at, and the whole run is over
-             * in under a second.
+             * than a queue: BAR_RUN_STEP apart, and the whole run is over in
+             * well under a second.
              *
              * Every segment gets its turn, including the ones that have
              * nothing to change. The wave passes down the whole bar and simply
              * stops being visible where the colour runs out, which is what
              * makes the end of the colour look like the end of something
-             * rather than like a bar that is half drawn.
+             * rather than like a bar that is half drawn. The percent grows out
+             * of the last dot meanwhile, and takes its colours as the wave
+             * reaches it (growPill).
+             *
+             * The same run, from the resting dots, is what the bar of a set
+             * answered for the first time does once the card is back; and the
+             * bar of a set answered again has a wave run along it then, which
+             * brings the new percent and the new number of ready words.
              */
-            const STEP_WAVE_MS = 60;
+            const stepEls = [...card.querySelectorAll('.set-progress-step')];
+            const pillEl = card.querySelector('.set-progress-percent');
+            const plateEl = card.querySelector('.set-progress-text');
+            const runIn = (from) => {
+                stepEls.forEach((step, i) => setTimeout(() => {
+                    const look = stepLook(i);
+
+                    step.style.backgroundColor = look.colour;
+                    step.style.boxShadow = stepShadow(look);
+                    step.style.width = look.width;
+                    step.style.height = `${look.height}px`;
+                    step.style.borderRadius = `${look.height / 2}px`;
+                    step.style.visibility = '';
+                }, from + i * BAR_RUN_STEP));
+
+                return from + (dots - 1) * BAR_RUN_STEP + BAR_RUN_STEP / 2;
+            };
 
             if (grows) {
-                card.querySelectorAll('.set-progress-step').forEach((step, i) => {
-                    setTimeout(() => {
-                        const look = stepLook(i);
-
-                        step.style.backgroundColor = look.colour;
-                        step.style.boxShadow = stepShadow(look);
-                        step.style.width = look.width;
-                        step.style.height = `${look.height}px`;
-                        step.style.borderRadius = `${look.height / 2}px`;
-                    }, 150 + i * STEP_WAVE_MS);
-                });
+                const to = runIn(BAR_RUN_FROM);
+                if (pillEl && !stillMotion()) growPill(pillEl, { size: emptyLook.height, colour: emptyLook.colour }, BAR_RUN_FROM, to);
             }
 
-            card.querySelectorAll('.set-play-btn, .set-locked-btn').forEach(btn => {
+            if (firstRun) {
+                const to = runIn(landing + BAR_FIRST_FROM);
+                if (pillEl && !stillMotion()) growPill(pillEl, { size: STEP_SIZE, colour: palette.stepIdle }, landing + BAR_FIRST_FROM, to);
+                setTimeout(() => {
+                    setPlate(plateEl, totalWords, readyNow, set.id, view.bounce);
+                    sfx.bubble(4);
+                }, to);
+            } else if (landing !== null) {
+                setTimeout(() => barWave(card, undefined, () => {
+                    if (pillEl) pillEl.textContent = `${progress}%`;
+                    setPlate(plateEl, totalWords, readyNow, set.id, view.bounce);
+                    sfx.bubble(4);
+                }), landing);
+            }
+
+            watchReady(plateEl);
+
+            // A press on the bar runs the wave along it up to the element pressed, which swells more and holds a moment,
+            // with a note for each element on the way and a bright one there: with a sign in it, what to fill the bar up
+            // to, to get it. A press on the percent runs it along the whole bar, to the percent, which pulses at the end.
+            // The sign hiding in the words hears it and looks out (the catalog's mockup). A bar of a set not begun has
+            // no wave to run: there is nothing along it
+            const barEl = card.querySelector('.set-progress-bar');
+            barEl.addEventListener('click', (e) => {
+                const part = e.target.closest('.set-progress-bar > *');
+                if (!part || !barEl.querySelector('.set-progress-percent')) return;
+
+                const parts = [...barEl.children];
+                const whole = part.classList.contains('set-progress-percent');
+                const at = parts.indexOf(part);
+
+                if (!stillMotion()) waveNotes(whole ? parts.length - 1 : at + 1);
+                barWave(card, whole ? undefined : at);
+                hunt.curious(card, set);
+            });
+
+            plateEl.addEventListener('click', () => { if (plateEl.dataset.ready) showReadyTip(plateEl); });
+
+            // A hidden game says so, and is the first step of the hunt for its sign -- see hunt.js
+            card.querySelectorAll('.set-hidden-btn').forEach(btn => btn.addEventListener('click', () => {
+                hunt.pressHidden(set, btn.dataset.game, btn.querySelector('.set-tile'), ladder.lit);
+            }));
+
+            // The sign of the set's hunt, in hiding behind its words or in its bar
+            hunt.mount(card, set, ladder.lit);
+            hunt.mountBar(card, set, ladder.lit);
+            if (arriving && arriving.set === String(set.id)) {
+                hunt.arrive(card.querySelector(`.set-play-btn[data-game="${arriving.game}"] .set-tile`));
+                arriving = null;
+            }
+
+            card.querySelectorAll('.set-play-btn').forEach(btn => {
                 const game = GAMES.find(g => g.id === btn.dataset.game);
 
                 // Its face, drawn by the game into the box the row left for it
@@ -6831,15 +7478,7 @@ function catalog(container) {
                 // for a new one: resume keeps the pool, the dots and the place
                 // in it, and starting over would throw away the half that was
                 // played. Everything else on the row is an ordinary start.
-                //
-                // A locked one starts nothing: its lock gives a shake, which is
-                // all a press on it can be answered with until the dot is lit.
                 btn.addEventListener('click', () => {
-                    if (btn.classList.contains('set-locked-btn')) {
-                        if (!stillMotion()) shakeLock(btn.querySelector('.set-tile-lock svg'));
-                        return;
-                    }
-
                     if (unfinished(game)) nav.resume(game, set.id);
                     else launch(game, set.id);
                 });
@@ -6889,45 +7528,11 @@ function catalog(container) {
     }
 
     /*
-     * The first press, pointed at.
-     *
-     * A set of words and a row of coloured buttons under it is not obviously a
-     * thing to press — the words are what the eye goes to, and they can be
-     * tapped to be heard, which is enough to look like the whole of it. So the
-     * hand stands under the first game, from the moment the screen is drawn and
-     * every time it is drawn again.
-     *
-     * Nothing is held back — not a wait, not a panel being open, not a form
-     * being written. The hand belongs to the screen the way the buttons do, and
-     * a hint that comes and goes by rules of its own is a hint that has to be
-     * caught. It is behind the settings overlay while that is up, which is what
-     * being behind it means, and clear again when it closes.
-     *
-     * What takes it down is the press it is asking for, and only that; the hand
-     * arranges it itself, on whatever it is hung in — see pointingHand.
-     *
-     * What stops it for good is the question it is asked of: has anything ever
-     * been answered. That is put to the words rather than kept as a flag, so it
-     * answers itself — the first repetition ever recorded is the last time this
-     * runs, and clearing the data brings it back, which is right, because the
-     * screen after a reset is the screen a new player sees.
+     * Until 27 December 2026 a hand stood under Flashcards, the first press
+     * pointed at, until anything had been answered. With every game hidden at
+     * the start (see hunt.js) there is no game to point at before the first
+     * answer, and the first card of the onboarding asks for the words instead.
      */
-    function neverPlayed() {
-        return store.sets().every(set =>
-            (set.words || []).every(w => !w.repetitions || w.repetitions.length === 0));
-    }
-
-    function showHint() {
-        // A session that exists is a game that was started, whether or not it was
-        // answered: someone who opened a game and came straight back has been
-        // where the hand was pointing, and does not need telling again.
-        if (session || !neverPlayed()) return;
-
-        // Flashcards where the set still has it, the first game on the row
-        // where somebody took it off.
-        pointingHand.at(container.querySelector('.set-play-btn[data-game="flashcards"]')
-            || container.querySelector('.set-play-btn'));
-    }
 
     /*
      * The foot of the list, where the app asks for something back. In the
@@ -7322,6 +7927,14 @@ function catalog(container) {
             ok: isDark ? t.ok : t.progressFill,
 
             ramp: stageRamp,
+
+            // The plate of a running timer and the hop of a ready word, as the bubbles wear them, for the rungs of the
+            // second card -- and what such a plate says four minutes before its time
+            timerPaper: palette.timerPaper,
+            timerInk: palette.timerInk,
+            timerEdge: palette.timerEdge,
+            bounce: BOUNCE_MS,
+            timer: () => `4${tr('unitM')}`,
 
             // For the calendar, which picks its colours by theme and lays a
             // patch of the page under its arrows -- see calendar.js
@@ -8022,12 +8635,6 @@ function catalog(container) {
     }
 
     async function beginSession(game, setId, allowEarly) {
-        // Any game, not just the one the hand was on: it is asking for a game to
-        // be played, and any of them answers it. The hand over Flashcards comes
-        // down by itself when Flashcards is pressed; this is what takes it down
-        // when the press went to one of the others.
-        pointingHand.clear();
-
         await storage.set('active_session', {
             game: game.id,
             setId: setId,
@@ -8364,6 +8971,7 @@ async function bootCatalog() {
     // Absent means nothing has been read and nobody has sent the strip away,
     // which is what a first run is -- see onboarding.js.
     onboarding.setSaved(settings);
+    hunt.setSaved(settings);
 
     catalog.setLangs(settings);
     catalog.setSounds(settings);

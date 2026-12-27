@@ -242,5 +242,22 @@ function sfx() {
         const later = delay || 0;
         [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => sfx.note(later + k * 110, f, f, k === 3 ? 0.9 : 0.3, 0.09));
     };
+
+    // An achievement of the catalog -- the calendar given, a hidden game found: the fanfare and a glitter over it, the
+    // first of the sounds the owner tried in the catalog's mockup and the one kept (option 10, 1)
+    sfx.achieve = (delay) => {
+        const later = delay || 0;
+        sfx.fanfare(later);
+        [1568, 2093, 2637].forEach((f, k) => sfx.note(later + 380 + k * 120, f, f * 1.01, 0.28, 0.05));
+    };
+
+    // Haze: three notes rising from a little below into a suspended chord, two high ones beating over them -- for the
+    // rewards of the day's ring going round their places when the name of the day is pressed (the mockup's 15)
+    sfx.haze = (delay) => {
+        const later = delay || 0;
+        [[146.83, 0], [220, 110], [329.63, 230]].forEach(([f, at]) => sfx.note(later + at, f * 0.9, f, 1.7, 0.055, 'sine'));
+        sfx.note(later + 600, 880, 880, 1.3, 0.022, 'sine');
+        sfx.note(later + 600, 884, 884, 1.3, 0.022, 'sine');
+    };
 }
 sfx();

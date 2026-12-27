@@ -828,6 +828,38 @@ body {
 .cal-pick-word { transition: filter 0.15s; }
 .cal-pick-word:hover, .cal-pick-word:focus-visible { filter: brightness(1.06) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.25)); outline: none; }
 
+/*
+ * The ring of the day (calendar.js): the band of the five rewards round it,
+ * seen while the pointer is over the circle and for a moment after a press.
+ * The calendar the first ring gives shows its dates in the window it comes
+ * in -- a picture of the grid, not the calendar to hover -- with today
+ * breathing in a ring of light.
+ */
+.ring-band { opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+.ring-band.is-on { opacity: 1; }
+.cal-reveal-cal .cal-date { opacity: 1; }
+.cal-reveal-cal .cal-today { animation: cal-today-ring 1.7s ease-out 0.6s infinite; }
+@keyframes cal-today-ring {
+    0% { box-shadow: 0 0 0 0 rgba(242, 184, 7, 0.75); }
+    70%, 100% { box-shadow: 0 0 0 6px rgba(242, 184, 7, 0); }
+}
+
+/*
+ * The hunt for a set's hidden games (hunt.js). The sign looks out of a little
+ * window just outside an edge of its card, which cuts off whatever of it is
+ * still behind the card. In the bar, once the dot it stands on is lit, it beats
+ * like a heart, two beats and a rest, and is pressed.
+ */
+.hunt-peek { position: absolute; overflow: hidden; pointer-events: none; }
+.hunt-bar-sign.sign-reached { transform-origin: 50% 50%; animation: sign-heartbeat 1.3s ease-in-out infinite; cursor: pointer; }
+@keyframes sign-heartbeat {
+    0% { transform: scale(1.25); }
+    14% { transform: scale(2.1); }
+    28% { transform: scale(1.25); }
+    42% { transform: scale(1.9); }
+    70%, 100% { transform: scale(1.25); }
+}
+
 /* The +1 a gift held, waiting in the middle of the screen to be pressed -- see collectGift in calendar.js. */
 @keyframes cal-prize-breathe {
     0%, 100% { transform: scale(1); }
