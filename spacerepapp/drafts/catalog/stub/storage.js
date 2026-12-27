@@ -81,7 +81,7 @@ const memoryKV = new Map([
         const now = Date.now();
         far.words = far.words.slice(12, 24).map((w, i) => ({ ...w, repetitions: repetitionsForStage(i < 10 ? 11 : 12, now) }));
         // A set with FEW words ready to be repeated (under nine, so that the number beside the total stays plain: no swelling, no hop):
-        // twelve words on the second stage (only the first element of the bar is lit, so that the signs of the others can all be seen), five of them with their time come and seven answered a minute ago, which wait
+        // twelve words on the second stage (only the first element of the bar is lit, so that the signs of the others can all be seen), seven answered a minute ago, which wait, in the upper rows, and under them five with their time come
         const few = buildTestSet();
         few.id = '1005';
         few.title = 'Набор с 5 готовыми';
@@ -89,7 +89,7 @@ const memoryKV = new Map([
             const ripe = repetitionsForStage(2, now);
             // Moved forward by the whole interval, the last answer comes to a minute ago: the next one is far off
             const waiting = ripe.map((r) => ({ ...r, timestamp: r.timestamp + STAGE_INTERVALS[2] }));
-            return { ...w, repetitions: i < 5 ? ripe : waiting };
+            return { ...w, repetitions: i < 7 ? waiting : ripe };
         });
         const base = Date.now();
         // The set with few ready words stands second, under the one with no progress

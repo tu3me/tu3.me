@@ -17,6 +17,19 @@
     const shown = (card) => !!card && card.style.display !== 'none' && card.offsetParent !== null;
     const sign = (kind, size) => window.__signSvg(kind, size, (window.__signColours || {})[kind] || '#ffd23f', 1);
 
+    /*
+     * The hunt of the option 13 (the owner, 28 December 2026). A word whose timer runs has a dashed line round it, and no sign gets under
+     * such a card. A sign bared by a press makes for a card next to its own only -- it cannot leap over one -- and may first try a dashed
+     * one and bounce off its edge. With dashed cards all round, it dashes about and stays on the empty spot; the card coming back with a
+     * timer slaps it,
+     * turns over with the sign on its face, and a press on it gives the achievement
+     */
+    const chasing = () => on() && !!root.dataset.chase;
+    const timed = (card) => !!card.querySelector(':scope > .bubble-timer-badge');
+    const wordOf = (card) => (card.querySelector('.bubble-word-text') || {}).textContent || '';
+    // A sign left with nowhere to go: title:kind -> the card (its word, or its place where no word is shown) and how far things have got
+    const stranded = new Map();
+
     // The signs of a set that have to hide: the elements that are not lit, one sign to an element
     const hiding = (title) => {
         const state = (window.__barState || {})[title];
@@ -104,14 +117,18 @@
         }, ms);
     };
 
-    // One look out: from behind the card, at a side taken at random, a little further or less, and back. Mostly it only looks; now and then
-    // it gives one short wag while it is out. For as long as it feels like: often a quick glance, never longer than a second and a half
+    // One look out: from behind the card, at a side taken at random, a little further or less, and back. Mostly it only looks; only a long freeze gets one sway
+    // (the owner, 28 December 2026). For as long as it feels like: often a quick glance, never longer than a second and a half
     // `brief` is what is seen just after a run: it does not put its head out, only its edge flickers there -- it has only just got away
-    // `keen` is a look towards a curious sound: 'sniff' is longer, further out, and always with the wag; 'glance' is one quick look and gone
+    // `keen` is a look towards a curious sound: 'sniff' is longer and further out; 'glance' is one quick look and gone
     const peep = (peeker, card, from, brief, keen) => {
-        const names = ['top', 'bottom', 'left', 'right'];
+        const mates = [...card.parentElement.querySelectorAll(':scope > .sign-peek')].filter((el) => el.dataset.card === peeker.dataset.card);
+        const names = mates.length > 1 ? ['top', 'bottom'] : ['top', 'bottom', 'left', 'right'];
         peeker.__side = from || names[Math.floor(Math.random() * names.length)];
-        peeker.__along = 0.28 + Math.random() * 0.44;
+        // (towards a sound they take the whole of the top edge, corners and all; several on one card spread from corner to corner)
+        const spread = (n, of) => n / (of - 1) + (0.5 - n / (of - 1)) * Math.random() * 0.3;
+        peeker.__along = keen ? (mates.length > 1 ? spread(mates.indexOf(peeker), mates.length) : Math.random())
+            : mates.length > 1 ? 0.5 + beside(mates.indexOf(peeker), mates.length) / card.offsetWidth : 0.28 + Math.random() * 0.44;
         stand(peeker, card);
         const long = brief ? 230 + Math.random() * 110 : keen === 'sniff' ? 1300 + Math.random() * 600 : keen ? 900 + Math.random() * 400 : 600 + Math.random() * 900;
         peekOver(card, peeker, long);
@@ -120,26 +137,26 @@
         const far = side.out(d);
         // (a flicker: a few pixels out of the whole height of the sign's box)
         const show = 0.2 + Math.random() * 0.08;
-        const reach = brief ? side.hid.map((v, n) => v + (far[n] - v) * show) : far;
+        // (towards a sound it does not come out so far: about three quarters of the way)
+        const part = brief ? show : keen ? 0.68 + Math.random() * 0.12 : 1;
+        const reach = side.hid.map((v, n) => v + (far[n] - v) * part);
         // (out and back take their own time whatever the stay: a long look is not a slow one. Each way has a speed of its own, taken at
         // random: one pops out and creeps back, another peers out slowly and whips away. A flicker is quick both ways)
         const pace = () => (brief ? 130 : 150 + Math.random() * 400);
         const rise = Math.min(brief ? 0.45 : 0.4, pace() / long);
         const fall = Math.min(brief ? 0.45 : 0.4, pace() / long);
-        // (the wag: a lean to one side and back past upright, a third of a second or so in the middle of the look, one look in five)
-        const wag = [];
-        if (keen === 'sniff' || (!keen && !brief && Math.random() < 0.2)) {
-            const lean = (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 6);
-            const half = Math.min(0.5 - Math.max(rise, fall), (130 + Math.random() * 60) / long);
-            [[-half, 0], [-half / 2, lean], [half / 2, -lean * 0.6], [half, 0]].forEach(([at, turn]) => {
-                wag.push({ transform: shift(reach, side.turn + turn), offset: 0.5 + at });
-            });
+        // (frozen there long enough, it sways once: to one side and back)
+        const sway = [];
+        if (!brief && long >= 900) {
+            const lean = (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 5);
+            const half = Math.min(0.5 - Math.max(rise, fall), 170 / long);
+            [[-half, 0], [0, lean], [half, 0]].forEach(([at, turn]) => sway.push({ transform: shift(reach, side.turn + turn), offset: 0.5 + at }));
         }
         peeker.firstChild.getAnimations().forEach((old) => old.cancel());
         peeker.firstChild.animate([
             { transform: shift(side.hid, side.turn) },
             { transform: shift(reach, side.turn), offset: rise },
-            ...wag,
+            ...sway,
             { transform: shift(reach, side.turn), offset: 1 - fall },
             { transform: shift(side.hid, side.turn) }
         ], { duration: long, easing: 'ease-in-out' });
@@ -181,8 +198,8 @@
             clearTimeout(peeker.__timer);
             peeker.__timer = setTimeout(() => {
                 if (!peeker.isConnected) return;
-                // (out of the side the sound comes from, above and to the right: the top right corner, the right edge or the top one)
-                if (!busy()) peep(peeker, card, ['corner', 'right', 'top'][Math.floor(Math.random() * 3)], false, Math.random() < 0.55 ? 'sniff' : 'glance');
+                // (out of the top edge only, towards the bar the sound comes from: the owner, 28 December 2026)
+                if (!busy()) peep(peeker, card, 'top', false, Math.random() < 0.55 ? 'sniff' : 'glance');
                 later(peeker, 3500 + Math.random() * 7000);
             }, from + Math.random() * spread);
         });
@@ -200,16 +217,18 @@
             const title = titleOf(set);
             const cards = cardsOf(set);
             const wanted = hiding(title);
+            const held = holdStranded(set, title, box, cards, wanted);
             if (!where.has(title)) where.set(title, new Map());
             const map = where.get(title);
             [...map.keys()].forEach((kind) => { if (!wanted.includes(kind)) map.delete(kind); });
             wanted.forEach((kind) => {
-                if (flying.has(title + ':' + kind)) return;
+                if (flying.has(title + ':' + kind) || stranded.has(title + ':' + kind)) return;
                 // A card folded away (or gone) gives up its sign, which finds another
-                if (!shown(cards[map.get(kind)])) {
+                const fits = (card) => shown(card) && !(chasing() && (timed(card) || held.has(card)));
+                if (!fits(cards[map.get(kind)])) {
                     map.delete(kind);
                     const taken = new Set(map.values());
-                    const free = cards.map((_, i) => i).filter((i) => shown(cards[i]) && !taken.has(i));
+                    const free = cards.map((_, i) => i).filter((i) => fits(cards[i]) && !taken.has(i));
                     if (!free.length) return;
                     map.set(kind, free[Math.floor(Math.random() * free.length)]);
                 }
@@ -271,6 +290,10 @@
     };
     const at = (x, y, turn, size) => `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${size})`;
 
+    // A card knocked from below as a sign, caught out by a press, gets in under it: a hop up and back (seen through the veil, so not too
+    // small). One that moves house of its own accord slips in without a knock
+    const hop = (card) => card.animate([{ translate: '0 0' }, { translate: '0 -8px', offset: 0.35 }, { translate: '0 3px', offset: 0.7 }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' });
+
     // To a neighbour in the same row, of its own accord: out from under its card, a flicker through the gap and in under the other
     const scamper = (set, peeker, from) => {
         const title = titleOf(set);
@@ -280,7 +303,7 @@
         const here = row.findIndex(({ el }) => el === from);
         const taken = new Set(where.get(title).values());
         // A card with no sign behind it first; with more signs than cards to spare, two may share one for a while
-        const beside = [row[here - 1], row[here + 1]].filter(Boolean);
+        const beside = [row[here - 1], row[here + 1]].filter(Boolean).filter((one) => !(chasing() && timed(one.el)));
         const free = beside.filter((one) => !taken.has(one.i));
         const near = free.length ? free : beside;
         if (!near.length) return false;
@@ -317,8 +340,8 @@
         const y1 = level(b, to0);
         const turn = way * rand(10, 24);
         const dash = rand(380, 1150);
-        // It never runs blind: first it looks out over (or under) its own card by the corner it means to leave by, peeps towards the
-        // neighbour and about, ducks, and only then dashes -- or, now and then, thinks better of it and stays
+        // It never runs blind: first it looks out over (or under) its own card by the corner it means to leave by, holds still there
+        // (no looking about: no sway, the owner, 28 December 2026), ducks, and only then dashes -- or, now and then, thinks better of it
         const wary = rand(550, 1450);
         const back = Math.random() < 0.15;
         const under = from0 === 'bottom';
@@ -329,16 +352,12 @@
         const when = (part) => wary * part / total;
         const steps = [
             { transform: at(look, level(a, under ? 'bottom' : 'top'), head, 0.85), offset: 0, easing: 'ease-out' },
-            { transform: at(look, out, head + turn * 0.6, 1), offset: when(0.2) },
-            { transform: at(look + way * 4, out, head + turn * 0.9, 1), offset: when(0.38), easing: 'ease-in-out' },
-            { transform: at(look - way * 3, out, head - turn * 0.6, 1), offset: when(0.58), easing: 'ease-in-out' },
-            { transform: at(look + way * 4, out, head + turn * 0.8, 1), offset: when(0.78), easing: 'ease-in' },
+            { transform: at(look, out, head + turn * 0.35, 1), offset: when(0.2) },
+            // (the same one sway while it holds still, if the hold is long enough)
+            ...(wary >= 900 ? [[0.42, 0.35], [0.52, 1], [0.62, 0.35]].map(([part, lean]) => ({ transform: at(look, out, head + turn * lean, 1), offset: when(part), easing: 'ease-in-out' })) : []),
+            { transform: at(look, out, head + turn * 0.35, 1), offset: when(0.78), easing: 'ease-in' },
             { transform: at(x0, y0, 0, 0.85), offset: when(1), easing: 'ease-in' }
         ];
-        // (the same before a dash: over the top, most times it only looks towards the neighbour and holds still)
-        if (!under && Math.random() < 0.75) {
-            steps.slice(1, 5).forEach((step) => { step.transform = at(look, out, turn * 0.35, 1); });
-        }
         if (!back) {
             steps.push({ transform: at(gap, (y0 + y1) / 2 + over, turn, 1.05), offset: (wary + dash * 0.5) / total, easing: 'ease-out' });
             steps.push({ transform: at(x1, y1, 0, 0.85), offset: 1 });
@@ -459,7 +478,7 @@
             // The card it makes for is knocked as the sign gets in under it, not before: a quick bob up and back. (The dash speeds up, so
             // it is at the card's edge late in its time)
             setTimeout(() => {
-                to.animate([{ translate: '0 0' }, { translate: '0 -5px', offset: 0.35 }, { translate: '0 2px', offset: 0.7 }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
+                hop(to);
             }, run * 0.85);
             icon.animate([
                 { transform: shape(0.7, 1.3, -14 * way) },
@@ -517,6 +536,175 @@
         }, DIP * 0.6 + startled);
     };
 
+    // The cards next to this one: beside it in its row, and in the rows above and below those that stand over or under some of its length
+    // (where none does, the nearest)
+    const neighbours = (cards, card) => {
+        const all = cards.map((el, i) => ({ el, i })).filter(({ el }) => shown(el));
+        const tops = [...new Set(all.map(({ el }) => el.offsetTop))].sort((a, b) => a - b);
+        const row = tops.indexOf(card.offsetTop);
+        const inRow = (n) => all.filter(({ el }) => el.offsetTop === tops[n]).sort((a, b) => a.el.offsetLeft - b.el.offsetLeft);
+        const own = inRow(row);
+        const here = own.findIndex(({ el }) => el === card);
+        const near = [own[here - 1], own[here + 1]].filter(Boolean);
+        [row - 1, row + 1].filter((n) => n >= 0 && n < tops.length).forEach((n) => {
+            const line = inRow(n);
+            const over = line.filter(({ el }) => el.offsetLeft < card.offsetLeft + card.offsetWidth && el.offsetLeft + el.offsetWidth > card.offsetLeft);
+            near.push(...(over.length ? over : [...line].sort((a, b) => Math.abs(middle(a.el) - middle(card)) - Math.abs(middle(b.el) - middle(card))).slice(0, 1)));
+        });
+        return near;
+    };
+    // The card next in the same row that stands nearer `goal` across than this one and is not dashed; none means this is as near as it gets
+    const closerTo = (set, cards, card, goal) => {
+        if (!goal) return null;
+        const at = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+        const row = cards.map((el, i) => ({ el, i })).filter(({ el }) => shown(el) && el.offsetTop === card.offsetTop).sort((a, b) => a.el.offsetLeft - b.el.offsetLeft);
+        const here = row.findIndex(({ el }) => el === card);
+        const off = (el) => Math.abs(at(el) - at(goal));
+        return [row[here - 1], row[here + 1]].filter((one) => one && !timed(one.el) && off(one.el) < off(card))[0] || null;
+    };
+    // `toward` is the card it has already made up its mind for (on its way to the bar): no trying of dashed ones then
+    const chaseAway = (set, title, kind, card, cards, bared, toward) => {
+        const near = neighbours(cards, card);
+        const taken = new Set(where.get(title).values());
+        const open = near.filter(({ el }) => !timed(el));
+        const shut = near.filter(({ el }) => timed(el)).sort(() => Math.random() - 0.5);
+        const pool = open.filter(({ i }) => !taken.has(i)).length ? open.filter(({ i }) => !taken.has(i)) : open;
+        const to = toward || pool[Math.floor(Math.random() * pool.length)];
+        // With somewhere to go it sometimes tries a dashed card first; with nowhere, it flings itself at up to three of them
+        const bumps = toward ? [] : to ? (Math.random() < 0.5 ? shut.slice(0, 1) : []) : shut.slice(0, 3);
+        flying.add(title + ':' + kind);
+        const under = hidden(set, card, kind, bared);
+        const home = [under.x, under.y];
+        let here = home;
+        const go = (spot, ms, easing) => {
+            const run = under.el.animate([{ translate: `${here[0]}px ${here[1]}px` }, { translate: `${spot[0]}px ${spot[1]}px` }], { duration: ms, easing, fill: 'forwards' });
+            here = spot;
+            return run.finished;
+        };
+        const startled = fright(set, under);
+        setTimeout(async () => {
+            under.el.style.zIndex = '40';
+            for (const { el } of bumps) {
+                // As far as the edge of that card, on the straight line to its middle
+                const dx = el.offsetLeft + el.offsetWidth / 2 - (home[0] + SIZE / 2);
+                const dy = el.offsetTop + el.offsetHeight / 2 - (home[1] + SIZE / 2);
+                const t = Math.max(0.15, 1 - Math.min((el.offsetWidth / 2 + SIZE / 3) / (Math.abs(dx) || 1), (el.offsetHeight / 2 + SIZE / 3) / (Math.abs(dy) || 1)));
+                await go([home[0] + dx * t, home[1] + dy * t], 190, 'cubic-bezier(0.5, 0, 0.9, 0.6)');
+                if (typeof sfx !== 'undefined') sfx.note(0, 260, 110, 0.09, 0.05, 'square');
+                el.animate([{ translate: '0 0' }, { translate: `${Math.sign(dx) * 3}px ${Math.sign(dy) * 3}px` }, { translate: '0 0' }], { duration: 180 });
+                under.el.firstElementChild.animate([{ transform: 'scale(1.4, 0.6)' }, { transform: 'rotate(-25deg)', offset: 0.5 }, { transform: 'none' }], { duration: 260 });
+                await go(home, 170, 'ease-out');
+            }
+            if (to) {
+                under.el.style.zIndex = String((parseInt(to.el.style.zIndex, 10) || 0) - 1);
+                setTimeout(() => hop(to.el), 250);
+                await go([to.el.offsetLeft + (to.el.offsetWidth - SIZE) / 2, to.el.offsetTop + (to.el.offsetHeight - SIZE) / 2], 300, 'cubic-bezier(0.5, 0, 0.9, 0.6)');
+                under.el.remove();
+                settle(set, title, kind, to.i, 4000);
+                return;
+            }
+            under.el.remove();
+            flying.delete(title + ':' + kind);
+            where.get(title).delete(kind);
+            stranded.set(title + ':' + kind, { title, kind, word: wordOf(card), index: cards.indexOf(card), away: false, face: false, since: performance.now() });
+            sync();
+        }, DIP * 0.6 + startled);
+    };
+
+    // Where the `n`-th of `of` signs on one card stands, from the middle of it: side by side, none over another
+    const beside = (n, of) => (n - (of - 1) / 2) * (SIZE + 1);
+    const FACE_GAP = 1;
+    // (how far from the card's sides the signs on its face keep)
+    const FACE_EDGE = 4;
+    // The signs turned up on the card: they cover the word, and the plate of a timer goes
+    const putFace = (card, entries) => {
+        // Each keeps the place it was given: one taken off the card leaves its place empty, and the rest do not move up
+        if (entries.some((entry) => !entry.slot)) entries.forEach((entry, n) => { entry.slot = { n, of: entries.length }; });
+        const places = Array.from({ length: entries[0].slot.of }, (_, n) => (entries.find((entry) => entry.slot.n === n) || {}).kind || '');
+        let face = card.querySelector(':scope > .sign-face');
+        if (face && face.dataset.kinds === places.join(' ')) return;
+        if (!face) {
+            face = document.createElement('span');
+            face.className = 'sign-face';
+            card.append(face);
+        }
+        face.dataset.kinds = places.join(' ');
+        face.innerHTML = places.map((kind) => (kind ? sign(kind, SIZE).replace('<svg ', `<svg data-kind="${kind}" `) : `<span style="width: ${SIZE}px"></span>`)).join('');
+        // Side by side while there is room; on a narrower card they overlap one another rather than be cut at its edges
+        const signs = [...face.children];
+        const over = signs.length > 1 ? Math.min(0, (card.offsetWidth - 2 * FACE_EDGE - signs.length * SIZE) / (signs.length - 1) - FACE_GAP) : 0;
+        signs.forEach((one, n) => { one.style.flex = 'none'; one.style.marginLeft = n ? over + 'px' : ''; });
+    };
+    // The card has come back with a timer: it rises a little, slaps down on the signs, and turns over with them on its face
+    const slap = async (card, entries, sitters) => {
+        entries.forEach((entry) => { entry.face = 'turning'; });
+        sitters.forEach((sitter) => {
+            sitter.style.zIndex = '-1000';
+            sitter.firstElementChild.getAnimations().forEach((old) => old.cancel());
+            sitter.firstElementChild.animate([{ transform: 'none' }, { transform: 'none', offset: 0.7 }, { transform: 'scale(1.8, 0.15)' }], { duration: 300, fill: 'forwards' });
+        });
+        await card.animate([{ translate: '0 -14px', scale: '1.15' }, { translate: '0 -18px', scale: '1.18', offset: 0.5 }, { translate: '0 0', scale: '1' }], { duration: 300, easing: 'ease-in' }).finished;
+        sitters.forEach((sitter) => sitter.remove());
+        // (the slap: a short burst of noise for the smack, a low thud under it)
+        if (typeof sfx !== 'undefined') {
+            sfx.pop(0, 0.5, 0.11);
+            sfx.note(0, 190, 60, 0.14, 0.16, 'sine');
+        }
+        await card.animate([{ scale: '1.2 0.7' }, { scale: '1 1' }], { duration: 160, easing: 'ease-out' }).finished;
+        await card.animate([{ rotate: '1 0 0 0deg' }, { rotate: '1 0 0 90deg' }], { duration: 170, easing: 'ease-in' }).finished;
+        entries.forEach((entry) => { entry.face = true; });
+        if (card.isConnected) putFace(card, entries);
+        card.animate([{ rotate: '1 0 0 -90deg' }, { rotate: '1 0 0 0deg' }], { duration: 210, easing: 'ease-out' });
+        sync();
+    };
+    // What the stranded signs of a set look like now; hands back the cards they are on
+    const holdStranded = (set, title, box, cards, wanted) => {
+        const on = new Map();
+        const sitters = new Map([...box.querySelectorAll(':scope > .sign-sit')].map((el) => [el.dataset.kind, el]));
+        [...stranded.values()].filter((entry) => entry.title === title).forEach((entry) => {
+            const { kind } = entry;
+            if (!chasing() || !wanted.includes(kind)) { stranded.delete(title + ':' + kind); return; }
+            const card = cards.find((el) => entry.word && wordOf(el) === entry.word) || cards[entry.index];
+            if (!shown(card)) return;
+            // Back without a timer (a mistake, or put away by a press beside it): no slap, the sign hides under it as before
+            if (!entry.face && !timed(card) && !busy() && (entry.away || performance.now() - entry.since > 1500) && card.style.visibility !== 'hidden') {
+                stranded.delete(title + ':' + kind);
+                if (where.has(title)) where.get(title).set(kind, cards.indexOf(card));
+                return;
+            }
+            if (!on.has(card)) on.set(card, []);
+            on.get(card).push(entry);
+        });
+        box.querySelectorAll('.sign-face').forEach((face) => { if (!on.has(face.parentElement)) face.remove(); });
+        on.forEach((entries, card) => {
+            const mine = entries.map((entry) => sitters.get(entry.kind));
+            entries.forEach((entry) => sitters.delete(entry.kind));
+            if (entries.some((entry) => entry.face === 'turning')) return;
+            if (entries.every((entry) => entry.face === true)) {
+                putFace(card, entries);
+                mine.forEach((el) => el && el.remove());
+                return;
+            }
+            if (busy()) entries.forEach((entry) => { entry.away = true; });
+            // (the card is back once the opened one has gone; the wait is for a press that opened nothing)
+            else if (entries.every((entry) => entry.away || performance.now() - entry.since > 1500) && card.style.visibility !== 'hidden') { slap(card, entries, mine.filter(Boolean)); return; }
+            entries.forEach((entry, n) => {
+                let one = mine[n];
+                if (!one) {
+                    one = document.createElement('span');
+                    one.className = 'sign-run sign-under sign-sit';
+                    one.dataset.kind = entry.kind;
+                    one.innerHTML = sign(entry.kind, SIZE);
+                    box.append(one);
+                }
+                const translate = `${card.offsetLeft + (card.offsetWidth - SIZE) / 2 + beside(n, entries.length)}px ${card.offsetTop + (card.offsetHeight - SIZE) / 2}px`;
+                one.style.cssText = `position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; translate: ${translate};`;
+            });
+        });
+        sitters.forEach((el) => el.remove());
+        return new Set(on.keys());
+    };
+
     // Into the bar: off at once, up to its element -- but it may first ram elements other signs already sit in, bouncing off each, before
     // it finds its own, shrinks and loses its colour, and is the sign of the bar from then on. The element is given its sign
     // where it stands, without the sets being drawn anew: the card of the word is opened after this
@@ -562,7 +750,8 @@
         if (taken.length && Math.random() < 0.5) {
             const far = (el) => Math.abs(steps.indexOf(el) - (dot - 1));
             const count = 1 + Math.floor(Math.random() * Math.min(3, taken.length));
-            misses.push(...taken.sort((p, q) => far(p) - far(q)).slice(0, count).reverse());
+            // (some of them it rams twice running; no more than four bumps in all, the nearest kept: faster than that they are not seen)
+            misses.push(...taken.sort((p, q) => far(p) - far(q)).slice(0, count).reverse().flatMap((el) => (Math.random() < 0.5 ? [el, el] : [el])).slice(-4));
         }
         const tries = misses.length;
         // Fear grows with every miss: each leg, the bounce and the last dash are quicker than the ones before
@@ -878,6 +1067,15 @@
         const card = event.target.closest && event.target.closest('.word-bubble-card');
         const set = card && card.closest('.set-card');
         if (!set || busy()) return;
+        // A card turned up with a sign: the press takes the sign, it does not open the word
+        const face = card.querySelector(':scope > .sign-face');
+        if (face) {
+            event.stopPropagation();
+            event.preventDefault();
+            const pressed = event.target.closest('.sign-face > svg') || face.querySelector(':scope > svg');
+            if (window.__achieve && pressed) window.__achieve(pressed, window.__barIcons[pressed.dataset.kind]);
+            return;
+        }
         pressedCard = card;
         if (!on()) return;
         const title = titleOf(set);
@@ -893,14 +1091,24 @@
         // The card falls away and bares who is behind it
         const toTheBar = [];
         spots = [card];
-        found.forEach(([kind]) => {
+        found.forEach(([kind], n) => {
+            // (where it is bared, as a share of the card: several stand side by side)
+            const bared = found.length > 1 ? 0.5 + beside(n, found.length) / card.offsetWidth : 0.3 + Math.random() * 0.4;
             const peeker = set.querySelector(`.sign-peek[data-kind="${kind}"]`);
             if (peeker) { clearTimeout(peeker.__timer); peeker.remove(); }
+            // In the top row, under the chase, it first works its way along the row, a card a press, to the one nearest its place in the
+            // bar, so as not to run in the open past cards it could have gone under (the owner, 28 December 2026)
+            const closer = row <= 0 && chasing() ? closerTo(set, cards, card, set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]) : null;
+            if (closer) {
+                spots.push(closer.el);
+                chaseAway(set, title, kind, card, cards, bared, closer);
+                return;
+            }
             if (row <= 0) {
                 // From the first row it is the bar it makes for: seen behind the sunk card, then up it goes
                 flying.add(title + ':' + kind);
                 spots.push(set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]);
-                const under = hidden(set, card, kind, 0.3 + Math.random() * 0.4);
+                const under = hidden(set, card, kind, bared);
                 const startled = fright(set, under);
                 toTheBar.push(new Promise((done) => setTimeout(() => {
                     const z = zoom();
@@ -908,6 +1116,10 @@
                     under.el.remove();
                     toBar(set, title, kind, card, [r.left / z, r.top / z]).finally(done);
                 }, DIP * 0.6 + startled)));
+                return;
+            }
+            if (chasing()) {
+                chaseAway(set, title, kind, card, cards, bared);
                 return;
             }
             const free = above.filter(({ i }) => !taken.has(i));
@@ -925,6 +1137,7 @@
     window.__huntReset = () => {
         where.clear();
         flying.clear();
+        stranded.clear();
         window.__barReturned.clear();
     };
     window.__huntSync = sync;
@@ -934,7 +1147,11 @@
         .sign-peek { position: absolute; z-index: -1000; overflow: hidden; pointer-events: none; }
         .sign-peek > span { display: flex; justify-content: center; align-items: center; height: 100%; transform-origin: 50% 50%; filter: ${OUTLINE}; }
         .sign-under > svg { display: block; filter: ${OUTLINE}; }
-        .sign-run:not(:empty) { filter: ${OUTLINE}; }`;
+        .sign-run:not(:empty) { filter: ${OUTLINE}; }
+        .sign-face { position: absolute; inset: -0.4px; z-index: 4; display: flex; align-items: center; justify-content: center; gap: ${FACE_GAP}px; background: var(--bubble); clip-path: var(--bubble-edge); }
+        .sign-face > svg { display: block; filter: ${OUTLINE}; }
+        .word-bubble-card:has(> .sign-face) > .bubble-timer-badge { visibility: hidden; }
+        .word-bubble-card:has(> .sign-face) > .chase-line { z-index: 5; }`;
     document.documentElement.append(style);
     document.addEventListener('DOMContentLoaded', () => new MutationObserver(sync).observe(document.body, { childList: true, subtree: true }));
     window.addEventListener('load', sync);

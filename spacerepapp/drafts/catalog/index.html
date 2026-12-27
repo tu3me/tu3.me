@@ -23,7 +23,7 @@
             // the number of its value from 1). Read here, ahead of everything: window.__asked maps "1" -> 1, "2" -> 2
             window.__asked = new Map();
             // The defaults: what an address does not say is taken from this line
-            const DEFAULTS = '1.2 2.1 3.3 4.5 5.1.25 5.2.63ca78 5.3.1 3.3.0.2 3.3.1.-2 3.3.2.-3 3.3.3.-4 3.3.4.-5 3.3.5.-6 3.3.6.-7 3.3.7.-8 3.3.8.-9 3.3.9.10 3.3.10.11 3.3.11.12 3.4.2 3.4.1.2 6.1.1 6.2.0 6.3.2 6.4.2 6.5.2 7.2 8.2 9.3 10.1 11.1 12.5 12.0.9 12.6.200 12.7.3 12.8.1 12.10.26 12.10.1.8 12.11.20 12.11.1.5 12.9.1 12.5.3 12.5.4.0 12.5.6.0 12.6.1.4 12.6.2.9 12.6.3.10 12.6.4.20 12.6.5.20';
+            const DEFAULTS = '1.2 2.1 3.3 4.5 5.1.25 5.2.63ca78 5.3.1 3.3.0.2 3.3.1.-2 3.3.2.-3 3.3.3.-4 3.3.4.-5 3.3.5.-6 3.3.6.-7 3.3.7.-8 3.3.8.-9 3.3.9.10 3.3.10.11 3.3.11.12 3.4.2 3.4.1.2 6.1.1 6.2.0 6.3.2 6.4.2 6.5.2 7.2 8.2 9.3 10.1 11.1 12.5 12.0.10 12.6.180 12.7.3 12.8.1 12.10.0 12.10.1.0 12.11.0 12.11.1.0 12.9.1 12.5.3 12.5.4.0 12.5.6.0 12.6.1.4 12.6.2.9 12.6.3.10 12.6.4.20 12.6.5.20 13.1';
             `${DEFAULTS} ${query.get('o') || ''}`.split(/[\s+]+/).filter(Boolean).forEach((token) => {
                 const dot = token.lastIndexOf('.');
                 if (dot > 0) window.__asked.set(token.slice(0, dot), Number(token.slice(dot + 1)));
@@ -143,6 +143,9 @@
             if (window.__asked.get('6.1') === 2) document.documentElement.dataset.hlabels = '1';
             // Банк слов в одну строку (7, value 2 = on, the default): the bank of the calendar card is one row that scrolls sideways
             if (window.__asked.get('7') !== 1) document.documentElement.dataset.bankrow = '1';
+            // 13 Охота на значки: a checkbox and three ways of the dashed line round a word whose timer runs -- 0 off (the default), 1 along the
+            // uneven edge of the bubble, 2 the same with the outline of the timer plate dashed and drawn inside it too, 3 one in the colour of the set, unseen: the edge looks toothed
+            if ([1, 2, 3].includes(window.__asked.get('13'))) document.documentElement.dataset.chase = String(window.__asked.get('13'));
             // Календарь и банк слов (9): 1 the calendar at the left (the default), 2 at the right, 3 no calendar and no bank, the card of the day
             // alone. Kept in the attributes calright and nocal of the page (see __calMode, which the panel and the messages call)
             // The right answers (12.10) and the mistakes (12.11) of the day and how many of each were early (12.10.1, 12.11.1), as the options have
@@ -1104,6 +1107,8 @@
             // The achievement: the sign flies out of the bar to the middle of the screen, onto a plate with its words, and waits to be pressed; pressed,
             // it goes (for now: what comes of it is not decided). Over the page, in the body, so that the catalog drawing the sets anew
             // cannot take it away
+            // (hunt.js gives an achievement too: a sign caught on a card, option 13)
+            window.__achieve = (svg, at) => achieve(svg, at);
             const achieve = (svg, at) => {
                 if (document.querySelector('.achieve-veil')) return;
 
@@ -1317,6 +1322,11 @@
                 if (m && m.opt === 'ring') { window.__ringColors = m.colors; window.__ringMode = m.value; window.__ringSize = m.size; window.__ringGrowth = m.growth; window.__ringRound = m.round; window.__ringAward = m.award; window.__ringBlur = m.blur; window.__ringEdge = m.edge; window.__ringBend = m.bend; window.__ringLine = m.thick; window.__ringPopLine = m.popLine; window.__ringPopGap = m.popGap; if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); return; }
                 if (m && m.opt === 'sound') { window.__soundKind = m.value; if (m.play !== undefined && window.__playAchieve) window.__playAchieve(m.play); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
+                if (m && m.opt === 'chase') {
+                    if (m.value) document.documentElement.dataset.chase = m.value;
+                    else delete document.documentElement.dataset.chase;
+                    return;
+                }
                 if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hlabels' && m.opt !== 'hdash' && m.opt !== 'hrand' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
                 if (m.opt === 'bar') {
                     flag('noicons', !!m.noicons);
@@ -1615,6 +1625,12 @@
         /* The chips fill the whole height of the row, and the row clips (overflow): the bottom line of their outline sat right on the clip edge and came and
            went with the way the pixels fell when the slide ended. A pixel of room above and below, taken back by the margins, leaves them where they were */
         /* The bank scrolls sideways only, so a wheel turned up and down over it goes on to the page (the row held it with overscroll-behavior: contain) */
+        /* 13: a dashed line along the uneven edge of a word whose timer runs, drawn by the script below; under the badge of the timer */
+        .chase-line { display: none; position: absolute; left: -0.4px; top: -0.4px; overflow: visible; pointer-events: none; z-index: 1; fill: none; stroke: #4a3323; stroke-width: 1.3; stroke-linecap: round; }
+        html[data-chase="1"] .chase-line, html[data-chase="2"] .chase-line { display: block; }
+        /* 13.2: the plate keeps its paper to the edge and the dashes stand inside it (the border stays, unseen, for its size) */
+        html[data-chase="2"] .bubble-uneven > .bubble-timer-badge { border-color: transparent !important; padding: 2px 5px !important; outline: 1px dashed #4a3323 !important; outline-offset: -2.5px; }
+        html[data-chase="3"] .chase-line { display: block; stroke: var(--chase-paper); stroke-width: 7; stroke-linecap: butt; }
         html[data-bankrow="1"] .bank-scroll { overscroll-behavior-y: auto !important; }
         html[data-bankrow="1"] .bank-scroll { padding: 1px 0 !important; margin: -1px 0 !important; flex-wrap: nowrap !important; height: auto !important; align-content: center !important; overflow-x: scroll !important; overflow-y: hidden !important; scroll-snap-type: none !important; touch-action: pan-x pan-y; cursor: grab; }
         html[data-bankrow="1"] .bank-scroll > * { flex: none; }
@@ -1724,6 +1740,67 @@
         #phone iframe { display: block; width: 380px; height: 100%; border: 0; background: #0f172a; }
         #phone .notch { position: absolute; left: 50%; top: 9px; width: 104px; height: 22px; margin-left: -52px; background: #000; border-radius: 12px; box-shadow: 0 0 0 1px #1c1f26; pointer-events: none; }
     </style>
+    <script>
+        // 13: a border cannot follow the edge of a bubble (it is cut by clip-path, see bubble-uneven in app.css: a dashed border ran
+        // straight beside it), so the same shape() is read, turned into an SVG path for the size of the bubble and stroked
+        (() => {
+            const length = (text, base) => [...text.matchAll(/([+-]?)\s*([\d.]+)(px|%)/g)]
+                .reduce((sum, [, sign, v, unit]) => sum + (sign === '-' ? -1 : 1) * (unit === '%' ? base * v / 100 : Number(v)), 0);
+            const pathOf = (shape, w, h) => shape.trim().replace(/^shape\(/, '').replace(/\)$/, '').split(',').map((part) => {
+                const c = (part.match(/calc\([^)]*\)|[\d.]+(?:px|%)/g) || []).map((t, i) => length(t, i % 2 ? h : w).toFixed(2));
+                return /^\s*from/.test(part) ? `M${c[0]} ${c[1]}` : c.length === 4 ? `Q${c[2]} ${c[3]} ${c[0]} ${c[1]}` : '';
+            }).join('') + 'Z';
+            const paperUnder = (el) => {
+                const layers = [];
+                for (let node = el.parentElement; node; node = node.parentElement) {
+                    const [r, g, b, a = 1] = (getComputedStyle(node).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+                    if (a > 0 && b !== undefined) layers.push([r, g, b, a]);
+                    if (a === 1) break;
+                }
+                const mixed = layers.reduceRight((under, [r, g, b, a]) => [r, g, b].map((v, i) => v * a + under[i] * (1 - a)), [255, 255, 255]);
+                return `rgb(${mixed.map(Math.round).join(', ')})`;
+            };
+            const sizes = new ResizeObserver(() => later());
+            const draw = () => {
+                const chase = document.documentElement.dataset.chase;
+                if (!['1', '2', '3'].includes(chase)) return;
+                document.querySelectorAll('.bubble-uneven > .bubble-timer-badge').forEach((badge) => {
+                    const bubble = badge.parentElement;
+                    sizes.observe(bubble);
+                    const shape = getComputedStyle(bubble).getPropertyValue('--bubble-edge');
+                    // (1 and 2: drawn inside the card, so that its edge stands out past the line on every side)
+                    const inset = chase === '3' ? 0 : 2.6;
+                    const w = bubble.offsetWidth + 0.8 - 2 * inset;
+                    const h = bubble.offsetHeight + 0.8 - 2 * inset;
+                    let line = bubble.querySelector(':scope > .chase-line');
+                    // (3: the line is what the bubble lies on -- the backgrounds under it, laid one over another)
+                    const paper = chase === '3' ? paperUnder(bubble) : '';
+                    if (paper) bubble.style.setProperty('--chase-paper', paper);
+                    const key = `${w} ${h} ${shape.length} ${chase}`;
+                    if (!shape || bubble.offsetWidth === 0 || (line && line.dataset.key === key)) return;
+                    if (!line) {
+                        line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                        line.setAttribute('class', 'chase-line');
+                        line.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+                        bubble.append(line);
+                    }
+                    line.dataset.key = key;
+                    line.style.left = line.style.top = `${inset - 0.4}px`;
+                    line.setAttribute('width', w);
+                    line.setAttribute('height', h);
+                    const path = line.firstChild;
+                    path.setAttribute('d', pathOf(shape, w, h));
+                    // (a whole number of dashes, so that the two ends of the outline meet without a stub)
+                    const dash = path.getTotalLength() / Math.round(path.getTotalLength() / (chase === '3' ? 11 : 6.5));
+                    path.setAttribute('stroke-dasharray', `${dash * (chase === '3' ? 0.5 : 0.55)} ${dash * (chase === '3' ? 0.5 : 0.45)}`);
+                });
+            };
+            let queued = 0;
+            const later = () => { queued = queued || requestAnimationFrame(() => { queued = 0; draw(); }); };
+            new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-chase'] });
+            later();
+        })();
+    </script>
 </head>
 
 <body>
@@ -1759,7 +1836,7 @@
             const addressNow = (tally = tallyNow(), early) => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early), CHASE.id + '.' + (CHASE.on ? CHASE.at + 1 : 0)]).join(' '));
                 url.searchParams.delete('d');
                 if (tipPos) url.searchParams.set('tp', Math.round(tipPos.x) + ',' + Math.round(tipPos.y));
                 if (tipSize) url.searchParams.set('ts', Math.round(tipSize.w) + ',' + Math.round(tipSize.h));
@@ -1815,6 +1892,7 @@
             const DASHPILL = { id: '3.4', name: 'Пунктир плашки процентов', values: ['нет', 'да'], at: window.__pillDash.on ? 1 : 0 };
             const RANDDASH = { id: '3.4.1', name: 'Случайные цвета пунктира', values: ['нет', 'да'], at: window.__pillDash.random ? 1 : 0 };
             const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') !== 1 ? 1 : 0 };
+            const CHASE = { id: '13', name: 'Охота на значки', values: ['пунктир по краю', 'пунктир и внутри таймера', 'зубчатый край'], at: Math.max(0, [1, 2, 3].indexOf(window.__asked.get('13'))), on: [1, 2, 3].includes(window.__asked.get('13')) };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
             const COLOUR = { id: '5.2', name: 'Цвет' };
@@ -1823,7 +1901,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, DASH, RANDC, RANDI, DASHPILL, RANDDASH, ROWBANK, BANKN, PLAIN, SOUND, CARD, RING].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, DASH, RANDC, RANDI, DASHPILL, RANDDASH, ROWBANK, BANKN, PLAIN, SOUND, CARD, RING, CHASE].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1842,9 +1920,25 @@
                 if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'sound', value: window.__soundKind, play: kind }, '*');
                 else if (window.__playAchieve) window.__playAchieve(kind);
             };
+            // 13: here, or in the frame by a message when the catalog is in the phone
+            const putChase = () => {
+                const value = CHASE.on ? String(CHASE.at + 1) : '';
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'chase', value }, '*');
+                if (value) document.documentElement.dataset.chase = value;
+                else delete document.documentElement.dataset.chase;
+                remember();
+                render();
+            };
             const set = (list, i) => {
                 // A press on a number asks for the next value or the previous one, so it may be past either end: round and round
                 i = (i + list.values.length) % list.values.length;
+                if (list === CHASE) {
+                    CHASE.at = i;
+                    CHASE.on = true;
+                    putChase();
+                    return;
+                }
                 if (list === FRAME) {
                     FRAME.at = i;
                     reopenAt(addressNow());
@@ -1970,12 +2064,21 @@
                 const ofOpen = { text: (owner ? '' : OPENG.id + '.') + OPENG.n, title: OPENG.name, step: (dir) => setOpenN(OPENG.n + dir) };
                 const ofBank = { text: (owner ? '' : BANKN.id + '.') + BANKN.n, title: BANKN.name, step: (dir) => setBankN(BANKN.n + dir) };
                 const ofKid = (kid) => ({ text: kidText(kid, owner === DIGIT), title: kid.name, step: (dir) => stepKid(kid, dir) });
+                // (13 has a number of its own: 0 while its box is off, and a press goes round through it)
+                const stepChase = (dir) => {
+                    const next = ((CHASE.on ? CHASE.at + 1 : 0) + dir + 4) % 4;
+                    CHASE.on = next > 0;
+                    if (next) CHASE.at = next - 1;
+                    putChase();
+                };
+                const ofChase = { text: (owner ? '' : CHASE.id + '.') + (CHASE.on ? CHASE.at + 1 : 0), title: CHASE.name + ': ' + (CHASE.on ? CHASE.values[CHASE.at] : 'выключено'), step: stepChase };
+                if (owner === CHASE) return [ofChase];
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner === BANKN) return [ofBank];
                 if (owner === OPENG) return [ofOpen];
                 if (owner === BAR) return [ofList(BAR), ofList(HUNT)].concat(SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)]);
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat([ofList(HUNT)], SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)], DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(DASH), ofList(RANDC), ofList(RANDI), ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND), ofList(CARD), ofList(RING)]);
+                return LISTS.map(ofList).concat([ofList(HUNT)], SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)], DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(DASH), ofList(RANDC), ofList(RANDI), ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND), ofList(CARD), ofList(RING), ofChase]);
             };
             // The line at the head of the tree: the options exactly as they stand in the address, to be pasted into one -- taken from the address
             // itself, so that the two cannot differ. A tree of one title shows its own part of it
@@ -2141,6 +2244,16 @@
                     const values = document.createElement('div');
                     values.className = 'opt-values';
                     // Above the values of 12, as its 0: a box that goes with any of them
+                    // The checkbox of 13 stands in its title: it takes the line away and puts the chosen one back
+                    if (list === CHASE) {
+                        const box = document.createElement('input');
+                        box.type = 'checkbox';
+                        box.checked = CHASE.on;
+                        box.style.cssText = 'margin: 0 0 0 6px; color-scheme: light;';
+                        box.onclick = (ev) => ev.stopPropagation();
+                        box.onchange = () => { CHASE.on = box.checked; putChase(); };
+                        row.querySelector('.opt-name').after(box);
+                    }
                     if (list === RING) values.append(roundRow(), earlyRow());
                     list.values.forEach((value, i) => {
                         const b = document.createElement('button');
@@ -2178,6 +2291,7 @@
                     drawList(SOUND);
                     drawList(CARD);
                     drawList(RING);
+                    drawList(CHASE);
                 }
                 placeTip();
                 tip.scrollTop = scrolledTo;
