@@ -110,7 +110,8 @@ function calendar() {
     // perfect day to silver. The arcs of 12.6.3 are the same shares, so a dot always stands on the arc of its own colour
     const medalFor = (reds, length) => MEDALS[MEDALS.length - Math.max(1, Math.ceil(reds * MEDALS.length / length))];
 
-    // The best of what the rings of the day have earned, or null where none has been closed (or the option is off). It is what the day is
+    // The last of what the rings of the day have earned (the newest, not the best: it is the one that names the day), or null
+    // where none has been closed (or the option is off). It is what the day is
     // called in the card and the colour it stands in the calendar. `log` is the answers in their order, where it is known
     const dayMedal = (right, wrong, size, log) => {
         useSet();
@@ -129,8 +130,7 @@ function calendar() {
                 if (log ? log[i] === false : Math.floor((i + 1) * wrong / total) !== Math.floor(i * wrong / total)) reds++;
             }
 
-            const medal = medalFor(reds, length);
-            if (!best || MEDALS.indexOf(medal) > MEDALS.indexOf(best)) best = medal;
+            best = medalFor(reds, length);
             from += length;
         }
     };
@@ -722,7 +722,7 @@ function calendar() {
         const size = ringSize();
         const top = size + GOLD - PLAN;
         const heading = n < size ? tr('calMore', { n: size - n }) : n < top ? tr('calGold', { n: top - n }) : tr('calGolden');
-        // A day with a reward is named after the best one
+        // A day with a reward is named after the last one
         const en = !(document.documentElement.lang || '').startsWith('ru');
         const NAMES = { perfect: ['Perfect day!', 'Идеальный день!'], emerald: ['Emerald day!', 'Изумрудный день!'], silver: ['Silver day!', 'Серебряный день!'], gold: ['', ''], ruby: ['Ruby day!', 'Рубиновый день!'], diamond: ['Diamond day!', 'Бриллиантовый день!'], amethyst: ['Amethyst day!', 'Аметистовый день!'] };
         // (gold keeps the words of the app's own golden day)
@@ -834,6 +834,9 @@ function calendar() {
             if (layers > 1) hole = ROUND - (2.3 + (step - thin) + thin / 2 + (layers - 2) * step) - thin / 2;
             // (the dots of the rewards go after all the layers, or the outer ones lay over the dots of the inner)
             const dots = [];
+            // (the dot that names the day -- the last one earned, on the outermost of the closed layers -- is twice as wide as its layer and
+            // lies on top)
+            let best = null;
             segments = Array.from({ length: layers }, (_, k) => {
                 const depth = layers - 1 - k;
                 const width = layers === 1 ? 6 : depth ? thin : 4.6;
@@ -851,11 +854,12 @@ function calendar() {
                     return `<path d="${outlineIn(inset)}" pathLength="90" fill="none" stroke="${lit}" stroke-width="${width}" stroke-dasharray="0 ${i * share} ${share} 1000" mask="url(#${cuts.id})" />`;
                 }).join('');
 
-                // A full ring is rewarded (12.5.2, 12.5.3): a dot wider than the ring, so that it stands out, where its green meets its
-                // red, in the colour of the reward (see medalFor)
+                // A full ring is rewarded (12.5.2, 12.5.3): a dot as wide as the ring where its green meets its red, in the colour of
+                // the reward (see medalFor); the last of them is made bigger below
                 let medal = '';
                 if (window.__ringAward > 1 && mine.length === length) {
-                    const colour = AWARD[medalFor(reds, length)];
+                    const earned = medalFor(reds, length);
+                    const colour = AWARD[earned];
                     const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
                     probe.setAttribute('d', outlineIn(inset));
                     const spot = probe.getPointAtLength((greens / length % 1) * probe.getTotalLength());
@@ -863,15 +867,21 @@ function calendar() {
                     const across = width === 6 ? 4.6 : width;
 
                     // (round, so that it looks right wherever on the outline it stands)
-                    // (the colour is twice as wide as the ring it stands on; the white contour of 0.6 goes outside that: laid over the
-                    // edge it ate into the dot, which looked hardly wider than the ring)
-                    medal = `<circle class="ring-medal" cx="${spot.x}" cy="${spot.y}" r="${across + 0.3}" fill="${colour}" stroke="#fff" stroke-width="0.6" style="transform-box: fill-box; transform-origin: center;" />`;
+                    // (the white contour of 0.6 goes outside the colour: laid over the edge it ate into the dot)
+                    medal = `<circle class="ring-medal" cx="${spot.x}" cy="${spot.y}" r="${across / 2 + 0.3}" fill="${colour}" stroke="#fff" stroke-width="0.6" style="transform-box: fill-box; transform-origin: center;" />`;
+                    best = { k, across };
                 }
 
-                if (medal) dots.push(`<g class="ring-dots" data-k="${k}" style="transform-origin: 25px 20px;">${medal}</g>`);
+                if (medal) dots[k] = `<g class="ring-dots" data-k="${k}" style="transform-origin: 25px 20px;">${medal}</g>`;
 
                 return `${cuts.html}<g class="ring-layer" data-inset="${inset}" style="transform-origin: 25px 20px;">${paths}</g>`;
-            }).join('') + dots.join('');
+            }).join('');
+            if (best) {
+                const top = dots[best.k].replace(/ r="[^"]*"/, ` r="${best.across + 0.3}"`);
+                delete dots[best.k];
+                dots.push(top);
+            }
+            segments += dots.join('');
         }
         // 12.4: once the segments of the start are all coloured, an arrow comes out from under the card in the middle and points at where the
         // green ones meet the red ones; it follows that place as it shifts. (Groups and lines, no paths: the paths of the ring are its segments)
