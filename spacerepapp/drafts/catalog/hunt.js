@@ -5,7 +5,8 @@
 // elements already lit, or already taken, or switched off, do not hide
 (() => {
     const root = document.documentElement;
-    const on = () => root.dataset.hunt === '1';
+    // (the letter of 14 and the summary of 15 hide whether or not the signs of the bar do)
+    const on = () => root.dataset.hunt === '1' || !!root.dataset.letter || !!root.dataset.daysign;
     // The card each sign of a set hides behind: title -> Map(sign -> place of the card among the set's cards)
     const where = new Map();
     const flying = new Set();
@@ -15,7 +16,15 @@
     const titleOf = (card) => (card.querySelector('h4') || {}).textContent;
     const cardsOf = (set) => [...set.querySelectorAll('.set-words-bubbles .word-bubble-card')];
     const shown = (card) => !!card && card.style.display !== 'none' && card.offsetParent !== null;
-    const sign = (kind, size) => window.__signSvg(kind, size, (window.__signColours || {})[kind] || '#ffd23f', 1);
+    // (13.4: the letter is a sign of its own, an envelope, and stands for no element of the bar)
+    const ENVELOPE = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5" fill="#fff6dd" stroke="#8a5a1f" stroke-width="1.6"/><path d="M3 7l9 7 9-7" fill="none" stroke="#8a5a1f" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="2.6" fill="#f0654f"/></svg>`;
+    // (15: the summary of the day, a sheet of a calendar; drawn with paths only -- the pointer of the letter's plate is found by its rect)
+    const DAY = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M5.5 5h13A2.5 2.5 0 0 1 21 7.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-11A2.5 2.5 0 0 1 5.5 5z" fill="#fff6dd" stroke="#8a5a1f" stroke-width="1.6"/><path d="M3.8 5.8h16.4v4.4H3.8z" fill="#f0654f"/><path d="M8 3v4M16 3v4" stroke="#8a5a1f" stroke-width="1.8" stroke-linecap="round"/><path d="M8 15.5l2.8 2.6 5.2-5" fill="none" stroke="#2f8f5b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    // The two that stand for no element of the bar: they stay among the words
+    const loose = (kind) => kind === 'letter' || kind === 'day';
+    const sign = (kind, size) => (kind === 'day' ? DAY(size) : kind === 'letter' ? ENVELOPE(size) : window.__signSvg(kind, size, (window.__signColours || {})[kind] || '#ffd23f', 1));
+    // Under 13.4 it wanders among the words of the first set until it has been caught and opened
+    const letterHere = (title) => !!root.dataset.letter && !window.__letterRead && titleOf(document.querySelector('.set-card') || document.body) === title;
 
     /*
      * The hunt of the option 13 (the owner, 28 December 2026). A word whose timer runs has a dashed line round it, and no sign gets under
@@ -30,8 +39,10 @@
     // A sign left with nowhere to go: title:kind -> the card (its word, or its place where no word is shown) and how far things have got
     const stranded = new Map();
 
-    // The signs of a set that have to hide: the elements that are not lit, one sign to an element
-    const hiding = (title) => {
+    // The signs of a set that have to hide: the elements that are not lit, one sign to an element -- and the letter, where it lives
+    const dayHere = (title) => !!root.dataset.daysign && !window.__dayFound && titleOf(document.querySelector('.set-card') || document.body) === title;
+    const hiding = (title) => (letterHere(title) ? ['letter'] : []).concat(dayHere(title) ? ['day'] : [], root.dataset.hunt === '1' ? barSigns(title) : []);
+    const barSigns = (title) => {
         const state = (window.__barState || {})[title];
         if (!state || !state.ringed) return [];
         const dots = new Set();
@@ -205,7 +216,26 @@
         });
     };
 
+    const keepLetter = () => {
+        const gear = document.getElementById('settings-btn');
+        let icon = document.querySelector('.letter-kept');
+        if (!root.dataset.letter || !window.__letterKept || !gear) { if (icon) icon.remove(); return; }
+        if (icon && icon.nextElementSibling === gear) return;
+        if (!icon) {
+            icon = document.createElement('button');
+            icon.type = 'button';
+            icon.className = 'letter-kept';
+            const ru = typeof tr !== 'function' || tr('onbNew') === 'новое';
+            icon.setAttribute('aria-label', ru ? 'Письмо от разработчика' : 'A letter from the developer');
+            icon.title = icon.getAttribute('aria-label');
+            icon.innerHTML = ENVELOPE(23);
+            icon.onclick = () => openLetter(icon);
+        }
+        gear.before(icon);
+    };
+
     const sync = () => {
+        keepLetter();
         // The contour of the signs is the colour of the ground the words of a set lie on (the theme's own), for every sign wherever it is
         const ground = document.querySelector('.set-card');
         if (ground) document.documentElement.style.setProperty('--sign-line', getComputedStyle(ground).backgroundColor);
@@ -864,7 +894,7 @@
             copy.animate(before.map((f) => ({ offset: f.offset / half, transform: f.twin })), { duration: long * half, fill: 'forwards' })
                 .finished.finally(() => copy.remove());
         }
-        buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: long * 0.75, easing: 'ease-out', fill: 'backwards' });
+        window.__dropButtons(cardEl, buttons, long);
         dimAt(wash, long);
         return true;
     };
@@ -920,7 +950,7 @@
                 const f = frame(q);
                 return { offset: q / half, transform: pose(f.x - dx, f.y - dy, angle(q), f.wide / sx, f.tall / sy) };
             }), { duration: RISE * half, fill: 'forwards' }).finished.finally(() => { sink.cancel(); copy.remove(); });
-            buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: RISE * 0.75, easing: 'ease-out', fill: 'backwards' });
+            window.__dropButtons(cardEl, buttons, RISE);
         }, ADMIRE));
         return true;
     };
@@ -1038,7 +1068,7 @@
                 const f = frame(q);
                 return { offset: q / HALF, transform: pose(f.x - dx, f.y - dy, angle(q), f.wide / sx, f.tall / sy) };
             }), { duration: GROW * HALF, fill: 'forwards' }).finished.finally(() => { way.cancel(); copy.remove(); });
-            buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: GROW * 0.75, easing: 'ease-out', fill: 'backwards' });
+            window.__dropButtons(cardEl, buttons, GROW);
         };
         way.finished.then(grow, grow);
         return true;
@@ -1073,7 +1103,9 @@
             event.stopPropagation();
             event.preventDefault();
             const pressed = event.target.closest('.sign-face > svg') || face.querySelector(':scope > svg');
-            if (window.__achieve && pressed) window.__achieve(pressed, window.__barIcons[pressed.dataset.kind]);
+            if (pressed && pressed.dataset.kind === 'letter') foundLetter(pressed);
+            else if (pressed && pressed.dataset.kind === 'day') foundDay(pressed);
+            else if (window.__achieve && pressed) window.__achieve(pressed, window.__barIcons[pressed.dataset.kind]);
             return;
         }
         pressedCard = card;
@@ -1098,13 +1130,14 @@
             if (peeker) { clearTimeout(peeker.__timer); peeker.remove(); }
             // In the top row, under the chase, it first works its way along the row, a card a press, to the one nearest its place in the
             // bar, so as not to run in the open past cards it could have gone under (the owner, 28 December 2026)
-            const closer = row <= 0 && chasing() ? closerTo(set, cards, card, set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]) : null;
+            const closer = row <= 0 && chasing() && !loose(kind) ? closerTo(set, cards, card, set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]) : null;
             if (closer) {
                 spots.push(closer.el);
                 chaseAway(set, title, kind, card, cards, bared, closer);
                 return;
             }
-            if (row <= 0) {
+            // (the letter and the day have no place in the bar: they stay among the words, whatever the row)
+            if (row <= 0 && !loose(kind)) {
                 // From the first row it is the bar it makes for: seen behind the sunk card, then up it goes
                 flying.add(title + ':' + kind);
                 spots.push(set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]);
@@ -1138,12 +1171,183 @@
         where.clear();
         flying.clear();
         stranded.clear();
+        window.__letterRead = false;
+        window.__letterKept = false;
+        window.__dayFound = false;
         window.__barReturned.clear();
     };
     window.__huntSync = sync;
+
+    /*
+     * The letter of the developer (13.4, the owner, 28 December 2026: in place of the first three onboarding cards): the envelope flies
+     * from its card to the screen as the first fold of the sheet, and the others unroll below it
+     */
+    const SWING = 180;
+    const FLIGHT = 240;
+    // A fold swung about its upper crease: down from behind the sheet above, or (`back`) up behind it again. Its back is darker, out of
+    // the light
+    const BEHIND = { transform: 'perspective(1100px) rotateX(-180deg)', filter: 'brightness(0.8)' };
+    const EDGE_ON = { transform: 'perspective(1100px) rotateX(-90deg)', filter: 'brightness(0.62)', offset: 0.5 };
+    const FLAT = { transform: 'perspective(1100px) rotateX(0deg)', filter: 'brightness(1)' };
+    const swing = (fold, delay, back) => {
+        // (paper: a short dry rush as it swings)
+        if (typeof sfx !== 'undefined') sfx.gust(delay, SWING, 0.13, 2.6, back);
+        return fold.animate(back ? [FLAT, EDGE_ON, BEHIND] : [BEHIND, EDGE_ON, FLAT],
+            { duration: SWING, delay, easing: 'cubic-bezier(.3, .25, .7, .85)', fill: back ? 'forwards' : 'backwards' }).finished;
+    };
+    const tuck = (fold, ms) => fold.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: ms });
+    // Taken off its card, it is an achievement like any other sign: the plate says what was found, and a press on the envelope there opens
+    // the letter. Sent away without that, the letter waits in the header
+    const foundLetter = (from) => {
+        const ru = typeof tr !== 'function' || tr('onbNew') === 'новое';
+        if (!window.__achieve) { openLetter(from); return; }
+        window.__achieve(from, undefined, {
+            title: ru ? 'Вы нашли письмо от разработчика' : 'You have found a letter from the developer',
+            done: (envelope) => {
+                if (envelope) { openLetter(envelope); return; }
+                window.__letterKept = true;
+                sync();
+            }
+        });
+        window.__letterRead = true;
+        sync();
+    };
+    // Caught, the summary of the day comes to its place at the head of the screen, once its plate has been put away
+    const foundDay = (from) => {
+        const show = () => {
+            window.__dayFound = true;
+            if (window.onboarding) onboarding.setSession();
+            if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+            sync();
+            const strip = document.querySelector('.onb-strip');
+            if (!strip) return;
+            strip.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            strip.animate([{ opacity: 0, scale: '0.6' }, { opacity: 1, scale: '1.04', offset: 0.7 }, { opacity: 1, scale: '1' }], { duration: 520, easing: 'ease-out' });
+        };
+        if (!window.__achieve) { show(); return; }
+        const ru = typeof tr !== 'function' || tr('onbNew') === 'новое';
+        window.__achieve(from, undefined, { title: ru ? 'Вы нашли сводку дня' : 'You have found the summary of the day', done: () => setTimeout(show, 260) });
+        // (gone from its card at once, not to be taken twice)
+        window.__dayFound = true;
+        sync();
+        window.__dayFound = false;
+    };
+    const openLetter = (from) => {
+        const ru = typeof tr !== 'function' || tr('onbNew') === 'новое';
+        const t = (inRussian, inEnglish) => (ru ? inRussian : inEnglish);
+        // What stood on the first three onboarding cards, in their own words, under the heading of the letter (the owner, 28 December 2026)
+        const say = (key, fill) => (typeof tr === 'function' ? tr(key, fill) : key);
+        // The ladder of the second card: each word with what it asks of one under it, the second wearing the plate of its timer (and the
+        // dashed line of the option 13), the third jumping
+        const rung = ([fill, ink], note, n) => {
+            const plate = n !== 1 ? '' : `<span class="bubble-timer-badge letter-plate" data-timed-plate>${t('4м', '4m')}</span>`;
+            const word = `<span class="bubble-uneven letter-word" ${n === 1 ? 'data-timed' : ''} style="--bubble: ${fill}; color: ${ink};">${t('слово', 'word')}</span>`;
+            return `<span class="letter-rung"><span class="${n === 2 ? 'letter-jump' : ''}">${word}</span>${plate}<span class="letter-note">${note}</span></span>`;
+        };
+        const ladder = [
+            [['#eceef1', '#3d4450'], say('onbNew')], [['#f7e9bd', '#6b5417'], t('подождать', 'wait')],
+            [['#bdeef0', '#155a60'], t('повторить', 'repeat')], [['#cf9bf5', '#3d1360'], say('onbLearned') + '!']
+        ].map(([paper, note], n) => rung(paper, note, n)).join('<span class="letter-arrow">→</span>');
+        const about = say('onbStartBody', { this: say('onbThis') })
+            .replace('интервальным повторением', (words) => `<b style="color: #1f6fc2;">${words}</b>`)
+            .replace('игровыми механиками', (words) => `<b style="color: #7a4fd1;">${words}</b>`);
+        const veil = document.createElement('div');
+        veil.className = 'letter-veil';
+        veil.innerHTML = `<div class="letter" role="dialog" aria-label="${t('Письмо от разработчика', 'A letter from the developer')}">
+            <div class="letter-fold letter-top">
+                <p class="letter-hello">${t('Письмо от разработчика', 'A letter from the developer')}</p>
+                <p class="letter-head">${say('onbStartTitle')}</p>
+                <p>${about}</p>
+            </div>
+            <div class="letter-fold letter-mid">
+                <p class="letter-head">${say('onbColoursTitle')}</p>
+                <p>${t('С каждым повторением:', 'With every repetition:')}</p>
+                <div class="letter-ladder">${ladder}</div>
+            </div>
+            <div class="letter-fold letter-bottom">
+                <p class="letter-head">${say('onbFreeTitle', { free: `<span style="color: #178a5c;">${say('onbFreeWord')}</span>` })}</p>
+                <p>${say('onbPromise').replace('Поздравляем — вы', 'Поздравляем! Вы')}</p>
+                <button type="button" class="letter-close">${t('Понятно', 'Got it')}</button>
+            </div>
+        </div>`;
+        const start = from.getBoundingClientRect();
+        document.body.append(veil);
+        window.__letterRead = true;
+        sync();
+        if (typeof sfx !== 'undefined') sfx.gust(0, FLIGHT, 0.12, 1.6);
+        const [top, mid, bottom] = veil.querySelectorAll('.letter-fold');
+        const to = top.getBoundingClientRect();
+        const z = zoom();
+        veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+        // It unrolls downwards, as paper does (the owner, 28 December 2026): the packet comes with the developer's words to the fore, and
+        // each next fold swings down from behind the one above, round the crease between them. Behind is kept by the order the folds are
+        // painted in (the upper over the lower), and by their being of one height; nothing fades
+        top.animate([
+            { transform: `translate(${(start.left + start.width / 2 - to.left - to.width / 2) / z}px, ${(start.top + start.height / 2 - to.top - to.height / 2) / z}px) scale(0.06)` },
+            { transform: 'none' }
+        ], { duration: FLIGHT, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+        // (nothing is behind the packet while it flies)
+        tuck(mid, FLIGHT - 10);
+        swing(mid, FLIGHT, false);
+        // (the last fold is tucked behind the middle one until that is down)
+        tuck(bottom, FLIGHT + SWING);
+        swing(bottom, FLIGHT + SWING, false);
+        const kept = document.querySelector('.letter-kept');
+        if (kept) kept.style.visibility = 'hidden';
+        // Read, it folds back up and goes to the header, beside the settings, to be opened again whenever wanted
+        let closing = false;
+        const close = async () => {
+            if (closing) return;
+            closing = true;
+            window.__letterKept = true;
+            sync();
+            const icon = document.querySelector('.letter-kept');
+            if (icon) icon.style.visibility = 'hidden';
+            // (and rolls up the same way back, from the foot; once behind, a fold is put out of sight, as the packet leaves it)
+            for (const fold of [bottom, mid]) {
+                await swing(fold, 0, true);
+                fold.style.visibility = 'hidden';
+            }
+            if (icon) {
+                const goal = icon.getBoundingClientRect();
+                const now = top.getBoundingClientRect();
+                const k = zoom();
+                veil.animate([{ background: 'rgba(6, 12, 20, 0.72)' }, { background: 'rgba(6, 12, 20, 0)' }], { duration: 420, fill: 'forwards' });
+                await top.animate([
+                    { transform: 'none', opacity: 1 },
+                    { opacity: 1, offset: 0.8 },
+                    { transform: `translate(${(goal.left + goal.width / 2 - now.left - now.width / 2) / k}px, ${(goal.top + goal.height / 2 - now.top - now.height / 2) / k}px) scale(0.07)`, opacity: 0.4 }
+                ], { duration: 420, easing: 'cubic-bezier(.5, 0, .7, .4)', fill: 'forwards' }).finished;
+                icon.style.visibility = '';
+                icon.animate([{ scale: '1' }, { scale: '1.5' }, { scale: '1' }], { duration: 300, easing: 'ease-out' });
+                if (typeof sfx !== 'undefined') sfx.note(0, 700, 1100, 0.09, 0.06, 'sine');
+            }
+            veil.remove();
+        };
+        veil.addEventListener('click', (ev) => { if (ev.target === veil || ev.target.closest('.letter-close')) close(); });
+    };
     const style = document.createElement('style');
     style.textContent = `
-        html[data-hunt="1"] .set-words-bubbles { position: relative; }
+        .achieve-veil .achieve-sign:has(rect) { cursor: pointer; }
+        .letter-veil { position: fixed; inset: 0; z-index: 200; display: flex; overflow: auto; padding: 16px; box-sizing: border-box; background: rgba(6, 12, 20, 0.72); }
+        .letter { display: grid; grid-auto-rows: 1fr; margin: auto; width: 100%; max-width: 320px; color: #3f2f1c; font-size: 13.6px; line-height: 1.45; text-align: left; }
+        .letter-fold { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 4px 20px; background: #fbf3dd; }
+        .letter-fold p { margin: 8px 0; }
+        .letter-top { z-index: 3; border-radius: 4px 4px 0 0; }
+        .letter-mid { z-index: 2; border-top: 1.5px dashed #b39a62; transform-origin: 50% 0; }
+        .letter-bottom { z-index: 1; border-top: 1.5px dashed #b39a62; border-radius: 0 0 4px 4px; transform-origin: 50% 0; }
+        .letter-hello { font-size: 18px; font-weight: 800; }
+        .letter-head { font-size: 15.5px; font-weight: 800; }
+        .letter-ladder { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 2px 0 30px; }
+        .letter-rung { position: relative; display: inline-flex; }
+        .letter-word { position: relative; display: inline-flex; padding: 5.1px 6px; font-size: 11.5px; font-weight: 800; line-height: 1.15; }
+        .letter-plate { position: absolute; z-index: 2; right: -6px; bottom: -7px; padding: 1px 3.6px; border: 1px solid #5b4a2c; border-radius: 10px; background: #fff; color: #3f2f1c; font-size: 9.2px; font-weight: 800; line-height: 1; white-space: nowrap; }
+        .letter-jump { display: inline-flex; animation: letter-jump 1.1s ease-in-out infinite; }
+        @keyframes letter-jump { 0%, 60%, 100% { translate: 0 0; } 75% { translate: 0 -5px; } }
+        .letter-note { position: absolute; top: calc(100% + 6px); left: 50%; translate: -50%; white-space: nowrap; font-size: 10.5px; color: #7a6445; }
+        .letter-close { display: block; margin: 12px auto 0; padding: 8px 26px; border: 0; border-radius: 10px; background: #f0654f; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+        .letter-kept { display: inline-flex; align-items: center; justify-content: center; width: 34.1px; height: 34.1px; margin-right: 6px; padding: 0; border: 0; background: none; cursor: pointer; }
+        html[data-hunt="1"] .set-words-bubbles, html[data-letter] .set-words-bubbles, html[data-daysign] .set-words-bubbles { position: relative; }
         .sign-peek { position: absolute; z-index: -1000; overflow: hidden; pointer-events: none; }
         .sign-peek > span { display: flex; justify-content: center; align-items: center; height: 100%; transform-origin: 50% 50%; filter: ${OUTLINE}; }
         .sign-under > svg { display: block; filter: ${OUTLINE}; }

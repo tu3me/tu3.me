@@ -310,7 +310,7 @@ function onboarding() {
                 RUNGS.forEach((s, i) => {
                     if (i) ladder.push(arrow(AFTER(ladder.length)));
 
-                    const plate = i !== 1 ? '' : `<span class="bubble-timer-badge" style="position: absolute; right: -6px; bottom: -5px; font-size: 9.2px; font-weight: 800; line-height: 1; padding: 1px 3.6px; border-radius: 10.2px; white-space: nowrap; letter-spacing: -0.2px; border: 1px solid ${look.timerEdge}; background: ${look.timerPaper}; color: ${look.timerInk}; ${AFTER(ladder.length)}">${look.timer ? look.timer() : ''}</span>`;
+                    const plate = i !== 1 ? '' : `<span class="bubble-timer-badge" style="position: absolute; left: 50%; bottom: -5px; translate: -50% 0; font-size: 9.2px; font-weight: 800; line-height: 1; padding: 1px 3.6px; border-radius: 10.2px; white-space: nowrap; letter-spacing: -0.2px; border: 1px solid ${look.timerEdge}; background: ${look.timerPaper}; color: ${look.timerInk}; ${AFTER(ladder.length)}">${look.timer ? look.timer() : ''}</span>`;
                     const hop = i === 2 ? ` animation: bounce ${look.bounce}ms ease-in-out infinite;` : '';
 
                     ladder.push(`<span style="position: relative; display: inline-flex;"><span style="display: inline-flex;${hop}">${chip(stage[s].fill, stage[s].ink, AFTER(ladder.length))}</span>${plate}<span style="position: absolute; top: calc(100% + 5.1px); left: 50%; translate: -50%; white-space: nowrap; ${AFTER(ladder.length)}">${note(NOTES[i])}</span></span>`);

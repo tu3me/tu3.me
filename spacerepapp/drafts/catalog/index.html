@@ -145,7 +145,31 @@
             if (window.__asked.get('7') !== 1) document.documentElement.dataset.bankrow = '1';
             // 13 Охота на значки: a checkbox and three ways of the dashed line round a word whose timer runs -- 0 off (the default), 1 along the
             // uneven edge of the bubble, 2 the same with the outline of the timer plate dashed and drawn inside it too, 3 one in the colour of the set, unseen: the edge looks toothed
-            if ([1, 2, 3].includes(window.__asked.get('13'))) document.documentElement.dataset.chase = String(window.__asked.get('13'));
+            // 14 Онбординг письмом and 15 Сводка дня значком (value 2 = on): each a thing of its own to be caught among the words, so both bring
+            // the chase of 13 with them (its first line, where 13 is off)
+            let chaseValue = '';
+            const chaseNow = () => {
+                const root = document.documentElement;
+                const value = chaseValue || (root.dataset.letter || root.dataset.daysign ? '1' : '');
+                if (value) root.dataset.chase = value;
+                else delete root.dataset.chase;
+            };
+            window.__setChase = (value) => {
+                chaseValue = value ? String(value) : '';
+                chaseNow();
+            };
+            window.__setExtra = (name, on) => {
+                if (on) document.documentElement.dataset[name] = '1';
+                else delete document.documentElement.dataset[name];
+                chaseNow();
+            };
+            if ([1, 2, 3].includes(window.__asked.get('13'))) window.__setChase(window.__asked.get('13'));
+            window.__setExtra('letter', window.__asked.get('14') === 2);
+            window.__setExtra('daysign', window.__asked.get('15') === 2);
+            // 17 Квиз в наборе (value 2 = on): a word that has any mark is asked as a quiz on its big card (see openWordCard in catalog.js)
+            if (window.__asked.get('17') === 2) document.documentElement.dataset.quiz = '1';
+            // 16 Таймер посередине (value 2 = on): the plate of a word's timer stands at the middle of its lower edge, not at the right corner
+            if (window.__asked.get('16') === 2) document.documentElement.dataset.timermid = '1';
             // Календарь и банк слов (9): 1 the calendar at the left (the default), 2 at the right, 3 no calendar and no bank, the card of the day
             // alone. Kept in the attributes calright and nocal of the page (see __calMode, which the panel and the messages call)
             // The right answers (12.10) and the mistakes (12.11) of the day and how many of each were early (12.10.1, 12.11.1), as the options have
@@ -1108,8 +1132,10 @@
             // it goes (for now: what comes of it is not decided). Over the page, in the body, so that the catalog drawing the sets anew
             // cannot take it away
             // (hunt.js gives an achievement too: a sign caught on a card, option 13)
-            window.__achieve = (svg, at) => achieve(svg, at);
-            const achieve = (svg, at) => {
+            window.__achieve = (svg, at, find) => achieve(svg, at, find);
+            // `find`: a thing found that is no element of the bar (the letter, 13.4): its own title, and `done` with the sign on the plate
+            // where that was pressed, with nothing where the plate was sent away otherwise
+            const achieve = (svg, at, find) => {
                 if (document.querySelector('.achieve-veil')) return;
 
                 if (typeof UI_STRINGS !== 'undefined' && !UI_STRINGS.en.achievement) {
@@ -1126,7 +1152,7 @@
                 const veil = document.createElement('div');
                 veil.className = 'achieve-veil';
                 veil.style.cssText = `position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: ${light ? 'rgba(21, 48, 64, 0.34)' : 'rgba(3, 14, 21, 0.6)'}; cursor: pointer;`;
-                const title = typeof tr === 'function' ? tr('achievement', undefined, ACHIEVEMENT_TEXT.en) : ACHIEVEMENT_TEXT.en;
+                const title = find ? find.title : typeof tr === 'function' ? tr('achievement', undefined, ACHIEVEMENT_TEXT.en) : ACHIEVEMENT_TEXT.en;
                 veil.innerHTML = `<div class="achieve-plate" style="box-sizing: border-box; width: 270px; max-width: calc(100% - 40px); display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 30px 22px 28px; border-radius: 28px; background: ${light ? 'linear-gradient(165deg, #fffdf8, #f3ece0 70%)' : 'linear-gradient(165deg, #17445f, #0f2b3c 65%)'}; border: 2px solid ${colour}; box-shadow: 0 0 0 5px ${colour}33, 0 0 60px ${colour}55, 0 26px 60px rgba(0, 0, 0, 0.5);">
                         <span class="achieve-ring" style="position: relative; width: 190px; height: 150px; display: grid; place-items: center;">
                             <span class="achieve-sky" style="position: absolute; inset: 0; pointer-events: none;"></span>
@@ -1199,9 +1225,18 @@
                 burst(start.left + start.width / 2, start.top + start.height / 2, 16, 0, 40, 40);
 
                 let gone = false;
-                const leave = () => {
+                const leave = (event) => {
                     if (gone) return;
                     gone = true;
+                    if (find) {
+                        const pressed = event && event.type === 'click' && event.target.closest('.achieve-sign');
+                        window.__ui.close();
+                        document.removeEventListener('keydown', onKey);
+                        find.done(pressed ? sign : null);
+                        plate.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+                        veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => veil.remove(), () => veil.remove());
+                        return;
+                    }
                     window.__ui.close();
                     document.removeEventListener('keydown', onKey);
                     plate.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
@@ -1322,9 +1357,18 @@
                 if (m && m.opt === 'ring') { window.__ringColors = m.colors; window.__ringMode = m.value; window.__ringSize = m.size; window.__ringGrowth = m.growth; window.__ringRound = m.round; window.__ringAward = m.award; window.__ringBlur = m.blur; window.__ringEdge = m.edge; window.__ringBend = m.bend; window.__ringLine = m.thick; window.__ringPopLine = m.popLine; window.__ringPopGap = m.popGap; if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); return; }
                 if (m && m.opt === 'sound') { window.__soundKind = m.value; if (m.play !== undefined && window.__playAchieve) window.__playAchieve(m.play); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
+                if (m && m.opt === 'timermid') { if (m.on) document.documentElement.dataset.timermid = '1'; else delete document.documentElement.dataset.timermid; return; }
+                if (m && m.opt === 'quiz') { if (m.on) document.documentElement.dataset.quiz = '1'; else delete document.documentElement.dataset.quiz; return; }
+                if (m && m.opt === 'extra') {
+                    window.__setExtra(m.name, m.on);
+                    if (window.__huntReset) window.__huntReset();
+                    if (window.onboarding) onboarding.setSession();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
                 if (m && m.opt === 'chase') {
-                    if (m.value) document.documentElement.dataset.chase = m.value;
-                    else delete document.documentElement.dataset.chase;
+                    window.__setChase(m.value);
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
                     return;
                 }
                 if (!m || (m.opt !== 'wide' && m.opt !== 'bar' && m.opt !== 'hlabels' && m.opt !== 'hdash' && m.opt !== 'hrand' && m.opt !== 'bankrow' && m.opt !== 'nocal')) return;
@@ -1629,7 +1673,12 @@
         .chase-line { display: none; position: absolute; left: -0.4px; top: -0.4px; overflow: visible; pointer-events: none; z-index: 1; fill: none; stroke: #4a3323; stroke-width: 1.3; stroke-linecap: round; }
         html[data-chase="1"] .chase-line, html[data-chase="2"] .chase-line { display: block; }
         /* 13.2: the plate keeps its paper to the edge and the dashes stand inside it (the border stays, unseen, for its size) */
-        html[data-chase="2"] .bubble-uneven > .bubble-timer-badge { border-color: transparent !important; padding: 2px 5px !important; outline: 1px dashed #4a3323 !important; outline-offset: -2.5px; }
+        html[data-chase="2"] .bubble-uneven > .bubble-timer-badge, html[data-chase="2"] [data-timed-plate] { border-color: transparent !important; padding: 2px 5px !important; outline: 1px dashed #4a3323 !important; outline-offset: -2.5px; }
+        html[data-timermid] :is(.word-bubble-card > .bubble-timer-badge, .bubble-uneven > .bubble-timer-badge, [data-timed-plate]) { left: 50% !important; right: auto !important; translate: -50% -2px; }
+        html[data-timermid] .word-card-face > .bubble-timer-badge { left: 50% !important; right: auto !important; translate: -50% 0; }
+        html[data-timermid] [data-timed-plate] { translate: -50% 0 !important; }
+        /* The line box sets the lower-case letters below the middle of the bubble (the owner, 28 December 2026): lifted back to it */
+        .set-words-bubbles .bubble-word-text { position: relative; top: -1.7px; }
         html[data-chase="3"] .chase-line { display: block; stroke: var(--chase-paper); stroke-width: 7; stroke-linecap: butt; }
         html[data-bankrow="1"] .bank-scroll { overscroll-behavior-y: auto !important; }
         html[data-bankrow="1"] .bank-scroll { padding: 1px 0 !important; margin: -1px 0 !important; flex-wrap: nowrap !important; height: auto !important; align-content: center !important; overflow-x: scroll !important; overflow-y: hidden !important; scroll-snap-type: none !important; touch-action: pan-x pan-y; cursor: grab; }
@@ -1764,8 +1813,8 @@
             const draw = () => {
                 const chase = document.documentElement.dataset.chase;
                 if (!['1', '2', '3'].includes(chase)) return;
-                document.querySelectorAll('.bubble-uneven > .bubble-timer-badge').forEach((badge) => {
-                    const bubble = badge.parentElement;
+                // (the second onboarding card wears its plate beside its word, not inside it: that word is marked data-timed)
+                [...[...document.querySelectorAll('.bubble-uneven > .bubble-timer-badge')].map((badge) => badge.parentElement), ...document.querySelectorAll('.bubble-uneven[data-timed]')].forEach((bubble) => {
                     sizes.observe(bubble);
                     const shape = getComputedStyle(bubble).getPropertyValue('--bubble-edge');
                     // (1 and 2: drawn inside the card, so that its edge stands out past the line on every side)
@@ -1836,7 +1885,7 @@
             const addressNow = (tally = tallyNow(), early) => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early), CHASE.id + '.' + (CHASE.on ? CHASE.at + 1 : 0)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early), CHASE.id + '.' + (CHASE.on ? CHASE.at + 1 : 0)]).concat([markOf(LETTER), markOf(DAYSIGN), markOf(TIMERMID), markOf(QUIZ)]).join(' '));
                 url.searchParams.delete('d');
                 if (tipPos) url.searchParams.set('tp', Math.round(tipPos.x) + ',' + Math.round(tipPos.y));
                 if (tipSize) url.searchParams.set('ts', Math.round(tipSize.w) + ',' + Math.round(tipSize.h));
@@ -1893,6 +1942,10 @@
             const RANDDASH = { id: '3.4.1', name: 'Случайные цвета пунктира', values: ['нет', 'да'], at: window.__pillDash.random ? 1 : 0 };
             const ROWBANK = { id: '7', name: 'Банк слов в одну строку', values: ['нет', 'да'], at: window.__asked.get('7') !== 1 ? 1 : 0 };
             const CHASE = { id: '13', name: 'Охота на значки', values: ['пунктир по краю', 'пунктир и внутри таймера', 'зубчатый край'], at: Math.max(0, [1, 2, 3].indexOf(window.__asked.get('13'))), on: [1, 2, 3].includes(window.__asked.get('13')) };
+            const LETTER = { id: '14', name: 'Онбординг письмом', values: ['нет', 'да'], at: window.__asked.get('14') === 2 ? 1 : 0 };
+            const DAYSIGN = { id: '15', name: 'Сводка дня значком', values: ['нет', 'да'], at: window.__asked.get('15') === 2 ? 1 : 0 };
+            const TIMERMID = { id: '16', name: 'Таймер посередине', values: ['нет', 'да'], at: window.__asked.get('16') === 2 ? 1 : 0 };
+            const QUIZ = { id: '17', name: 'Квиз в наборе', values: ['нет', 'да'], at: window.__asked.get('17') === 2 ? 1 : 0 };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Размер шрифта' };
             const COLOUR = { id: '5.2', name: 'Цвет' };
@@ -1901,7 +1954,7 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, DASH, RANDC, RANDI, DASHPILL, RANDDASH, ROWBANK, BANKN, PLAIN, SOUND, CARD, RING, CHASE].map((list) => [list.id, list]));
+            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, DASH, RANDC, RANDI, DASHPILL, RANDDASH, ROWBANK, BANKN, PLAIN, SOUND, CARD, RING, CHASE, LETTER, DAYSIGN, TIMERMID, QUIZ].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -1925,8 +1978,8 @@
                 const value = CHASE.on ? String(CHASE.at + 1) : '';
                 const inner = document.querySelector('#phone iframe');
                 if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'chase', value }, '*');
-                if (value) document.documentElement.dataset.chase = value;
-                else delete document.documentElement.dataset.chase;
+                window.__setChase(value);
+                if (!inner && typeof catalog !== 'undefined' && catalog.render) catalog.render();
                 remember();
                 render();
             };
@@ -1937,6 +1990,32 @@
                     CHASE.at = i;
                     CHASE.on = true;
                     putChase();
+                    return;
+                }
+                if (list === LETTER || list === DAYSIGN) {
+                    list.at = i;
+                    const name = list === LETTER ? 'letter' : 'daysign';
+                    const inner = document.querySelector('#phone iframe');
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'extra', name, on: i === 1 }, '*');
+                    window.__setExtra(name, i === 1);
+                    if (!inner) {
+                        if (window.__huntReset) window.__huntReset();
+                        if (window.onboarding) onboarding.setSession();
+                        if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    }
+                    remember();
+                    render();
+                    return;
+                }
+                if (list === TIMERMID || list === QUIZ) {
+                    list.at = i;
+                    const name = list === QUIZ ? 'quiz' : 'timermid';
+                    const inner = document.querySelector('#phone iframe');
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: name, on: i === 1 }, '*');
+                    if (i === 1) document.documentElement.dataset[name] = '1';
+                    else delete document.documentElement.dataset[name];
+                    remember();
+                    render();
                     return;
                 }
                 if (list === FRAME) {
@@ -2078,7 +2157,7 @@
                 if (owner === OPENG) return [ofOpen];
                 if (owner === BAR) return [ofList(BAR), ofList(HUNT)].concat(SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)]);
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat([ofList(HUNT)], SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)], DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(DASH), ofList(RANDC), ofList(RANDI), ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND), ofList(CARD), ofList(RING), ofChase]);
+                return LISTS.map(ofList).concat([ofList(HUNT)], SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)], DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(DASH), ofList(RANDC), ofList(RANDI), ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND), ofList(CARD), ofList(RING), ofChase, ofList(LETTER), ofList(DAYSIGN), ofList(TIMERMID), ofList(QUIZ)]);
             };
             // The line at the head of the tree: the options exactly as they stand in the address, to be pasted into one -- taken from the address
             // itself, so that the two cannot differ. A tree of one title shows its own part of it
@@ -2231,7 +2310,7 @@
                 const drawList = (list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
                     if (list === OPENG) { tip.append(openRow()); return; }
-                    if (list === LABELS || list === DASH || list === RANDC || list === DASHPILL || list === RANDDASH || list === ROWBANK) { tip.append(checkRow(list)); return; }
+                    if (list === LABELS || list === DASH || list === RANDC || list === DASHPILL || list === RANDDASH || list === ROWBANK || list === LETTER || list === DAYSIGN || list === TIMERMID || list === QUIZ) { tip.append(checkRow(list)); return; }
                     if (list === RANDI) { tip.append(iconsRow()); return; }
                     if (list === BANKN) { tip.append(bankRow()); return; }
                     const row = document.createElement('div');
@@ -2292,6 +2371,10 @@
                     drawList(CARD);
                     drawList(RING);
                     drawList(CHASE);
+                    drawList(LETTER);
+                    drawList(DAYSIGN);
+                    drawList(TIMERMID);
+                    drawList(QUIZ);
                 }
                 placeTip();
                 tip.scrollTop = scrolledTo;

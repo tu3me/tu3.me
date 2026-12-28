@@ -279,16 +279,22 @@ function store() {
      * every bubble was more than most wanted to see. A view that turned them
      * off before keeps `missed: false`, which now says what the default does
      * and goes the next time the view changes -- see setView.
+     *
+     * So are the translation and the marks of the answers, `regular` and
+     * `early` (the owner, 27 December 2026; on until then): a set shows its
+     * words alone, as the catalog's mockup does, and the card of a word has
+     * the translation on its back and every mark under it whatever the view.
+     * The same goes for a view that turned them off before.
      */
     const VIEW_DEFAULTS = {
         original: true,
         originalSize: 13.3,
-        translation: true,
+        translation: false,
         translationSize: 13.3,
         srs: true,
         missed: false,
-        regular: true,
-        early: true,
+        regular: false,
+        early: false,
         bounce: true
     };
 

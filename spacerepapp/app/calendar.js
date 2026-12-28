@@ -1476,6 +1476,8 @@ function calendar() {
         });
 
         const ring = root.querySelector('[data-flip="ring"]');
+        let lift = () => {};
+
         if (ring) {
             const band = ring.querySelector('.ring-band');
 
@@ -1485,11 +1487,36 @@ function calendar() {
                 const r = ring.querySelector('svg').getBoundingClientRect();
                 return Math.hypot(event.clientX - r.left - r.width / 2, event.clientY - r.top - r.height / 2) <= (R0 + 2.3) * r.width / 50;
             };
+
+            /*
+             * The band, the wave and the circling dots reach above the ring's
+             * box, and with the bank under it the ring stands at the top of the
+             * card, where the page's header -- it sticks to the top, over
+             * everything -- hid their top (the owner, 27 December 2026). The
+             * ring is lifted over the header while any of them is seen, and only
+             * then: at rest it goes under the header with the rest of the page
+             * when the page scrolls.
+             */
+            let lowerAt = 0;
+            const settle = () => ring.classList.toggle('is-up', band.classList.contains('is-on') || performance.now() < lowerAt);
+            lift = (ms) => {
+                lowerAt = Math.max(lowerAt, performance.now() + ms);
+                settle();
+                setTimeout(settle, ms + 20);
+            };
+
             ring.addEventListener('pointermove', (event) => {
-                if (event.pointerType === 'mouse') band.classList.toggle('is-on', over(event));
+                if (event.pointerType !== 'mouse') return;
+                band.classList.toggle('is-on', over(event));
+                settle();
             });
-            ring.addEventListener('pointerleave', () => band.classList.remove('is-on'));
+            ring.addEventListener('pointerleave', () => {
+                band.classList.remove('is-on');
+                settle();
+            });
             ring.addEventListener('click', (event) => {
+                // As long as the band after a press, and the wave round the newest layer, the longest of them
+                lift(1800);
                 if (event.pointerType !== 'mouse') band.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1300, easing: 'linear' });
                 if (!event.target.closest('.cal-bonus')) waveRing(ring);
             });
@@ -1497,7 +1524,10 @@ function calendar() {
 
         root.addEventListener('click', (event) => {
             const word = event.target.closest('.cal-reward-word');
-            if (word && ring) circleMedals(ring, word.dataset.medal);
+            if (!word || !ring) return;
+
+            lift(1000);
+            circleMedals(ring, word.dataset.medal);
         });
 
         growRing(root);

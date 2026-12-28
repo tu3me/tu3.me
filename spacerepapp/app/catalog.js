@@ -2581,7 +2581,9 @@ function catalog(container) {
         // Optional timer badge in bottom-right corner, hanging out over it, and
         // no further than the air kept round the bubbles (BUBBLE_ROOM), where
         // the box that folds them away would cut it.
-        const timerHtml = timer ? timerBadge(timer, 'position: absolute; bottom: -6px; right: -5px; z-index: 3;') : '';
+        // The plate of the timer at the middle of the bubble's lower edge (the catalog's mockup, option 16; at the right
+        // corner until 28 December 2026)
+        const timerHtml = timer ? timerBadge(timer, 'position: absolute; bottom: -6px; left: 50%; translate: -50% -2px; z-index: 3;') : '';
 
         const wordHtml = wordSize ? `<span class="bubble-word-text" style="font-weight: 800; font-size: ${wordSize}px; line-height: 1.15; color: ${textColor}; word-break: break-word; overflow-wrap: anywhere; max-width: 100%; text-align: center; outline: none;">${word}</span>` : '';
         const transHtml = transSize ? `<span class="bubble-trans-text" style="font-size: ${transSize}px; font-weight: 600; line-height: 1.1; -margin-top: 2px; color: ${transColor}; word-break: break-word; overflow-wrap: anywhere; max-width: 100%; text-align: center; outline: none;">${translation}</span>` : '';
@@ -2961,16 +2963,18 @@ function catalog(container) {
      * press and each next MARK_FLY_NEXT after the one before, MARK_FLY_SIZE times its size as it leaves, and seen
      * MARK_SEEN once down before the card goes.
      *
-     * Thrown and then sprung: for the first MARK_THROW of the time it flies along a shallow arc, easing out, to a
-     * little past its place (MARK_PAST of the way), and for the rest it swings back and settles, a damped swing
-     * about the place. A spring alone from the button, as for the first try, covered the whole way in a twelfth
-     * of the flight and spent the rest shaking on the spot: the throw is what is seen of it.
+     * Thrown: for the first MARK_THROW of the time it flies along a shallow arc, easing out, and comes to rest on
+     * its place, and stays there for the rest (the owner, 27 December 2026). Until then it went a little past its
+     * place (4% of the way) and swung back into it, a damped swing: beside a mark already there -- an answer
+     * after a mistake -- it came down on that mark, the two dots a pixel apart, and moved off it as the colour
+     * spread. A spring alone from the button, as for the first try, covered the whole way in a twelfth of the
+     * flight and spent the rest shaking on the spot.
      *
      * It leaves the button large and comes down to its own size evenly over the whole throw, the size going by
      * the time and not by the way (the owner, the same day: larger at first and smaller as it goes; it was 1.7
      * times its size and shrank with the way, which was most of it in the first moment). The same day the flight
      * was slowed to 1.15 s and put back to the speed it had; and it went past its place by 15% of the way, which
-     * took it up onto the word above the marks (the owner), and goes 4% now. Its arc bowed out by 22% of the way
+     * took it up onto the word above the marks (the owner), and went 4% after that. Its arc bowed out by 22% of the way
      * at the middle of the throw, and the mark came level with its place still a good way out to the right of it
      * (the owner: too far out sideways as well): 9% now, the most of it in the first third of the throw (`bow`), so
      * that it comes in from the right close by.
@@ -2982,21 +2986,15 @@ function catalog(container) {
     const MARK_SEEN = 300;
     const MARK_ROOM = 380;
     const MARK_THROW = 0.45;
-    const MARK_PAST = 0.04;
     const MARK_ARC = 0.09;
 
     // How far along the way (1 is the place), how far out on the arc, and how large, at each of 41 steps of the
-    // flight. Settling, the size swings a little against the way: a mark that comes back squashes, and stretches
+    // flight: the throw, and the place
     const MARK_PATH = Array.from({ length: 41 }, (_, i) => {
         const t = i / 40;
-        if (i === 40) return { way: 1, bow: 0, scale: 1 };
-        if (t <= MARK_THROW) {
-            const u = t / MARK_THROW;
-            return { way: (1 + MARK_PAST) * (1 - Math.pow(1 - u, 3)), bow: 6.75 * u * (1 - u) * (1 - u), scale: MARK_FLY_SIZE - (MARK_FLY_SIZE - 1) * u };
-        }
-        const u = (t - MARK_THROW) / (1 - MARK_THROW);
-        const way = 1 + MARK_PAST * Math.exp(-5 * u) * Math.cos(3 * Math.PI * u);
-        return { way, bow: 0, scale: 1 - (way - 1) * 2 };
+        if (t >= MARK_THROW) return { way: 1, bow: 0, scale: 1 };
+        const u = t / MARK_THROW;
+        return { way: 1 - Math.pow(1 - u, 3), bow: 6.75 * u * (1 - u) * (1 - u), scale: MARK_FLY_SIZE - (MARK_FLY_SIZE - 1) * u };
     });
 
 
@@ -3124,12 +3122,13 @@ function catalog(container) {
      * dims quickly and late, done just as the card stands in its place: a sign
      * making off from under the card (below) is seen through it well enough.
      *
-     * With the sign of a hidden game found behind the bubble (`slow`, see
-     * hunt.pressedWord) the move takes longer and grows late: the card first
-     * only slips away down and sets off for the middle well into the move, so
-     * that the sign has made off from where the card lay before the big card
-     * gets there. Hands back how long the move is, nothing where the bubble
-     * has no box (folded out of sight).
+     * With the sign of a hidden game found behind the bubble (`slow`: how long
+     * its run takes, see hunt.pressedWord) the move takes longer and grows
+     * late: the card first only slips away down and sets off for the middle
+     * well into the move, so that the sign has made off from where the card
+     * lay before the big card gets there -- at least FLIP_SLOW, and longer for
+     * a long run (into the bar, with a ram on the way). Hands back how long the
+     * move is, nothing where the bubble has no box (folded out of sight).
      */
     const FLIP = 650;
     const FLIP_SLOW = 1650;
@@ -3146,7 +3145,7 @@ function catalog(container) {
         if (!box) return 0;
 
         const { dx, dy, sx, sy } = box;
-        const long = slow ? FLIP_SLOW : FLIP;
+        const long = slow ? Math.max(FLIP_SLOW, slow + 250) : FLIP;
         const drop = slow ? FLIP_DEEP : FLIP_DROP;
         const inOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
         const pose = (x, y, angle, kx, ky) => `perspective(900px) translate(${x}px, ${y}px) rotateX(${angle}deg) scale(${kx}, ${ky})`;
@@ -3217,11 +3216,31 @@ function catalog(container) {
         return copy;
     }
 
+    /*
+     * The answers a quiz on a word's card offers (the catalog's mockup, option
+     * 17): its translation and `count - 1` others, from the set's words and,
+     * where those are too few, from the other sets, in a shuffled order.
+     */
+    function quizChoices(set, word, count) {
+        const shuffle = (list) => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+        const taken = new Set([word.translation, '']);
+        const others = (words) => shuffle([...new Set(words.map(one => one.translation || ''))].filter(text => !taken.has(text)));
+        const wrong = others(set.words).slice(0, count - 1);
+
+        wrong.forEach(text => taken.add(text));
+        if (wrong.length < count - 1) wrong.push(...others(store.sets().flatMap(one => one.words || [])).slice(0, count - 1 - wrong.length));
+
+        return shuffle([word.translation, ...wrong]);
+    }
+
     function openWordCard(set, order) {
         if (wordCard) return;
 
         const word = set.words[order];
         if (!word) return;
+
+        // A card that slapped down on the sign of a hidden game wears it on its face: a press on it is the achievement
+        if (hunt.takeFace(set, bubbleOf(set.id, order))) return;
 
         // The sign of a hidden game behind this word makes off as the card comes out, and the card is slower for it
         const found = hunt.pressedWord(set, bubbleOf(set.id, order), ladderOf(set.words).lit);
@@ -3260,12 +3279,26 @@ function catalog(container) {
 
         faces.forEach(fitCardFace);
 
+        /*
+         * Once a word has any mark, right or wrong, it is no flash card any more but a quiz (the catalog's mockup, option
+         * 17, the owner, 28 December 2026): its translation to be picked from the stage + 1 answers, never fewer than
+         * two nor more than six, two to a row. A quiz is not turned over: the answer is on its back.
+         */
+        const choices = (look.marks || []).length ? quizChoices(set, word, Math.min(6, Math.max(2, (spacedRepetitions.getWordProgress(word).stage || 0) + 1))) : [];
+        const asked = choices.length > 1;
+
+        if (asked) {
+            Object.assign(buttons.style, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' });
+            buttons.innerHTML = choices.map((text, i) => `<button type="button" class="word-card-choice" lang="${escapeText(transLang || '')}" style="${CARD_BUTTON} height: auto; min-height: 44px; padding: 6px 8px; font-size: 18px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; color: #3f2f1c; border: 1.3px solid ${tones.line}; background: #fbf3dd; box-shadow: ${cardLifted('#c3ae7e')};${i === choices.length - 1 && choices.length % 2 ? ' grid-column: 1 / -1;' : ''}">${escapeText(text)}</button>`).join('');
+            cardEl.style.cursor = 'default';
+        }
+
         // A word whose time has not come yet keeps the plate of its timer on the big card, in the same corner as on its
         // bubble (the catalog's mockup, 25 December 2026): an answer before its time goes by it -- see flyByTimer
         const plate = bubbleOf(set.id, order) && bubbleOf(set.id, order).querySelector('.bubble-timer-badge');
         if (plate) faces.forEach(face => {
             const copy = plate.cloneNode(true);
-            Object.assign(copy.style, { bottom: '-7px', right: '-3px', transform: 'scale(2)', zIndex: '1' });
+            Object.assign(copy.style, { bottom: '-7px', left: '50%', translate: '-50% 0', transform: 'scale(2)', zIndex: '1' });
             face.append(copy);
         });
 
@@ -3298,7 +3331,7 @@ function catalog(container) {
         setTimeout(() => { busy = false; }, arrives);
 
         function turn() {
-            if (busy) return;
+            if (busy || asked) return;
             rustle();
             turned = !turned;
             inner.style.transform = turned ? CARD_TURNED : '';
@@ -3322,7 +3355,7 @@ function catalog(container) {
          * into their places on the side in view (the owner, 19 December 2026; for an hour they swelled up where they
          * stand). The other side takes them as they are, out of sight.
          */
-        function answer(result) {
+        function answer(result, from) {
             if (busy) return;
             busy = true;
 
@@ -3337,7 +3370,7 @@ function catalog(container) {
             let same = 0;
             while (same < before.length && same < now.marks.length && before[same] === now.marks[same]) same++;
 
-            const pressed = result ? know : dunno;
+            const pressed = from || (result ? know : dunno);
             let landed = 0;
             let spread = 0;
 
@@ -3440,7 +3473,8 @@ function catalog(container) {
 
         function flyByTimer(mark, flyer, plate, { x, y, dx, dy, size }, delay) {
             const at = within(plate);
-            const tx = at.x + plate.offsetWidth / 2 - size / 2 - x;
+            // The plate stands with its middle where its left edge is laid out (translate -50%): offsets do not see that
+            const tx = at.x - size / 2 - x;
             const ty = at.y + plate.offsetHeight / 2 - size / 2 - y;
             const use = flyer.querySelector('use');
             const ring = use.getAttribute('href');
@@ -3481,7 +3515,7 @@ function catalog(container) {
         /*
          * A mark of the card out of the button: a copy of it, laid over the card, thrown from the middle of the
          * button to the mark's place along a shallow arc out to the right, so that it comes into its place from the
-         * right, a little past it, and sprung back into it (MARK_PATH); three times its size as it leaves, coming
+         * right and stays on it (MARK_PATH); three times its size as it leaves, coming
          * down to its own over the throw. The mark itself shows as the copy lands on it. Hands back when it is down,
          * in ms from now.
          *
@@ -3578,10 +3612,28 @@ function catalog(container) {
 
         const dunno = overlay.querySelector('.word-card-dunno');
         const know = overlay.querySelector('.word-card-know');
-        pressDown(dunno, tones.dunnoEdge);
-        pressDown(know, tones.knowEdge);
-        dunno.addEventListener('click', () => answer(0));
-        know.addEventListener('click', () => answer(1));
+        if (!asked) {
+            pressDown(dunno, tones.dunnoEdge);
+            pressDown(know, tones.knowEdge);
+            dunno.addEventListener('click', () => answer(0));
+            know.addEventListener('click', () => answer(1));
+        }
+
+        // A choice is taken once: the right one turns green, a wrong one red with the right one shown green beside it, and
+        // the answer goes on as that of the two buttons does, the mark flying out of the choice pressed
+        const options = [...buttons.querySelectorAll('.word-card-choice')];
+        const paint = (button, fill) => Object.assign(button.style, { background: fill, color: '#ffffff' });
+        const pick = (i) => {
+            if (busy || !options[i]) return;
+            const right = choices[i] === word.translation;
+            paint(options[i], right ? tones.know : tones.dunno);
+            if (!right) paint(options[choices.indexOf(word.translation)], tones.know);
+            answer(right ? 1 : 0, options[i]);
+        };
+        options.forEach((button, i) => {
+            pressDown(button, '#c3ae7e');
+            button.addEventListener('click', () => pick(i));
+        });
 
         wash.addEventListener('click', () => { if (!busy) putBack(false); });
 
@@ -3591,6 +3643,10 @@ function catalog(container) {
 
             if (e.key === 'Escape') {
                 if (!busy) putBack(false);
+            } else if (asked) {
+                // A quiz answers its digits: the choices in their order, from 1
+                if (!/^[1-9]$/.test(e.key)) return;
+                pick(Number(e.key) - 1);
             } else if (e.key === 'ArrowLeft') {
                 answer(0);
             } else if (e.key === 'ArrowRight') {
@@ -3622,6 +3678,9 @@ function catalog(container) {
             // unanswered, there is nothing to catch up
             if (answered && holding) holding.landsAt = performance.now() + ms + 20;
             else holding = null;
+
+            // Unanswered, a sign left out on the card's spot hides under it again (answered, the drawing decides -- hunt.mount)
+            if (!answered) hunt.back(set);
 
             if (answered) render();
 
@@ -7446,7 +7505,7 @@ function catalog(container) {
 
                 if (!stillMotion()) waveNotes(whole ? parts.length - 1 : at + 1);
                 barWave(card, whole ? undefined : at);
-                hunt.curious(card, set);
+                hunt.curious(card, set, e.clientX);
             });
 
             plateEl.addEventListener('click', () => { if (plateEl.dataset.ready) showReadyTip(plateEl); });

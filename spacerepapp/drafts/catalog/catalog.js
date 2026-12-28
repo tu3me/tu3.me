@@ -3071,6 +3071,30 @@ function catalog(container) {
         return `translate(${dx}px, ${dy}px) scale(${to.width / at.width}, ${to.height / at.height})`;
     }
 
+    // The mockup, 17: the right translation among wrong ones, taken from the set of the word and, where it has too few, from the others
+    function quizChoices(set, word, count) {
+        const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+        const taken = new Set([word.translation, '']);
+        const others = (words) => shuffle([...new Set(words.map((one) => one.translation || ''))].filter((text) => !taken.has(text)));
+        const wrong = others(set.words).slice(0, count - 1);
+        wrong.forEach((text) => taken.add(text));
+        if (wrong.length < count - 1) wrong.push(...others(store.sets().flatMap((one) => one.words)).slice(0, count - 1 - wrong.length));
+        return shuffle([word.translation, ...wrong]);
+    }
+
+    // The mockup (the owner, 28 December 2026): the buttons under a card -- the two of a flash card, the choices of a quiz -- are not there
+    // until the card stands in its place (`wait` ms from now), and then come up one after another, each where it stays (for an hour they
+    // dropped out from under the card)
+    window.__dropButtons = (cardEl, buttons, wait) => {
+        [...buttons.children].forEach((button, i) => {
+            button.animate([
+                { scale: '0.6', opacity: 0 },
+                { opacity: 1, offset: 0.5 },
+                { scale: '1', opacity: 1 }
+            ], { duration: 180, delay: wait + i * 45, easing: 'cubic-bezier(0.3, 1.4, 0.5, 1)', fill: 'backwards' });
+        });
+    };
+
     function openWordCard(set, order) {
         if (wordCard) return;
 
@@ -3124,6 +3148,18 @@ function catalog(container) {
 
         wordCard = { close: () => putBack(false) };
 
+        // The mockup, 17 (the owner, 28 December 2026): once a word has any mark, right or wrong, it is no flash card any more but a quiz --
+        // its translation to be picked from stage + 1 answers, never fewer than two nor more than six
+        const quiz = !!document.documentElement.dataset.quiz && (look.marks || []).length > 0;
+        const choices = quiz ? quizChoices(set, word, Math.min(6, Math.max(2, (spacedRepetitions.getWordProgress(word).stage || 0) + 1))) : [];
+        const asked = choices.length > 1;
+        if (asked) {
+            Object.assign(buttons.style, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' });
+            buttons.innerHTML = choices.map((text, i) => `<button type="button" class="word-card-choice" lang="${escapeText(transLang || '')}" style="${CARD_BUTTON} height: auto; min-height: 44px; padding: 6px 8px; font-size: 18px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; color: #3f2f1c; border: 1.3px solid ${tones.line}; background: #fbf3dd; box-shadow: ${cardLifted('#c3ae7e')};${i === choices.length - 1 && choices.length % 2 ? ' grid-column: 1 / -1;' : ''}">${escapeText(text)}</button>`).join('');
+            cardEl.style.cursor = 'default';
+        }
+        let picked = false;
+
         // Out of the bubble, which the card has taken off the shelf while it is out
         const bubble = bubbleOf(set.id, order);
         const from = still ? null : cardOnto(cardEl, bubble);
@@ -3145,13 +3181,14 @@ function catalog(container) {
         const leafed = !!from && !!window.__leaf && window.__leaf(cardEl, from, wash, buttons);
         if (from && !leafed) {
             cardEl.animate([{ transform: from }, { transform: 'none' }], { duration: CARD_GROW, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
-            buttons.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: CARD_GROW, delay: CARD_GROW * 0.4, easing: 'ease-out', fill: 'backwards' });
+            window.__dropButtons(cardEl, buttons, CARD_GROW);
         }
         if (!leafed) wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 0 : CARD_GROW, easing: 'ease-out' });
         setTimeout(() => { busy = false; }, still ? 0 : CARD_GROW);
 
         function turn() {
-            if (busy) return;
+            // (a quiz is not turned over: the answer is on the back)
+            if (busy || asked) return;
             rustle();
             turned = !turned;
             inner.style.transform = turned ? CARD_TURNED : '';
@@ -3175,8 +3212,8 @@ function catalog(container) {
          * into their places on the side in view (the owner, 19 December 2026; for an hour they swelled up where they
          * stand). The other side takes them as they are, out of sight.
          */
-        function answer(result) {
-            if (busy) return;
+        function answer(result, from) {
+            if (busy || gone) return;
             busy = true;
 
             const before = look.marks || [];
@@ -3192,7 +3229,7 @@ function catalog(container) {
             let same = 0;
             while (same < before.length && same < now.marks.length && before[same] === now.marks[same]) same++;
 
-            const pressed = result ? know : dunno;
+            const pressed = from || (result ? know : dunno);
             let landed = 0;
 
             // The mockup: the side in view does not change its colours at once. The dot flies on to the card, and from where it has come to
@@ -3343,7 +3380,9 @@ function catalog(container) {
         function flyByTimer(mark, flyer, plate, { x, y, dx, dy, size }, delay) {
             const at = within(plate);
             // Where the plate is, seen from the mark's own place
-            const tx = at.x + plate.offsetWidth / 2 - size / 2 - x;
+            // (the mockup, 16: a plate at the middle of the edge is moved there by `translate`, half its width back, which offsets know nothing of)
+        const moved = document.documentElement.dataset.timermid ? plate.offsetWidth / 2 : 0;
+        const tx = at.x + plate.offsetWidth / 2 - moved - size / 2 - x;
             const ty = at.y + plate.offsetHeight / 2 - size / 2 - y;
             const use = flyer.querySelector('use');
             const ring = use.getAttribute('href');
@@ -3351,13 +3390,13 @@ function catalog(container) {
 
             const pose = (px, py, scale) => `translate(${px}px, ${py}px) scale(${scale})`;
             mark.style.visibility = 'hidden';
-            // In a low arc: out of the button up into the lower part of the card, over, and down on to the plate from above, faster all the way
+            // In a low arc (lower still since 28 December 2026, the owner: it bowed too far): out of the button up into the lower part of the card, over, and down on to the plate from above, faster all the way
             const bend = (t, from, one, two, to) => (1 - t) ** 3 * from + 3 * (1 - t) ** 2 * t * one + 3 * (1 - t) * t * t * two + t ** 3 * to;
             const arc = Array.from({ length: 25 }, (_, i) => {
                 const t = Math.pow(i / 24, 1.25);
                 return {
                     offset: i / 24,
-                    transform: pose(bend(t, dx, dx * 0.55, tx - 25, tx), bend(t, dy, ty - 70, ty - 62, ty), MARK_FLY_SIZE + (2.4 - MARK_FLY_SIZE) * t)
+                    transform: pose(bend(t, dx, dx * 0.66, tx + (dx - tx) * 0.2, tx), bend(t, dy, ty - 28, ty - 24, ty), MARK_FLY_SIZE + (2.4 - MARK_FLY_SIZE) * t)
                 };
             });
             flyer.animate(arc, { duration: TO_TIMER, delay, easing: 'linear', fill: 'both' });
@@ -3431,10 +3470,29 @@ function catalog(container) {
 
         const dunno = overlay.querySelector('.word-card-dunno');
         const know = overlay.querySelector('.word-card-know');
-        pressDown(dunno, tones.dunnoEdge);
-        pressDown(know, tones.knowEdge);
-        dunno.addEventListener('click', () => answer(0));
-        know.addEventListener('click', () => answer(1));
+        if (!asked) {
+            pressDown(dunno, tones.dunnoEdge);
+            pressDown(know, tones.knowEdge);
+            dunno.addEventListener('click', () => answer(0));
+            know.addEventListener('click', () => answer(1));
+        }
+
+        // A choice is taken once: the right one turns green, a wrong one red with the right one shown beside it, and then the answer
+        // goes on as that of the two buttons does, the mark flying out of the choice pressed
+        const options = [...buttons.querySelectorAll('.word-card-choice')];
+        const paint = (button, fill) => Object.assign(button.style, { background: fill, color: '#ffffff' });
+        const pick = (i) => {
+            if (busy || picked || !options[i]) return;
+            picked = true;
+            const right = choices[i] === word.translation;
+            paint(options[i], right ? tones.know : tones.dunno);
+            if (!right) paint(options[choices.indexOf(word.translation)], tones.know);
+            answer(right ? 1 : 0, options[i]);
+        };
+        options.forEach((button, i) => {
+            pressDown(button, '#c3ae7e');
+            button.addEventListener('click', () => pick(i));
+        });
 
         wash.addEventListener('click', () => { if (!busy) putBack(false); });
 
@@ -3444,6 +3502,9 @@ function catalog(container) {
 
             if (e.key === 'Escape') {
                 if (!busy) putBack(false);
+            } else if (asked) {
+                if (!/^[1-9]$/.test(e.key)) return;
+                pick(Number(e.key) - 1);
             } else if (e.key === 'ArrowLeft') {
                 answer(0);
             } else if (e.key === 'ArrowRight') {
