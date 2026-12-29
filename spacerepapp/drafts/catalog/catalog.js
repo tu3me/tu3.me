@@ -3371,6 +3371,76 @@ function catalog(container) {
             inner.style.transform = turned ? CARD_TURNED : '';
         }
 
+        /*
+         * The mockup (the owner, 29 December 2026): a press on the dots says what each of them stands for, a press on the plate of the
+         * timer that this is spaced repetition. A second press, on them or on the card, puts the note away
+         */
+        let note = null;
+        function showNote(kind, at) {
+            const was = note && note.dataset.kind;
+            if (note) { note.remove(); note = null; }
+            if (was === kind) return;
+
+            const ru = /[а-яё]/i.test(tr('cardDunno'));
+            const t = (inRussian, inEnglish) => (ru ? inRussian : inEnglish);
+            let html;
+            if (kind === 'dots') {
+                const dot = (mark) => {
+                    const icon = MARK_ICONS[mark];
+                    return icon ? `<svg width="14" height="14" viewBox="0 0 4 4" style="flex: none; overflow: visible;"><use href="#${icon.id}" x="${(4 - icon.size) / 2}" y="${(4 - icon.size) / 2}" width="${icon.size}" height="${icon.size}" /></svg>` : '';
+                };
+                const marks = look.marks || [];
+                // (every kind of them, whether the word has any or not: the rings, answers ahead of time, too)
+                const kinds = [['OK', t('Верный ответ', 'A right answer')], ['FAIL', t('Ошибка', 'A mistake')], ['MISSED', t('Пропущенный срок повторения', 'A repetition missed')],
+                    ['EARLY_OK', t('Раннее повторение', 'An early repetition')], ['EARLY_FAIL', t('Ранняя ошибка', 'An early mistake')]];
+                const history = marks.length
+                    ? `<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px;">${marks.map(dot).join('')}</div>`
+                    : `<div>${t('Пока пусто: точки появятся после первого повторения.', 'Empty so far: dots come with the first repetition.')}</div>`;
+                html = `<b>${t('Ваша история запоминания', 'Your history with this word')}</b>${history}${kinds.map(([mark, text]) => `<div style="display: flex; align-items: center; gap: 8px;">${dot(mark)}<span>${text}</span></div>`).join('')}`;
+            } else {
+                const stage = spacedRepetitions.getWordProgress(word).stage || 0;
+                const steps = spacedRepetitions.intervals().map((ms, i) => ({ ms, i })).filter(({ ms }) => ms > 0)
+                    .map(({ ms, i }) => {
+                        const colors = getStageColors(i);
+                        return `<span class="word-card-step" style="padding: 1px 6px; border-radius: 8px; font-weight: 700; background: ${colors.fill}; color: ${colors.ink}; box-shadow: ${i === stage ? '0 0 0 2px #4a3323' : 'inset 0 0 0 1px rgba(74, 51, 35, 0.18)'};">${getCompactTimerText(Date.now() + ms)}</span>`;
+                    });
+                html = `<b>${t('Интервальное повторение', 'Spaced repetition')}</b>
+                    <div>${t('С каждым верным ответом карточка переходит в следующий интервал. С каждым неверным возвращается на 3 назад.', 'Every right answer moves the card to the next interval. Every wrong one takes it 3 back.')}</div>
+                    <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;">${steps.join('')}</div>
+                    <div>${t('Со временем слова закрепляются в долгосрочной памяти.', 'With time the words settle into long-term memory.')}</div>`;
+            }
+            note = $(`<div class="word-card-note" data-kind="${kind}" style="position: absolute; bottom: ${table.offsetHeight + 12}px; left: 0; width: ${WORD_CARD_W}px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 14px; background: #fffaf0; color: #3f2f1c; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); font-size: 13px; line-height: 1.3; z-index: 2;">${html}</div>`);
+            table.append(note);
+            // (above the card; where there is not the room up there, it comes down as far as it must to stay on the screen)
+            const zoom = cardEl.getBoundingClientRect().width / WORD_CARD_W || 1;
+            const over = 8 - note.getBoundingClientRect().top;
+            if (over > 0) note.style.bottom = `${parseFloat(note.style.bottom) - over / zoom}px`;
+            // (it grows out of the point pressed)
+            const box = note.getBoundingClientRect();
+            if (at) note.style.transformOrigin = `${(at.clientX - box.left) / zoom}px ${(at.clientY - box.top) / zoom}px`;
+            if (!still) note.animate([{ opacity: 0, scale: '0.05' }, { opacity: 1, offset: 0.5 }, { opacity: 1, scale: '1' }], { duration: 300, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.1)' });
+            // (the intervals one by one, from the shortest to the longest, the way a word goes through them: each swells and settles
+            // back before the next begins)
+            if (!still) note.querySelectorAll('.word-card-step').forEach((step, i) => {
+                step.animate([{ scale: '1' }, { scale: '1.35' }, { scale: '1' }], { duration: 440, delay: 350 + i * 440, easing: 'ease-in-out' });
+            });
+        }
+        // (the dots are small: the press is taken a little way round them too)
+        faces.forEach((face) => {
+            const dots = face.querySelector('.word-card-marks');
+            Object.assign(dots.style, { padding: '8px 18px', margin: '-8px 0', cursor: 'help' });
+            const badge = face.querySelector(':scope > .bubble-timer-badge');
+            if (badge) badge.style.cursor = 'help';
+        });
+        cardEl.addEventListener('click', (ev) => {
+            if (dragged) return;
+            const kind = ev.target.closest('.word-card-marks') ? 'dots' : ev.target.closest('.word-card-face > .bubble-timer-badge') ? 'timer' : null;
+            if (!kind && (!note || ev.target.closest('.say-all'))) return;
+            ev.stopImmediatePropagation();
+            if (kind) showNote(kind, ev);
+            else showNote(note.dataset.kind);
+        }, true);
+
         // The speaker says its side's text in its side's language; with all the sound off, the gear answers (pulseMute)
         cardEl.addEventListener('click', (e) => {
             const speaker = e.target.closest('.say-all');
@@ -4744,6 +4814,11 @@ function catalog(container) {
         // card: the panel is not inside one.
         const overlay = $(container, `<div class="set-view-overlay" style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 100;">
             <div class="set-view-panel" data-set-id="${set.id}" style="position: absolute; box-sizing: border-box; width: 244px; background: ${palette.dialogBg}; border: 1px solid ${palette.dialogBorder}; border-radius: 15.4px; padding: 6.8px 10.2px; overflow-y: auto; box-shadow: 0 10.2px 23.9px rgba(0, 0, 0, 0.32);">
+                <button type="button" class="set-menu-edit" style="display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 4px 0 10px; background: transparent; border: none; border-bottom: 1px solid ${palette.dialogBorder}; color: ${palette.title}; font-family: inherit; font-size: 13.3px; font-weight: 700; text-align: left; cursor: pointer;">
+                    <svg width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                    <span>${tr('edit')}</span>
+                </button>
+                <div class="set-menu-title" style="margin: 0 0 8px; color: ${palette.title}; font-size: 13.3px; font-weight: 700;">${/[а-яё]/i.test(tr('edit')) ? 'Вид' : 'View'}</div>
                 ${viewMenuHtml(store.viewOf(set))}
             </div>
         </div>`);
@@ -4800,6 +4875,13 @@ function catalog(container) {
 
         overlay.addEventListener('click', (e) => {
             if (e.target === overlay) closeViewMenu();
+        });
+
+        panel.querySelector('.set-menu-edit').addEventListener('click', () => {
+            closeViewMenu();
+            editing.add(set.id);
+            rememberForm(set.id, setAsText(set));
+            redrawEased(set.id, FOLD_OPEN);
         });
 
         viewWatch = {
@@ -7049,11 +7131,9 @@ function catalog(container) {
             // bubbles scrolled inside the set by then, and a long set no longer
             // stretched the list. A long set stands three rows tall now, and
             // opens from a chip after them -- see WORDS_ROWS.
-            const buttons = `<button class="set-edit-btn" aria-label="${tr('edit')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
-                            <svg class="set-edit-svg" width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-                        </button>
-                        <button class="set-view-btn" aria-label="${tr('viewOptions')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: ${viewFor === String(set.id) ? palette.softBg : 'transparent'}; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
-                            <svg width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            // (the mockup, the owner, 29 December 2026: one button of three dots, its menu holding Edit and then the view of the set)
+            const buttons = `<button class="set-view-btn" aria-label="${tr('viewOptions')}" style="display: inline-flex; align-items: center; justify-content: center; width: 27.3px; height: 27.3px; padding: 0; background: ${viewFor === String(set.id) ? palette.softBg : 'transparent'}; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer; transition: color 0.2s;">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.1"></circle><circle cx="12" cy="12" r="2.1"></circle><circle cx="19" cy="12" r="2.1"></circle></svg>
                         </button>`;
 
             // Which of the tiles on this card is the one that was left open.
@@ -7308,12 +7388,6 @@ function catalog(container) {
             card.querySelector('.set-view-btn').addEventListener('click', () => {
                 viewFor = String(set.id);
                 viewMenu(true);
-            });
-
-            card.querySelector('.set-edit-btn').addEventListener('click', () => {
-                editing.add(set.id);
-                rememberForm(set.id, setAsText(set));
-                redrawEased(set.id, FOLD_OPEN);
             });
         }
     }

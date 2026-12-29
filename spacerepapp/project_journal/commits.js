@@ -1,5 +1,29 @@
 window.COMMITS = [
  {
+  "hash": "dfcff73ac1eb1bcd58fe302468aea42769894740",
+  "short": "dfcff73",
+  "date": "2026-12-29T14:31:46+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет каталога: меню набора под тремя точками",
+  "body": "Вместо кнопок редактирования и настроек вида у набора одна кнопка с тремя",
+  "parents": [],
+  "files": 1,
+  "insertions": 15,
+  "deletions": 11
+ },
+ {
+  "hash": "645bf2d36437babaa10d490709a7b04c8c2dc52c",
+  "short": "645bf2d",
+  "date": "2026-12-29T14:29:10+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет каталога: подсказки на увеличенной карточке",
+  "body": "Клик по точкам открывает «Ваша история запоминания» со всеми видами точек,",
+  "parents": [],
+  "files": 1,
+  "insertions": 70,
+  "deletions": 0
+ },
+ {
   "hash": "fe60073664e3ede780f6b8defd96a2425b56ce61",
   "short": "fe60073",
   "date": "2026-12-29T14:14:17+05:00",
