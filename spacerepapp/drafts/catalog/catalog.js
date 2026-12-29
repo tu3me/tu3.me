@@ -2903,6 +2903,8 @@ function catalog(container) {
      */
     const WORD_CARD_W = 268;
     const WORD_CARD_H = 180;
+    // (the mockup, 18: the card with the word and its translation both on it)
+    const PEEK_H = 210;
 
     // The room round what is on the card (the owner, 19 December 2026: more of it; 16 at first), and between the
     // text and the marks under it (more of it too, the same day; 10 at first)
@@ -3046,6 +3048,45 @@ function catalog(container) {
         }
     }
 
+    /*
+     * The mockup, 11.5 (the owner, 29 December 2026): the card never comes over the words of its set -- it stands above them, over
+     * the progress bar, the title and whatever is higher, so that every sign among the words is seen and nothing has to wait for it.
+     * To fit there it is made lower, down to CARD_LEAST; a set too near the top of the screen is scrolled down first. Only a text
+     * too long for such a card makes it higher again, and then it covers words
+     */
+    const CARD_LEAST = 130;
+    const ABOVE_GAP = 6;
+    function standAbove(table, cardEl, box) {
+        const zoom = cardEl.getBoundingClientRect().width / cardEl.offsetWidth || 1;
+        const rest = table.offsetHeight - cardEl.offsetHeight;
+        const full = cardEl.offsetHeight;
+        const room = box.getBoundingClientRect().top / zoom - ABOVE_GAP * 2 - rest;
+        let height = Math.max(CARD_LEAST, Math.min(full, room));
+
+        // The text fitted again to the lower card, and the card grown where the text is too long even at its smallest
+        const faces = [...cardEl.querySelectorAll('.word-card-face')];
+        cardEl.style.height = `${height}px`;
+        faces.forEach((face) => {
+            const texts = [...face.querySelectorAll('.word-card-text')];
+            const marks = face.querySelector('.word-card-marks').offsetHeight;
+            const needs = () => texts.reduce((sum, one) => sum + one.offsetHeight, 0) + marks + WORD_CARD_GAP * texts.length + WORD_CARD_PAD * 2;
+            let size = WORD_CARD_TYPE;
+            texts.forEach((one) => { one.style.fontSize = `${size}px`; });
+            while (needs() > height && size > WORD_CARD_TYPE_LEAST) {
+                size -= 1;
+                texts.forEach((one) => { one.style.fontSize = `${size}px`; });
+            }
+            height = Math.max(height, needs());
+            cardEl.style.height = `${height}px`;
+        });
+
+        const short = (height + rest + ABOVE_GAP * 2) * zoom - box.getBoundingClientRect().top;
+        if (short > 0) window.scrollBy({ top: -short, behavior: 'instant' });
+        const at = table.getBoundingClientRect();
+        const move = Math.max(ABOVE_GAP * zoom - at.top, box.getBoundingClientRect().top - ABOVE_GAP * zoom - at.bottom);
+        table.style.translate = `0 ${move / zoom}px`;
+    }
+
     // The bubble of a set's word on the screen now -- the screen may have been drawn again since the card came out
     function bubbleOf(setId, order) {
         const box = container.querySelector(`.set-card[data-set-id="${setId}"] .set-words-bubbles`);
@@ -3095,7 +3136,41 @@ function catalog(container) {
         });
     };
 
-    function openWordCard(set, order) {
+    /*
+     * The mockup: two fingers sent sideways over a touchpad turn one card a push. The state is kept from card to card, or the long
+     * tail of one flick would run through them all. A next push is told by a pause, by a turn back, or by the run growing again after
+     * it has been dying down -- waiting for quiet alone, a second flick sent over the tail of the first turned nothing (the owner,
+     * 29 December 2026). The step is asked of the card open now: the events of a gesture may go on to the node it began on, long gone
+     */
+    const wheel = { run: 0, locked: false, last: 0, size: 0, sign: 0, turned: 0 };
+    function turnedByWheel(ev) {
+        ev.preventDefault();
+        const size = Math.abs(ev.deltaX);
+        if (size <= Math.abs(ev.deltaY)) return;
+
+        const now = performance.now();
+        const sign = Math.sign(ev.deltaX);
+        const fresh = now - wheel.last > 120 || sign !== wheel.sign
+            || (wheel.locked && now - wheel.turned > 250 && size > wheel.size * 1.5 + 4);
+        wheel.last = now;
+        wheel.size = size;
+        wheel.sign = sign;
+        if (fresh) {
+            wheel.locked = false;
+            wheel.run = 0;
+        }
+        if (wheel.locked) return;
+
+        wheel.run += ev.deltaX;
+        if (Math.abs(wheel.run) < 40 || !wordCard || !wordCard.step) return;
+        wheel.locked = true;
+        wheel.turned = now;
+        wheel.run = 0;
+        wordCard.step(sign);
+    }
+
+    // `swiped` -- this card has come in place of its neighbour by a swipe: { dir, place }
+    function openWordCard(set, order, swiped) {
         if (wordCard) return;
 
         const word = set.words[order];
@@ -3130,16 +3205,57 @@ function catalog(container) {
         const faces = [...overlay.querySelectorAll('.word-card-face')];
         const table = overlay.querySelector('.word-card-table');
 
-        faces.forEach(fitCardFace);
+        // The mockup, 18 (the owner, 29 December 2026): a card that asks nothing -- opened, it shows the word, its translation and the
+        // marks between them, and a press puts it back
+        const peek = !!document.documentElement.dataset.peek;
+        if (peek) {
+            cardEl.style.height = `${PEEK_H}px`;
+            faces[1].remove();
+            faces[0].insertAdjacentHTML('beforeend', `<span class="word-card-text word-card-second" style="display: block; max-width: 100%; font-size: ${WORD_CARD_TYPE}px; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; color: ${look.sub};">${speech.speakerHtml(word.translation, transLang, 'currentColor', CARD_SAY)}${word.translation ? escapeText(word.translation) : '—'}</span>`);
+            // (a word at stage 0 has no dots yet: a short faint line in their place keeps the word and its translation apart)
+            if (!(look.marks || []).length) {
+                const gap = faces[0].querySelector('.word-card-marks');
+                gap.style.alignItems = 'center';
+                gap.innerHTML = '<span class="word-card-rule" style="width: 48px; height: 2px; border-radius: 2px; background: currentColor; opacity: 0.22;"></span>';
+            }
+            const texts = [...faces[0].querySelectorAll('.word-card-text')];
+            let size = WORD_CARD_TYPE;
+            const tight = () => texts.reduce((sum, one) => sum + one.offsetHeight, 0) + faces[0].querySelector('.word-card-marks').offsetHeight + WORD_CARD_GAP * 2 > faces[0].clientHeight - WORD_CARD_PAD * 2;
+            texts.forEach((one) => { one.style.fontSize = `${size}px`; });
+            while (tight() && size > WORD_CARD_TYPE_LEAST) {
+                size -= 1;
+                texts.forEach((one) => { one.style.fontSize = `${size}px`; });
+            }
+            buttons.innerHTML = '';
+        } else faces.forEach(fitCardFace);
 
         // The mockup: a word whose timer is still running keeps its plate on the big card, in the same corner
         const plate = ((bubbleOf(set.id, order) || overlay).querySelector('.bubble-timer-badge'));
         if (plate) {
-            faces.forEach((face) => {
+            const copies = faces.map((face) => {
                 const copy = plate.cloneNode(true);
-                Object.assign(copy.style, { bottom: '-7px', right: '-3px', transform: 'scale(2)', zIndex: '1' });
+                Object.assign(copy.style, { bottom: '-4px', right: '-3px', transform: 'scale(2)', zIndex: '1', fontVariantNumeric: 'tabular-nums' });
                 face.append(copy);
+                return copy;
             });
+            // (and on the big one the time left runs as it goes, hours (only while there are any), minutes and seconds, the owner, 29 December 2026)
+            const due = spacedRepetitions.getWordProgress(word).nextRepetition;
+            if (due) {
+                const two = (n) => String(n).padStart(2, '0');
+                const run = () => {
+                    const left = Math.max(0, Math.ceil((due - Date.now()) / 1000));
+                    const hours = Math.floor(left / 3600), mins = Math.floor(left / 60) % 60;
+                    const text = (hours ? `${hours}:${two(mins)}` : mins) + `:${two(left % 60)}`;
+                    copies.forEach((copy) => { copy.textContent = text; });
+                };
+                run();
+                const ticking = setInterval(() => (overlay.isConnected ? run() : clearInterval(ticking)), 250);
+            }
+        }
+
+        // (and a word edged with dashes among the words is edged so on the big card too, the owner, 29 December 2026)
+        if ((bubbleOf(set.id, order) || overlay).querySelector(':scope > .chase-line')) {
+            faces.forEach((face) => face.insertAdjacentHTML('beforeend', '<span class="word-card-dashes" style="position: absolute; top: 5px; right: 5px; bottom: 5px; left: 5px; border: 3.5px dashed #4a3323; border-radius: 13px; pointer-events: none;"></span>'));
         }
 
         let turned = false;
@@ -3150,7 +3266,7 @@ function catalog(container) {
 
         // The mockup, 17 (the owner, 28 December 2026): once a word has any mark, right or wrong, it is no flash card any more but a quiz --
         // its translation to be picked from stage + 1 answers, never fewer than two nor more than six
-        const quiz = !!document.documentElement.dataset.quiz && (look.marks || []).length > 0;
+        const quiz = !peek && !!document.documentElement.dataset.quiz && (look.marks || []).length > 0;
         const choices = quiz ? quizChoices(set, word, Math.min(6, Math.max(2, (spacedRepetitions.getWordProgress(word).stage || 0) + 1))) : [];
         const asked = choices.length > 1;
         if (asked) {
@@ -3162,7 +3278,13 @@ function catalog(container) {
 
         // Out of the bubble, which the card has taken off the shelf while it is out
         const bubble = bubbleOf(set.id, order);
-        const from = still ? null : cardOnto(cardEl, bubble);
+        // (the mockup, 11.3: the card is given its place first, clear of the way of a sign making off -- see hunt.js)
+        // (one swiped in stands where the one before it stood, and is not lifted off the words: only the hole among them moves)
+        if (swiped) table.style.translate = swiped.place;
+        if (!swiped && !still && window.__cardPlace) window.__cardPlace(table);
+        if (!swiped && !still && window.__cardAnim === 5 && bubble) standAbove(table, cardEl, bubble.closest('.set-words-bubbles'));
+        const from = still || swiped ? null : cardOnto(cardEl, bubble);
+        if (swiped && !still) cardEl.animate([{ translate: `${swiped.dir * 80}px 0`, opacity: 0.2 }, { translate: '0 0', opacity: 1 }], { duration: 160, easing: 'ease-out' });
         if (bubble) bubble.style.visibility = 'hidden';
 
         /*
@@ -3172,10 +3294,10 @@ function catalog(container) {
          */
         const rustle = () => sfx.gust(0, 25, 0.012 + Math.random() * 0.006);
 
-        rustle();
+        if (!(window.__squeaks && window.__squeaks())) rustle();
         setTimeout(() => {
             if (!gone && sayWord) speech.say(word.original, lang, () => {}, false, Math.max(SOUND_LEAST, sayLevel));
-        }, still ? 0 : CARD_GROW);
+        }, still || swiped ? 0 : CARD_GROW);
 
         // The mockup (hiding signs): a card comes out of the words its own way, slipping down and flipping over
         const leafed = !!from && !!window.__leaf && window.__leaf(cardEl, from, wash, buttons);
@@ -3183,12 +3305,67 @@ function catalog(container) {
             cardEl.animate([{ transform: from }, { transform: 'none' }], { duration: CARD_GROW, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
             window.__dropButtons(cardEl, buttons, CARD_GROW);
         }
-        if (!leafed) wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 0 : CARD_GROW, easing: 'ease-out' });
-        setTimeout(() => { busy = false; }, still ? 0 : CARD_GROW);
+        if (!leafed) wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still || swiped ? 0 : CARD_GROW, easing: 'ease-out' });
+        setTimeout(() => { busy = false; }, still || swiped ? 0 : CARD_GROW);
+        if (swiped) busy = false;
+
+        /*
+         * The mockup (the owner, 29 December 2026): a swipe across the big card, or two fingers sent sideways over a touchpad,
+         * turns to the next word of the set (to the left) or the one before. Nothing is lifted or put down: the hole among the
+         * words moves along, and a sign it leaves bare is not slapped -- it slips under its card (see __passOver in hunt.js).
+         * Only the words on the screen: those folded away have no hole to show
+         */
+        const nudge = (dir) => cardEl.animate([{ translate: '0 0' }, { translate: `${-dir * 14}px 0` }, { translate: '0 0' }], { duration: 220, easing: 'ease-out' });
+        function step(dir) {
+            if (busy || gone) return;
+            const bubbles = [...container.querySelectorAll(`.set-card[data-set-id="${set.id}"] .set-words-bubbles .word-bubble-card`)];
+            let next = order + dir;
+            while (bubbles[next] && !bubbles[next].getBoundingClientRect().width) next += dir;
+            if (!bubbles[next] || !set.words[next]) { nudge(dir); return; }
+
+            gone = true;
+            document.removeEventListener('keydown', keys);
+            const place = table.style.translate;
+            overlay.remove();
+            const left = bubbleOf(set.id, order);
+            if (left) left.style.visibility = '';
+            if (bubble) bubble.style.visibility = '';
+            wordCard = null;
+            if (window.__passOver && left) window.__passOver(left.closest('.set-card'));
+            openWordCard(set, next, { dir: dir, place: place });
+        }
+
+        // The card follows the finger (or the mouse held down) and turns if carried far enough
+        let grip = null, dragged = false;
+        cardEl.style.touchAction = 'none';
+        cardEl.addEventListener('pointerdown', (ev) => { if (ev.button === 0) { grip = { x: ev.clientX, id: ev.pointerId }; dragged = false; } });
+        cardEl.addEventListener('pointermove', (ev) => {
+            if (!grip || busy || gone) return;
+            const by = ev.clientX - grip.x;
+            if (!dragged && Math.abs(by) < 8) return;
+            if (!dragged) { dragged = true; cardEl.setPointerCapture(grip.id); }
+            cardEl.style.translate = `${by / (cardEl.getBoundingClientRect().width / WORD_CARD_W)}px 0`;
+        });
+        const release = (ev) => {
+            if (!grip) return;
+            const by = ev.clientX - grip.x;
+            grip = null;
+            if (!dragged) return;
+            cardEl.style.translate = '';
+            if (ev.type === 'pointerup' && Math.abs(by) > 45) step(by < 0 ? 1 : -1);
+        };
+        cardEl.addEventListener('pointerup', release);
+        cardEl.addEventListener('pointercancel', release);
+        // (the click that ends a drag is no press on the card)
+        cardEl.addEventListener('click', (ev) => { if (dragged) { dragged = false; ev.stopImmediatePropagation(); } }, true);
+
+        wordCard.step = step;
+        overlay.addEventListener('wheel', turnedByWheel, { passive: false });
 
         function turn() {
             // (a quiz is not turned over: the answer is on the back)
             if (busy || asked) return;
+            if (peek) return putBack(false);
             rustle();
             turned = !turned;
             inner.style.transform = turned ? CARD_TURNED : '';
@@ -3199,7 +3376,7 @@ function catalog(container) {
             const speaker = e.target.closest('.say-all');
             if (!speaker) return turn();
 
-            const back = speaker.closest('.word-card-face') === faces[1];
+            const back = speaker.closest('.word-card-face') === faces[1] || !!speaker.closest('.word-card-second');
             const text = back ? word.translation : word.original;
             const sayLang = back ? transLang : lang;
 
@@ -3470,7 +3647,7 @@ function catalog(container) {
 
         const dunno = overlay.querySelector('.word-card-dunno');
         const know = overlay.querySelector('.word-card-know');
-        if (!asked) {
+        if (!asked && !peek) {
             pressDown(dunno, tones.dunnoEdge);
             pressDown(know, tones.knowEdge);
             dunno.addEventListener('click', () => answer(0));
@@ -3502,6 +3679,12 @@ function catalog(container) {
 
             if (e.key === 'Escape') {
                 if (!busy) putBack(false);
+            } else if (peek && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+                e.preventDefault();
+                step(e.key === 'ArrowRight' ? 1 : -1);
+            } else if (peek) {
+                if (e.key !== ' ' && e.key !== 'Enter') return;
+                putBack(false);
             } else if (asked) {
                 if (!/^[1-9]$/.test(e.key)) return;
                 pick(Number(e.key) - 1);
@@ -3536,6 +3719,9 @@ function catalog(container) {
 
             const target = bubbleOf(set.id, order);
             if (target) target.style.visibility = 'hidden';
+
+            // (one that was swiped to goes down quietly too: a sign left bare where it lay slips under it)
+            if (swiped && window.__passOver && target) window.__passOver(target.closest('.set-card'));
 
             const onto = still ? null : cardOnto(cardEl, target);
             const ms = still ? 0 : CARD_SHRINK;
@@ -5910,8 +6096,9 @@ function catalog(container) {
         crown: (c) => `<path d="M3 18.5 2 7l5.3 4.3L12 4l4.7 7.3L22 7l-1 11.5zM3.5 20h17v2h-17z" fill="${c}" />`,
         trophy: (c) => `<path d="M7 3h10v5.5a5 5 0 0 1-10 0zM10.5 13.4h3V17h2.6v2.6H7.9V17h2.6z" fill="${c}" /><path d="M7 5H4v2.2A3.2 3.2 0 0 0 7.2 10.4M17 5h3v2.2a3.2 3.2 0 0 1-3.2 3.2" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" />`,
         gem: (c) => `<path d="M6.3 3.5h11.4l4 5.4L12 21 2.3 8.9z" fill="${c}" />`,
-        // A key: a ring with a hole for the head, a shaft to the lower left and two teeth on it
-        key: (c) => `<path fill-rule="evenodd" d="M15.5 2.5a6 6 0 0 1 4.3 10.2 6 6 0 0 1-7 1.1L10.4 16.2l1.5 1.5-1.8 1.8-1.5-1.5-1.5 1.5 1.5 1.5-1.8 1.8L3.5 20.5l8.2-8.2A6 6 0 0 1 15.5 2.5zM16.3 6.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z" fill="${c}" />`,
+        // A key: a ring with a hole for the head, a shaft down from it and two teeth on it. Upright, so that the sign falls flat when it
+        // runs out of breath (the owner, 29 December 2026): drawn on the slant and turned
+        key: (c) => `<path fill-rule="evenodd" d="M15.5 2.5a6 6 0 0 1 4.3 10.2 6 6 0 0 1-7 1.1L10.4 16.2l1.5 1.5-1.8 1.8-1.5-1.5-1.5 1.5 1.5 1.5-1.8 1.8L3.5 20.5l8.2-8.2A6 6 0 0 1 15.5 2.5zM16.3 6.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z" transform="rotate(-45 12 12)" fill="${c}" />`,
         // A game that is locked, as simply as can be: its tile (a rounded square) with a lock in it -- a hint that the bar is to be filled up to here to open the game
         locked: (c) => `<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.2" fill="none" stroke="${c}" stroke-width="2.4" /><rect x="7.6" y="11.4" width="8.8" height="6.4" rx="1.5" fill="${c}" /><path d="M9.5 11.4V9.8a2.5 2.5 0 0 1 5 0v1.6" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" />`,
         heart: (c) => `<path d="M12 21.2s-7.6-4.7-9.4-9.4C1.4 8.4 3.6 4.6 7.3 4.6c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.7 0 5.9 3.8 4.7 7.2-1.8 4.7-9.4 9.4-9.4 9.4z" fill="${c}" />`

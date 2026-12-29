@@ -133,6 +133,7 @@
     // `brief` is what is seen just after a run: it does not put its head out, only its edge flickers there -- it has only just got away
     // `keen` is a look towards a curious sound: 'sniff' is longer and further out; 'glance' is one quick look and gone
     const peep = (peeker, card, from, brief, keen) => {
+        if (winded(peeker.closest('.set-card'), peeker.dataset.kind)) return;
         const mates = [...card.parentElement.querySelectorAll(':scope > .sign-peek')].filter((el) => el.dataset.card === peeker.dataset.card);
         const names = mates.length > 1 ? ['top', 'bottom'] : ['top', 'bottom', 'left', 'right'];
         peeker.__side = from || names[Math.floor(Math.random() * names.length)];
@@ -171,6 +172,13 @@
             { transform: shift(reach, side.turn), offset: 1 - fall },
             { transform: shift(side.hid, side.turn) }
         ], { duration: long, easing: 'ease-in-out' });
+    };
+
+    // (18: one that has been run and has not rested since lies low -- it neither looks out nor moves house of its own accord (the owner,
+    // 29 December 2026). `runs` and `ranAt` are the chase's, further down)
+    const winded = (set, kind) => {
+        const key = set && titleOf(set) + ':' + kind;
+        return !!root.dataset.peek && runs.has(key) && performance.now() - ranAt.get(key) < REST;
     };
 
     // When the reader last pressed anything: the signs keep still under their cards for a while after it, and while a card is open
@@ -324,10 +332,29 @@
     // small). One that moves house of its own accord slips in without a knock
     const hop = (card) => card.animate([{ translate: '0 0' }, { translate: '0 -8px', offset: 0.35 }, { translate: '0 3px', offset: 0.7 }, { translate: '0 0' }], { duration: 240, easing: 'ease-out' });
 
+    // The cards a sign would rather run to, of those it can: a new word before one due for a repeat, that before one still waiting for its
+    // time, and any of them before one the person has just opened (the owner, 29 December 2026)
+    const opened = new Set();
+    const rank = (set, el) => {
+        const title = titleOf(set);
+        const word = wordOf(el);
+        const data = typeof store !== 'undefined' && store.sets().find((one) => String(one.id) === set.dataset.setId);
+        const found = data && (data.words || []).find((one) => one.original === word);
+        const progress = found && spacedRepetitions.getWordProgress(found);
+        const state = !progress ? 1 : !progress.stage ? 0 : Date.now() >= progress.nextRepetition ? 1 : 2;
+        return state + (opened.has(title + ':' + word) ? 3 : 0);
+    };
+    const preferred = (set, list) => {
+        const ranks = list.map(({ el }) => rank(set, el));
+        const least = Math.min(...ranks);
+        return list.filter((_, n) => ranks[n] === least);
+    };
+
     // To a neighbour in the same row, of its own accord: out from under its card, a flicker through the gap and in under the other
     const scamper = (set, peeker, from) => {
         const title = titleOf(set);
         const kind = peeker.dataset.kind;
+        if (winded(set, kind)) return false;
         const cards = cardsOf(set);
         const row = cards.map((el, i) => ({ el, i })).filter(({ el }) => shown(el) && el.offsetTop === from.offsetTop);
         const here = row.findIndex(({ el }) => el === from);
@@ -335,7 +362,7 @@
         // A card with no sign behind it first; with more signs than cards to spare, two may share one for a while
         const beside = [row[here - 1], row[here + 1]].filter(Boolean).filter((one) => !(chasing() && timed(one.el)));
         const free = beside.filter((one) => !taken.has(one.i));
-        const near = free.length ? free : beside;
+        const near = preferred(set, free.length ? free : beside);
         if (!near.length) return false;
         const to = near[Math.floor(Math.random() * near.length)];
         flying.add(title + ':' + kind);
@@ -468,7 +495,7 @@
                 ], { duration: long, easing: 'linear' });
             }
             // (no squeak from one that does not stop to be frightened)
-            if (long && typeof sfx !== 'undefined') sfx.note(kind === 'start' ? 30 : 60, 900, kind === 'start' ? 1900 : 1650, kind === 'shake' ? 0.11 : 0.07, 0.055, 'sine');
+            if (long && window.__cardAnim !== 4 && typeof sfx !== 'undefined') sfx.note(kind === 'start' ? 30 : 60, 900, kind === 'start' ? 1900 : 1650, kind === 'shake' ? 0.11 : 0.07, 0.055, 'sine');
         }, DIP * 0.6);
         // Under the cards again for the dash
         setTimeout(() => { under.el.style.zIndex = '-1000'; }, DIP * 0.6 + long);
@@ -598,20 +625,43 @@
         const taken = new Set(where.get(title).values());
         const open = near.filter(({ el }) => !timed(el));
         const shut = near.filter(({ el }) => timed(el)).sort(() => Math.random() - 0.5);
-        const pool = open.filter(({ i }) => !taken.has(i)).length ? open.filter(({ i }) => !taken.has(i)) : open;
+        const pool = preferred(set, open.filter(({ i }) => !taken.has(i)).length ? open.filter(({ i }) => !taken.has(i)) : open);
         const to = toward || pool[Math.floor(Math.random() * pool.length)];
+        // (11.3: where it is making for is part of the way the card keeps clear of)
+        if (to) spots.push(to.el);
         // With somewhere to go it sometimes tries a dashed card first; with nowhere, it flings itself at up to three of them
         const bumps = toward ? [] : to ? (Math.random() < 0.5 ? shut.slice(0, 1) : []) : shut.slice(0, 3);
+        bumps.forEach(({ el }) => spots.push(el));
+        // (18: each run in a row is slower than the last)
+        const slow = 1 + 0.6 * Math.max(0, (runs.get(title + ':' + kind) || 1) - 1);
         flying.add(title + ':' + kind);
         const under = hidden(set, card, kind, bared);
         const home = [under.x, under.y];
         let here = home;
         const go = (spot, ms, easing) => {
-            const run = under.el.animate([{ translate: `${here[0]}px ${here[1]}px` }, { translate: `${spot[0]}px ${spot[1]}px` }], { duration: ms, easing, fill: 'forwards' });
+            let frames = [{ translate: `${here[0]}px ${here[1]}px` }, { translate: `${spot[0]}px ${spot[1]}px` }];
+            // (18, tired: it does not run straight -- it weaves from side to side, leaning, and drags on between one stumble and the next)
+            if (slow > 1) {
+                const [fx, fy] = here;
+                const length = Math.hypot(spot[0] - fx, spot[1] - fy) || 1;
+                const side = [-(spot[1] - fy) / length, (spot[0] - fx) / length];
+                const wide = 2.6 * slow;
+                frames = Array.from({ length: 25 }, (_, i) => {
+                    const t = i / 24;
+                    const along = t - 0.8 * Math.sin(Math.PI * 4 * t) / (Math.PI * 4);
+                    const off = Math.sin(Math.PI * 5 * t) * Math.sin(Math.PI * t) * wide;
+                    return { translate: `${fx + (spot[0] - fx) * along + side[0] * off}px ${fy + (spot[1] - fy) * along + side[1] * off}px`, rotate: `${Math.sin(Math.PI * 5 * t) * Math.sin(Math.PI * t) * 7 * slow}deg` };
+                });
+                easing = 'linear';
+            }
+            const run = under.el.animate(frames, { duration: ms, easing, fill: 'forwards' });
             here = spot;
             return run.finished;
         };
         const startled = fright(set, under);
+        // (11.4: the card stepped aside goes on as the one the sign is running under starts its hop)
+        let landed = null;
+        if (to) hops.push(new Promise((done) => { landed = done; }));
         setTimeout(async () => {
             under.el.style.zIndex = '40';
             for (const { el } of bumps) {
@@ -619,16 +669,16 @@
                 const dx = el.offsetLeft + el.offsetWidth / 2 - (home[0] + SIZE / 2);
                 const dy = el.offsetTop + el.offsetHeight / 2 - (home[1] + SIZE / 2);
                 const t = Math.max(0.15, 1 - Math.min((el.offsetWidth / 2 + SIZE / 3) / (Math.abs(dx) || 1), (el.offsetHeight / 2 + SIZE / 3) / (Math.abs(dy) || 1)));
-                await go([home[0] + dx * t, home[1] + dy * t], 190, 'cubic-bezier(0.5, 0, 0.9, 0.6)');
+                await go([home[0] + dx * t, home[1] + dy * t], 190 * slow, 'cubic-bezier(0.5, 0, 0.9, 0.6)');
                 if (typeof sfx !== 'undefined') sfx.note(0, 260, 110, 0.09, 0.05, 'square');
                 el.animate([{ translate: '0 0' }, { translate: `${Math.sign(dx) * 3}px ${Math.sign(dy) * 3}px` }, { translate: '0 0' }], { duration: 180 });
                 under.el.firstElementChild.animate([{ transform: 'scale(1.4, 0.6)' }, { transform: 'rotate(-25deg)', offset: 0.5 }, { transform: 'none' }], { duration: 260 });
-                await go(home, 170, 'ease-out');
+                await go(home, 170 * slow, 'ease-out');
             }
             if (to) {
                 under.el.style.zIndex = String((parseInt(to.el.style.zIndex, 10) || 0) - 1);
-                setTimeout(() => hop(to.el), 250);
-                await go([to.el.offsetLeft + (to.el.offsetWidth - SIZE) / 2, to.el.offsetTop + (to.el.offsetHeight - SIZE) / 2], 300, 'cubic-bezier(0.5, 0, 0.9, 0.6)');
+                setTimeout(() => { hop(to.el); landed(); }, 250 * slow);
+                await go([to.el.offsetLeft + (to.el.offsetWidth - SIZE) / 2, to.el.offsetTop + (to.el.offsetHeight - SIZE) / 2], 300 * slow, 'cubic-bezier(0.5, 0, 0.9, 0.6)');
                 under.el.remove();
                 settle(set, title, kind, to.i, 4000);
                 return;
@@ -668,8 +718,11 @@
     // The card has come back with a timer: it rises a little, slaps down on the signs, and turns over with them on its face
     const slap = async (card, entries, sitters) => {
         entries.forEach((entry) => { entry.face = 'turning'; });
+        // (18: one that stopped because it could run no more is seen lying there for a moment before the card comes down on it)
         sitters.forEach((sitter) => {
             sitter.style.zIndex = '-1000';
+            // (18: one lying on its side stays as it lies, under the card coming down on it)
+            if (sitter.hasAttribute('data-tired')) return;
             sitter.firstElementChild.getAnimations().forEach((old) => old.cancel());
             sitter.firstElementChild.animate([{ transform: 'none' }, { transform: 'none', offset: 0.7 }, { transform: 'scale(1.8, 0.15)' }], { duration: 300, fill: 'forwards' });
         });
@@ -687,6 +740,19 @@
         card.animate([{ rotate: '1 0 0 -90deg' }, { rotate: '1 0 0 0deg' }], { duration: 210, easing: 'ease-out' });
         sync();
     };
+    // (cards turned through by a swipe slap nothing: a sign left out in the open slips under its card, as under one put back with no timer)
+    window.__passOver = (set) => {
+        if (!set) return;
+        const title = titleOf(set);
+        const cards = cardsOf(set);
+        [...stranded.entries()].forEach(([key, entry]) => {
+            if (entry.title !== title || entry.face) return;
+            const card = cards.find((el) => entry.word && wordOf(el) === entry.word) || cards[entry.index];
+            stranded.delete(key);
+            if (card && where.has(title)) where.get(title).set(entry.kind, cards.indexOf(card));
+        });
+        sync();
+    };
     // What the stranded signs of a set look like now; hands back the cards they are on
     const holdStranded = (set, title, box, cards, wanted) => {
         const on = new Map();
@@ -697,7 +763,7 @@
             const card = cards.find((el) => entry.word && wordOf(el) === entry.word) || cards[entry.index];
             if (!shown(card)) return;
             // Back without a timer (a mistake, or put away by a press beside it): no slap, the sign hides under it as before
-            if (!entry.face && !timed(card) && !busy() && (entry.away || performance.now() - entry.since > 1500) && card.style.visibility !== 'hidden') {
+            if (!entry.face && !entry.tired && !timed(card) && !busy() && (entry.away || performance.now() - entry.since > 1500) && card.style.visibility !== 'hidden') {
                 stranded.delete(title + ':' + kind);
                 if (where.has(title)) where.get(title).set(kind, cards.indexOf(card));
                 return;
@@ -725,6 +791,7 @@
                     one.className = 'sign-run sign-under sign-sit';
                     one.dataset.kind = entry.kind;
                     one.innerHTML = sign(entry.kind, SIZE);
+                    if (entry.tired) one.setAttribute('data-tired', '');
                     box.append(one);
                 }
                 const translate = `${card.offsetLeft + (card.offsetWidth - SIZE) / 2 + beside(n, entries.length)}px ${card.offsetTop + (card.offsetHeight - SIZE) / 2}px`;
@@ -825,8 +892,17 @@
     let leaf = null;
     // Where the signs making off from the pressed card are seen: that card, and what each makes for
     let spots = [];
+    let sent = [];
+    let hops = [];
     // The card last pressed, and a copy of it laid over the page exactly where it is
     let pressedCard = null;
+    // (five for the trying of it, 29 December 2026; the owner means to raise it)
+    const RUNS = 5;
+    // (how long one that can run no more takes to be down: sign-end below; it starts already in mid-breath, or there is a still moment first)
+    const FALL = 2450;
+    const REST = 10000;
+    const ranAt = new Map();
+    const runs = new Map();
     const twin = (card) => {
         if (!card || !card.isConnected) return null;
         const z = zoom();
@@ -857,13 +933,14 @@
     // sign: a sign making off is seen through the veil well enough, and held back the veil left the big card on a bright page
     const DIM = 220;
     const dimAt = (wash, arrives) => wash.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DIM, delay: Math.max(0, arrives - DIM), easing: 'ease-in-out', fill: 'backwards' });
-    const flip = (cardEl, wash, buttons, [dx, dy, sx, sy], gone, slow) => {
+    const flip = (cardEl, wash, buttons, [dx, dy, sx, sy], gone, slow, aside) => {
         const inOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
         // The flip takes the middle of the way; edge on exactly half way through it, where it comes round from the other edge
         const FROM = 0.08;
         const TO = 0.82;
         const long = slow ? SLOW : FLIP;
-        const drop = slow ? DEEP : DROP;
+        // (under 11.4 a card with no sign behind it goes over the top, the way one with a sign does)
+        const drop = slow ? DEEP : aside ? 0 : window.__cardAnim === 4 ? -DROP : DROP;
         const frame = (p, angle, seen) => {
             // With a sign, the card first only slips away down, and sets off for the middle well into the move
             const e = inOut(slow ? Math.max(0, (p - 0.42) / 0.58) : p);
@@ -876,7 +953,9 @@
             const tall = sy + (1 - sy) * part;
             const pose = (tx, ty, kx, ky) => `perspective(900px) translate(${tx}px, ${ty}px) rotateX(${angle}deg) scale(${kx}, ${ky})`;
             // `twin` is the same pose for the copy of the bubble, which starts where the bubble is and at its size
-            return { offset: p, card: { offset: p, opacity: seen, transform: pose(x, y, wide, tall) }, twin: pose(x - dx, y - dy, wide / sx, tall / sy) };
+            // (11.4: the copy was made where the card lay, and has been moved from there)
+            const [hx, hy] = aside ? aside.home : [dx, dy];
+            return { offset: p, card: { offset: p, opacity: seen, transform: pose(x, y, wide, tall) }, twin: pose(x - hx, y - hy, wide / sx, tall / sy) };
         };
         const turned = (p) => {
             const q = Math.min(1, Math.max(0, (p - FROM) / (TO - FROM)));
@@ -888,7 +967,7 @@
         const after = [frame(half, 90, 1), ...times.filter((p) => p > half).map((p) => frame(p, 180 - turned(p), 1))];
         // Until it is edge on, what is seen is the card as it lay among the words, its words in their own size; it is changed for the big one
         // at the very moment neither can be read. Without the copy the big card's words showed at once, shrunk: a jump of the text
-        const copy = twin(pressedCard);
+        const copy = aside ? aside.copy : twin(pressedCard);
         cardEl.animate([...(copy ? before : before.map((f) => ({ ...f, card: { ...f.card, opacity: 1 } }))), ...after].map((f) => f.card), { duration: long });
         if (copy) {
             copy.animate(before.map((f) => ({ offset: f.offset / half, transform: f.twin })), { duration: long * half, fill: 'forwards' })
@@ -1074,6 +1153,81 @@
         return true;
     };
 
+    // The option 11.3 (the owner, 29 December 2026): the card flies as fast as ever, but to a place of its own -- the middle when no sign
+    // is making off, and otherwise the nearest to the middle where it lies over no part of the sign's way, from where it sets off to
+    // where it is making for
+    const CLEAR = 10;
+    window.__cardPlace = (table) => {
+        if (window.__cardAnim !== 3 || !leaf) return;
+        const boxes = spots.filter((el) => el && el.isConnected).map((el) => el.getBoundingClientRect());
+        if (!boxes.length) return;
+        const middles = boxes.map((r) => [r.left + r.width / 2, r.top + r.height / 2]);
+        // The way as points: every place itself, and the straight lines between it and the one the sign starts from
+        const way = [];
+        boxes.forEach((r) => way.push([r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]));
+        middles.slice(1).forEach(([x, y]) => {
+            for (let i = 0; i <= 12; i++) way.push([middles[0][0] + (x - middles[0][0]) * i / 12, middles[0][1] + (y - middles[0][1]) * i / 12]);
+        });
+        const big = table.getBoundingClientRect();
+        const zoom = big.width / table.offsetWidth || 1;
+        const steps = (least, most) => {
+            const all = [0];
+            for (let v = 12; v <= Math.max(-least, most); v += 12) {
+                if (v <= most) all.push(v);
+                if (-v >= least) all.push(-v);
+            }
+            return all;
+        };
+        const across = steps(8 - big.left, document.documentElement.clientWidth - 8 - big.right);
+        const down = steps(8 - big.top, window.innerHeight - 8 - big.bottom);
+        let best = null;
+        across.forEach((x) => down.forEach((y) => {
+            const over = way.filter(([px, py]) => px > big.left + x - CLEAR && px < big.right + x + CLEAR && py > big.top + y - CLEAR && py < big.bottom + y + CLEAR).length;
+            const score = over * 1e5 + Math.hypot(x, y);
+            if (!best || score < best.score) best = { x, y, score };
+        }));
+        table.style.translate = `${best.x / zoom}px ${best.y / zoom}px`;
+    };
+
+    /*
+     * The option 11.4 (the owner, 29 December 2026): the flip of 11.1, but with a sign behind it the card first only steps up,
+     * as small as it lay, and stands there while the sign plays its part; only then does it turn over and grow
+     */
+    const STEP = 170;
+    const stepAside = (cardEl, wash, buttons, [dx, dy, sx, sy], gone) => {
+        const copy = twin(pressedCard);
+        if (!copy) return flip(cardEl, wash, buttons, [dx, dy, sx, sy], gone, false);
+        // (always up: stepping now up and now down, by where the sign was making for, looked unsettled -- the owner, 29 December 2026)
+        const by = -(pressedCard.getBoundingClientRect().height / zoom() + 10);
+        const pose = (ty) => `perspective(900px) translate(0px, ${ty}px) rotateX(0deg) scale(1, 1)`;
+        copy.animate([{ transform: pose(0) }, { transform: pose(by) }], { duration: STEP, easing: 'ease-out', fill: 'forwards' });
+        // (the squeak of one found out, at every lift and the only sound of it: left to the sign's fright it came only some of the
+        // times, and over the rustle of the card -- the owner, 29 December 2026)
+        if (typeof sfx !== 'undefined') sfx.note(60, 900, 1650, 0.11, 0.07, 'sine');
+        const unseen = [cardEl, buttons];
+        unseen.forEach((el) => { el.style.opacity = '0'; el.style.pointerEvents = 'none'; });
+        wash.style.opacity = '0';
+        // (a running sign: on as the card it runs under starts to hop -- the owner, 29 December 2026; one making for
+        // the bar, as soon as it is there. One that does not run, too tired, takes its time to fall, and that is `gone`)
+        // (only the signs this press has sent running: others move house of their own accord, and are not waited for)
+        const mine = sent.filter((key) => flying.has(key));
+        const arrived = () => new Promise((resolve) => {
+            const from = performance.now();
+            const look = () => (mine.some((key) => flying.has(key)) && performance.now() - from < 5000 ? setTimeout(look, 30) : resolve());
+            look();
+        });
+        (hops.length ? Promise.all(hops) : mine.length ? arrived() : gone).then(() => {
+            unseen.forEach((el) => { el.style.opacity = ''; el.style.pointerEvents = ''; });
+            wash.style.opacity = '';
+            if (!cardEl.isConnected) { copy.remove(); return; }
+            flip(cardEl, wash, buttons, [dx, dy + by, sx, sy], null, false, { copy, home: [dx, dy] });
+        });
+        return true;
+    };
+
+    // (11.4, a card about to be lifted off a sign: it makes no sound of its own, the sign's squeak is it)
+    window.__squeaks = () => window.__cardAnim === 4 && !!leaf;
+
     window.__leaf = (cardEl, from, wash, buttons) => {
         const numbers = (on() || window.__cardAnim === 2) && /translate\(([^p]+)px, ([^p]+)px\) scale\(([^,]+), ([^)]+)\)/.exec(from);
         if (!numbers) return false;
@@ -1089,6 +1243,9 @@
         const covered = !!gone && spots.some(hides);
         const values = numbers.slice(1).map(Number);
         if (window.__cardAnim === 2) return smallFlight(cardEl, wash, buttons, values, gone);
+        if (window.__cardAnim === 4 && gone) return stepAside(cardEl, wash, buttons, values, gone);
+        // (11.5 stands clear of the words: it waits for nothing and makes no dip or turn, it just goes up and grows, the app's own way)
+        if (window.__cardAnim === 5) return false;
         if (covered && gone.bar) return holdBack(cardEl, wash, buttons, values, gone);
         return flip(cardEl, wash, buttons, values, gone, covered);
     };
@@ -1111,15 +1268,50 @@
         pressedCard = card;
         if (!on()) return;
         const title = titleOf(set);
+        opened.add(title + ':' + wordOf(card));
         const cards = cardsOf(set);
         const index = cards.indexOf(card);
         // Every sign behind this card (two may share one for a while)
-        const found = [...(where.get(title) || [])].filter(([kind, place]) => place === index && !flying.has(title + ':' + kind));
+        let found = [...(where.get(title) || [])].filter(([kind, place]) => place === index && !flying.has(title + ':' + kind));
+        // (18: every sign has a count of its own, of the cards opened in a row with it behind them. Each time it runs slower; a press on
+        // any other card gives it time to rest, and it is fast again. Past RUNS runs it is too tired for another: it stays, and the card
+        // coming back slaps it)
+        if (root.dataset.peek) {
+            const under = new Set(found.map(([kind]) => title + ':' + kind));
+            [...runs.keys()].forEach((key) => { if (!under.has(key) && !flying.has(key)) runs.delete(key); });
+            // (left in peace under its card for REST, it has got its breath back too, and the chase starts over)
+            under.forEach((key) => {
+                const now = performance.now();
+                if (now - (ranAt.get(key) || 0) > REST) runs.delete(key);
+                ranAt.set(key, now);
+                runs.set(key, (runs.get(key) || 0) + 1);
+            });
+            const spent = found.filter(([kind]) => runs.get(title + ':' + kind) > RUNS);
+            spent.forEach(([kind]) => {
+                const peeker = set.querySelector(`.sign-peek[data-kind="${kind}"]`);
+                if (peeker) { clearTimeout(peeker.__timer); peeker.remove(); }
+                where.get(title).delete(kind);
+                runs.delete(title + ':' + kind);
+                stranded.set(title + ':' + kind, { title, kind, word: wordOf(card), index, away: false, face: false, tired: true, since: performance.now() });
+            });
+            found = found.filter((one) => !spent.includes(one));
+            // (at once, not at the next tick: the panting starts as the card is lifted off it)
+            if (spent.length) {
+                sent = [];
+                setTimeout(sync, 0);
+                // (where the big card would lie over that place, it hangs back until the sign is down -- see holdBack)
+                spots = [card];
+                leaf = Object.assign(new Promise((done) => setTimeout(done, FALL)), { bar: true });
+                setTimeout(() => { leaf = null; }, 0);
+            }
+        }
         if (!found.length) return;
         const tops = [...new Set(cards.filter(shown).map((el) => el.offsetTop))].sort((a, b) => a - b);
         const row = tops.indexOf(card.offsetTop);
         const above = row > 0 ? cards.map((el, i) => ({ el, i })).filter(({ el }) => shown(el) && el.offsetTop === tops[row - 1]) : [];
         const taken = new Set(where.get(title).values());
+        sent = found.map(([kind]) => title + ':' + kind);
+        hops = [];
         // The card falls away and bares who is behind it
         const toTheBar = [];
         spots = [card];
@@ -1130,14 +1322,14 @@
             if (peeker) { clearTimeout(peeker.__timer); peeker.remove(); }
             // In the top row, under the chase, it first works its way along the row, a card a press, to the one nearest its place in the
             // bar, so as not to run in the open past cards it could have gone under (the owner, 28 December 2026)
-            const closer = row <= 0 && chasing() && !loose(kind) ? closerTo(set, cards, card, set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]) : null;
+            const closer = row <= 0 && chasing() && !loose(kind) && !root.dataset.peek ? closerTo(set, cards, card, set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]) : null;
             if (closer) {
                 spots.push(closer.el);
                 chaseAway(set, title, kind, card, cards, bared, closer);
                 return;
             }
             // (the letter and the day have no place in the bar: they stay among the words, whatever the row)
-            if (row <= 0 && !loose(kind)) {
+            if (row <= 0 && !loose(kind) && !root.dataset.peek) {
                 // From the first row it is the bar it makes for: seen behind the sunk card, then up it goes
                 flying.add(title + ':' + kind);
                 spots.push(set.querySelectorAll('.set-progress-step')[window.__barIcons[kind] - 1]);
@@ -1174,6 +1366,7 @@
         window.__letterRead = false;
         window.__letterKept = false;
         window.__dayFound = false;
+        runs.clear();
         window.__barReturned.clear();
     };
     window.__huntSync = sync;
@@ -1354,6 +1547,25 @@
         .sign-run:not(:empty) { filter: ${OUTLINE}; }
         .sign-face { position: absolute; inset: -0.4px; z-index: 4; display: flex; align-items: center; justify-content: center; gap: ${FACE_GAP}px; background: var(--bubble); clip-path: var(--bubble-edge); }
         .sign-face > svg { display: block; filter: ${OUTLINE}; }
+        .sign-sit[data-tired] > svg { transform-origin: 50% 90%; animation: sign-end 2.6s -0.15s both; }
+        /* It stands panting hard, takes a step, totters and keels over backwards, and does not get up. It turns about its feet
+           (50% 90%), so lying down its middle is 40% to the side of them: the step is that long, and it comes to lie in the
+           very middle of the place the card will cover (the owner, 29 December 2026) */
+        @keyframes sign-end {
+            0% { transform: scale(1, 1); }
+            8% { transform: scale(1.22, 0.74); }
+            18% { transform: scale(0.9, 1.2); }
+            28% { transform: scale(1.22, 0.74); }
+            38% { transform: scale(0.9, 1.2); }
+            48% { transform: scale(1.22, 0.74); }
+            56% { transform: scale(1, 1); animation-timing-function: ease-out; }
+            64% { transform: translate(20%, -22%) rotate(10deg); animation-timing-function: ease-in; }
+            71% { transform: translate(40%, 0) rotate(0); animation-timing-function: ease-in-out; }
+            77% { transform: translate(40%, 0) rotate(14deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
+            91% { transform: translate(40%, -40%) rotate(-92deg); animation-timing-function: ease-out; }
+            95% { transform: translate(40%, -56%) rotate(-80deg); animation-timing-function: ease-in; }
+            100% { transform: translate(40%, -40%) rotate(-90deg); }
+        }
         .word-bubble-card:has(> .sign-face) > .bubble-timer-badge { visibility: hidden; }
         .word-bubble-card:has(> .sign-face) > .chase-line { z-index: 5; }`;
     document.documentElement.append(style);
