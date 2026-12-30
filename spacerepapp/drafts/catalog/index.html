@@ -179,11 +179,12 @@
             // 21 the layout of the words beside the ring (2 to 4: the answers of the day large, the name of the day under the ring, over
             // it, or not at all)
             if ([2, 3, 4].includes(window.__asked.get('21'))) document.documentElement.dataset.ringtext = String(window.__asked.get('21'));
-            // 20 Цели дня (0 off; 1-5 the variants 20.1-20.5, see calendar.js): while no game is unlocked the card of the day is a list of
-            // three goals. 1 is the bars with long German words, to try them on; 2 the ring, 3 the bars, 4 a plate, 5 a list on a plate
+            // 20 Цели дня (0 off; 1-6 the variants 20.1-20.6, see calendar.js): while no game is unlocked the card of the day is a list of
+            // three goals. 1 is the bars with long German words, to try them on; 2 the ring, 3 the bars, 4 a plate, 5 a list on a plate,
+            // 6 the ring's layout with a sign that calls to begin in its place
             window.__setGoals = (value) => {
                 const data = document.documentElement.dataset;
-                if (value >= 1 && value <= 5) data.findgame = '1';
+                if (value >= 1 && value <= 6) data.findgame = '1';
                 else delete data.findgame;
                 if (value === 1) data.goalsalt = '1';
                 else delete data.goalsalt;
@@ -2062,8 +2063,8 @@
             const ONE = { id: '21.6', name: 'Счётчики в одной плашке', at: window.__asked.get('21.6') === 2 ? 1 : 0 };
             // 21.5 (value 2 = on): the counters beside the ring stand without their plates
             const BARE = { id: '21.5', name: 'Счётчики без плашек', at: window.__asked.get('21.5') === 2 ? 1 : 0 };
-            const FINDGAME = { id: '20', name: 'Цели дня', values: ['полоска, длинные слова', 'кольцо из 3 частей', 'полоска из 3 частей', 'плашка, заголовок слева', 'список в плашке'],
-                at: [1, 2, 3, 4, 5].includes(window.__asked.get('20')) ? window.__asked.get('20') - 1 : 1, on: [1, 2, 3, 4, 5].includes(window.__asked.get('20')) };
+            const FINDGAME = { id: '20', name: 'Цели дня', values: ['полоска, длинные слова', 'кольцо из 3 частей', 'полоска из 3 частей', 'плашка, заголовок слева', 'список в плашке', 'знак «Начнём!»'],
+                at: [1, 2, 3, 4, 5, 6].includes(window.__asked.get('20')) ? window.__asked.get('20') - 1 : 1, on: [1, 2, 3, 4, 5, 6].includes(window.__asked.get('20')) };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Наибольший размер шрифта' };
             const COLOUR = { id: '5.2', name: 'Цвет' };

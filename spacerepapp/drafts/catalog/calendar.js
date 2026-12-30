@@ -1114,7 +1114,7 @@ function calendar() {
                 [ACCENT, ru ? 'Получить календарь' : 'Get the calendar', ['ddmd', 'dddd', 'dgnn', 'nnnn'].map((week, y) => [...week].map((day, x) => `<rect x="${1.25 + x * 5.6}" y="${1.25 + y * 5.6}" width="4.7" height="4.7" rx="1.2" stroke="none" fill="${{ d: FACE.done, m: '#ef6f5a', g: FACE.gold, n: '#7890a6' }[day]}"></rect>`).join('')).join('')],
                 [FACE.done, ru ? 'Найти трекер повторений' : 'Find the review tracker', Array.from({ length: 10 }, (_, i) => `<circle cx="${(12 + 9.9 * Math.sin(i * Math.PI / 5)).toFixed(2)}" cy="${(12 - 9.9 * Math.cos(i * Math.PI / 5)).toFixed(2)}" r="2.3" class="goal-dot" fill="#7890a6" stroke="none"></circle>`).join('') + `<rect x="7.2" y="8.4" width="9.6" height="7.2" rx="1.8" fill="${FACE.gold}" stroke="none"></rect>`],
             ];
-            // (the number of tasks done, the option 20.2, marks the first of them; a press on a row marks or unmarks it)
+            // (the number of tasks done, the option 20.2, marks the first of them; a press on a row does nothing)
             const ticked = window.__goals || (window.__goals = new Set(Array.from({ length: Number(document.documentElement.dataset.goalsdone) || 0 }, (_, i) => i)));
             // (the icon stands before its words, the owner, 30 December 2026; a task done is struck through, with a green tick at its end)
             const tick = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${FACE.done}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.8 4.8L19.5 7"></path></svg>`;
@@ -1131,23 +1131,9 @@ function calendar() {
             const count = (n) => `${n}/${goals.length}`;
             if (!window.__goalsHeard) {
                 window.__goalsHeard = true;
+                // (a task is done by doing it: a press on it does nothing, and goes no further to the card under it)
                 document.addEventListener('click', (ev) => {
-                    const row = ev.target.closest && ev.target.closest('.goal-row');
-                    if (!row) return;
-                    ev.stopPropagation();
-                    const i = Number(row.dataset.goal);
-                    const on = !window.__goals.has(i);
-                    window.__goals[on ? 'add' : 'delete'](i);
-                    row.setAttribute('aria-checked', String(on));
-                    row.querySelectorAll('.goal-words').forEach((words) => {
-                        words.style.textDecoration = on ? 'line-through' : 'none';
-                        words.style.opacity = on ? '0.55' : '1';
-                    });
-                    row.querySelector('.goal-tick').style.display = on ? 'inline-block' : 'none';
-                    const list = row.closest('.goal-list');
-                    const done = window.__goals.size;
-                    list.querySelector('.goal-count').textContent = `${done}/3`;
-                    list.querySelectorAll('.goal-seg').forEach((seg, k) => { seg.style[seg.tagName === 'circle' ? 'stroke' : 'background'] = k < done ? FACE.done : seg.dataset.rest; });
+                    if (ev.target.closest && ev.target.closest('.goal-row')) ev.stopPropagation();
                 }, true);
                 // FOR TESTING ONLY, as the right presses of the mockup are: a right press on the sign of the calendar plays the giving of the
                 // calendar, to look at the animation. In the working app the sign will do nothing of the kind -- the calendar comes when the
@@ -1160,7 +1146,9 @@ function calendar() {
                     ev.stopPropagation();
                     window.__goalCal = false;
                     ring.querySelectorAll('.goal-calendar').forEach((el) => el.remove());
-                    [...ring.children].forEach((el) => { el.getAnimations().forEach((a) => a.cancel()); el.style.opacity = ''; });
+                    ring.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+                    [...ring.children].forEach((el) => { el.style.opacity = ''; });
+                    ring.querySelectorAll('.goal-rocket, .goal-rocket + h2').forEach((el) => { el.style.visibility = ''; });
                     openReveal(sign, ring);
                 }, true);
                 // (for testing only too: a right press on the sign of the ring plays the giving of the tracker, see openRingGift)
@@ -1184,7 +1172,7 @@ function calendar() {
             // (the two plate layouts part their rows by hairlines)
             const lined = layout === '20.4' || layout === '20.5';
             const struck = (words, i) => `<span class="goal-words" style="text-decoration: ${ticked.has(i) ? 'line-through' : 'none'}; text-decoration-thickness: 1.5px; opacity: ${ticked.has(i) ? 0.55 : 1};">${words}</span>`;
-            const rows = goals.map(([colour, text, paths], i) => `${i && lined ? `<li aria-hidden="true" style="height: 1px; margin-left: 33px; background: ${tint(13)}; transform: scaleY(0.7);"></li>` : ''}<li class="goal-row" data-goal="${i}" role="checkbox" aria-checked="${ticked.has(i)}" style="display: flex; gap: 8px; align-items: center; height: ${{ '20.3': 29, '20.4': 35, '20.5': 30 }[layout] || 33}px; cursor: pointer;">
+            const rows = goals.map(([colour, text, paths], i) => `${i && lined ? `<li aria-hidden="true" style="height: 1px; margin-left: 33px; background: ${tint(13)}; transform: scaleY(0.7);"></li>` : ''}<li class="goal-row" data-goal="${i}" role="checkbox" aria-checked="${ticked.has(i)}" style="display: flex; gap: 8px; align-items: center; height: ${{ '20.3': 29, '20.4': 35, '20.5': 30 }[layout] || 33}px; cursor: default;">
                     <span${i === 1 ? ' class="goal-icon-cal"' : i === 2 ? ' class="goal-icon-ring"' : ''} style="flex: none; width: 25px; height: 25px; display: grid; place-items: center; color: ${colour};">${icon(paths, /goal-dot|goal-pad/.test(paths) ? 23 : 18)}</span>
                     <span class="goal-text" style="min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; color: ${ink};">${struck(text.slice(0, text.lastIndexOf(' ') + 1), i)}<span style="white-space: nowrap;">${struck(text.slice(text.lastIndexOf(' ') + 1), i)}<span class="goal-tick" style="display: ${ticked.has(i) ? 'inline-block' : 'none'}; margin-left: 6px; line-height: 0; vertical-align: -2px;">${tick}</span></span></span>
                 </li>`).join('');
@@ -1229,13 +1217,19 @@ function calendar() {
             const long = wordy ? (ru ? 'На сегодня' : 'For today') : heading;
             // (arcs of a circle of 100: each goal a third of it, parted from its neighbours, the first from the top)
             const arcs = goals.map((_, k) => `<circle class="goal-seg" data-rest="${rest}" cx="44" cy="44" r="39" pathLength="100" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="25.33 74.67" stroke-dashoffset="${-(k * 33.333 + 4)}" style="stroke: ${k < ticked.size ? FACE.done : rest};"></circle>`).join('');
+            // 20.6: the layout of 20.2 with no arcs and no count: a sign that calls to begin, in the room of the ring (the calendar comes there
+            // just the same, see putGoalCalendar)
+            const begin = `<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;">
+                        <span class="goal-rocket" aria-hidden="true" style="display: inline-block; font-size: 46px; line-height: 1;">🚀</span>
+                        <h2 style="margin: 0; font-size: 14px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; color: ${ink};">${[...(alt ? 'Los geht’s!' : ru ? 'Начнём!' : 'Let’s start!')].map((letter) => `<span class="goal-letter" style="display: inline-block; white-space: pre;">${letter}</span>`).join('')}</h2>
+                    </div>`;
             return `<div class="goal-list" style="box-sizing: border-box; width: 100%; height: 118px; display: flex; gap: 22px; align-items: center; padding: 0 4px; ${font}">
                 <div class="goal-ring" style="flex: none; position: relative; width: 88px; height: 88px;">
-                    <svg width="88" height="88" viewBox="0 0 88 88" style="position: absolute; inset: 0; transform: rotate(-90deg);" aria-hidden="true">${arcs}</svg>
+                    ${layout === '20.6' ? begin : `<svg width="88" height="88" viewBox="0 0 88 88" style="position: absolute; inset: 0; transform: rotate(-90deg);" aria-hidden="true">${arcs}</svg>
                     <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
                         ${counted(22)}
                         ${long.length > 8 ? title(long, 8).replace('letter-spacing: 0.08em', 'letter-spacing: 0') : title(long, 8.5)}
-                    </div>
+                    </div>`}
                 </div>
                 ${list}
             </div>`;
@@ -2055,6 +2049,35 @@ function calendar() {
     // The giving of the tracker (the ring of the day), for trying it out: a pop-up as the one of the calendar, and on a press the ring
     // flies to its place on the card of the day, which comes in the place of the list of the goals (with the calendar at its left, if
     // that has been given). The list is back after a reload
+    // What a gift pushes out of the goals leaves upwards, dipping a little first
+    const FLY_UP = [{ translate: '0 0', opacity: 1 }, { opacity: 1, offset: 0.55 }, { translate: '0 -170px', opacity: 0 }];
+    const FLY_UP_EASE = 'cubic-bezier(0.5, -0.25, 0.75, 0.6)';
+
+    // Each letter wanders about its own point, to no time with the others: `reach` is how far, in px
+    function shakeLetters(words, reach, delay) {
+        const off = () => (Math.random() * 2 - 1) * reach;
+        words.querySelectorAll('.goal-letter').forEach((letter) => {
+            const points = Array.from({ length: 5 }, () => ({ transform: `translate(${off()}px, ${off()}px) rotate(${off() * 5}deg)` }));
+            letter.animate([{ transform: 'none' }, ...points, { transform: 'none' }], { duration: 380 + Math.random() * 180, delay, iterations: Infinity });
+        });
+    }
+
+    // A task of the day is done: struck through, with its tick, and counted on the ring
+    function markGoal(row) {
+        window.__goals.add(Number(row.dataset.goal));
+        row.setAttribute('aria-checked', 'true');
+        row.querySelectorAll('.goal-words').forEach((words) => {
+            words.style.textDecoration = 'line-through';
+            words.style.opacity = '0.55';
+        });
+        row.querySelector('.goal-tick').style.display = 'inline-block';
+        const list = row.closest('.goal-list');
+        const done = window.__goals.size;
+        const counter = list.querySelector('.goal-count');
+        if (counter) counter.textContent = `${done}/3`;
+        list.querySelectorAll('.goal-seg').forEach((seg, k) => { seg.style[seg.tagName === 'circle' ? 'stroke' : 'background'] = k < done ? FACE.done : seg.dataset.rest; });
+    }
+
     function openRingGift(from) {
         if (window.__achieveSound) window.__achieveSound();
         const ru = tr('calMore', { n: 2 }).match(/[а-яё]/i);
@@ -2132,7 +2155,10 @@ function calendar() {
             const list = from.closest('.goal-list');
             const stays = list.querySelector('.goal-calendar');
             const going = [...list.children].filter((el) => !stays || !el.contains(stays));
-            const [gone] = going.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }));
+            // It flies away upwards, a row after a row: the card is drawn anew only when the last of them has left
+            const rows = going.flatMap((el) => (el.querySelector('.goal-row') ? [...el.children] : [el]));
+            const flights = rows.map((el, i) => el.animate(FLY_UP, { duration: 380, delay: i * 70, easing: FLY_UP_EASE, fill: 'forwards' }));
+            const gone = { finished: Promise.all(flights.map((flight) => flight.finished)) };
 
             const put = () => {
                 // Where the calendar stood over the ring of the goals, it goes on from there to its place on the card
@@ -2333,6 +2359,10 @@ function calendar() {
         const c = COLOURS[look.dark ? 'dark' : 'light'];
         const scale = appScale();
         const BIG = 1.7;
+        // (the rocket of 20.6 stands upright as soon as the gift is on the screen, to take off when the calendar flies)
+        const waiting = onto && onto.querySelector('.goal-rocket');
+        if (waiting) shakeLetters(waiting.nextElementSibling, 1.6, 180);
+        if (waiting) waiting.animate([{ transform: 'translateY(0) rotate(0deg)' }, { transform: 'translateY(5px) rotate(-45deg)' }], { duration: 480, delay: 180, easing: 'ease-in-out', fill: 'forwards' });
         const veil = document.createElement('div');
         const title = `margin: 0; font-size: 23px; font-weight: 900; line-height: 1.15; letter-spacing: -0.02em; text-align: center; text-wrap: balance; color: ${look.heading};`;
         const note = `margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; text-align: center; text-wrap: balance; color: ${look.body};`;
@@ -2411,8 +2441,31 @@ function calendar() {
             const cardCal = onto ? putGoalCalendar(onto) : document.querySelector('.onb-card [data-flip="cal"]');
             const cardBox = onto ? cardCal.querySelector('.cal-scroll') : document.querySelector('.onb-card .cal-scroll');
             if (cardCal) cardCal.style.visibility = 'hidden';
-            // The ring of the goals dissolves while the calendar is on its way, so that nothing lies under it where it lands
-            if (onto) [...onto.children].filter((el) => el !== cardCal).forEach((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }));
+            // The ring of the goals flies away upwards while the calendar is on its way, so that nothing lies under it where it lands
+            // (the rocket of 20.6 does not merely leave: it stands upright already, and takes off with the calendar, its words with it)
+            const rocket = onto && onto.querySelector('.goal-rocket');
+            if (rocket) {
+                // It takes off as a copy over everything: the calendar gets to this place sooner than the rocket can leave it. Its words go
+                // with it, under it, their letters trembling about like the smoke of the engine
+                const lift = (el, turn) => {
+                    const flyer = el.cloneNode(true);
+                    flyer.classList.remove('goal-rocket');
+                    flyer.style.cssText += `position: fixed; left: 0; top: 0; margin: 0; z-index: 2147483000; pointer-events: none; transform: ${turn};`;
+                    veil.parentElement.append(flyer);
+                    const [at, stood] = [flyer, el].map((node) => node.getBoundingClientRect());
+                    flyer.style.left = `${(stood.left - at.left) / scale}px`;
+                    flyer.style.top = `${(stood.top - at.top) / scale}px`;
+                    el.style.visibility = 'hidden';
+                    return flyer;
+                };
+                const words = lift(rocket.nextElementSibling, 'none');
+                shakeLetters(words, 3.5, 0);
+                const flights = [[lift(rocket, 'rotate(-45deg)'), 'translateY(5px) rotate(-45deg)', 'translateY(-260px) rotate(-45deg)'], [words, 'translateY(0)', 'translateY(-265px)']];
+                flights.forEach(([flyer, from, to]) => {
+                    const takeoff = flyer.animate([{ transform: from }, { transform: to }], { duration: 850, easing: 'cubic-bezier(0.45, 0, 0.8, 0.6)', fill: 'forwards' });
+                    takeoff.finished.then(() => flyer.remove(), () => flyer.remove());
+                });
+            } else if (onto) [...onto.children].filter((el) => el !== cardCal).forEach((el) => el.animate(FLY_UP, { duration: 380, easing: FLY_UP_EASE, fill: 'forwards' }));
             // The one in the air shows its dates, so the card's must have them before it takes over: put on at the swap, they came in by
             // their own transition from nothing, and the calendar blinked as it landed
             if (cardBox) cardBox.classList.add('cal-show-dates');
@@ -2444,7 +2497,7 @@ function calendar() {
                 // The calendar has landed: its task is done
                 if (onto) {
                     const row = onto.closest('.goal-list').querySelector('.goal-row[data-goal="1"]');
-                    if (row && !window.__goals.has(1)) row.click();
+                    if (row) markGoal(row);
                 }
 
                 // What the card's calendar has that the one in the air had not comes in as the one in the air turns into it
