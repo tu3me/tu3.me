@@ -766,6 +766,10 @@ function calendar() {
         const headingHtml = paint && cut > 0
             ? `<span class="cal-reward-word" data-colour="${AWARD[medal]}" style="${paint} cursor: pointer;">${esc(title.slice(0, cut))}</span>${esc(title.slice(cut))}`
             : esc(title);
+        // Over the heading beside the ring: how many answers the day has, the same number as the ring has lit
+        const done = nocalMode ? window.__firstDayN || 0 : n;
+        const form = done % 10 === 1 && done % 100 !== 11 ? 'повторение' : done % 10 >= 2 && done % 10 <= 4 && (done % 100 < 12 || done % 100 > 14) ? 'повторения' : 'повторений';
+        const soFar = done ? `<p class="cal-so-far" data-flip="sofar" style="margin: 0; font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: ${look.body};">${en ? `${done} review${done === 1 ? '' : 's'} today already` : `Сегодня уже ${done} ${form}`}</p>` : '';
         // In 12.5.2 a square of that colour stands in the row under the heading, before the two counters, as high as they are
         const medalSquare = (side) => (medal && window.__ringAward === 2 ? `<span class="cal-medal" style="flex: none; align-self: center; width: ${side}px; height: ${side}px; border-radius: ${side / 4}px; background: ${AWARD[medal]};"></span>` : '');
         // What a plate of the counters says: the answers made in their time with a full dot and the early ones with a ring, the same two
@@ -1235,6 +1239,7 @@ function calendar() {
                     <span class="ring-hold" style="display: inline-block; transform: scale(${window.__ringMode === 5 ? 1.05 * grown : 1.6});">${bonusButton}</span>
                 </span>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+                    ${soFar}
                     <h2 data-flip="head" style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${headingHtml}</h2>
                     <span data-flip="tally" style="display: inline-flex; gap: 8px; white-space: nowrap;">${medalSquare(22)}${pill(counts(balance ? right : n, '__earlyRight', c.mint), c.mint)}${pill(counts(balance ? wrong : nocalMode ? 0 : s.wrong, '__earlyWrong', c.coral), c.coral)}</span>
                 </div>
@@ -1282,7 +1287,8 @@ function calendar() {
                             <svg width="62" height="50" viewBox="0 0 50 40" style="position: absolute; inset: 0; overflow: visible;">${segments.replace(/stroke-width="6"/g, 'stroke-width="4.6"')}</svg>
                             <span class="ring-hold" style="display: inline-block; transform: scale(${window.__ringMode === 5 ? 0.74 * grown : 1.12});">${bonusBtn}</span>
                         </span>
-                        <div style="min-width: 0; display: flex; flex-direction: column; gap: 7px;">
+                        <div style="min-width: 0; display: flex; flex-direction: column; ${soFar && !(revealed && !window.__calBank) ? 'align-self: flex-start; gap: 5px' : 'gap: 7px'};">
+                            ${soFar}
                             <h2 data-flip="head" style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${headingHtml}</h2>
                             <span data-flip="tally" style="display: inline-flex; gap: 6px; white-space: nowrap;">${medalSquare(19)}${pillMark(counts(right, '__earlyRight', c.mint), c.mint)}${pillMark(counts(wrong, '__earlyWrong', c.coral), c.coral)}</span>
                         </div>
@@ -2038,8 +2044,9 @@ function calendar() {
         const look = drawn.look;
         const scale = appScale();
         const BIG = 1.8;
-        // (a tracker just given has nothing in it yet: the day is emptied on the page, the options keep theirs for the next load)
-        window.__firstDayN = window.__firstDayWrong = window.__earlyRight = window.__earlyWrong = 0;
+        // (the tracker is given empty and gathers the reviews of the day once it is in its place: the day is put aside till then)
+        const day = ['__firstDayN', '__firstDayWrong', '__ringLog', '__earlyLog'].map((key) => [key, window[key]]);
+        window.__firstDayN = window.__firstDayWrong = 0;
         window.__ringLog = [];
         window.__earlyLog = [];
         // (its place is the one of the card with the calendar, at the right of it: the calendar is the task before this one)
@@ -2163,6 +2170,7 @@ function calendar() {
                         const standing = document.querySelector('.onb-card [data-flip="ring"]');
                         if (standing) standing.style.visibility = '';
                         veil.remove();
+                        replayDay(Object.fromEntries(day));
                     };
                     melt.finished.then(done, done);
                 };
@@ -2175,6 +2183,95 @@ function calendar() {
         };
         document.addEventListener('keydown', onKey);
         veil.addEventListener('click', land);
+    }
+
+    // The reviews of the day are applied to the empty ring of the card one after another, quickly: the card is drawn anew after each, as
+    // it would stand then -- the layers come one by one, the rewards as a ring is filled, the words beside the ring count along. (It was
+    // the finished picture lit up dot by dot at first, which is not how a day is gathered)
+    function replayDay(day) {
+        const count = day.__firstDayN || 0;
+        const log = day.__ringLog || [];
+        const early = day.__earlyLog || [];
+        // (the whole of it takes three seconds at most: the time between the answers is counted from their number)
+        const step = Math.min(130, 3000 / count);
+        let began = 0;
+        let shown = 0;
+        const find = (selector) => Array.from(document.querySelectorAll(`.onb-card [data-flip="ring"] ${selector}`));
+        const itemsOf = (group) => {
+            const beads = group.querySelectorAll('.ring-bead');
+
+            return Array.from(beads.length ? beads : group.querySelectorAll('path[stroke-dasharray]'));
+        };
+
+        // (only the column of the ring is drawn anew at each answer: the whole card, mounted again, took 0.2 s a time, and a day of forty
+        // answers crawled. The card is drawn properly once, after the last one)
+        const column = (root) => {
+            let part = root && root.querySelector('[data-flip="ring"]');
+            while (part && part.parentElement && !part.parentElement.querySelector(':scope > [data-flip="cal"]')) part = part.parentElement;
+
+            return part;
+        };
+        const draw = () => {
+            const standing = column(document.querySelector('.onb-card'));
+            const fresh = column(dayCard(true));
+            if (standing && fresh) standing.innerHTML = fresh.innerHTML;
+            else (window.__onbRepaint || redraw)();
+        };
+
+        const apply = () => {
+            // (as many as are due by now: a drawing takes longer than the step of a long day, and then several come at once)
+            const n = Math.min(count, Math.max(shown + 1, Math.floor((performance.now() - began) / step) + 1));
+            const had = shown;
+            shown = n;
+            const insets = find('.ring-layer').map((layer) => Number(layer.dataset.inset));
+            const medals = find('.ring-medal').length;
+            window.__firstDayN = n;
+            window.__ringLog = log.slice(0, n);
+            window.__earlyLog = early.slice(0, n);
+            window.__firstDayWrong = window.__ringLog.filter((right) => right === false).length;
+            window.__lastWrong = log[n - 1] === false;
+            draw();
+
+            // The layers there were draw in to make room for a new one, which settles round them
+            const layers = find('.ring-layer');
+            if (insets.length && layers.length > insets.length) {
+                layers.forEach((layer, k) => {
+                    const now = Number(layer.dataset.inset);
+                    const from = insets[k] === undefined ? { opacity: 0, scale: '1.2' } : { scale: String((roundRadius() - insets[k]) / (roundRadius() - now)) };
+                    layer.style.transformOrigin = '25px 20px';
+                    layer.animate([from, { opacity: 1, scale: '1' }], { duration: 160, easing: 'ease-out' });
+                });
+            }
+            // Those just applied jump: the right ones fill a layer from its start, the mistakes from its end
+            const all = layers.length ? layers : find('svg').slice(0, 1);
+            let before = 0;
+            all.forEach((layer) => {
+                const items = itemsOf(layer);
+                let right = 0;
+                let wrong = 0;
+                window.__ringLog.slice(before, before + items.length).forEach((was, i) => {
+                    const item = was === false ? items[items.length - ++wrong] : items[right++];
+                    if (item && before + i >= had) item.animate(item.tagName === 'circle' ? [{ scale: '0.4' }, { scale: '1.5', offset: 0.6 }, { scale: '1' }] : [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+                });
+                before += items.length;
+            });
+            find('.ring-medal').slice(medals).forEach((medal) => medal.animate([{ scale: '0' }, { scale: '1.6', offset: 0.6 }, { scale: '1' }], { duration: 300, easing: 'ease-out' }));
+
+            if (n < count) {
+                setTimeout(apply, Math.max(0, began + n * step - performance.now()));
+                return;
+            }
+            // (after the jump of the last one)
+            setTimeout(() => {
+                (window.__onbRepaint || redraw)();
+                if (window.__ui) window.__ui.wave(Math.min(count, ringSize()), count >= ringSize());
+            }, 320);
+        };
+
+        if (count) {
+            began = performance.now();
+            apply();
+        }
     }
 
     function putGoalCalendar(ring) {
