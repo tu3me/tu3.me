@@ -117,6 +117,8 @@ function onboarding() {
      */
     let live = null;
     let place = 0;
+    // The card last drawn, for the mockup: what a new draw of the page stands on
+    let seen = 0;
 
     /*
      * Which way the last arrow went, so the card comes in from that side.
@@ -302,7 +304,7 @@ function onboarding() {
                 // a picture butted up against a line of type reads as part of it.
                 // The mockup: the rungs stand close, in a row of their own width at the left edge of the card, under the heading and in line with it
                 // (they used to be spread to both edges); the two words under them keep to the ends of that row
-                return `${text(tr('onbNew') === 'новое' ? 'С каждым повторением:' : 'With every repetition:')}
+                return `${text(tr('onbNew') === 'новое' ? 'Прогресс виден с каждым повторением:' : 'Progress shows with every repetition:')}
                     <div style="width: fit-content; max-width: 100%; margin: 6.8px 0 0;">
                         <div style="display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding-bottom: 20px;">${ladder.join('')}</div>
                     </div>`;
@@ -482,6 +484,7 @@ function onboarding() {
     const heading = (card) => (typeof card.title === 'function' ? card.title() : card.title);
 
     function paint(strip, cards) {
+        seen = place;
         const card = cards[place];
         const from = turn;
 
@@ -701,9 +704,50 @@ function onboarding() {
             // The turn is done: the card that came in stays where it stands (it is not drawn again, which put the calendar and the bank
             // under it through a rebuild on the last frame), and is only wired up
             place = Math.min(Math.max(place + dir, 0), cards.length - 1);
+            seen = place;
             turn = 0;
             arrive(strip, cards, arrived);
         };
+    }
+
+    // Once a load, to show that the strip goes sideways: the first card drives left, the next one peeks in from the right, and both go
+    // back. Not if the strip has been touched first. (The page draws the strip more than once as it starts: the latest one is taken)
+    let hinted = false;
+    let waits = 0;
+
+    function hint(strip, cards) {
+        if (hinted) return;
+
+        const spare = () => { hinted = true; };
+
+        ['pointerdown', 'wheel'].forEach((type) => strip.addEventListener(type, spare, { once: true, passive: true }));
+        clearTimeout(waits);
+        waits = setTimeout(() => {
+            if (hinted || sliding || place !== 0 || cards.length < 2 || !strip.isConnected) return;
+
+            const standing = strip.querySelector('.onb-card');
+            const next = neighbour(strip, cards[1]);
+            const width = strip.offsetWidth;
+            const reach = width * 0.24;
+
+            hinted = true;
+            sliding = true;
+            strip.style.overflowX = 'clip';
+
+            const runs = [[standing, 0], [next, width]].map(([el, base]) => el.animate([
+                { transform: `translateX(${base}px)`, easing: 'ease-in-out' },
+                { transform: `translateX(${base - reach}px)`, offset: 0.42 },
+                { transform: `translateX(${base - reach}px)`, offset: 0.56, easing: 'ease-in-out' },
+                { transform: `translateX(${base}px)` }
+            ], { duration: 1200, fill: 'forwards' }));
+
+            runs[0].onfinish = () => {
+                runs.forEach((run) => run.cancel());
+                next.remove();
+                strip.style.overflowX = '';
+                sliding = false;
+            };
+        }, 1200);
     }
 
     // One card on, or one back, and nothing past either end.
@@ -1030,8 +1074,9 @@ function onboarding() {
         const cards = here();
 
         decide(cards);
-        // The mockup: the strip opens on its last card (the calendar), whichever card the rules of the app would open it on
-        place = cards.length - 1;
+        // The mockup: the strip opens on its first card, whichever card the rules of the app would open it on, and a draw of the page after
+        // that (a switched option) keeps the card that stands
+        place = seen;
 
         if (!live || cards.length === 0) return null;
 
@@ -1043,6 +1088,7 @@ function onboarding() {
 
         paint(strip, cards);
         swipeable(strip, cards);
+        hint(strip, cards);
         // The page asks for the strip to be drawn again when something that changes the height of a card is switched
         window.__onbRepaint = () => { if (strip.isConnected && !sliding) paint(strip, cards); };
 

@@ -23,7 +23,7 @@
             // the number of its value from 1). Read here, ahead of everything: window.__asked maps "1" -> 1, "2" -> 2
             window.__asked = new Map();
             // The defaults: what an address does not say is taken from this line
-            const DEFAULTS = '1.2 2.1 3.3 4.5 5.1.50 5.2.63ca78 5.3.1 3.3.0.2 3.3.1.-2 3.3.2.-3 3.3.3.-4 3.3.4.-5 3.3.5.-6 3.3.6.-7 3.3.7.-8 3.3.8.-9 3.3.9.10 3.3.10.11 3.3.11.12 3.4.2 3.4.1.2 6.1.1 6.2.0 6.3.2 6.4.2 6.5.2 7.2 8.2 9.3 10.1 11.4 12.5 12.0.10 12.6.180 12.7.3 12.8.1 12.10.0 12.10.1.0 12.11.0 12.11.1.0 12.9.1 12.5.3 12.5.4.0 12.5.6.0 12.6.1.4 12.6.2.9 12.6.3.10 12.6.4.20 12.6.5.20 13.1 16.2 17.1 18.2';
+            const DEFAULTS = '1.2 2.1 3.3 4.5 5.1.50 5.2.63ca78 5.3.1 3.3.0.2 3.3.1.-2 3.3.2.-3 3.3.3.-4 3.3.4.-5 3.3.5.-6 3.3.6.-7 3.3.7.-8 3.3.8.-9 3.3.9.10 3.3.10.11 3.3.11.12 3.4.2 3.4.1.2 6.1.1 6.2.0 6.3.2 6.4.2 6.5.2 7.2 8.2 9.3 10.1 11.4 12.5 12.13.1 12.14.1 12.15.0 12.16.0 12.17.1 12.18.5 12.19.75 12.0.10 12.6.200 12.7.3 12.8.1 12.10.43 12.10.1.34 12.11.34 12.11.1.20 12.9.1 12.5.3 12.5.4.0 12.5.6.0 12.6.1.4 12.6.2.9 12.6.3.10 12.6.4.20 12.6.5.20 13.1 14.1 15.1 16.2 17.1 18.2 19.1 21.4 20.6 20.0.0 20.2.1.1 21.5.1 21.6.2';
             `${DEFAULTS} ${query.get('o') || ''}`.split(/[\s+]+/).filter(Boolean).forEach((token) => {
                 const dot = token.lastIndexOf('.');
                 if (dot > 0) window.__asked.set(token.slice(0, dot), Number(token.slice(dot + 1)));
@@ -191,6 +191,7 @@
                 data.goalslayout = value === 1 ? '20.3' : '20.' + (value || 2);
             };
             window.__setGoals(Number(window.__asked.get('20')) || 0);
+            if (window.__asked.get('20.6.1') > 1) document.documentElement.dataset.rocket = String(window.__asked.get('20.6.1'));
             // 20.2.1 (value 2 = on): long words in the ring of 20.2
             if (window.__asked.get('20.2.1') === 2) document.documentElement.dataset.goalslong = '1';
             // 20.0: how many of the goals are done (0..3), the field in the row of the option 20
@@ -1424,6 +1425,12 @@
                     if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
                     return;
                 }
+                if (m && m.opt === 'rocket') {
+                    document.documentElement.dataset.rocket = String(m.value);
+                    if (window.onboarding) onboarding.setSession();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
                 if (m && m.opt === 'goalsdone') {
                     document.documentElement.dataset.goalsdone = String(m.n);
                     window.__goals = null;
@@ -1993,7 +2000,7 @@
             const addressNow = (tally = tallyNow(), early) => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early), CHASE.id + '.' + (CHASE.on ? CHASE.at + 1 : 0)]).concat([markOf(LETTER), markOf(DAYSIGN), markOf(TIMERMID), markOf(QUIZ), markOf(PEEK), markOf(RIPEN), markOf(RINGTEXT), FINDGAME.id + '.' + (FINDGAME.on ? FINDGAME.at + 1 : 0), GOALSDONE.id + '.' + GOALSDONE.n, GOALSLONG.id + '.' + (GOALSLONG.at + 1), BARE.id + '.' + (BARE.at + 1), ONE.id + '.' + (ONE.at + 1)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early), CHASE.id + '.' + (CHASE.on ? CHASE.at + 1 : 0)]).concat([markOf(LETTER), markOf(DAYSIGN), markOf(TIMERMID), markOf(QUIZ), markOf(PEEK), markOf(RIPEN), markOf(RINGTEXT), FINDGAME.id + '.' + (FINDGAME.on ? FINDGAME.at + 1 : 0), GOALSDONE.id + '.' + GOALSDONE.n, GOALSLONG.id + '.' + (GOALSLONG.at + 1), BARE.id + '.' + (BARE.at + 1), ONE.id + '.' + (ONE.at + 1), ROCKET.id + '.' + (ROCKET.at + 1)]).join(' '));
                 url.searchParams.delete('d');
                 if (tipPos) url.searchParams.set('tp', Math.round(tipPos.x) + ',' + Math.round(tipPos.y));
                 if (tipSize) url.searchParams.set('ts', Math.round(tipSize.w) + ',' + Math.round(tipSize.h));
@@ -2063,7 +2070,10 @@
             const ONE = { id: '21.6', name: 'Счётчики в одной плашке', at: window.__asked.get('21.6') === 2 ? 1 : 0 };
             // 21.5 (value 2 = on): the counters beside the ring stand without their plates
             const BARE = { id: '21.5', name: 'Счётчики без плашек', at: window.__asked.get('21.5') === 2 ? 1 : 0 };
-            const FINDGAME = { id: '20', name: 'Цели дня', values: ['полоска, длинные слова', 'кольцо из 3 частей', 'полоска из 3 частей', 'плашка, заголовок слева', 'список в плашке', 'знак «Начнём!»'],
+            // 20.6.1: which rocket stands in 20.6
+            const ROCKET = { id: '20.6.1', name: 'Ракета', values: ['эмодзи', 'жемчужная', 'закатная', 'мятная', 'золотая'],
+                at: [2, 3, 4, 5].includes(window.__asked.get('20.6.1')) ? window.__asked.get('20.6.1') - 1 : 0 };
+            const FINDGAME = { id: '20', name: 'Цели дня', values: ['полоска, длинные слова', 'кольцо из 3 частей', 'полоска из 3 частей', 'плашка, заголовок слева', 'список в плашке', 'знак «Начнём с ракетой»'],
                 at: [1, 2, 3, 4, 5, 6].includes(window.__asked.get('20')) ? window.__asked.get('20') - 1 : 1, on: [1, 2, 3, 4, 5, 6].includes(window.__asked.get('20')) };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Наибольший размер шрифта' };
@@ -2541,6 +2551,33 @@
                         b.className = i === list.at ? 'on' : '';
                         b.innerHTML = '<b>' + (i + 1) + '</b>' + value;
                         b.onclick = (ev) => { ev.stopPropagation(); set(list, i); };
+                        // Under the sign of 20, its rockets
+                        if (list === FINDGAME && i === 5) {
+                            const rockets = document.createElement('div');
+                            rockets.style.cssText = 'padding: 0 0 0 20px;';
+                            ROCKET.values.forEach((value_, k) => {
+                                const pick = document.createElement('button');
+                                pick.type = 'button';
+                                pick.className = k === ROCKET.at ? 'on' : '';
+                                pick.innerHTML = '<b style="width: auto; min-width: 0; margin-right: 8px;">' + ROCKET.id + '.' + (k + 1) + '</b>' + value_;
+                                pick.onclick = (ev) => {
+                                    ev.stopPropagation();
+                                    ROCKET.at = k;
+                                    const inner = document.querySelector('#phone iframe');
+                                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'rocket', value: k + 1 }, '*');
+                                    document.documentElement.dataset.rocket = String(k + 1);
+                                    if (window.onboarding) onboarding.setSession();
+                                    if (!inner && typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                                    // (a rocket is chosen to be seen: the sign is chosen with it)
+                                    set(FINDGAME, 5);
+                                    remember();
+                                    render();
+                                };
+                                rockets.append(pick);
+                            });
+                            values.append(b, rockets);
+                            return;
+                        }
                         // Under the ring of 20, its box of long words
                         if (list === FINDGAME && i === 1) {
                             const long = document.createElement('label');

@@ -1,5 +1,17 @@
 window.COMMITS = [
  {
+  "hash": "fc1005ab65733fd90e26d278fd3d2108721b3a7c",
+  "short": "fc1005a",
+  "date": "2026-12-30T20:27:59+05:00",
+  "author": "Rinat Abdullin",
+  "subject": "Макет каталога: первая карточка с подсказкой прокрутки и ракеты 20.6.1",
+  "body": "После перезагрузки открывается первая карточка онбординга и один раз",
+  "parents": [],
+  "files": 3,
+  "insertions": 108,
+  "deletions": 7
+ },
+ {
   "hash": "2add3dce8ccfb78249d4bd999e9f1ee5ea1abe14",
   "short": "2add3dc",
   "date": "2026-12-30T20:13:17+05:00",
