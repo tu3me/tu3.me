@@ -3389,14 +3389,10 @@ function catalog(container) {
                     const icon = MARK_ICONS[mark];
                     return icon ? `<svg width="14" height="14" viewBox="0 0 4 4" style="flex: none; overflow: visible;"><use href="#${icon.id}" x="${(4 - icon.size) / 2}" y="${(4 - icon.size) / 2}" width="${icon.size}" height="${icon.size}" /></svg>` : '';
                 };
-                const marks = look.marks || [];
                 // (every kind of them, whether the word has any or not: the rings, answers ahead of time, too)
-                const kinds = [['OK', t('Верный ответ', 'A right answer')], ['FAIL', t('Ошибка', 'A mistake')], ['MISSED', t('Пропущенный срок повторения', 'A repetition missed')],
+                const kinds = [['OK', t('Верный ответ', 'A right answer')], ['FAIL', t('Ошибка', 'A mistake')], ['MISSED', t('Пропущенный интервал повторения', 'A repetition interval missed')],
                     ['EARLY_OK', t('Раннее повторение', 'An early repetition')], ['EARLY_FAIL', t('Ранняя ошибка', 'An early mistake')]];
-                const history = marks.length
-                    ? `<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px;">${marks.map(dot).join('')}</div>`
-                    : `<div>${t('Пока пусто: точки появятся после первого повторения.', 'Empty so far: dots come with the first repetition.')}</div>`;
-                html = `<b>${t('Ваша история запоминания', 'Your history with this word')}</b>${history}${kinds.map(([mark, text]) => `<div style="display: flex; align-items: center; gap: 8px;">${dot(mark)}<span>${text}</span></div>`).join('')}`;
+                html = `<b>${t('Ваша история запоминания', 'Your history with this word')}</b>${kinds.map(([mark, text]) => `<div style="display: flex; align-items: center; gap: 8px;">${dot(mark)}<span>${text}</span></div>`).join('')}`;
             } else {
                 const stage = spacedRepetitions.getWordProgress(word).stage || 0;
                 const steps = spacedRepetitions.intervals().map((ms, i) => ({ ms, i })).filter(({ ms }) => ms > 0)
@@ -4816,7 +4812,7 @@ function catalog(container) {
             <div class="set-view-panel" data-set-id="${set.id}" style="position: absolute; box-sizing: border-box; width: 244px; background: ${palette.dialogBg}; border: 1px solid ${palette.dialogBorder}; border-radius: 15.4px; padding: 6.8px 10.2px; overflow-y: auto; box-shadow: 0 10.2px 23.9px rgba(0, 0, 0, 0.32);">
                 <button type="button" class="set-menu-edit" style="display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 4px 0 10px; background: transparent; border: none; border-bottom: 1px solid ${palette.dialogBorder}; color: ${palette.title}; font-family: inherit; font-size: 13.3px; font-weight: 700; text-align: left; cursor: pointer;">
                     <svg width="15.4" height="15.4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-                    <span>${tr('edit')}</span>
+                    <span>${/[а-яё]/i.test(tr('edit')) ? 'Редактировать' : tr('edit')}</span>
                 </button>
                 <div class="set-menu-title" style="margin: 0 0 8px; color: ${palette.title}; font-size: 13.3px; font-weight: 700;">${/[а-яё]/i.test(tr('edit')) ? 'Вид' : 'View'}</div>
                 ${viewMenuHtml(store.viewOf(set))}

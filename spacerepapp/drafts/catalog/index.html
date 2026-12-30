@@ -174,6 +174,21 @@
             if (window.__asked.get('16') === 2) document.documentElement.dataset.timermid = '1';
             // 19 Волна в плашке таймера (value 2 = on, off by default): a wave runs through the plate while the word ripens
             if (window.__asked.get('19') === 2) document.documentElement.dataset.ripen = '1';
+            // 20 Цели дня (0 off; 1-5 the variants 20.1-20.5, see calendar.js): while no game is unlocked the card of the day is a list of
+            // three goals. 1 is the bars with long German words, to try them on; 2 the ring, 3 the bars, 4 a plate, 5 a list on a plate
+            window.__setGoals = (value) => {
+                const data = document.documentElement.dataset;
+                if (value >= 1 && value <= 5) data.findgame = '1';
+                else delete data.findgame;
+                if (value === 1) data.goalsalt = '1';
+                else delete data.goalsalt;
+                data.goalslayout = value === 1 ? '20.3' : '20.' + (value || 2);
+            };
+            window.__setGoals(Number(window.__asked.get('20')) || 0);
+            // 20.2.1 (value 2 = on): long words in the ring of 20.2
+            if (window.__asked.get('20.2.1') === 2) document.documentElement.dataset.goalslong = '1';
+            // 20.0: how many of the goals are done (0..3), the field in the row of the option 20
+            document.documentElement.dataset.goalsdone = String(Math.min(3, Math.max(0, Math.round(Number(window.__asked.get('20.0')) || 0))));
             // Календарь и банк слов (9): 1 the calendar at the left (the default), 2 at the right, 3 no calendar and no bank, the card of the day
             // alone. Kept in the attributes calright and nocal of the page (see __calMode, which the panel and the messages call)
             // The right answers (12.10) and the mistakes (12.11) of the day and how many of each were early (12.10.1, 12.11.1), as the options have
@@ -183,9 +198,14 @@
             const dayFromOptions = () => {
                 window.__tally = window.__tally || optionPair(['12.10', '12.11']);
                 window.__early = window.__early || optionPair(['12.10.1', '12.11.1']);
-                const [right, wrong] = window.__tally;
+                // (the early reviews come on top of the ones made in their time, not out of them)
+                const [right, wrong] = window.__tally.map((n, k) => n + window.__early[k]);
                 const all = right + wrong;
                 window.__ringLog = Array.from({ length: all }, (_, i) => Math.floor((i + 1) * wrong / all) === Math.floor(i * wrong / all));
+                // (the address keeps the counts, not the order they were added in: the early ones are taken as made after the others)
+                const early = (all, ahead, i) => i >= all - ahead;
+                let [rights, wrongs] = [0, 0];
+                window.__earlyLog = window.__ringLog.map((was) => (was ? early(right, window.__early[0], rights++) : early(wrong, window.__early[1], wrongs++)));
                 window.__firstDayN = all;
                 window.__firstDayWrong = wrong;
                 [window.__earlyRight, window.__earlyWrong] = window.__early;
@@ -199,6 +219,7 @@
                 window.__firstDayN = 0;
                 window.__firstDayWrong = 0;
                 window.__ringLog = [];
+                window.__earlyLog = [];
                 window.__earlyRight = window.__earlyWrong = 0;
                 window.__calBank = false;
                 if (typeof calendar !== 'undefined' && calendar.reset) calendar.reset();
@@ -223,6 +244,19 @@
             // 12.8: what stands in the middle of the ring and keeps the reward -- 1 the card of a word (the default), 2 a box
             document.documentElement.dataset.ringbox = { 2: '1', 3: '2' }[window.__asked.get('12.8')] || '';
             // 12.9 in the address: the box "0 круглое" of the list of option 12, a circle for any of its values
+            // 9 of the list of option 12: the ring is of dots (`12.13` in the address: 12.9 there is the box of the circle)
+            window.__ringDots = window.__asked.get('12.13') === 1;
+            // (9.1: how many dots a layer takes is calculated, not by the coefficient of 12.5; on unless `12.14.0`)
+            window.__ringCalc = window.__asked.get('12.14') !== 0;
+            // (9.2: the object in the middle is made smaller so that the first layer of dots can be as close as the others)
+            window.__ringShrink = window.__asked.get('12.15') === 1;
+            // (9.3: a thin ring under the dots of each layer)
+            window.__ringThread = window.__asked.get('12.16') === 1;
+            // (6.5: the gap between the ring and the glow, and how far the glow spreads, in tenths)
+            window.__ringGlowGap = window.__asked.get('12.18') >= 0 ? window.__asked.get('12.18') / 10 : 2;
+            window.__ringGlowWide = window.__asked.get('12.19') > 0 ? window.__asked.get('12.19') / 10 : 7;
+            // (9.4: the early reviews are small rings among the dots)
+            window.__ringEarly = window.__asked.get('12.17') === 1;
             window.__ringRound = window.__asked.get('12.9') === 1;
             // 12.5.1-10: the rewards for the rings closed in 12.5 -- 1 none (the default), 2 a square, and on the word that names the reward: 3 its colour, 4 a hard shadow of it, 5 a dashed line of it, 6 its colour in the letters over a shadow of the plain one, 7 an outline of it, 8 its colour in the letters inside a plain outline, 9 letters running down into its colour, 10 running from left to right into it
             // (12.5.1.1 is the address of the checkbox there was before them: a reward, shown by the square)
@@ -237,7 +271,7 @@
             window.__ringPopLine = window.__asked.get('12.6.4') > 0 ? window.__asked.get('12.6.4') / 10 : 1.2;
             window.__ringPopGap = window.__asked.has('12.6.5') && window.__asked.get('12.6.5') >= 0 ? window.__asked.get('12.6.5') / 10 : 1.1;
             // 12.6.1: the edging of the round ring -- 1 none (the default), 2 corners, 3 a band, 4 a band shown for a moment (12.6 alone is the coefficient of the layers)
-            window.__ringEdge = [2, 3, 4].includes(window.__asked.get('12.6.1')) ? window.__asked.get('12.6.1') : 1;
+            window.__ringEdge = [2, 3, 4, 5].includes(window.__asked.get('12.6.1')) ? window.__asked.get('12.6.1') : 1;
             // (and, as 12.0, how many segments it is cut into: nine by default, two at least, no upper limit -- it is a mockup to try things on)
             window.__ringSize = window.__asked.has('12.0') && Number.isFinite(window.__asked.get('12.0')) ? Math.max(2, Math.round(window.__asked.get('12.0'))) : 9;
             window.__calMode(Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 3) - 1)));
@@ -688,16 +722,17 @@
             // They stay for a moment and sink back, and the drawing comes out of the murk again. A press while an animation of the icon is
             // still going takes it away and starts its own from what is on the screen. The outline of the icon (::after) never moves; the
             // drawing is ::before of the tile
-            const MELT = 600;      // the drawing going
-            const SURFACE = 1000;  // the words coming
-            const STAY = 1800;     // the words, clear, before they sink (they are longer than they were, and there is more to read)
+            // (the owner, 29 December 2026: the words stand clear soon after the bell of __ui.hint strikes, some 0.7 s from the press: at 1.35 and 1.05 s they seemed to lag behind the sound)
+            const MELT = 500;      // the drawing going
+            const SURFACE = 450;   // the words coming
+            const STAY = 1200;     // the words, clear, before they sink
             const murk = { opacity: 0, filter: 'blur(7px)' };
             const clear = { opacity: 1, filter: 'blur(0px)' };
             // The look of an element as it is on the screen this moment (what an animation in the middle of its way has made of it)
             const lookNow = (style) => ({ opacity: style.opacity, filter: style.filter === 'none' ? 'blur(0px)' : style.filter });
             // Sparks round the question mark under the icon while the icon is at it: a few small plain dots in the colour of the icon's
             // outline (--game), each coming and going once, slowly, at its own time, no blur. They come out of the gap between the icon and the mark and stop short of
-            // the bottom edge of the set, which is not far under it. They last about three and a half seconds, a little less than the icon's animation
+            // the bottom edge of the set, which is not far under it. They last about three seconds, a little less than the icon's animation
             const sparkles = (label) => {
                 const host = document.createElement('span');
                 host.style.cssText = 'position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2;';
@@ -720,10 +755,10 @@
                     const dot = document.createElement('span');
                     dot.style.cssText = `position: absolute; left: ${(x - size / 2).toFixed(1)}px; top: ${(y - size / 2).toFixed(1)}px; width: ${size.toFixed(1)}px; height: ${size.toFixed(1)}px; border-radius: 50%; background: var(--game, #94a3b8); opacity: 0;`;
                     host.append(dot);
-                    // One slow breath each, not a flicker: up and down once, in no hurry. They come one after another, about half a second
+                    // One slow breath each, not a flicker: up and down once, in no hurry. They come one after another, about a third of a second
                     // apart (in a mixed order, the upper and the lower ones mixed), so that there are seldom more than two lit at once
-                    const breath = 900 + Math.random() * 400;
-                    const delay = order[i] * 460 + Math.random() * 150;
+                    const breath = 750 + Math.random() * 300;
+                    const delay = order[i] * 330 + Math.random() * 110;
                     last = Math.max(last, delay + breath);
                     dot.animate([
                         { opacity: 0 },
@@ -778,11 +813,11 @@
                 const wait = crossfade ? 250 : prev ? 0 : MELT * 0.5;
                 add(span.animate([wordsFrom, clear], { duration: SURFACE, delay: wait, easing: 'ease-out', fill: 'both' }));
                 run.timer = setTimeout(() => {
-                    const out = add(span.animate([clear, murk], { duration: 700, easing: 'ease-in', fill: 'forwards' }));
+                    const out = add(span.animate([clear, murk], { duration: 500, easing: 'ease-in', fill: 'forwards' }));
                     out.onfinish = () => {
                         span.remove();
                         drawing.cancel();
-                        const back = add(tile.animate([murk, clear], { duration: 800, easing: 'ease-out', pseudoElement: '::before' }));
+                        const back = add(tile.animate([murk, clear], { duration: 600, easing: 'ease-out', pseudoElement: '::before' }));
                         back.onfinish = () => {
                             if (tile.__morph !== run) return;
                             delete tile.__morph;
@@ -1364,13 +1399,49 @@
                 if (m && m.opt === 'pilldash') { window.__pillDash = { on: m.on, random: m.random }; window.__applyPillDash(m.reroll); return; }
                 if (m && m.opt === 'icons') { window.__iconsMode = m.value; window.__hiddenReroll(); window.__applyOpen(); return; }
                 if (m && m.opt === 'cardanim') { window.__cardAnim = m.value; return; }
-                if (m && m.opt === 'tally') { window.__tally = [m.right, m.wrong]; if (typeof calendar !== 'undefined' && calendar.tally) calendar.tally(m.right, m.wrong); return; }
-                if (m && m.opt === 'early') { window.__early = [m.right, m.wrong]; if (typeof calendar !== 'undefined' && calendar.early) calendar.early(m.right, m.wrong); return; }
+                if (m && m.opt === 'tally') { window.__tally = [m.right, m.wrong]; if (typeof calendar !== 'undefined' && calendar.day) calendar.day(window.__tally, window.__early); return; }
+                if (m && m.opt === 'early') { window.__early = [m.right, m.wrong]; if (typeof calendar !== 'undefined' && calendar.day) calendar.day(window.__tally, window.__early); return; }
                 if (m && m.opt === 'ring') { window.__ringColors = m.colors; window.__ringMode = m.value; window.__ringSize = m.size; window.__ringGrowth = m.growth; window.__ringRound = m.round; window.__ringAward = m.award; window.__ringBlur = m.blur; window.__ringEdge = m.edge; window.__ringBend = m.bend; window.__ringLine = m.thick; window.__ringPopLine = m.popLine; window.__ringPopGap = m.popGap; if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); return; }
                 if (m && m.opt === 'sound') { window.__soundKind = m.value; if (m.play !== undefined && window.__playAchieve) window.__playAchieve(m.play); return; }
                 if (m && m.opt === 'anim') { document.documentElement.dataset.anim = String(m.value); return; }
                 if (m && m.opt === 'timermid') { if (m.on) document.documentElement.dataset.timermid = '1'; else delete document.documentElement.dataset.timermid; return; }
                 if (m && m.opt === 'ripen') { if (m.on) document.documentElement.dataset.ripen = '1'; else delete document.documentElement.dataset.ripen; return; }
+                if (m && m.opt === 'goalsdone') {
+                    document.documentElement.dataset.goalsdone = String(m.n);
+                    window.__goals = null;
+                    if (window.onboarding) onboarding.setSession();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
+                if (m && m.opt === 'glow') {
+                    window.__ringGlowGap = m.gap;
+                    window.__ringGlowWide = m.wide;
+                    if (window.__onbRepaint) window.__onbRepaint();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
+                if (m && m.opt === 'ringdots') {
+                    window.__ringDots = m.on;
+                    window.__ringCalc = m.calc;
+                    window.__ringShrink = m.shrink;
+                    window.__ringThread = m.thread;
+                    window.__ringEarly = m.early;
+                    if (window.onboarding) onboarding.setSession();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
+                if (m && m.opt === 'goalslong') {
+                    if (m.on) document.documentElement.dataset.goalslong = '1'; else delete document.documentElement.dataset.goalslong;
+                    if (window.onboarding) onboarding.setSession();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
+                if (m && m.opt === 'goals') {
+                    window.__setGoals(m.value);
+                    if (window.onboarding) onboarding.setSession();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    return;
+                }
                 if (m && m.opt === 'quiz') { if (m.on) document.documentElement.dataset.quiz = '1'; else delete document.documentElement.dataset.quiz; return; }
                 if (m && m.opt === 'extra') {
                     window.__setExtra(m.name, m.on);
@@ -1472,6 +1543,8 @@
                 const play = document.querySelector('.onb-card button[data-cal="play"]');
                 const box = document.querySelector('.onb-card .cal-scroll');
                 // The calendar is mounted when its rows have their sizes (mountDays sets --pitch on the box)
+                // Nor in the one given over the ring of the goals (option 20): a calendar just given has no pictures to show
+                if (play && play.closest('.goal-calendar')) return;
                 if (!play || !box || !box.clientHeight || !box.style.getPropertyValue('--pitch')) return;
                 window.__calPlayed = true;
                 setTimeout(() => { if (play.isConnected) play.click(); }, 500);
@@ -1898,11 +1971,11 @@
             // the elements whose numbers are shown in the panel); the parameters of the older addresses (f, w) go out
             // The settings of the ring beyond its kind (12.0 and 12.5 to 12.9): one list for the address and for the first line of the panel,
             // which showed the kind alone
-            const ringParts = (tally = tallyNow(), early = earlyNow()) => [RING.id + '.0.' + window.__ringSize, RING.id + '.6.' + Math.round(window.__ringGrowth * 100), RING.id + '.7.' + window.__ringColors, RING.id + '.8.' + (Number(document.documentElement.dataset.ringbox || 0) + 1), RING.id + '.10.' + tally[0], RING.id + '.10.1.' + early[0], RING.id + '.11.' + tally[1], RING.id + '.11.1.' + early[1], RING.id + '.9.' + (window.__ringRound ? 1 : 0), RING.id + '.5.' + window.__ringAward, RING.id + '.5.4.' + (window.__ringBlur[4] ? 1 : 0), RING.id + '.5.6.' + (window.__ringBlur[6] ? 1 : 0), RING.id + '.6.1.' + window.__ringEdge, RING.id + '.6.2.' + window.__ringBend, RING.id + '.6.3.' + Math.round(window.__ringLine * 10), RING.id + '.6.4.' + Math.round(window.__ringPopLine * 10), RING.id + '.6.5.' + Math.round(window.__ringPopGap * 10)];
+            const ringParts = (tally = tallyNow(), early = earlyNow()) => [RING.id + '.13.' + (window.__ringDots ? 1 : 0), RING.id + '.14.' + (window.__ringCalc ? 1 : 0), RING.id + '.15.' + (window.__ringShrink ? 1 : 0), RING.id + '.16.' + (window.__ringThread ? 1 : 0), RING.id + '.17.' + (window.__ringEarly ? 1 : 0), RING.id + '.18.' + Math.round(window.__ringGlowGap * 10), RING.id + '.19.' + Math.round(window.__ringGlowWide * 10), RING.id + '.0.' + window.__ringSize, RING.id + '.6.' + Math.round(window.__ringGrowth * 100), RING.id + '.7.' + window.__ringColors, RING.id + '.8.' + (Number(document.documentElement.dataset.ringbox || 0) + 1), RING.id + '.10.' + tally[0], RING.id + '.10.1.' + early[0], RING.id + '.11.' + tally[1], RING.id + '.11.1.' + early[1], RING.id + '.9.' + (window.__ringRound ? 1 : 0), RING.id + '.5.' + window.__ringAward, RING.id + '.5.4.' + (window.__ringBlur[4] ? 1 : 0), RING.id + '.5.6.' + (window.__ringBlur[6] ? 1 : 0), RING.id + '.6.1.' + window.__ringEdge, RING.id + '.6.2.' + window.__ringBend, RING.id + '.6.3.' + Math.round(window.__ringLine * 10), RING.id + '.6.4.' + Math.round(window.__ringPopLine * 10), RING.id + '.6.5.' + Math.round(window.__ringPopGap * 10)];
             const addressNow = (tally = tallyNow(), early) => {
                 const url = new URL(location.href);
                 ['f', 'w'].forEach((k) => url.searchParams.delete(k));
-                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early), CHASE.id + '.' + (CHASE.on ? CHASE.at + 1 : 0)]).concat([markOf(LETTER), markOf(DAYSIGN), markOf(TIMERMID), markOf(QUIZ), markOf(PEEK), markOf(RIPEN)]).join(' '));
+                url.searchParams.set('o', LISTS.map((list) => markOf(list)).concat(DIGIT.kids.map((kid) => kidText(kid)), [HUNT.id + '.' + (HUNT.at + 1)], SIGNS_LIST.map((sign) => sign.id + '.' + signText(sign)), [DASHPILL.id + '.' + (DASHPILL.at + 1), RANDDASH.id + '.' + (RANDDASH.at + 1)], [LABELS.id + '.' + (LABELS.at + 1), OPENG.id + '.' + OPENG.n, DASH.id + '.' + (DASH.at + 1), RANDC.id + '.' + (RANDC.at + 1), RANDI.id + '.' + (RANDI.at + 1), ROWBANK.id + '.' + (ROWBANK.at + 1), BANKN.id + '.' + BANKN.n, PLAIN.id + '.' + (PLAIN.at + 1), SOUND.id + '.' + (SOUND.at + 1), CARD.id + '.' + (CARD.at + 1), RING.id + '.' + (RING.at + 1), ...ringParts(tally, early), CHASE.id + '.' + (CHASE.on ? CHASE.at + 1 : 0)]).concat([markOf(LETTER), markOf(DAYSIGN), markOf(TIMERMID), markOf(QUIZ), markOf(PEEK), markOf(RIPEN), FINDGAME.id + '.' + (FINDGAME.on ? FINDGAME.at + 1 : 0), GOALSDONE.id + '.' + GOALSDONE.n, GOALSLONG.id + '.' + (GOALSLONG.at + 1)]).join(' '));
                 url.searchParams.delete('d');
                 if (tipPos) url.searchParams.set('tp', Math.round(tipPos.x) + ',' + Math.round(tipPos.y));
                 if (tipSize) url.searchParams.set('ts', Math.round(tipSize.w) + ',' + Math.round(tipSize.h));
@@ -1947,6 +2020,7 @@
             const CARD = { id: '11', name: 'Анимация карточки', values: ['флип', 'сложная траектория', 'мимо значка', 'шаг в сторону', 'над набором'], at: window.__cardAnim - 1 };
             const RING = { id: '12', name: 'Кольцо', values: ['одностороннее', 'двустороннее', 'двустороннее динамическое', 'динамическое со стрелкой', '2-стороннее многослойное'], at: window.__ringMode - 1 };
             const PLAIN = { id: '9', name: 'Календарь и банк слов', values: ['календарь слева', 'календарь справа', 'без календаря и банка слов', 'текст посередине'], at: Math.min(3, Math.max(0, (Number(window.__asked.get('9')) || 3) - 1)) };
+            const GOALSDONE = { id: '20.0', name: 'Выполнено задач', n: Math.min(3, Math.max(0, Math.round(Number(window.__asked.get('20.0')) || 0))) };
             const BANKN = { id: '8', name: 'Количество слов в банке', n: window.__asked.has('8') && Number.isFinite(window.__asked.get('8')) ? Math.min(9, Math.max(0, Math.round(window.__asked.get('8')))) : 2 };
             // 6.1 Подписи «?»: a checkbox under 6, the values 1 (off) and 2 (on, the default); in the address 6.1.2
             const LABELS = { id: '6.1', name: 'Подписи «?»', values: ['нет', 'да'], at: window.__asked.get('6.1') === 2 ? 1 : 0 };
@@ -1965,6 +2039,8 @@
             const QUIZ = { id: '17', name: 'Квиз в наборе', values: ['нет', 'да'], at: window.__asked.get('17') === 2 ? 1 : 0 };
             const PEEK = { id: '18', name: 'Карточка без ответов', values: ['нет', 'да'], at: window.__asked.get('18') === 2 ? 1 : 0 };
             const RIPEN = { id: '19', name: 'Волна в плашке таймера', values: ['нет', 'да'], at: window.__asked.get('19') === 2 ? 1 : 0 };
+            const FINDGAME = { id: '20', name: 'Цели дня', values: ['полоска, длинные слова', 'кольцо из 3 частей', 'полоска из 3 частей', 'плашка, заголовок слева', 'список в плашке'],
+                at: [1, 2, 3, 4, 5].includes(window.__asked.get('20')) ? window.__asked.get('20') - 1 : 1, on: [1, 2, 3, 4, 5].includes(window.__asked.get('20')) };
             // 5 Прыгающая цифра: not a list of values but two settings inside it, numbered 5.1 (the size of the font) and 5.2 (the colour)
             const SIZE = { id: '5.1', name: 'Наибольший размер шрифта' };
             const COLOUR = { id: '5.2', name: 'Цвет' };
@@ -1973,7 +2049,8 @@
             // What a press on the number of the colour goes through (the picker in the tree takes any colour)
             const PRESETS = [null, '#63ca78', '#ffffff', '#ffd54a', '#ff8800', '#ff4d4d', '#4dd0e1', '#7bd88f'];
             const kidText = (kid, short) => (short ? '' : kid.id + '.') + (kid === SIZE ? window.__digit.size : kid === GROW ? (window.__digit.grow ? 1 : 0) : (window.__digit.color ? window.__digit.color.slice(1) : 'auto'));
-            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, DASH, RANDC, RANDI, DASHPILL, RANDDASH, ROWBANK, BANKN, PLAIN, SOUND, CARD, RING, CHASE, LETTER, DAYSIGN, TIMERMID, QUIZ, PEEK, RIPEN].map((list) => [list.id, list]));
+            const GOALSLONG = { id: '20.2.1', name: 'Длинные слова', at: window.__asked.get('20.2.1') === 2 ? 1 : 0 };
+            const byId = new Map([...LISTS, DIGIT, LABELS, OPENG, DASH, RANDC, RANDI, DASHPILL, RANDDASH, ROWBANK, BANKN, PLAIN, SOUND, CARD, RING, CHASE, LETTER, DAYSIGN, TIMERMID, QUIZ, PEEK, RIPEN, FINDGAME, GOALSDONE].map((list) => [list.id, list]));
             // Pinned lists are shown in the panel as elements of their own; the numbers of an element (the root "0" or a pinned list) are
             // shown in the panel when it is in shownMarks. Both are kept in the address (p=1+2 and v=0+2), separated by a space as in o
             const idsOf = (key) => new Set((query.get(key) || '').split(/[\s+,]+/).filter((id) => byId.has(id) || (key === 'v' && id === '0')));
@@ -2002,9 +2079,36 @@
                 remember();
                 render();
             };
+            // 20: here, or in the frame by a message when the catalog is in the phone (the card of the day is drawn anew)
+            const putGoals = () => {
+                const value = FINDGAME.on ? FINDGAME.at + 1 : 0;
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'goals', value }, '*');
+                window.__setGoals(value);
+                if (window.onboarding) onboarding.setSession();
+                if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                remember();
+                render();
+            };
+            // 20.2.1: its box puts long words into the ring, and chooses the ring if another layout stands
+            const putGoalsLong = (on) => {
+                GOALSLONG.at = on ? 1 : 0;
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'goalslong', on }, '*');
+                if (on) document.documentElement.dataset.goalslong = '1';
+                else delete document.documentElement.dataset.goalslong;
+                if (on) { FINDGAME.at = 1; FINDGAME.on = true; }
+                putGoals();
+            };
             const set = (list, i) => {
                 // A press on a number asks for the next value or the previous one, so it may be past either end: round and round
                 i = (i + list.values.length) % list.values.length;
+                if (list === FINDGAME) {
+                    FINDGAME.at = i;
+                    FINDGAME.on = true;
+                    putGoals();
+                    return;
+                }
                 if (list === CHASE) {
                     CHASE.at = i;
                     CHASE.on = true;
@@ -2159,6 +2263,7 @@
             const tokensOf = (owner) => {
                 const ofSign = (sign) => ({ text: sign.id + '.' + signText(sign), title: sign.name, step: (dir) => setSign(sign, window.__barIcons[sign.key] + dir) });
                 const ofList = (list) => ({ text: markOf(list, !!owner), title: list.name + ': ' + list.values[list.at], step: (dir) => set(list, list.at + dir) });
+                const ofGoals = { text: (owner ? '' : GOALSDONE.id + '.') + GOALSDONE.n, title: GOALSDONE.name, step: (dir) => setGoalsDone(GOALSDONE.n + dir) };
                 const ofOpen = { text: (owner ? '' : OPENG.id + '.') + OPENG.n, title: OPENG.name, step: (dir) => setOpenN(OPENG.n + dir) };
                 const ofBank = { text: (owner ? '' : BANKN.id + '.') + BANKN.n, title: BANKN.name, step: (dir) => setBankN(BANKN.n + dir) };
                 const ofKid = (kid) => ({ text: kidText(kid, owner === DIGIT), title: kid.name, step: (dir) => stepKid(kid, dir) });
@@ -2171,12 +2276,22 @@
                 };
                 const ofChase = { text: (owner ? '' : CHASE.id + '.') + (CHASE.on ? CHASE.at + 1 : 0), title: CHASE.name + ': ' + (CHASE.on ? CHASE.values[CHASE.at] : 'выключено'), step: stepChase };
                 if (owner === CHASE) return [ofChase];
+                // (20 goes as 13 does: 0 while its box is off)
+                const stepFind = (dir) => {
+                    const next = ((FINDGAME.on ? FINDGAME.at + 1 : 0) + dir + 6) % 6;
+                    FINDGAME.on = next > 0;
+                    if (next) FINDGAME.at = next - 1;
+                    putGoals();
+                };
+                const ofFind = { text: (owner ? '' : FINDGAME.id + '.') + (FINDGAME.on ? FINDGAME.at + 1 : 0), title: FINDGAME.name + ': ' + (FINDGAME.on ? FINDGAME.values[FINDGAME.at] : 'выключено'), step: stepFind };
+                if (owner === FINDGAME) return [ofFind];
                 if (owner === DIGIT) return DIGIT.kids.map(ofKid);
                 if (owner === BANKN) return [ofBank];
                 if (owner === OPENG) return [ofOpen];
+                if (owner === GOALSDONE) return [ofGoals];
                 if (owner === BAR) return [ofList(BAR), ofList(HUNT)].concat(SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)]);
                 if (owner) return [ofList(owner)];
-                return LISTS.map(ofList).concat([ofList(HUNT)], SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)], DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(DASH), ofList(RANDC), ofList(RANDI), ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND), ofList(CARD), ofList(RING), ofChase, ofList(LETTER), ofList(DAYSIGN), ofList(TIMERMID), ofList(QUIZ), ofList(PEEK), ofList(RIPEN)]);
+                return LISTS.map(ofList).concat([ofList(HUNT)], SIGNS_LIST.map(ofSign), [ofList(DASHPILL), ofList(RANDDASH)], DIGIT.kids.map(ofKid), [ofList(LABELS), ofOpen, ofList(DASH), ofList(RANDC), ofList(RANDI), ofList(ROWBANK), ofBank, ofList(PLAIN), ofList(SOUND), ofList(CARD), ofList(RING), ofChase, ofList(LETTER), ofList(DAYSIGN), ofList(TIMERMID), ofList(QUIZ), ofList(PEEK), ofList(RIPEN), ofFind, ofGoals]);
             };
             // The line at the head of the tree: the options exactly as they stand in the address, to be pasted into one -- taken from the address
             // itself, so that the two cannot differ. A tree of one title shows its own part of it
@@ -2204,8 +2319,21 @@
                 }
                 location.assign(url);
             };
-            // How far each tree was scrolled, kept while the page is and written nowhere else: opened again, it stands where it was left
-            const tipScrolled = new Map();
+            // How far each tree was scrolled, kept while the page is: opened again, it stands where it was left. That of the whole menu is
+            // in the address too (`tc`), beside its place and size (the owner, 30 December 2026)
+            const tipScrolled = new Map([['0', Number(new URL(location.href).searchParams.get('tc')) || 0]]);
+            let scrollKept = 0;
+            const keepScroll = () => {
+                clearTimeout(scrollKept);
+                // (a moment after the last of the scrolling: the browser limits how often the address may be rewritten)
+                scrollKept = setTimeout(() => {
+                    const url = new URL(location.href);
+                    const top = Math.round(tipScrolled.get('0') || 0);
+                    if (top) url.searchParams.set('tc', top);
+                    else url.searchParams.delete('tc');
+                    history.replaceState(history.state, '', url);
+                }, 200);
+            };
             const close = () => {
                 if (tip) { tip.remove(); tip = null; tipOwner = null; }
                 if (grip) { grip.remove(); grip = null; }
@@ -2320,6 +2448,9 @@
                         // The window too goes back to its own place and size (before reopenAt, which carries them over to the new page)
                         url.searchParams.delete('tp');
                         url.searchParams.delete('ts');
+                        url.searchParams.delete('tc');
+                        // (a scroll still waiting to be written would put it back)
+                        clearTimeout(scrollKept);
                         tipPos = null;
                         tipSize = null;
                         reopenAt(url);
@@ -2333,7 +2464,7 @@
                 const drawList = (list) => {
                     if (list === DIGIT) { tip.append(digitGroup()); return; }
                     if (list === OPENG) { tip.append(openRow()); return; }
-                    if (list === LABELS || list === DASH || list === RANDC || list === DASHPILL || list === RANDDASH || list === ROWBANK || list === LETTER || list === DAYSIGN || list === TIMERMID || list === QUIZ || list === PEEK || list === RIPEN) { tip.append(checkRow(list)); return; }
+                                        if (list === LABELS || list === DASH || list === RANDC || list === DASHPILL || list === RANDDASH || list === ROWBANK || list === LETTER || list === DAYSIGN || list === TIMERMID || list === QUIZ || list === PEEK || list === RIPEN) { tip.append(checkRow(list)); return; }
                     if (list === RANDI) { tip.append(iconsRow()); return; }
                     if (list === BANKN) { tip.append(bankRow()); return; }
                     const row = document.createElement('div');
@@ -2341,7 +2472,7 @@
                     row.innerHTML = '<b>' + list.id + '</b><span class="opt-name">' + list.name + '</span>';
                     // The number of the segments of the ring stands in its row: - number +
                     // (and after it the right answers and the mistakes of the day, green and red)
-                    if (list === RING) row.append(sizeControl(), ...tallyControls());
+                    if (list === RING) row.append(sizeControl());
                     row.append(pinIcon(pinned.has(list.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, list.id)));
                     const values = document.createElement('div');
                     values.className = 'opt-values';
@@ -2356,13 +2487,41 @@
                         box.onchange = () => { CHASE.on = box.checked; putChase(); };
                         row.querySelector('.opt-name').after(box);
                     }
-                    if (list === RING) values.append(roundRow(), earlyRow());
+                    // The same of 20, and after its box the number of the goals done
+                    if (list === FINDGAME) {
+                        const box = document.createElement('input');
+                        box.type = 'checkbox';
+                        box.checked = FINDGAME.on;
+                        box.style.cssText = 'margin: 0 0 0 6px; color-scheme: light;';
+                        box.onclick = (ev) => ev.stopPropagation();
+                        box.onchange = () => { FINDGAME.on = box.checked; putGoals(); };
+                        row.querySelector('.opt-name').after(box);
+                        box.after(goalsField());
+                    }
+                    if (list === RING) values.append(roundRow(), repeatRows());
                     list.values.forEach((value, i) => {
                         const b = document.createElement('button');
                         b.type = 'button';
                         b.className = i === list.at ? 'on' : '';
                         b.innerHTML = '<b>' + (i + 1) + '</b>' + value;
                         b.onclick = (ev) => { ev.stopPropagation(); set(list, i); };
+                        // Under the ring of 20, its box of long words
+                        if (list === FINDGAME && i === 1) {
+                            const long = document.createElement('label');
+                            long.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 34px; cursor: pointer;';
+                            const box = document.createElement('input');
+                            box.type = 'checkbox';
+                            box.checked = GOALSLONG.at === 1;
+                            box.style.margin = '0';
+                            box.onchange = () => putGoalsLong(box.checked);
+                            long.onclick = (ev) => ev.stopPropagation();
+                            const no = document.createElement('b');
+                            no.textContent = GOALSLONG.id;
+                            no.style.color = '#71717a';
+                            long.append(no, box, GOALSLONG.name);
+                            values.append(b, long);
+                            return;
+                        }
                         if (list === SOUND) {
                             // A play button at the right of the row: the sound is heard, and not chosen by it
                             const play = document.createElement('span');
@@ -2379,7 +2538,7 @@
                             b.style.flex = '1';
                             b.style.minWidth = '0';
                             line.append(b, growthControl());
-                            values.append(line, awardRows(), edgeRows(), colorRows(), objectRows());
+                            values.append(line, awardRows(), edgeRows(), colorRows(), objectRows(), dotsRow());
                         } else values.append(b);
                     });
                     tip.append(row, values);
@@ -2400,6 +2559,7 @@
                     drawList(QUIZ);
                     drawList(PEEK);
                     drawList(RIPEN);
+                    drawList(FINDGAME);
                 }
                 placeTip();
                 tip.scrollTop = scrolledTo;
@@ -2543,6 +2703,87 @@
                 return box;
             };
             // 8: what stands in the middle of the ring. The look alone, so nothing is drawn anew
+            const dotsRow = () => {
+                const row = document.createElement('label');
+                row.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 2px 6px; color: #18181b; cursor: pointer;';
+                const no = document.createElement('b');
+                no.textContent = '9';
+                no.style.cssText = 'min-width: 14px; color: #71717a;';
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.checked = !!window.__ringDots;
+                box.style.margin = '0';
+                row.onclick = (ev) => ev.stopPropagation();
+                const put = () => {
+                    const inner = document.querySelector('#phone iframe');
+                    if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'ringdots', on: !!window.__ringDots, calc: window.__ringCalc, shrink: window.__ringShrink, thread: window.__ringThread, early: window.__ringEarly }, '*');
+                    if (window.onboarding) onboarding.setSession();
+                    if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+                    remember();
+                };
+                box.onchange = () => {
+                    window.__ringDots = box.checked;
+                    put();
+                };
+                row.append(no, box, 'кольцо из точек');
+                const sub = document.createElement('label');
+                sub.style.cssText = 'display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 26px; color: #18181b; cursor: pointer;';
+                const subNo = no.cloneNode();
+                subNo.textContent = '9.1';
+                subNo.style.minWidth = '22px';
+                const calc = document.createElement('input');
+                calc.type = 'checkbox';
+                calc.checked = window.__ringCalc !== false;
+                calc.style.margin = '0';
+                sub.onclick = (ev) => ev.stopPropagation();
+                calc.onchange = () => {
+                    window.__ringCalc = calc.checked;
+                    put();
+                };
+                sub.append(subNo, calc, 'расчётный коэффициент слоёв');
+                const both = document.createElement('div');
+                const fit = sub.cloneNode();
+                fit.onclick = sub.onclick;
+                const fitNo = subNo.cloneNode();
+                fitNo.textContent = '9.2';
+                const tight = document.createElement('input');
+                tight.type = 'checkbox';
+                tight.checked = !!window.__ringShrink;
+                tight.style.margin = '0';
+                tight.onchange = () => {
+                    window.__ringShrink = tight.checked;
+                    put();
+                };
+                fit.append(fitNo, tight, 'уменьшать объект внутри кольца пропорционально');
+                const under = sub.cloneNode();
+                under.onclick = sub.onclick;
+                const underNo = subNo.cloneNode();
+                underNo.textContent = '9.3';
+                const string = document.createElement('input');
+                string.type = 'checkbox';
+                string.checked = !!window.__ringThread;
+                string.style.margin = '0';
+                string.onchange = () => {
+                    window.__ringThread = string.checked;
+                    put();
+                };
+                under.append(underNo, string, 'нитка под кольцом');
+                const ahead = sub.cloneNode();
+                ahead.onclick = sub.onclick;
+                const aheadNo = subNo.cloneNode();
+                aheadNo.textContent = '9.4';
+                const small = document.createElement('input');
+                small.type = 'checkbox';
+                small.checked = !!window.__ringEarly;
+                small.style.margin = '0';
+                small.onchange = () => {
+                    window.__ringEarly = small.checked;
+                    put();
+                };
+                ahead.append(aheadNo, small, 'раннее в кольце');
+                both.append(row, sub, fit, under, ahead);
+                return both;
+            };
             const objectRows = () => {
                 const box = document.createElement('div');
                 const head = document.createElement('div');
@@ -2574,7 +2815,7 @@
                 head.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: #18181b;';
                 head.innerHTML = '<b style="min-width: 14px; color: #71717a;">6</b>окантовка';
                 box.append(head);
-                ['нет', 'с уголками', 'круглая', 'круглая всплывающая'].forEach((name, i) => {
+                ['нет', 'с уголками', 'круглая', 'круглая всплывающая', 'градиентная'].forEach((name, i) => {
                     const b = document.createElement('button');
                     b.type = 'button';
                     b.className = window.__ringEdge === i + 1 ? 'on' : '';
@@ -2609,6 +2850,22 @@
                             else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
                             remember();
                         }, 0.5));
+                        box.append(line);
+                    } else if (i === 4) {
+                        // Beside 6.5: the gap between the ring and the glow, and how far the glow spreads
+                        const line = document.createElement('div');
+                        line.style.cssText = 'display: flex; align-items: center; gap: 4px;';
+                        b.style.flex = '1';
+                        b.style.minWidth = '0';
+                        const redrawn = () => {
+                            const inner = document.querySelector('#phone iframe');
+                            if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'glow', gap: window.__ringGlowGap, wide: window.__ringGlowWide }, '*');
+                            else { if (window.__onbRepaint) window.__onbRepaint(); if (typeof catalog !== 'undefined' && catalog.render) catalog.render(); }
+                            remember();
+                        };
+                        line.append(b,
+                            stepper(window.__ringGlowGap, 0, 'Зазор между кольцом и свечением', '#222', (v) => { window.__ringGlowGap = Math.min(10, v); redrawn(); }, 0.5),
+                            stepper(window.__ringGlowWide, 1, 'Ширина растекания свечения', '#222', (v) => { window.__ringGlowWide = Math.min(20, v); redrawn(); }, 0.5));
                         box.append(line);
                     } else if (i === 3) {
                         // Beside 6.4: the thickness of its band and the gap between it and the ring
@@ -2645,18 +2902,30 @@
             const tallyNow = () => window.__tally;
             // Of those, the early ones (12.7.1, 12.8.1), as they stand on the page
             const earlyNow = () => window.__early;
-            const earlyRow = () => {
+            // The repetitions of the day and, under them, how many of each were early: a row of its own each, right answers then mistakes
+            const repeatRow = (name) => {
                 const row = document.createElement('div');
                 row.style.cssText = 'display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: #18181b;';
-                row.innerHTML = '<b style="min-width: 14px; color: #71717a;"></b>из них ранних';
+                row.innerHTML = '<b style="min-width: 14px; color: #71717a;"></b><span style="min-width: 128px;">' + name + '</span>';
+                return row;
+            };
+            const repeatRows = () => {
+                const box = document.createElement('div');
+                const all = repeatRow('повторения');
+                all.append(...tallyControls());
+                box.append(all, earlyRow());
+                return box;
+            };
+            const earlyRow = () => {
+                const row = repeatRow('ранние повторения');
                 earlyNow();
-                row.append(...['#1f8469', '#c4452f'].map((colour, k) => stepper(window.__early[k], 0, k ? 'Ранних среди ошибочных' : 'Ранних среди верных', colour, (v) => {
+                row.append(...['#1f8469', '#c4452f'].map((colour, k) => stepper(window.__early[k], 0, k ? 'Ранних ошибочных повторений' : 'Ранних верных повторений', colour, (v) => {
                     window.__early[k] = v;
                     const [right, wrong] = window.__early;
                     const frame = document.querySelector('#phone iframe');
                     const typed = window.__early.slice();
                     if (frame && frame.contentWindow) frame.contentWindow.postMessage({ opt: 'early', right, wrong }, '*');
-                    else if (typeof calendar !== 'undefined' && calendar.early) calendar.early(right, wrong);
+                    else if (typeof calendar !== 'undefined' && calendar.day) calendar.day(window.__tally, window.__early);
                     remember(undefined, typed);
                 })));
                 return row;
@@ -2668,7 +2937,7 @@
                     const [right, wrong] = window.__tally;
                     const frame = document.querySelector('#phone iframe');
                     if (frame && frame.contentWindow) frame.contentWindow.postMessage({ opt: 'tally', right, wrong }, '*');
-                    else if (typeof calendar !== 'undefined' && calendar.tally) calendar.tally(right, wrong);
+                    else if (typeof calendar !== 'undefined' && calendar.day) calendar.day(window.__tally, window.__early);
                     // (in the frame the message has not arrived yet: the address takes what was typed)
                     remember([right, wrong]);
                 }));
@@ -2841,6 +3110,51 @@
                 wrap.append(row);
                 return wrap;
             };
+            // The number of goals done (20.2), a field like that of the number of open games
+            const applyGoals = () => {
+                const inner = document.querySelector('#phone iframe');
+                if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'goalsdone', n: GOALSDONE.n }, '*');
+                document.documentElement.dataset.goalsdone = String(GOALSDONE.n);
+                window.__goals = null;
+                if (window.onboarding) onboarding.setSession();
+                if (typeof catalog !== 'undefined' && catalog.render) catalog.render();
+            };
+            const setGoalsDone = (n) => { GOALSDONE.n = Math.min(3, Math.max(0, Math.round(Number(n) || 0))); applyGoals(); remember(); render(); };
+            const goalsField = () => {
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.min = 0;
+                input.max = 3;
+                input.value = GOALSDONE.n;
+                input.title = GOALSDONE.name;
+                input.style.cssText = 'width: 30px; padding: 0; font: inherit; text-align: center;';
+                input.onclick = (ev) => ev.stopPropagation();
+                input.oninput = () => {
+                    const v = Number(input.value);
+                    if (input.value === '' || v < 0 || v > 3) return;
+                    GOALSDONE.n = Math.round(v);
+                    applyGoals();
+                    remember();
+                    render(true);
+                };
+                // - number +, as the other numbers of the panel
+                const small = (text, step) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = text;
+                    b.style.cssText = 'width: 18px; justify-content: center; padding: 0; background: #ececf0; line-height: 1.2;';
+                    b.onclick = (ev) => {
+                        ev.stopPropagation();
+                        input.value = Math.min(3, Math.max(0, Number(input.value) + step));
+                        input.oninput();
+                    };
+                    return b;
+                };
+                const control = document.createElement('span');
+                control.style.cssText = 'display: inline-flex; align-items: center; gap: 3px; margin-left: 8px;';
+                control.append(small('\u2212', -1), input, small('+', 1));
+                return control;
+            };
             const setBankNQuiet = () => {
                 const inner = document.querySelector('#phone iframe');
                 if (inner && inner.contentWindow) inner.contentWindow.postMessage({ opt: 'bankwords', n: BANKN.n }, '*');
@@ -2865,7 +3179,8 @@
                 box.checked = list.at === 1;
                 box.onclick = (ev) => ev.stopPropagation();
                 box.onchange = () => set(list, box.checked ? 1 : 0);
-                row.append(box, pinIcon(pinned.has(list.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, list.id)));
+                row.append(box);
+                row.append(pinIcon(pinned.has(list.id), 'Убрать из панели', 'Закрепить в панели', () => toggle(pinned, list.id)));
                 wrap.append(row);
                 return wrap;
             };
@@ -3077,7 +3392,7 @@
                 const id = owner ? owner.id : '0';
                 const box = tip;
                 box.scrollTop = tipScrolled.get(id) || 0;
-                box.addEventListener('scroll', () => { tipScrolled.set(id, box.scrollTop); });
+                box.addEventListener('scroll', () => { tipScrolled.set(id, box.scrollTop); if (id === '0') keepScroll(); });
             };
             document.addEventListener('click', close);
             render();

@@ -19,7 +19,14 @@
     // (13.4: the letter is a sign of its own, an envelope, and stands for no element of the bar)
     const ENVELOPE = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5" fill="#fff6dd" stroke="#8a5a1f" stroke-width="1.6"/><path d="M3 7l9 7 9-7" fill="none" stroke="#8a5a1f" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="2.6" fill="#f0654f"/></svg>`;
     // (15: the summary of the day, a sheet of a calendar; drawn with paths only -- the pointer of the letter's plate is found by its rect)
-    const DAY = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M5.5 5h13A2.5 2.5 0 0 1 21 7.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5v-11A2.5 2.5 0 0 1 5.5 5z" fill="#fff6dd" stroke="#8a5a1f" stroke-width="1.6"/><path d="M3.8 5.8h16.4v4.4H3.8z" fill="#f0654f"/><path d="M8 3v4M16 3v4" stroke="#8a5a1f" stroke-width="1.8" stroke-linecap="round"/><path d="M8 15.5l2.8 2.6 5.2-5" fill="none" stroke="#2f8f5b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    // (drawn after the ring of the card of the day, the owner, 29 December 2026: nine thick segments with narrow gaps, one of them at
+    // the top, in the ring's own colours -- all filled, green answers and one missed -- and the gold card with its question
+    // mark inside; the dark disc is the page the real ring stands on, so that it reads over the light word cards too)
+    const DAY = (size) => {
+        const arc = (colour, from, n) => `<circle cx="12" cy="12" r="9.3" pathLength="90" stroke="${colour}" stroke-dasharray="${Array.from({ length: n }, (_, i) => `8.3 ${i === n - 1 ? 90 - (n - 1) * 10 - 8.3 : 1.7}`).join(' ')}" stroke-dashoffset="${-(from * 10 + 0.85)}"/>`;
+
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.8" fill="#112b3b"/><g fill="none" stroke-width="2.5" transform="rotate(-90 12 12)">${arc('#4fd1a5', 0, 8)}${arc('#ef6f5a', 8, 1)}</g><rect x="6.6" y="7.9" width="10.8" height="8.4" rx="2.1" fill="#f2b807"/><path d="M10.5 10.9c0-.9.65-1.45 1.55-1.45s1.5.55 1.5 1.35c0 .65-.35.95-.85 1.3-.45.3-.65.55-.65 1.05" fill="none" stroke="#3a2a12" stroke-width="1.25" stroke-linecap="round"/><circle cx="12.05" cy="14.6" r=".8" fill="#3a2a12"/></svg>`;
+    };
     // The two that stand for no element of the bar: they stay among the words
     const loose = (kind) => kind === 'letter' || kind === 'day';
     const sign = (kind, size) => (kind === 'day' ? DAY(size) : kind === 'letter' ? ENVELOPE(size) : window.__signSvg(kind, size, (window.__signColours || {})[kind] || '#ffd23f', 1));

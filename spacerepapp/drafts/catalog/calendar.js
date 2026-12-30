@@ -110,6 +110,21 @@ function calendar() {
     // perfect day to silver. The arcs of 12.6.3 are the same shares, so a dot always stands on the arc of its own colour
     const medalFor = (reds, length) => MEDALS[MEDALS.length - Math.max(1, Math.ceil(reds * MEDALS.length / length))];
 
+    // How many parts the layer `index` of the ring of a day holds (0 is the first one): the first one times the coefficient of the
+    // option (12.6 in the address) for each layer, rounded -- counted from the first one, so that a coefficient too small to add a
+    // whole segment at once still adds up to one. Of dots (12.13) with the calculated coefficient (12.14, box 9.1 of the panel) a new
+    // layer takes as many as go round it close together, of the size the dots have when it appears, and stays so when they get smaller
+    const DOTS_AT = 25;
+    const dotsStep = (layers) => (layers > 2 ? Math.min(7.2, 15 / (layers - 1)) : layers > 1 ? 10 : 0);
+    const dotsRadius = (layers) => (layers > 2 ? 0.36 * dotsStep(layers) : 3.5);
+    const ringLength = (size, index) => {
+        if (index && window.__ringDots && window.__ringCalc !== false && window.__ringMode === 5) {
+            return Math.floor(2 * Math.PI * DOTS_AT / (2 * dotsRadius(index + 1) * 1.22));
+        }
+
+        return Math.max(1, Math.round(size * Math.pow(window.__ringGrowth || 1, index)));
+    };
+
     // The last of what the rings of the day have earned (the newest, not the best: it is the one that names the day), or null
     // where none has been closed (or the option is off). It is what the day is
     // called in the card and the colour it stands in the calendar. `log` is the answers in their order, where it is known
@@ -118,11 +133,10 @@ function calendar() {
         if (!(window.__ringAward > 1) || window.__ringMode !== 5) return null;
 
         const total = right + wrong;
-        const growth = window.__ringGrowth || 1;
         let best = null;
 
         for (let from = 0, ring = 0; ; ring++) {
-            const length = Math.max(1, Math.round(size * Math.pow(growth, ring)));
+            const length = ringLength(size, ring);
             if (from + length > total) return best;
 
             let reds = 0;
@@ -797,13 +811,46 @@ function calendar() {
         const unit = 90 / count;
         const gap = Math.min(2, unit / 3);
         const cuts = cutsOf(0, count, gap);
+        // 12.9 of the panel of the mockup: the ring is of dots round the word card, as on the icon of «learn 10 words» (the owner, 30 December
+        // 2026) -- a dot in the place of each segment, grey until answered, then green or red
+        const dotted = !!window.__ringDots && window.__ringMode === 5;
+        const beads = (inset, colours, width, fixed, hollow) => {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const length = (() => { path.setAttribute('d', outlineIn(inset)); return path.getTotalLength(); })();
+            const r = fixed || Math.min(width * 0.85, length / colours.length * 0.36);
+            // (drawn in by what the dot is wider than the stroke, so that its edge stands where the stroke's did)
+            path.setAttribute('d', outlineIn(inset + (fixed ? 0 : Math.max(0, r - width / 2))));
+            const round = path.getTotalLength();
+            // (12.16, box 9.3 of the panel: a thin faint ring through the middle of the dots, under them, to tell the layers apart when
+            // there are very many dots)
+            const thread = window.__ringThread
+                ? `<path class="ring-thread" d="${path.getAttribute('d')}" fill="none" stroke="${look.dark ? '#7890a6' : '#8a9bab'}" stroke-width="0.8" />`
+                : '';
+
+            return thread + colours.map((colour, i) => {
+                const at = path.getPointAtLength(i / colours.length * round);
+
+                // (an early one is a small ring, of the proportions of the mark on the plates of the card -- see counts)
+                const look = hollow && hollow[i]
+                    ? `r="${(r * 0.7).toFixed(2)}" fill="none" stroke="${colour}" stroke-width="${(r * 0.6).toFixed(2)}"`
+                    : `r="${r.toFixed(2)}" fill="${colour}"`;
+
+                return `<circle class="ring-bead" style="transform-box: fill-box; transform-origin: center;" cx="${at.x.toFixed(2)}" cy="${at.y.toFixed(2)}" ${look} />`;
+            }).join('');
+        };
+        const lights = [];
         let segments = cuts.html + Array.from({ length: count }, (_, i) => {
             const lit = rehearsed ? FACE.done
                 : balance ? (i < green ? (!growing && n > size && i < n - size ? FACE.gold : FACE.done) : i >= count - red ? c.coral : c.unlit)
                 : n >= size ? (i < n - size ? FACE.gold : FACE.done) : (i < n ? FACE.done : c.unlit);
 
+            lights.push(lit);
             return `<path d="${outlineIn(0)}" pathLength="90" fill="none" stroke="${lit}" stroke-width="6" stroke-dasharray="0 ${i * unit} ${unit} 1000" mask="url(#${cuts.id})" />`;
         }).join('');
+        if (dotted) segments = beads(0, lights, 6);
+        // How far the ring reaches past its radius: half of the arcs, or more with dots, which are wider than the arcs. The edging of
+        // 12.6 keeps its distance from there -- measured from the arcs, the dots ate up part of the distance set in 12.6.5
+        let reach = dotted ? 3 : 2.3;
         const full = right + wrong >= size;
         // (the radius of what is left free in the middle of the ring, in the units of the drawing: what stands there is sized by it)
         let hole = ROUND - 2.3;
@@ -812,12 +859,10 @@ function calendar() {
         // answers, the same way. (Oldest first in the drawing, so that a segment keeps its place in the list as layers are added)
         if (layered) {
             const total = right + wrong;
-            // Each layer has the segments of the one before times the coefficient of the option (12.6 in the address), rounded: counted
-            // from the first one, so that a coefficient too small to add a whole segment at once still adds up to one
-            const growth = window.__ringGrowth || 1;
+            // (how many each holds: see ringLength)
             const rings = [];
             for (let from = 0; ;) {
-                const length = Math.max(1, Math.round(size * Math.pow(growth, rings.length)));
+                const length = ringLength(size, rings.length);
                 rings.push({ from, length });
                 if (total <= from + length) break;
                 from += length;
@@ -832,6 +877,21 @@ function calendar() {
             const step = layers > 1 ? Math.min(5, 14.5 / (layers - 1)) : 0;
             const thin = Math.min(3.6, step * 0.7);
             if (layers > 1) hole = ROUND - (2.3 + (step - thin) + thin / 2 + (layers - 2) * step) - thin / 2;
+            // Layers of dots: all the dots are of one size, that fits the tightest layer and the step between the layers. (A single layer
+            // is drawn as it was, by `beads` itself)
+            // (12.15, box 9.2 of the panel: the first layer is not held off by the size of what stands in the middle -- it comes in until
+            // its dots are as close as those of the outer one, the object in the middle is made smaller to fit, and the layers between
+            // are spread evenly)
+            const spread = DOTS_AT - (layers - 1) * dotsStep(layers);
+            const inner = dotted && window.__ringShrink ? Math.min(spread, DOTS_AT * rings[0].length / rings[layers - 1].length) : spread;
+            const radiusOf = (k) => (layers > 1 ? inner + (DOTS_AT - inner) * k / (layers - 1) : DOTS_AT);
+            const bead = dotted && layers > 1
+                ? Math.min(dotsRadius(layers), ...rings.map((ring, k) => 0.44 * 2 * Math.PI * radiusOf(k) / ring.length))
+                : 0;
+            if (bead) {
+                hole = radiusOf(0) - bead;
+                reach = DOTS_AT + bead - ROUND;
+            }
             // (the dots of the rewards go after all the layers, or the outer ones lay over the dots of the inner)
             const dots = [];
             // (the dot that names the day -- the last one earned, on the outermost of the closed layers -- is twice as wide as its layer and
@@ -840,13 +900,20 @@ function calendar() {
             segments = Array.from({ length: layers }, (_, k) => {
                 const depth = layers - 1 - k;
                 const width = layers === 1 ? 6 : depth ? thin : 4.6;
-                const inset = depth ? 2.3 + (step - thin) + thin / 2 + (depth - 1) * step : 0;
+                const inset = bead ? roundRadius() - radiusOf(k) : depth ? 2.3 + (step - thin) + thin / 2 + (depth - 1) * step : 0;
                 const { from, length } = rings[k];
                 const mine = Array.from({ length: Math.max(0, Math.min(length, total - from)) }, (_, i) => wasRight(from + i));
                 const share = 90 / length;
                 const space = Math.min(2, share / 3);
                 const greens = mine.filter(Boolean).length;
                 const reds = mine.length - greens;
+                // (12.17, box 9.4 of the panel: which of this layer's dots are of early reviews. The green ones stand in the order of
+                // their answers, the red ones in the same order from the end)
+                const early = (right) => (dotted && window.__ringEarly && nocalMode
+                    ? mine.map((was, i) => [was, !!(window.__earlyLog || [])[from + i]]).filter(([was]) => was === right).map((answer) => answer[1])
+                    : []);
+                const [earlyGreens, earlyReds] = [early(true), early(false)];
+                const hollow = Array.from({ length }, (_, i) => (i < greens ? !!earlyGreens[i] : i >= length - reds && !!earlyReds[length - 1 - i]));
                 const cuts = cutsOf(inset, length, space);
                 const paths = Array.from({ length }, (_, i) => {
                     const lit = i < greens ? FACE.done : i >= length - reds ? c.coral : c.unlit;
@@ -874,7 +941,9 @@ function calendar() {
 
                 if (medal) dots[k] = `<g class="ring-dots" data-k="${k}" style="transform-origin: 25px 20px;">${medal}</g>`;
 
-                return `${cuts.html}<g class="ring-layer" data-inset="${inset}" style="transform-origin: 25px 20px;">${paths}</g>`;
+                const body = dotted ? beads(inset, Array.from({ length }, (_, i) => (i < greens ? FACE.done : i >= length - reds ? c.coral : c.unlit)), width, bead, hollow) : paths;
+
+                return `${dotted ? '' : cuts.html}<g class="ring-layer" data-inset="${inset}" style="transform-origin: 25px 20px;">${body}</g>`;
             }).join('');
             if (best) {
                 const top = dots[best.k].replace(/ r="[^"]*"/, ` r="${best.across + 0.3}"`);
@@ -913,10 +982,29 @@ function calendar() {
         // it is what one is playing for
         // (12.6, 4: the same band, unseen until the pointer is over the ring, reward or none -- see mount. The circle is not drawn in
         // for it, so for that moment it stands a little outside)
+        // (12.6, 5: in place of the band, a glow in the same five colours that starts where the band would and dissolves outwards; it
+        // is seen under the same pointer as the band of 4. How far from the ring it starts and how far it spreads are the two
+        // numbers beside 6.5 in the panel: 12.18 and 12.19 in the address)
+        if (edging() === 5) {
+            const from = roundRadius() + reach + (window.__ringGlowGap >= 0 ? window.__ringGlowGap : 2);
+            const spread = window.__ringGlowWide > 0 ? window.__ringGlowWide : 7;
+            const to = from + spread;
+            const middle = (from + to) / 2;
+            const at = (turn) => `${25 + middle * Math.sin(turn * 2 * Math.PI)} ${20 - middle * Math.cos(turn * 2 * Math.PI)}`;
+            // (the gradients are named apart: the card is drawn more than once on a page)
+            const mark = `glow${window.__glows = (window.__glows || 0) + 1}`;
+
+            segments += `<g class="ring-frame ring-popup" style="opacity: 0">${MEDALS.map((name, i) => {
+                const stop = (radius, opacity) => `<stop offset="${(radius / to).toFixed(3)}" stop-color="${AWARD[name]}" stop-opacity="${opacity}" />`;
+
+                return `<radialGradient id="${mark}-${i}" gradientUnits="userSpaceOnUse" cx="25" cy="20" r="${to}">${stop(from, 0.95)}${stop(from + spread * 0.3, 0.5)}${stop(to, 0)}</radialGradient>`
+                    + `<path data-frame d="M ${at(i / MEDALS.length + 0.006)} A ${middle} ${middle} 0 0 1 ${at((i + 1) / MEDALS.length - 0.006)}" fill="none" stroke="url(#${mark}-${i})" stroke-width="${to - from}" />`;
+            }).join('')}</g>`;
+        }
         if (edging() === 3 || edging() === 4) {
             // (12.6.4 and 12.6.5 set how thick the band of 6.4 is and how far from the ring it runs; 6.3 keeps its own)
             const thick = edging() === 4 && window.__ringPopLine > 0 ? window.__ringPopLine : 1.2;
-            const radius = edging() === 4 ? roundRadius() + 4.6 / 2 + (window.__ringPopGap >= 0 ? window.__ringPopGap : 1.1) + thick / 2 : roundRadius() + 4.6 / 2 + 1.7;
+            const radius = edging() === 4 ? roundRadius() + reach + (window.__ringPopGap >= 0 ? window.__ringPopGap : 1.1) + thick / 2 : roundRadius() + reach + 1.7;
             const at = (turn) => `${25 + radius * Math.sin(turn * 2 * Math.PI)} ${20 - radius * Math.cos(turn * 2 * Math.PI)}`;
             // (in turns, clockwise from the top; a sliver is left between neighbours)
             const arcs = MEDALS.map((name, i) => [name, i / MEDALS.length, (i + 1) / MEDALS.length]);
@@ -997,6 +1085,143 @@ function calendar() {
         // words right today and the mistakes). Nothing here is pressed but the bonus word
         // The option 9.3 of the mockup: the card starts as the day alone; a press on it gives the calendar (openReveal), after which the
         // card is the one of 9.1 -- the calendar at the left, the day smaller at the right -- but with no bank yet
+        // The mockup, 20 (the owner, 30 December 2026): while no game is unlocked the card of the day is three goals -- to find a game, to
+        // learn 10 words, to get the calendar
+        if (document.documentElement.dataset.findgame && !only && !window.__goalRing) {
+            const ru = tr('calMore', { n: 2 }).match(/[а-яё]/i);
+            const icon = (paths, size = 21) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+            const goals = [
+                [FACE.gold, ru ? 'Найти игру' : 'Find a game', `<path class="goal-pad" d="M6.6 4.6h10.8a6 6 0 0 1 5.9 7.1l-.8 4.3a2.9 2.9 0 0 1-5 1.4l-1.7-1.9H8.2l-1.7 1.9a2.9 2.9 0 0 1-5-1.4l-.8-4.3a6 6 0 0 1 5.9-7.1z" fill="${FACE.gold}" stroke="none"></path><path d="M7 7.9v5.2M4.4 10.5h5.2" stroke="#3a2a12" stroke-width="2.2"></path><circle cx="17.9" cy="9" r="1.7" fill="#ef6f5a" stroke="none"></circle><circle cx="15.3" cy="12.2" r="1.7" fill="${FACE.done}" stroke="none"></circle>`],
+                [ACCENT, ru ? 'Получить календарь' : 'Get the calendar', ['ddmd', 'dddd', 'dgnn', 'nnnn'].map((week, y) => [...week].map((day, x) => `<rect x="${1.25 + x * 5.6}" y="${1.25 + y * 5.6}" width="4.7" height="4.7" rx="1.2" stroke="none" fill="${{ d: FACE.done, m: '#ef6f5a', g: FACE.gold, n: '#7890a6' }[day]}"></rect>`).join('')).join('')],
+                [FACE.done, ru ? 'Найти трекер повторений' : 'Find the review tracker', Array.from({ length: 10 }, (_, i) => `<circle cx="${(12 + 9.9 * Math.sin(i * Math.PI / 5)).toFixed(2)}" cy="${(12 - 9.9 * Math.cos(i * Math.PI / 5)).toFixed(2)}" r="2.3" class="goal-dot" fill="#7890a6" stroke="none"></circle>`).join('') + `<rect x="7.2" y="8.4" width="9.6" height="7.2" rx="1.8" fill="${FACE.gold}" stroke="none"></rect>`],
+            ];
+            // (the number of tasks done, the option 20.2, marks the first of them; a press on a row marks or unmarks it)
+            const ticked = window.__goals || (window.__goals = new Set(Array.from({ length: Number(document.documentElement.dataset.goalsdone) || 0 }, (_, i) => i)));
+            // (the icon stands before its words, the owner, 30 December 2026; a task done is struck through, with a green tick at its end)
+            const tick = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${FACE.done}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.8 4.8L19.5 7"></path></svg>`;
+            const ink = look.heading;
+            const tint = (share) => `color-mix(in srgb, ${ink} ${share}%, transparent)`;
+            // (20.1: long German words in place of the goals, to try a layout on; 20.2-20.5: the layout itself, the ring by default)
+            const layout = document.documentElement.dataset.goalslayout || '20.2';
+            const alt = !!document.documentElement.dataset.goalsalt;
+            // (20.2.1: longer phrases in the ring, of no particular language but the interface's, to see them go onto a second line)
+            const wordy = !alt && layout === '20.2' && !!document.documentElement.dataset.goalslong;
+            if (wordy) (ru ? ['Найти игру, спрятанную среди слов', 'Получить свой календарь занятий', 'Найти трекер своих повторений за день']
+                : ['Find the game hidden among your words', 'Get your own calendar of studies', 'Find the tracker of your daily reviews']).forEach((text, i) => { goals[i][1] = text; });
+            if (alt) ['Ein verstecktes Spiel finden', 'Deinen Kalender freischalten', 'Den Wiederholungs-Tracker finden'].forEach((text, i) => { goals[i][1] = text; });
+            const count = (n) => `${n}/${goals.length}`;
+            if (!window.__goalsHeard) {
+                window.__goalsHeard = true;
+                document.addEventListener('click', (ev) => {
+                    const row = ev.target.closest && ev.target.closest('.goal-row');
+                    if (!row) return;
+                    ev.stopPropagation();
+                    const i = Number(row.dataset.goal);
+                    const on = !window.__goals.has(i);
+                    window.__goals[on ? 'add' : 'delete'](i);
+                    row.setAttribute('aria-checked', String(on));
+                    row.querySelectorAll('.goal-words').forEach((words) => {
+                        words.style.textDecoration = on ? 'line-through' : 'none';
+                        words.style.opacity = on ? '0.55' : '1';
+                    });
+                    row.querySelector('.goal-tick').style.display = on ? 'inline-block' : 'none';
+                    const list = row.closest('.goal-list');
+                    const done = window.__goals.size;
+                    list.querySelector('.goal-count').textContent = `${done}/3`;
+                    list.querySelectorAll('.goal-seg').forEach((seg, k) => { seg.style[seg.tagName === 'circle' ? 'stroke' : 'background'] = k < done ? FACE.done : seg.dataset.rest; });
+                }, true);
+                // FOR TESTING ONLY, as the right presses of the mockup are: a right press on the sign of the calendar plays the giving of the
+                // calendar, to look at the animation. In the working app the sign will do nothing of the kind -- the calendar comes when the
+                // task is done. A second right press brings the ring back and plays it again
+                document.addEventListener('contextmenu', (ev) => {
+                    const sign = ev.target.closest && ev.target.closest('.goal-icon-cal');
+                    const ring = sign && sign.closest('.goal-list').querySelector('.goal-ring');
+                    if (!ring || document.querySelector('.cal-reveal-veil')) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    window.__goalCal = false;
+                    ring.querySelectorAll('.goal-calendar').forEach((el) => el.remove());
+                    [...ring.children].forEach((el) => { el.getAnimations().forEach((a) => a.cancel()); el.style.opacity = ''; });
+                    openReveal(sign, ring);
+                }, true);
+                // (for testing only too: a right press on the sign of the ring plays the giving of the tracker, see openRingGift)
+                document.addEventListener('contextmenu', (ev) => {
+                    const sign = ev.target.closest && ev.target.closest('.goal-icon-ring');
+                    if (!sign || document.querySelector('.cal-reveal-veil')) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    openRingGift(sign);
+                }, true);
+            }
+            // (a calendar already given stays over the ring through a repaint of the card)
+            if (window.__goalCal) {
+                requestAnimationFrame(() => {
+                    const ring = document.querySelector('.goal-ring');
+                    if (!ring || ring.querySelector('.goal-calendar')) return;
+                    [...ring.children].forEach((el) => { el.style.opacity = '0'; });
+                    putGoalCalendar(ring);
+                });
+            }
+            // (the two plate layouts part their rows by hairlines)
+            const lined = layout === '20.4' || layout === '20.5';
+            const struck = (words, i) => `<span class="goal-words" style="text-decoration: ${ticked.has(i) ? 'line-through' : 'none'}; text-decoration-thickness: 1.5px; opacity: ${ticked.has(i) ? 0.55 : 1};">${words}</span>`;
+            const rows = goals.map(([colour, text, paths], i) => `${i && lined ? `<li aria-hidden="true" style="height: 1px; margin-left: 33px; background: ${tint(13)}; transform: scaleY(0.7);"></li>` : ''}<li class="goal-row" data-goal="${i}" role="checkbox" aria-checked="${ticked.has(i)}" style="display: flex; gap: 8px; align-items: center; height: ${{ '20.3': 29, '20.4': 35, '20.5': 30 }[layout] || 33}px; cursor: pointer;">
+                    <span${i === 1 ? ' class="goal-icon-cal"' : i === 2 ? ' class="goal-icon-ring"' : ''} style="flex: none; width: 25px; height: 25px; display: grid; place-items: center; color: ${colour};">${icon(paths, /goal-dot|goal-pad/.test(paths) ? 23 : 18)}</span>
+                    <span class="goal-text" style="min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; color: ${ink};">${struck(text.slice(0, text.lastIndexOf(' ') + 1), i)}<span style="white-space: nowrap;">${struck(text.slice(text.lastIndexOf(' ') + 1), i)}<span class="goal-tick" style="display: ${ticked.has(i) ? 'inline-block' : 'none'}; margin-left: 6px; line-height: 0; vertical-align: -2px;">${tick}</span></span></span>
+                </li>`).join('');
+            // (no plate and no lines, the owner, 30 December 2026, in the height the card of the day had, 118px: at the left a ring of
+            // three arcs, one for each goal, green as they are done, with their count in it; at the right the three goals)
+            const counted = (size) => `<span class="goal-count" style="font-size: ${size}px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: ${ink};">${count(ticked.size)}</span>`;
+            const title = (text, size) => `<h2 style="margin: 0; font-size: ${size}px; font-weight: 800; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; color: ${ink}; opacity: 0.55;">${text}</h2>`;
+            const rest = tint(16);
+            const font = "font-family: -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;";
+            const list = `<ul style="margin: 0; padding: 0; min-width: 0; list-style: none; display: flex; flex-direction: column;">${rows}</ul>`;
+            const heading = alt ? 'Heute' : ru ? 'Сегодня' : 'Today';
+            // 20.3: the title above, three short bars for the ring, and the rows the whole width of the card
+            if (layout === '20.3') {
+                const bars = goals.map((_, k) => `<span class="goal-seg" data-rest="${rest}" style="width: 22px; height: 5px; border-radius: 3px; background: ${k < ticked.size ? FACE.done : rest};"></span>`).join('');
+                return `<div class="goal-list" style="box-sizing: border-box; width: 100%; height: 118px; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 4px; ${font}">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    ${title(heading, 12)}
+                    <span style="display: flex; gap: 4px; margin-left: auto;">${bars}</span>
+                    ${counted(13)}
+                </div>
+                ${list}
+            </div>`;
+            }
+            const big = `<h2 style="margin: 0; font-size: ${layout === '20.4' ? 20 : 17}px; font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; color: ${ink};">${heading}</h2>`;
+            const small = `<span style="opacity: 0.55;">${counted(12.5)}</span>`;
+            // 20.4: one rounded plate, the title and the count at the left, the rows at the right
+            if (layout === '20.4') {
+                return `<div class="goal-list" style="box-sizing: border-box; width: 100%; height: 118px; display: flex; gap: 14px; align-items: center; padding: 5px 10px 5px 16px; border-radius: 22px; background: ${tint(7)}; ${font}">
+                <div style="flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 5px;">${big}${small}</div>
+                <div style="flex: 1; min-width: 0;">${list}</div>
+            </div>`;
+            }
+            // 20.5: as a list of iOS: the title and the count, and under them the rows on a rounded plate
+            if (layout === '20.5') {
+                return `<div class="goal-list" style="box-sizing: border-box; width: 100%; height: 118px; display: flex; flex-direction: column; gap: 4px; ${font}">
+                <div style="display: flex; align-items: baseline; justify-content: space-between; height: 19px; padding: 0 6px;">${big}${small}</div>
+                <div style="box-sizing: border-box; padding: 1px 10px; border-radius: 16px; background: ${tint(7)};">${list}</div>
+            </div>`;
+            }
+            // (the word for today stands inside the ring: a long one is set a little smaller and without the spacing; 20.2.1 tries it
+            // with a longer one)
+            const long = wordy ? (ru ? 'На сегодня' : 'For today') : heading;
+            // (arcs of a circle of 100: each goal a third of it, parted from its neighbours, the first from the top)
+            const arcs = goals.map((_, k) => `<circle class="goal-seg" data-rest="${rest}" cx="44" cy="44" r="39" pathLength="100" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="25.33 74.67" stroke-dashoffset="${-(k * 33.333 + 4)}" style="stroke: ${k < ticked.size ? FACE.done : rest};"></circle>`).join('');
+            return `<div class="goal-list" style="box-sizing: border-box; width: 100%; height: 118px; display: flex; gap: 22px; align-items: center; padding: 0 4px; ${font}">
+                <div class="goal-ring" style="flex: none; position: relative; width: 88px; height: 88px;">
+                    <svg width="88" height="88" viewBox="0 0 88 88" style="position: absolute; inset: 0; transform: rotate(-90deg);" aria-hidden="true">${arcs}</svg>
+                    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
+                        ${counted(22)}
+                        ${long.length > 8 ? title(long, 8).replace('letter-spacing: 0.08em', 'letter-spacing: 0') : title(long, 8.5)}
+                    </div>
+                </div>
+                ${list}
+            </div>`;
+        }
+
         if (nocalMode && !revealed && !only) {
             const pill = (text, colour) => (text ? `<span style="display: inline-block; padding: 4px 11px; border-radius: 999px; background: ${c.slot}; font-size: 13px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
             const ring = segments.replace(/stroke-width="6"/g, 'stroke-width="4.6"');
@@ -1780,7 +2005,205 @@ function calendar() {
      * The card is drawn again for the landing, and what moves is found by data-flip: the new elements start from where the old ones stood
      * (and the calendar from where it hung on the screen) and come to their places. Over the whole page, in the body, as openPick is.
      */
-    function openReveal(from) {
+    // The calendar in the place of the ring of the goals (option 20.2). It is the calendar of the card of the day as given (9.1), with its
+    // figures and arrows, at its own size: the card is drawn aside as it is after the giving, and its left column is taken. So it
+    // lands as it lands there. It is a little larger than the ring and stands over its middle
+    // A part of the card of the day (`flip` as in data-flip), taken from a card drawn aside: with the calendar given or not
+    function dayPart(flip, given) {
+        return dayCard(given).querySelector(`[data-flip="${flip}"]`);
+    }
+
+    function dayCard(given) {
+        const [had, shown] = [window.__goalRing, window.__calRevealed];
+        window.__goalRing = true;
+        window.__calRevealed = given;
+        const holder = document.createElement('div');
+        holder.innerHTML = html(drawn.look);
+        window.__goalRing = had;
+        window.__calRevealed = shown;
+
+        return holder;
+    }
+
+    function cardCalendar() {
+        return dayPart('cal', true);
+    }
+
+    // The giving of the tracker (the ring of the day), for trying it out: a pop-up as the one of the calendar, and on a press the ring
+    // flies to its place on the card of the day, which comes in the place of the list of the goals (with the calendar at its left, if
+    // that has been given). The list is back after a reload
+    function openRingGift(from) {
+        if (window.__achieveSound) window.__achieveSound();
+        const ru = tr('calMore', { n: 2 }).match(/[а-яё]/i);
+        const look = drawn.look;
+        const scale = appScale();
+        const BIG = 1.8;
+        // (a tracker just given has nothing in it yet: the day is emptied on the page, the options keep theirs for the next load)
+        window.__firstDayN = window.__firstDayWrong = window.__earlyRight = window.__earlyWrong = 0;
+        window.__ringLog = [];
+        window.__earlyLog = [];
+        // (its place is the one of the card with the calendar, at the right of it: the calendar is the task before this one)
+        // (the ring comes with its edging of the colours of the rewards, the option 12.6, shown for the whole of the way; with no edging
+        // chosen there, the thin band of 12.6.4)
+        const edge = window.__ringEdge;
+        if (!(edge > 1)) window.__ringEdge = 4;
+        const ring = dayPart('ring', true);
+        window.__ringEdge = edge;
+        const bands = ring.querySelectorAll('.ring-frame');
+        bands.forEach((band) => { band.style.opacity = '1'; });
+        const words = (text, size, weight, colour) => `<p class="ring-gift-words" style="margin: 0; font-size: ${size}px; font-weight: ${weight}; line-height: 1.2; text-align: center; text-wrap: balance; color: ${colour};">${text}</p>`;
+        const veil = document.createElement('div');
+        veil.className = 'cal-reveal-veil';
+        veil.style.cssText = `position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: ${look.dark ? 'rgba(3, 14, 21, 0.55)' : 'rgba(21, 48, 64, 0.3)'};`;
+        veil.innerHTML = `<div class="ring-gift-plate" style="position: relative; isolation: isolate; box-sizing: border-box; width: 310px; max-width: calc(100% - 28px); display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 22px 22px 24px;">
+                <span class="ring-gift-back" style="position: absolute; inset: 0; z-index: -1; border-radius: 26px; background: linear-gradient(165deg, ${look.dark ? '#16405a' : '#fffdf8'}, ${look.dark ? '#0d2638' : '#f3ecdb'}); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.4);"></span>
+                <span class="ring-gift-words" style="display: flex; align-items: center; gap: 10px;">${SPARK(15, FACE.gold)}${SPARK(26, FACE.gold)}${SPARK(15, FACE.gold)}</span>
+                ${words(ru ? 'Это ваш трекер повторений!' : 'Your review tracker!', 23, 900, look.heading)}
+                <div class="ring-gift-frame" style="border-radius: 50%; background: ${look.dark ? '#0f2a3c' : '#fbf7ea'};"><div class="ring-gift-fly" style="position: relative;"></div></div>
+                ${words(ru ? 'Он показывает повторения за день' : 'It shows the reviews of the day', 16, 700, look.body)}
+            </div>`;
+        document.body.append(veil);
+
+        const fly = veil.querySelector('.ring-gift-fly');
+        ring.style.position = 'absolute';
+        ring.style.margin = '0';
+        ring.style.transformOrigin = '0 0';
+        fly.append(ring);
+        // (the ring is laid out at the size of the card and shown grown)
+        const [width, height] = [ring.offsetWidth, ring.offsetHeight];
+        ring.style.left = '0';
+        ring.style.top = '0';
+        ring.style.scale = String(BIG);
+        fly.style.width = `${width * BIG}px`;
+        fly.style.height = `${height * BIG}px`;
+
+        // A round ground under the ring takes in the whole of what is drawn, the edging too, which stands out of the box of the ring: so
+        // the page does not show through the ring on its way
+        const frame = veil.querySelector('.ring-gift-frame');
+        const box = ring.getBoundingClientRect();
+        const drawnParts = [...ring.querySelectorAll('svg path, svg circle')].map((part) => part.getBoundingClientRect()).filter((r) => r.width);
+        const out = Math.max(0, ...drawnParts.map((r) => Math.max(box.top - r.top, r.bottom - box.bottom, box.left - r.left, r.right - box.right)));
+        frame.style.padding = `${out / scale + 8}px`;
+
+        const plate = veil.querySelector('.ring-gift-plate');
+        const start = from.getBoundingClientRect();
+        const end = plate.getBoundingClientRect();
+        veil.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, {}], { duration: 320 });
+        plate.animate([
+            { transform: `translate(${(start.left + start.width / 2 - end.left - end.width / 2) / scale}px, ${(start.top + start.height / 2 - end.top - end.height / 2) / scale}px) scale(${Math.max(0.1, start.width / end.width)})`, opacity: 0 },
+            { opacity: 1, offset: 0.25 },
+            { transform: 'none', opacity: 1 }
+        ], { duration: 560, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
+
+        let landing = false;
+        const land = () => {
+            if (landing) return;
+            landing = true;
+            document.removeEventListener('keydown', onKey);
+            if (window.__ui) window.__ui.close();
+
+            veil.querySelectorAll('.ring-gift-words, .ring-gift-back').forEach((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }));
+            veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 620, fill: 'forwards' });
+            // (all of the list goes but the calendar, if it has been given: it is in its place already, and only moves)
+            const list = from.closest('.goal-list');
+            const stays = list.querySelector('.goal-calendar');
+            const going = [...list.children].filter((el) => !stays || !el.contains(stays));
+            const [gone] = going.map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }));
+
+            const put = () => {
+                // Where the calendar stood over the ring of the goals, it goes on from there to its place on the card
+                const calendarWas = document.querySelector('.goal-calendar [data-flip="cal"]');
+                const was = calendarWas && calendarWas.getBoundingClientRect();
+                window.__goalRing = true;
+                window.__calRevealed = true;
+                (window.__onbRepaint || redraw)();
+
+                const place = document.querySelector('.onb-card [data-flip="ring"]');
+                if (!place) { veil.remove(); return; }
+                place.style.visibility = 'hidden';
+                document.querySelectorAll('.onb-card [data-flip]').forEach((el) => {
+                    if (el === place) return;
+                    const now = el.getBoundingClientRect();
+                    if (el.dataset.flip === 'cal' && was && now.width) {
+                        el.style.transformOrigin = '0 0';
+                        el.animate([{ transform: `translate(${(was.left - now.left) / scale}px, ${(was.top - now.top) / scale}px)` }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(0.3, 1.1, 0.4, 1)' });
+                    } else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 240, fill: 'backwards' });
+                });
+
+                // Tried out and corrected twice, for the rounding of the zoomed page (as the flight of the calendar). The frame flies, the
+                // ring in it
+                const to = place.getBoundingClientRect();
+                const air = ring.getBoundingClientRect();
+                const outer = frame.getBoundingClientRect();
+                frame.style.transformOrigin = '0 0';
+                let ratio = to.width / air.width;
+                let dx = (to.left - (air.left - outer.left) * ratio - outer.left) / scale;
+                let dy = (to.top - (air.top - outer.top) * ratio - outer.top) / scale;
+                for (let i = 0; i < 2; i++) {
+                    frame.style.translate = `${dx}px ${dy}px`;
+                    frame.style.scale = String(ratio);
+                    const q = ring.getBoundingClientRect();
+                    ratio *= to.width / q.width;
+                    dx += (to.left - q.left) / scale;
+                    dy += (to.top - q.top) / scale;
+                }
+                frame.style.translate = '';
+                frame.style.scale = '';
+                if (window.__ui) window.__ui.land(370);
+
+                const flight = frame.animate([
+                    { translate: '0px 0px', scale: '1' },
+                    { translate: `${dx}px ${dy}px`, scale: String(ratio) }
+                ], { duration: 620, easing: 'cubic-bezier(0.3, 1.1, 0.4, 1)', fill: 'forwards' });
+                // Landed, the edging and the ground dissolve, and then the card's own ring takes the place of the one that flew
+                const settle = () => {
+                    const melt = frame.animate([{}, { backgroundColor: 'transparent' }], { duration: 320, easing: 'ease-out', fill: 'forwards' });
+                    bands.forEach((band) => band.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'forwards' }));
+                    const done = () => {
+                        const standing = document.querySelector('.onb-card [data-flip="ring"]');
+                        if (standing) standing.style.visibility = '';
+                        veil.remove();
+                    };
+                    melt.finished.then(done, done);
+                };
+                flight.finished.then(settle, settle);
+            };
+            gone.finished.then(put, put);
+        };
+        const onKey = (event) => {
+            if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); land(); }
+        };
+        document.addEventListener('keydown', onKey);
+        veil.addEventListener('click', land);
+    }
+
+    function putGoalCalendar(ring) {
+        const wrap = document.createElement('div');
+        wrap.className = 'goal-calendar';
+        wrap.style.cssText = 'position: absolute; z-index: 1; width: max-content;';
+        const column = cardCalendar();
+        column.style.left = '0';
+        wrap.append(column);
+        ring.append(wrap);
+        const box = wrap.querySelector('.cal-scroll');
+        if (box) mountDays(box, wrap);
+        // It stands where it will stand on the card of the day, so that it does not move when the ring comes beside it (it stood over the
+        // middle of the ring at first, and jumped aside then). The place is found by laying the card out, unseen, where the list is
+        const list = ring.closest('.goal-list');
+        const aside = dayCard(true);
+        aside.style.cssText = `position: absolute; visibility: hidden; left: 0; top: 0; width: ${list.offsetWidth}px;`;
+        list.parentElement.append(aside);
+        const scale = appScale();
+        const [card, there, at, here] = [aside, aside.querySelector('[data-flip="cal"]'), list, ring].map((el) => el.getBoundingClientRect());
+        aside.remove();
+        wrap.style.left = `${(there.left - card.left + at.left - here.left) / scale}px`;
+        wrap.style.top = `${(there.top - card.top + at.top - here.top) / scale}px`;
+
+        return wrap;
+    }
+
+    // `onto`: the ring of the goals, where the calendar goes to in place of the card of the day (see putGoalCalendar)
+    function openReveal(from, onto) {
         if (document.querySelector('.cal-reveal-veil') || !drawn) return;
 
         // The sound of an achievement (the page's: it is the same for the signs of the bar)
@@ -1864,12 +2287,18 @@ function calendar() {
             frame.style.transformOrigin = '0 0';
 
             // The card is drawn as the card of 9.1 without the bank, at once, and its calendar is held back: the one in the air takes its place
-            window.__calRevealed = true;
-            (window.__onbRepaint || redraw)();
+            if (onto) {
+                window.__goalCal = true;
+            } else {
+                window.__calRevealed = true;
+                (window.__onbRepaint || redraw)();
+            }
 
-            const cardCal = document.querySelector('.onb-card [data-flip="cal"]');
-            const cardBox = document.querySelector('.onb-card .cal-scroll');
+            const cardCal = onto ? putGoalCalendar(onto) : document.querySelector('.onb-card [data-flip="cal"]');
+            const cardBox = onto ? cardCal.querySelector('.cal-scroll') : document.querySelector('.onb-card .cal-scroll');
             if (cardCal) cardCal.style.visibility = 'hidden';
+            // The ring of the goals dissolves while the calendar is on its way, so that nothing lies under it where it lands
+            if (onto) [...onto.children].filter((el) => el !== cardCal).forEach((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }));
             // The one in the air shows its dates, so the card's must have them before it takes over: put on at the swap, they came in by
             // their own transition from nothing, and the calendar blinked as it landed
             if (cardBox) cardBox.classList.add('cal-show-dates');
@@ -1879,7 +2308,7 @@ function calendar() {
 
             // The rest of the card (the ring, the heading, the counters) comes from where it stood
             document.querySelectorAll('.onb-card [data-flip]').forEach((el) => {
-                if (el.dataset.flip === 'cal') return;
+                if (onto || el.dataset.flip === 'cal') return;
 
                 const old = was[el.dataset.flip];
                 const now = el.getBoundingClientRect();
@@ -1898,6 +2327,11 @@ function calendar() {
                 // The calendar in the air gives way to the card's own, in the same place; the frame has melted away on the way here
                 cal.style.visibility = 'hidden';
                 if (cardCal) cardCal.style.visibility = '';
+                // The calendar has landed: its task is done
+                if (onto) {
+                    const row = onto.closest('.goal-list').querySelector('.goal-row[data-goal="1"]');
+                    if (row && !window.__goals.has(1)) row.click();
+                }
 
                 // What the card's calendar has that the one in the air had not comes in as the one in the air turns into it
                 document.querySelectorAll('.onb-card [data-extra], .onb-card .cal-arrow').forEach((el) => {
@@ -2034,10 +2468,17 @@ function calendar() {
 
     // The crest goes from segment to segment: each swells and lightens a little in its own colour (white with a glow was too bright), a note for each, and the button in the middle pulses at the end
     function waveRing(box) {
-        const parts = [...box.querySelectorAll('svg path[stroke-dasharray]')];
+        // (along the outer ring alone, where there are layers: the newest is the last drawn)
+        const layers = box.querySelectorAll('svg .ring-layer');
+        const parts = [...(layers.length ? layers[layers.length - 1] : box.querySelector('svg')).querySelectorAll('path[stroke-dasharray], .ring-bead')];
         // (however many there are, the whole of it, the button's pulse too, takes a second at most)
         const STEP = Math.min(70, 600 / parts.length);
-        parts.forEach((part) => {
+        parts.forEach((part, i) => {
+            // (a dot of the ring of 12.9 has no stroke to thicken: it swells itself)
+            if (part.classList.contains('ring-bead')) {
+                part.animate([{ scale: '1', filter: 'brightness(1)' }, { offset: 0.4, scale: '1.45', filter: 'brightness(1.6)' }, { scale: '1', filter: 'brightness(1)' }], { duration: 340, delay: i * STEP, easing: 'ease-out' });
+                return;
+            }
             const calm = { strokeWidth: part.getAttribute('stroke-width'), filter: 'brightness(1)' };
             const crest = { offset: 0.4, strokeWidth: String(Number(part.getAttribute('stroke-width')) * 1.4), filter: 'brightness(1.4)' };
             part.animate([calm, crest, calm], { duration: 340, delay: parts.indexOf(part) * STEP, easing: 'ease-out' });
@@ -2057,6 +2498,7 @@ function calendar() {
 
         window.__lastWrong = !result;
         (window.__ringLog = window.__ringLog || [])[window.__firstDayN || 0] = !!result;
+        (window.__earlyLog = window.__earlyLog || [])[window.__firstDayN || 0] = !!early;
         if (!result) window.__firstDayWrong = (window.__firstDayWrong || 0) + 1;
         // (the ones made ahead of their time, counted apart for the plates)
         if (early) window[result ? '__earlyRight' : '__earlyWrong'] = (window[result ? '__earlyRight' : '__earlyWrong'] || 0) + 1;
@@ -2068,29 +2510,40 @@ function calendar() {
     // come as reviews of cards do (the ring answers to them the same way, all at once), the new mistakes spread among the new right ones;
     // fewer take the latest ones of that kind back
     // (with the calendar given as well: the ring beside it is the same day's ring, and the panel has to reach it there too)
-    // Of the right answers and the mistakes of the day, how many were made ahead of their time (typed in the panel)
-    calendar.early = (right, wrong) => {
-        window.__earlyRight = right;
-        window.__earlyWrong = wrong;
-        (window.__onbRepaint || redraw)();
+    // The day as typed in the panel: the reviews made in their time and, on top of them, the ones made ahead of their time (right answers
+    // and mistakes of each). The ring and the card count both together; how many are early is kept apart for the plates and the dots
+    calendar.day = ([right, wrong], [earlyRight, earlyWrong]) => {
+        window.__earlyRight = earlyRight;
+        window.__earlyWrong = earlyWrong;
+        calendar.tally(right + earlyRight, wrong + earlyWrong, earlyRight, earlyWrong);
     };
 
-    calendar.tally = (right, wrong) => {
-        const log = Array.from({ length: window.__firstDayN || 0 }, (_, i) => (window.__ringLog || [])[i] !== false);
-        const have = { true: log.filter(Boolean).length, false: log.filter((answer) => !answer).length };
-        const want = { true: right, false: wrong };
+    // `right` and `wrong` are all the answers of the day, the early ones among them. The answers keep the order they were added in (the
+    // dots of the ring stand in it): a new one goes to the end, and one taken back is the latest of its kind. Whether an answer is early
+    // is kept beside the log, in __earlyLog
+    calendar.tally = (right, wrong, earlyRight = 0, earlyWrong = 0) => {
+        const answers = Array.from({ length: window.__firstDayN || 0 }, (_, i) => ({ right: (window.__ringLog || [])[i] !== false, early: !!(window.__earlyLog || [])[i] }));
+        const want = [
+            { right: true, early: false, n: right - earlyRight }, { right: true, early: true, n: earlyRight },
+            { right: false, early: false, n: wrong - earlyWrong }, { right: false, early: true, n: earlyWrong }
+        ];
+        const same = (kind) => (answer) => answer.right === kind.right && answer.early === kind.early;
         let taken = false;
-        [true, false].forEach((kind) => {
-            for (let over = have[kind] - want[kind]; over > 0; over--) {
-                log.splice(log.lastIndexOf(kind), 1);
+        want.forEach((kind) => {
+            for (let over = answers.filter(same(kind)).length - kind.n; over > 0; over--) {
+                answers.splice(answers.map(same(kind)).lastIndexOf(true), 1);
                 taken = true;
             }
         });
-        const more = Math.max(0, right - have[true]);
-        const worse = Math.max(0, wrong - have[false]);
-        for (let i = 0; i < more + worse; i++) {
-            log.push(Math.floor((i + 1) * worse / (more + worse)) === Math.floor(i * worse / (more + worse)));
-        }
+        // (several kinds added at once are spread evenly through one another)
+        const added = [];
+        want.forEach((kind) => {
+            const more = kind.n - answers.filter(same(kind)).length;
+            for (let i = 0; i < more; i++) added.push({ right: kind.right, early: kind.early, at: (i + 0.5) / more });
+        });
+        answers.push(...added.sort((x, y) => x.at - y.at));
+        const log = answers.map((answer) => answer.right);
+        window.__earlyLog = answers.map((answer) => answer.early);
 
         window.__ringLog = log;
         window.__firstDayWrong = log.filter((answer) => !answer).length;
@@ -2130,13 +2583,9 @@ function calendar() {
 
         if (plain && (bonus || tryWord)) {
             const card = root.firstElementChild;
-            // Before the nine words are in, the card with the question mark gives nothing (there is the ring to fill first): a press on it or
-            // on the ring round it runs a wave along the ring, as along the bar at a press on its sign, to say that all of it is to be filled
+            // Before the nine words are in, the card with the question mark gives nothing (there is the ring to fill first)
             card.addEventListener('click', (event) => {
-                const ring = event.target.closest('[data-flip="ring"]');
-                if ((window.__firstDayN || 0) < ringSize()) {
-                    if (ring) waveRing(ring);
-                } else if (event.target.closest('.cal-bonus, .cal-bonus-try')) openReveal(bonus || tryWord);
+                if ((window.__firstDayN || 0) >= ringSize() && event.target.closest('.cal-bonus, .cal-bonus-try')) openReveal(bonus || tryWord);
             });
             // The short way, for trying it out: a right press fills the whole ring at once, and the card jumps, with no cards of words reviewed
             card.addEventListener('contextmenu', (event) => {
@@ -2163,6 +2612,17 @@ function calendar() {
         const card = root.firstElementChild;
         const dial = root.querySelector('[data-flip="ring"]');
         const band = dial && dial.querySelector('.ring-popup');
+        // A press on the ring runs a wave along it, as along the bar at a press on its sign -- whether it is full or not, and with the
+        // calendar given or not (it ran only before the nine were in, and seemed broken once the day was full). A press on the word in the
+        // middle of a full ring is its own: it gives or picks
+        // (the whole of its circle is the ring: between the dots of 12.13, where the circle stands out of its box, a press met nothing)
+        if (dial && card) card.addEventListener('click', (event) => {
+            const box = dial.querySelector('svg').getBoundingClientRect();
+            const within = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2) <= (ROUND + 2.3) * box.width / 50;
+            if (!dial.contains(event.target) && !within) return;
+            if ((window.__firstDayN || 0) >= ringSize() && event.target.closest('.cal-bonus')) return;
+            waveRing(dial);
+        });
         if (card && band) {
             const over = (event) => {
                 const box = dial.querySelector('svg').getBoundingClientRect();
