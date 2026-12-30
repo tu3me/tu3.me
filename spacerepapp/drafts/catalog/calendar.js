@@ -770,6 +770,14 @@ function calendar() {
         const done = nocalMode ? window.__firstDayN || 0 : n;
         const form = done % 10 === 1 && done % 100 !== 11 ? 'повторение' : done % 10 >= 2 && done % 10 <= 4 && (done % 100 < 12 || done % 100 > 14) ? 'повторения' : 'повторений';
         const soFar = done ? `<p class="cal-so-far" data-flip="sofar" style="margin: 0; font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: ${look.body};">${en ? `${done} review${done === 1 ? '' : 's'} today already` : `Сегодня уже ${done} ${form}`}</p>` : '';
+        // Options 21.2 to 21.4: the answers of the day in large letters beside the ring; the name of the day in one line under the ring, in
+        // the room between it and the words (2), in one line over it (3), or not at all (4)
+        const ringText = Number(document.documentElement.dataset.ringtext) || 1;
+        const under = ringText > 1;
+        const nameLine = (margin) => `<h2 data-flip="head" style="margin: ${margin}; font-size: 18px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; color: ${look.heading};">${headingHtml}</h2>`;
+        const soWords = (first, number, word) => `<p class="cal-so-far" data-flip="sofar" style="margin: 0; font-weight: 800; line-height: 1.2; white-space: nowrap; color: ${look.heading};"><span style="display: block; font-size: 15px; color: ${look.body};">${first}</span><span style="display: block; font-size: ${number > 99 ? 17 : 19}px;"><span ${medal && ringText === 4 ? `class="cal-reward-word" data-colour="${AWARD[medal]}" ` : ''}style="color: ${medal ? AWARD[medal] : FACE.done};${medal && ringText === 4 ? ' cursor: pointer;' : ''}">${number}</span> ${word}</span></p>`;
+        // (the number is in the colour of the reward; three figures take a smaller letter, or the line stood out of the app)
+        const soLarge = !done ? '' : en ? soWords('Today already', done, `review${done === 1 ? '' : 's'}`) : soWords('Сегодня уже', done, form);
         // In 12.5.2 a square of that colour stands in the row under the heading, before the two counters, as high as they are
         const medalSquare = (side) => (medal && window.__ringAward === 2 ? `<span class="cal-medal" style="flex: none; align-self: center; width: ${side}px; height: ${side}px; border-radius: ${side / 4}px; background: ${AWARD[medal]};"></span>` : '');
         // What a plate of the counters says: the answers made in their time with a full dot and the early ones with a ring, the same two
@@ -783,6 +791,12 @@ function calendar() {
                 [all - early, `<circle cx="5" cy="5" r="5" fill="${colour}" />`],
                 [early, `<circle cx="5" cy="5" r="3.5" fill="none" stroke="${colour}" stroke-width="3" />`]
             ].filter(([count]) => count > 0).map(([count, shape]) => `${dot(shape)}${Math.min(count, 999)}`).join('<span style="display: inline-block; width: 0.6em;"></span>');
+        };
+        // A press on the counters tells what the marks of the dots mean: the colour is the answer, a full dot or a hollow one is whether the
+        // review was at its time. It opens over the counters -- under them it would be cut off by the foot of the card
+        const tallyHint = () => {
+            const row = (shape, colour, ru, english) => `<span style="display: flex; align-items: center; gap: 7px;"><svg viewBox="0 0 10 10" width="9" height="9" style="flex: none;" aria-hidden="true">${shape === 'full' ? `<circle cx="5" cy="5" r="5" fill="${colour}" />` : `<circle cx="5" cy="5" r="3.5" fill="none" stroke="${colour}" stroke-width="3" />`}</svg>${en ? english : ru}</span>`;
+            return `<span class="cal-tally-hint" hidden style="position: absolute; right: 0; bottom: calc(100% + 7px); z-index: 7; padding: 7px 10px; border-radius: 9px; background: ${c.pop}; border: 1px solid ${c.dash}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font-size: 11.5px; font-weight: 600; line-height: 1.5; text-align: left; white-space: nowrap; color: ${look.heading};">${row('full', c.mint, 'верно, в срок', 'right, on time')}${row('ring', c.mint, 'верно, раньше срока', 'right, ahead of time')}${row('full', c.coral, 'ошибка, в срок', 'wrong, on time')}${row('ring', c.coral, 'ошибка, раньше срока', 'wrong, ahead of time')}</span>`;
         };
         // A rehearsal shows the nine segments full -- see rehearsal.
         // The option 9.3, after the calendar has been given and before the first word is taken: the day's nine are full and the card jumps, waiting
@@ -1081,7 +1095,8 @@ function calendar() {
         const bonusBtn = ready
             ? `<button type="button" class="cal-bonus bubble-uneven"${trial ? ' data-trial="1"' : ''} aria-label="${esc(tr('bankPick'))}" style="--bubble: ${dayColour || FACE.gold}; --box: ${boxOf(dayColour || FACE.gold)}; --cube: ${cubeOf(dayColour || FACE.gold)}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${dayInk || '#3a2800'}; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite;"><span class="cal-q">?</span></button>`
             : `<button type="button" class="cal-bonus-try bubble-uneven" style="--bubble: ${dayColour || (earned ? FACE.done : FACE.gold)}; --box: ${boxOf(dayColour || (earned ? FACE.done : FACE.gold))}; --cube: ${cubeOf(dayColour || (earned ? FACE.done : FACE.gold))}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${dayInk || (earned ? '#06281c' : '#3a2800')}; cursor: pointer;">${earned ? '✓' : '<span class="cal-q">?</span>'}</button>`;
-        const pillMark = (text, colour) => (text ? `<span style="display: inline-block; padding: 3px 9px; border-radius: 999px; background: ${c.slot}; font-size: 11.5px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
+        // (21.5: without their plates, the figures stand on the card itself, in the same letters: larger ones did not fit)
+        const pillMark = (text, colour) => (text ? `<span style="display: inline-block; ${document.documentElement.dataset.bareplates === '1' || document.documentElement.dataset.oneplate === '1' ? 'padding: 3px 0; font-size: 11.5px;' : `padding: 3px 9px; border-radius: 999px; background: ${c.slot}; font-size: 11.5px;`} font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
 
         // The mockup (the option 9 of the page): the card without the calendar, the bank and the three figures, the day alone, as tall as the
         // other cards of the strip (the strip stands the card in the middle of that height). On the left the nine segments round the word
@@ -1241,7 +1256,7 @@ function calendar() {
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
                     ${soFar}
                     <h2 data-flip="head" style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${headingHtml}</h2>
-                    <span data-flip="tally" style="display: inline-flex; gap: 8px; white-space: nowrap;">${medalSquare(22)}${pill(counts(balance ? right : n, '__earlyRight', c.mint), c.mint)}${pill(counts(balance ? wrong : nocalMode ? 0 : s.wrong, '__earlyWrong', c.coral), c.coral)}</span>
+                    <span data-flip="tally" style="position: relative; cursor: pointer; display: inline-flex; gap: 8px; white-space: nowrap;">${medalSquare(22)}${pill(counts(balance ? right : n, '__earlyRight', c.mint), c.mint)}${pill(counts(balance ? wrong : nocalMode ? 0 : s.wrong, '__earlyWrong', c.coral), c.coral)}${tallyHint()}</span>
                 </div>
             </div>`;
         }
@@ -1282,17 +1297,19 @@ function calendar() {
                     ` : `
                     <!-- With the bank under it the row of the ring is at the top of the card, and the circle (wider than its place) stuck out
                          above the calendar beside it: it stands that much lower, its top in line with the calendar's. -->
+                    ${ringText === 3 ? nameLine('0') : ''}
                     <div style="display: flex; align-items: center; gap: 13px; height: 64px;">
                         <span data-flip="ring" style="${window.__ringRound && !(revealed && !window.__calBank) ? 'translate: 0 2px; ' : ''}flex: none; position: relative; width: 62px; height: 50px; display: grid; place-items: center;">
                             <svg width="62" height="50" viewBox="0 0 50 40" style="position: absolute; inset: 0; overflow: visible;">${segments.replace(/stroke-width="6"/g, 'stroke-width="4.6"')}</svg>
                             <span class="ring-hold" style="display: inline-block; transform: scale(${window.__ringMode === 5 ? 0.74 * grown : 1.12});">${bonusBtn}</span>
                         </span>
-                        <div style="min-width: 0; display: flex; flex-direction: column; ${soFar && !(revealed && !window.__calBank) ? 'align-self: flex-start; gap: 5px' : 'gap: 7px'};">
-                            ${soFar}
-                            <h2 data-flip="head" style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${headingHtml}</h2>
-                            <span data-flip="tally" style="display: inline-flex; gap: 6px; white-space: nowrap;">${medalSquare(19)}${pillMark(counts(right, '__earlyRight', c.mint), c.mint)}${pillMark(counts(wrong, '__earlyWrong', c.coral), c.coral)}</span>
+                        <div style="min-width: 0; display: flex; flex-direction: column; ${soFar && !(revealed && !window.__calBank) ? (ringText > 2 ? 'gap: 5px' : 'align-self: flex-start; gap: 5px') : 'gap: 7px'};">
+                            ${under ? soLarge : `${soFar}
+                            <h2 data-flip="head" style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${headingHtml}</h2>`}
+                            <span data-flip="tally" style="position: relative; cursor: pointer; display: inline-flex; gap: 6px; white-space: nowrap;${document.documentElement.dataset.oneplate === '1' ? ` align-self: flex-start; padding: 0 9px; border-radius: 999px; background: ${c.slot};` : ''}">${medalSquare(19)}${pillMark(counts(right, '__earlyRight', c.mint), c.mint)}${pillMark(counts(wrong, '__earlyWrong', c.coral), c.coral)}${tallyHint()}</span>
                         </div>
                     </div>
+                    ${ringText === 2 ? nameLine('6px 0 0') : ''}
                     `}
                     ${revealed && !window.__calBank ? '' : `<div class="cal-bank" style="position: relative; margin-top: 10px;">
                         <span style="position: absolute; inset: -5px -6px; border: 1.5px dashed ${c.dash}; border-radius: 11px; pointer-events: none;"></span>
@@ -2739,6 +2756,12 @@ function calendar() {
 
         // 12.5.3-5: a press on the word of the reward sends the dots of its colour each round a small circle about its own place and back.
         // (A short pulse in place was too little to see; wide wanderings about the whole ring were more than was wanted)
+        if (card) card.addEventListener('click', (event) => {
+            const tally = event.target.closest('[data-flip="tally"]');
+            const hint = card.querySelector('.cal-tally-hint');
+            if (hint) hint.hidden = !tally || !hint.hidden;
+        });
+
         if (card) card.addEventListener('click', (event) => {
             const word = event.target.closest('.cal-reward-word');
             const svg = card.querySelector('[data-flip="ring"] svg');
