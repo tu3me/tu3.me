@@ -769,15 +769,28 @@ function calendar() {
         // Over the heading beside the ring: how many answers the day has, the same number as the ring has lit
         const done = nocalMode ? window.__firstDayN || 0 : n;
         const form = done % 10 === 1 && done % 100 !== 11 ? 'повторение' : done % 10 >= 2 && done % 10 <= 4 && (done % 100 < 12 || done % 100 > 14) ? 'повторения' : 'повторений';
-        const soFar = done ? `<p class="cal-so-far" data-flip="sofar" style="margin: 0; font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: ${look.body};">${en ? `${done} review${done === 1 ? '' : 's'} today already` : `Сегодня уже ${done} ${form}`}</p>` : '';
+        // How many cards (a card may hold several words) wait to be repeated now: those begun whose time has come, or, when there are none, those not begun yet
+        const words = store.sets().flatMap((set) => store.wordsOf(set.id)).map((item) => item.word);
+        const begun = words.filter((word) => (word.repetitions || []).length);
+        const waiting = begun.filter((word) => spacedRepetitions.isWordDue(word)).length || words.length - begun.length;
+        const waitingForm = waiting % 10 === 1 && waiting % 100 !== 11 ? ['карточка', 'готова'] : waiting % 10 >= 2 && waiting % 10 <= 4 && (waiting % 100 < 12 || waiting % 100 > 14) ? ['карточки', 'готовы'] : ['карточек', 'готовы'];
+        const waitingWord = en ? `card${waiting === 1 ? '' : 's'}` : waitingForm[0];
+        const waitingEnd = en ? 'ready to repeat' : `${waitingForm[1]} к повторению`;
+        // Once there are answers: how many of them out of how many wait
+        const share = waiting ? `${done} / ${waiting}` : `${done}`;
+        const doneWord = en ? `review${done === 1 && !waiting ? '' : 's'}` : waiting ? 'повторений' : form;
+        const small = `margin: 0; font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: ${look.body};`;
+        const soFar = done ? `<p class="cal-so-far" data-flip="sofar" style="${small}">${en ? `${share} ${doneWord} today already` : `Сегодня уже ${share} ${doneWord}`}</p>`
+            : waiting ? `<p class="cal-so-far" data-flip="sofar" style="${small}">${en ? 'Today' : 'Сегодня'} ${waiting} ${waitingWord}<br>${waitingEnd}</p>` : '';
         // Options 21.2 to 21.4: the answers of the day in large letters beside the ring; the name of the day in one line under the ring, in
         // the room between it and the words (2), in one line over it (3), or not at all (4)
         const ringText = Number(document.documentElement.dataset.ringtext) || 1;
         const under = ringText > 1;
         const nameLine = (margin) => `<h2 data-flip="head" style="margin: ${margin}; font-size: 18px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; color: ${look.heading};">${headingHtml}</h2>`;
-        const soWords = (first, number, word) => `<p class="cal-so-far" data-flip="sofar" style="margin: 0; font-weight: 800; line-height: 1.2; white-space: nowrap; color: ${look.heading};"><span style="display: block; font-size: 15px; color: ${look.body};">${first}</span><span style="display: block; font-size: ${number > 99 ? 17 : 19}px;"><span ${medal && ringText === 4 ? `class="cal-reward-word" data-colour="${AWARD[medal]}" ` : ''}style="color: ${medal ? AWARD[medal] : FACE.done};${medal && ringText === 4 ? ' cursor: pointer;' : ''}">${number}</span> ${word}</span></p>`;
+        const soWords = (first, number, word, of) => `<p class="cal-so-far" data-flip="sofar" style="margin: 0; font-weight: 800; line-height: 1.2; white-space: nowrap; color: ${look.heading};"><span style="display: block; font-size: 15px; color: ${look.body};">${first}</span><span style="display: block; font-size: ${number > 99 ? 17 : of ? 18 : 19}px;"><span ${medal && ringText === 4 ? `class="cal-reward-word" data-colour="${AWARD[medal]}" ` : ''}style="color: ${medal ? AWARD[medal] : FACE.done};${medal && ringText === 4 ? ' cursor: pointer;' : ''}">${number}</span>${of ? ` / ${of}` : ''} <span ${of ? `style="font-size: ${number > 99 ? 11.5 : 13}px;"` : ''}>${word}</span></span></p>`;
         // (the number is in the colour of the reward; three figures take a smaller letter, or the line stood out of the app)
-        const soLarge = !done ? '' : en ? soWords('Today already', done, `review${done === 1 ? '' : 's'}`) : soWords('Сегодня уже', done, form);
+        const soReady = !waiting ? '' : `<p class="cal-so-far" data-flip="sofar" style="margin: 0; font-weight: 800; line-height: 1.15; white-space: nowrap; color: ${look.heading};"><span style="display: block; font-size: 14px; color: ${look.body};">${en ? 'Today' : 'Сегодня'}</span><span style="display: block; font-size: 19px;"><span style="color: ${FACE.done};">${waiting}</span> ${waitingWord}</span><span style="display: block; font-size: 12.5px; color: ${look.body};">${waitingEnd}</span></p>`;
+        const soLarge = !done ? soReady : en ? soWords('Today already', done, doneWord, waiting) : soWords('Сегодня уже', done, doneWord, waiting);
         // In 12.5.2 a square of that colour stands in the row under the heading, before the two counters, as high as they are
         const medalSquare = (side) => (medal && window.__ringAward === 2 ? `<span class="cal-medal" style="flex: none; align-self: center; width: ${side}px; height: ${side}px; border-radius: ${side / 4}px; background: ${AWARD[medal]};"></span>` : '');
         // What a plate of the counters says: the answers made in their time with a full dot and the early ones with a ring, the same two
@@ -832,7 +845,7 @@ function calendar() {
         // 12.9 of the panel of the mockup: the ring is of dots round the word card, as on the icon of «learn 10 words» (the owner, 30 December
         // 2026) -- a dot in the place of each segment, grey until answered, then green or red
         const dotted = !!window.__ringDots && window.__ringMode === 5;
-        const beads = (inset, colours, width, fixed, hollow) => {
+        const beads = (inset, colours, width, fixed, hollow, gap) => {
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             const length = (() => { path.setAttribute('d', outlineIn(inset)); return path.getTotalLength(); })();
             const r = fixed || Math.min(width * 0.85, length / colours.length * 0.36);
@@ -846,7 +859,14 @@ function calendar() {
                 : '';
 
             return thread + colours.map((colour, i) => {
-                const at = path.getPointAtLength(i / colours.length * round);
+                // (the dot of a reward has a place of its own among these, `gap`: its size and the number of the dot it stands before. The
+                // others move up to make room, or it lay over one and an answer was not to be seen)
+                let along = i / colours.length * round;
+                if (gap && colours.length > 1) {
+                    const half = Math.max(gap.radius + r + 0.25, round / (colours.length + 1));
+                    along = (gap.at / colours.length * round + half + (i - gap.at + colours.length) % colours.length * (round - 2 * half) / (colours.length - 1)) % round;
+                }
+                const at = path.getPointAtLength(along);
 
                 // (an early one is a small ring, of the proportions of the mark on the plates of the card -- see counts)
                 const look = hollow && hollow[i]
@@ -915,6 +935,8 @@ function calendar() {
             // (the dot that names the day -- the last one earned, on the outermost of the closed layers -- is twice as wide as its layer and
             // lies on top)
             let best = null;
+            // (the dots are drawn after the layers have been gone through: the last reward is bigger than the rest, and takes more room)
+            const bodies = [];
             segments = Array.from({ length: layers }, (_, k) => {
                 const depth = layers - 1 - k;
                 const width = layers === 1 ? 6 : depth ? thin : 4.6;
@@ -959,10 +981,18 @@ function calendar() {
 
                 if (medal) dots[k] = `<g class="ring-dots" data-k="${k}" style="transform-origin: 25px 20px;">${medal}</g>`;
 
-                const body = dotted ? beads(inset, Array.from({ length }, (_, i) => (i < greens ? FACE.done : i >= length - reds ? c.coral : c.unlit)), width, bead, hollow) : paths;
+                let body = paths;
+                if (dotted) {
+                    const colours = Array.from({ length }, (_, i) => (i < greens ? FACE.done : i >= length - reds ? c.coral : c.unlit));
+                    const across = width === 6 ? 4.6 : width;
+                    const rewarded = !!medal;
+                    bodies[k] = (grown) => beads(inset, colours, width, bead, hollow, rewarded ? { at: greens % length, radius: (grown ? across : across / 2) + 0.6 } : null);
+                    body = `<!--dots ${k}-->`;
+                }
 
                 return `${dotted ? '' : cuts.html}<g class="ring-layer" data-inset="${inset}" style="transform-origin: 25px 20px;">${body}</g>`;
             }).join('');
+            bodies.forEach((draw, k) => { segments = segments.replace(`<!--dots ${k}-->`, () => draw(!!best && best.k === k)); });
             if (best) {
                 const top = dots[best.k].replace(/ r="[^"]*"/, ` r="${best.across + 0.3}"`);
                 delete dots[best.k];
@@ -2066,7 +2096,11 @@ function calendar() {
         // gold
         5: '<defs><linearGradient id="rk5b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff1b8"/><stop offset="0.45" stop-color="#f5c144"/><stop offset="1" stop-color="#a86d12"/></linearGradient><linearGradient id="rk5f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d99a26"/><stop offset="1" stop-color="#7a4b0a"/></linearGradient><linearGradient id="rk5n" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff8d8"/><stop offset="0.6" stop-color="#f7cd5c"/><stop offset="1" stop-color="#b97d18"/></linearGradient><linearGradient id="rk5g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a3a6e"/><stop offset="1" stop-color="#1b1433"/></linearGradient><linearGradient id="rk5x" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff5a36"/></linearGradient></defs><path d="M28 52.500C26.500 56.500 30 59 32 64C34 59 37.500 56.500 36 52.500Z" fill="url(#rk5x)"/><path d="M30 52.500C29.500 55 31 57 32 59.500C33 57 34.500 55 34 52.500Z" fill="#fff6c2"/><path d="M22 31C15 34.500 11.500 42 12 53C15.500 49 19.500 46.500 25.500 45.500Z" fill="url(#rk5f)"/><path d="M42 31C49 34.500 52.500 42 52 53C48.500 49 44.500 46.500 38.500 45.500Z" fill="url(#rk5f)"/><path d="M26.500 47.500H37.500L35.500 52H28.500Z" fill="#56607a"/><path d="M32 2C41.500 9.500 45 21 44 33.500C43.500 39.500 42 44 40 47.500H24C22 44 20.500 39.500 20 33.500C19 21 22.500 9.500 32 2Z" fill="url(#rk5b)"/><path d="M32 2C36.700 5.700 40 10.300 42 15.500C35.500 18 28.500 18 22 15.500C24 10.300 27.300 5.700 32 2Z" fill="url(#rk5n)"/><circle cx="32" cy="27" r="7.500" fill="#fff3c4"/><circle cx="32" cy="27" r="5.200" fill="url(#rk5g)"/><path d="M28.600 26.200a3.600 3.600 0 0 1 3.400-2.900" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity="0.9"/><path d="M32 36.500C33.600 40 33.600 46 32 50C30.400 46 30.400 40 32 36.500Z" fill="url(#rk5f)"/>'
     };
+    // 6: the emoji of Windows itself, traced from a screenshot of it, so that it is the same on every device. It is drawn leaning already,
+    // in the pixels of that screenshot (a 300px emoji on the page enlarged by 1.08), and is as large as the emoji at 46px
+    const AS_EMOJI = '<defs><linearGradient id="rk6b" gradientUnits="userSpaceOnUse" x1="100" y1="100" x2="250" y2="250"><stop offset="0" stop-color="#c3b6c0"/><stop offset="0.25" stop-color="#e3d9e1"/><stop offset="0.6" stop-color="#f3e9f1"/><stop offset="1" stop-color="#e6d2ee"/></linearGradient><linearGradient id="rk6n" gradientUnits="userSpaceOnUse" x1="250" y1="70" x2="310" y2="20"><stop offset="0" stop-color="#e9203f"/><stop offset="0.55" stop-color="#ff5a70"/><stop offset="1" stop-color="#f8324f"/></linearGradient><linearGradient id="rk6s" gradientUnits="userSpaceOnUse" x1="60" y1="150" x2="60" y2="215"><stop offset="0" stop-color="#f4486f"/><stop offset="1" stop-color="#d91f55"/></linearGradient><linearGradient id="rk6f" gradientUnits="userSpaceOnUse" x1="70" y1="190" x2="150" y2="275"><stop offset="0" stop-color="#f4305f"/><stop offset="0.28" stop-color="#ff6c97"/><stop offset="0.55" stop-color="#ff2470"/><stop offset="1" stop-color="#ff3d8a"/></linearGradient><radialGradient id="rk6d" gradientUnits="userSpaceOnUse" cx="118" cy="188" r="62"><stop offset="0" stop-color="#8d7486" stop-opacity="0.45"/><stop offset="1" stop-color="#8d7486" stop-opacity="0"/></radialGradient><linearGradient id="rk6r" gradientUnits="userSpaceOnUse" x1="130" y1="300" x2="190" y2="250"><stop offset="0" stop-color="#ff2f86"/><stop offset="1" stop-color="#f23a70"/></linearGradient><linearGradient id="rk6z" gradientUnits="userSpaceOnUse" x1="60" y1="250" x2="110" y2="290"><stop offset="0" stop-color="#6b57a6"/><stop offset="1" stop-color="#3b2f68"/></linearGradient><linearGradient id="rk6x" gradientUnits="userSpaceOnUse" x1="80" y1="260" x2="20" y2="320"><stop offset="0" stop-color="#e8722c"/><stop offset="0.5" stop-color="#ff9038"/><stop offset="1" stop-color="#ffa64a"/></linearGradient><linearGradient id="rk6w" gradientUnits="userSpaceOnUse" x1="226" y1="87" x2="226" y2="141"><stop offset="0" stop-color="#3f74f2"/><stop offset="1" stop-color="#6fc8ff"/></linearGradient></defs><path d="M46 246C26 249 10 266 8 290C7 302 6 320 11 325C17 330 24 317 31 317C38 318 36 327 45 327C68 325 88 311 94 291Z" fill="url(#rk6x)"/><path d="M19 176C23 169 32 167 92 151L72 214L52 218C38 206 14 188 19 176Z" fill="url(#rk6s)"/><path d="M118 290L192 247C186 263 176 297 168 316C163 327 154 328 146 321Z" fill="url(#rk6r)"/><path d="M48 245C46 234 56 227 66 231L121 284C122 296 108 302 97 295Z" fill="url(#rk6z)"/><path d="M242 28C190 50 138 76 104 124C82 156 70 184 57 225L126 285C160 268 188 256 214 234C262 192 288 146 310 96Z" fill="url(#rk6b)"/><path d="M242 28C190 50 138 76 104 124C82 156 70 184 57 225L126 285C160 268 188 256 214 234C262 192 288 146 310 96Z" fill="url(#rk6d)"/><path d="M242 28C264 18 288 12 304 14C320 16 328 28 326 44C324 62 318 80 310 96Z" fill="url(#rk6n)"/><path d="M242 28L310 96" stroke="#c8426a" stroke-width="3" opacity="0.55"/><circle cx="226" cy="114" r="38.500" fill="#968c9f"/><circle cx="226" cy="114" r="27" fill="url(#rk6w)"/><path d="M51 222C50 212 55 208 65 205L141 180C156 176 166 187 160 201L124 285C119 296 110 297 102 290L57 243C53 237 51 230 51 222Z" fill="url(#rk6f)"/>';
     function rocketSign() {
+        if (document.documentElement.dataset.rocket === '6') return `<svg width="47.700" height="47.700" viewBox="0 0 336 336" overflow="visible" style="display: block; margin: -0.850px 0;">${AS_EMOJI}</svg>`;
         const drawn = ROCKETS[Number(document.documentElement.dataset.rocket)];
         return drawn ? `<svg width="56" height="56" viewBox="0 0 64 64" overflow="visible" style="display: block; margin: -5px 0;"><g transform="rotate(45 32 32)">${drawn}</g></svg>` : '🚀';
     }

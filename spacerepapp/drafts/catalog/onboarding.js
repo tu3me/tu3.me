@@ -270,6 +270,9 @@ function onboarding() {
             // (the mockup: the two things the app is made of each in a colour of its own)
             title: () => tr('onbStartTitle'),
             body: () => text(tr('onbStartBody', { this: tr('onbThis') })
+                // (the mockup, the owner, 31 December 2026: the first sentence says it otherwise)
+                .replace(/для изучения слов с (.*?)\./, 'с $1 для запоминания слов.')
+                .replace(/^A <game>gamified<\/game> app for learning words\./, 'An app with <rep>spaced repetition</rep> and <game>game mechanics</game> for memorising words.')
                 .replace('интервальным повторением', (words) => `<span style="color: ${look.dark ? '#7cc4ff' : '#1f6fc2'};">${words}</span>`)
                 .replace('игровыми механиками', (words) => `<span style="color: ${look.dark ? '#c4a6ff' : '#7a4fd1'};">${words}</span>`))
         },

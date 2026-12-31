@@ -1049,7 +1049,7 @@ function catalog(container) {
         const control = state.typing
             ? `<input class="lang-input" type="text" value="${escapeText(state.typed)}" style="${look.field} cursor: text;">`
             : `<select class="lang-select" style="${look.field}">${empty}${LANGUAGE_CHOICES
-                .map(c => `<option value="${c.tag}"${c.tag === value ? ' selected' : ''}>${look.marks ? markedName(c.tag) : c.name}</option>`).join('')}</select>`;
+                .map(c => `<option value="${c.tag}"${c.tag === value ? ' selected' : ''}${look.optionInk ? ` style="color: ${look.optionInk};"` : ''}>${look.marks ? markedName(c.tag) : c.name}</option>`).join('')}</select>`;
 
         const field = `<div style="display: flex; align-items: baseline; gap: 5.1px; margin: ${look.captionGap};">
                 <div class="fit-label" style="flex: 1; min-width: 0; ${look.caption}">${label}</div>
@@ -1520,7 +1520,14 @@ function catalog(container) {
      */
     const LANG_RED = '#e5364b';
 
-    function langsHtml(id, learn, own, helpOpen) {
+    // The mockup (the owner, 31 December 2026): over the form only the two languages stand, short, each in a colour of its own and with no
+    // plate round them; a press on them turns the line into the fields, and a press
+    // anywhere else turns them back. What a side says: its code in capitals, or the first letters of a language typed in by name
+    const shortLang = (tag) => (!tag ? '?' : isLangTag(tag) ? tag.split('-')[0] : tag.slice(0, 3)).toUpperCase();
+
+    const shortInk = () => (theme.isDark() ? { learn: '#7cc4ff', own: '#c4a6ff' } : { learn: '#1f6fc2', own: '#7a4fd1' });
+
+    function langsHtml(id, learn, own, helpOpen, open) {
         const look = {
             field: `width: 100%; box-sizing: border-box; height: 29.4px; background: ${palette.softBg}; color: ${palette.softColor};`
                 + ` border: 1px solid ${palette.softBorder}; border-radius: 10.2px; padding: 0 8.5px; text-overflow: ellipsis;`
@@ -1534,14 +1541,23 @@ function catalog(container) {
         };
         const help = `<button class="set-voices-help" aria-expanded="${!!helpOpen}" style="flex: none; display: inline-flex; align-items: center; height: 29.4px; padding: 0 2.6px 0 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 400; color: ${palette.hint}; opacity: 0.7; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 2.6px; cursor: pointer;">(?)</button>`;
 
-        return `<div class="set-langs" data-langs="${id}" style="margin-bottom: 13.7px;">
+        const ink = shortInk();
+        // (the fields write in the same colours as the short line; the list that drops keeps the ordinary one)
+        const inked = (side) => Object.assign({}, look, { field: `${look.field} color: ${ink[side]};`, optionInk: palette.softColor });
+        const short = `<button type="button" class="set-langs-short" aria-expanded="${!!open}" style="display: ${open ? 'none' : 'flex'}; gap: 4px; margin: 0; padding: 0 9.5px; background: none; border: none; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.2; letter-spacing: 0.04em; cursor: pointer;">`
+            + `<span data-short="learn" style="color: ${ink.learn};">${escapeText(shortLang(learn))}</span><span style="color: ${palette.hint}; opacity: 0.6;">-</span><span data-short="own" style="color: ${ink.own};">${escapeText(shortLang(own))}</span></button>`;
+
+        return `<div class="set-langs" data-langs="${id}" style="margin-bottom: ${open ? 13.7 : 5}px;">
+            ${short}
+            <div class="set-langs-full" style="display: ${open ? 'block' : 'none'};">
             <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6.8px;">
-                ${langFieldHtml(`lang-learn-${id}`, tr('languagesToLearn'), learn, look)}
-                ${langFieldHtml(`lang-own-${id}`, tr('yourLanguage'), own, Object.assign({}, look, { after: help }))}
+                ${langFieldHtml(`lang-learn-${id}`, tr('languagesToLearn'), learn, inked('learn'))}
+                ${langFieldHtml(`lang-own-${id}`, tr('yourLanguage'), own, Object.assign(inked('own'), { after: help }))}
             </div>
             <div class="set-voices-note" style="display: ${helpOpen ? 'block' : 'none'}; margin-top: 6.8px; padding-left: 9.5px; font-size: 11.3px; line-height: 1.55; color: ${palette.hint};">
                 ${[[OWN_VOICE, 'voiceHereOwn'], [BORROWED_VOICE, 'voiceHereBorrowed'], [NO_VOICE, 'voiceHereNone']]
                     .map(([mark, key]) => `<div style="display: flex; gap: 5.1px; margin-bottom: 2.6px;"><span style="flex: none;">${mark}</span><span>${tr(key)}</span></div>`).join('')}
+            </div>
             </div>
         </div>`;
     }
@@ -1570,6 +1586,16 @@ function catalog(container) {
                 const control = root.querySelector(`.lang-field[data-field="${name}"] .lang-select, .lang-field[data-field="${name}"] .lang-input`);
                 if (control) control.style.borderColor = wrong ? LANG_RED : palette.softBorder;
             });
+
+        // The short line says the same, and a language turns red when its field would: the fields may be folded away
+        const short = root.querySelector('.set-langs-short');
+        if (!short) return;
+        const ink = shortInk();
+        [['learn', learn, words.map(w => w.original)], ['own', own, words.map(w => w.translation)]].forEach(([side, tag, texts]) => {
+            const word = short.querySelector(`[data-short="${side}"]`);
+            word.textContent = shortLang(tag);
+            word.style.color = off(texts, tag) ? LANG_RED : ink[side];
+        });
     }
 
     /*
@@ -1594,7 +1620,7 @@ function catalog(container) {
     function gensBadge(hidden) {
         const left = calendar.gensLeft();
 
-        return `<span class="set-gens"${hidden ? ' hidden' : ''} style="padding: 1.7px 6.8px 1.7px 5.1px; border: 1px solid ${palette.softBorder}; border-radius: 99px; background: ${palette.softBg}; font-size: 11.3px; font-weight: 700; line-height: 1.3; white-space: nowrap; color: ${left ? palette.softColor : palette.accentInk};">${SPARK} <span class="set-gens-n">${left}</span></span>`;
+        return `<span class="set-gens"${hidden ? ' hidden' : ''} style="font-size: 11px; font-weight: 700; white-space: nowrap; color: ${left ? palette.softColor : palette.accentInk};">${SPARK} <span class="set-gens-n">${left}</span></span>`;
     }
 
     function drawGens() {
@@ -1648,8 +1674,9 @@ function catalog(container) {
                     </button>
                 </div>
                 <div style="position: relative; display: flex; align-items: flex-end; gap: 2.6px; padding: 3.4px; ${box}">
-                    ${iconButton('ai-gen-clip', tr('aiAttach'), clip, `background: transparent; color: ${palette.softColor};`)}
-                    <textarea class="ai-gen-text" rows="1" placeholder="${escapeText(tr('aiAsk'))}" style="flex: 1; min-width: 0; min-height: 32.4px; max-height: 160px; field-sizing: content; resize: none; padding: 7.7px 3.4px; background: transparent; color: ${palette.inputText}; border: none; font-family: inherit; font-size: 13.3px; line-height: 1.3; box-sizing: border-box; outline: none;">${escapeText(gen.text)}</textarea>
+                    <!-- The mockup (the owner, 31 December 2026): no button for a picture, and a shorter word in the box -->
+                    <span style="display: none;">${iconButton('ai-gen-clip', tr('aiAttach'), clip, `background: transparent; color: ${palette.softColor};`)}</span>
+                    <textarea class="ai-gen-text" rows="1" placeholder="${escapeText(tr.now === 'ru' ? 'Тема, уровень сложности и т.п.' : 'Topic, level, etc.')}" style="flex: 1; min-width: 0; min-height: 32.4px; max-height: 160px; field-sizing: content; resize: none; padding: 7.7px 8px; background: transparent; color: ${palette.inputText}; border: none; font-family: inherit; font-size: 13.3px; line-height: 1.3; box-sizing: border-box; outline: none;">${escapeText(gen.text)}</textarea>
                     ${iconButton('ai-gen-send', tr('aiSend'), arrow, `background: transparent; color: ${palette.accent};`)}
                     ${touch ? `<div class="ai-gen-menu" style="position: absolute; left: 3.4px; bottom: calc(100% + 5.1px); z-index: 5; display: none; min-width: 140px; padding: 3.4px 0; background: ${palette.cardBg}; border: 1px solid ${palette.softBorder}; border-radius: 10.2px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);">
                         ${menuItem('ai-gen-camera', tr('aiCamera'))}${menuItem('ai-gen-gallery', tr('aiGallery'))}
@@ -6170,7 +6197,7 @@ function catalog(container) {
         fire: (c) => `<path d="M12 2.5C13 6.2 18 8.6 18 14.6a6 6 0 0 1-12 0c0-2.9 1.4-4.8 2.8-6.2.1 2 1 3.4 2.2 3.9-.1-3.5-.4-6.4 1-9.8z" fill="${c}" transform="translate(12 12) scale(1.3) translate(-12 -12)" />`,
         gift: (c) => `<path fill-rule="evenodd" d="M3.5 10.5h7.5v10H3.5zM13 10.5h7.5v10H13zM2.5 6.5H11v3.2H2.5zM13 6.5h8.5v3.2H13zM11.8 6.5C9 6.7 6.2 5.4 7.2 3.6c1-1.7 4 .1 4.6 2.9zM12.2 6.5c2.8.2 5.6-1.1 4.6-2.9-1-1.7-4 .1-4.6 2.9z" fill="${c}" />`,
         star: (c) => `<path d="M12 2.2l2.9 6.2 6.7.9-4.9 4.7 1.2 6.7L12 17.5l-5.9 3.2 1.2-6.7-4.9-4.7 6.7-.9z" fill="${c}" />`,
-        bolt: (c) => `<path d="M13.6 1.8 5 13.4h6.1l-1.6 8.8L19 10.2h-6.3z" fill="${c}" />`,
+        bolt: (c) => `<path d="M13.6 1.8 5 13.4h6.1l-1.6 8.8L19 10.2h-6.3z" fill="${c}" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" />`,
         crown: (c) => `<path d="M3 18.5 2 7l5.3 4.3L12 4l4.7 7.3L22 7l-1 11.5zM3.5 20h17v2h-17z" fill="${c}" />`,
         trophy: (c) => `<path d="M7 3h10v5.5a5 5 0 0 1-10 0zM10.5 13.4h3V17h2.6v2.6H7.9V17h2.6z" fill="${c}" /><path d="M7 5H4v2.2A3.2 3.2 0 0 0 7.2 10.4M17 5h3v2.2a3.2 3.2 0 0 1-3.2 3.2" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" />`,
         gem: (c) => `<path d="M6.3 3.5h11.4l4 5.4L12 21 2.3 8.9z" fill="${c}" />`,
@@ -6613,7 +6640,7 @@ function catalog(container) {
             const sideLang = (side) => guided
                 ? (side === 'originalLang' ? aiGen(set.id).learn : aiGen(set.id).own) || ''
                 : chosenIn(side) || set[side] || '';
-            const langs = langsHtml(set.id, sideLang('originalLang'), sideLang('translationLang'), !!(form && form.voicesHelp));
+            const langs = langsHtml(set.id, sideLang('originalLang'), sideLang('translationLang'), !!(form && form.voicesHelp), !!(form && form.langsOpen));
 
             // A set being written from scratch gets the box as the first section,
             // always open — it is the one thing always needed. The three routes
@@ -6658,10 +6685,13 @@ function catalog(container) {
             // are kept on one line besides, as the room left in Russian is a
             // few pixels and another system's font may be wider.
             const withAi = mode !== 'manual';
-            const modeSwitch = guided ? `<button class="set-mode-switch" role="switch" aria-checked="${withAi}" style="display: inline-flex; align-items: center; gap: 5.1px; padding: 0; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 600; white-space: nowrap; color: ${palette.softColor}; cursor: pointer;">`
-                + `<span class="set-mode-track" style="position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 8px; background: ${withAi ? palette.accent : palette.softBorder}; transition: background 0.15s;">`
-                + `<span class="set-mode-knob" style="position: absolute; top: 2px; left: ${withAi ? 13 : 2}px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left 0.15s;"></span></span>`
-                + `${tr('aiMode')}</button>` : '';
+            // The mockup (the owner, 31 December 2026): two tabs in one trough, as on iOS, with a thumb that slides to the one chosen; the
+            // generations left stand on the tab of the model itself. The columns are equal, so that the thumb is half the trough
+            const [aiWord, plainWord] = { es: ['IA', 'Sin IA'], fr: ['IA', 'Sans IA'], de: ['KI', 'Ohne KI'] }[tr.now] || ['AI', 'No AI'];
+            const tab = (name, html) => `<button type="button" role="tab" class="set-mode-switch" data-mode="${name}" aria-selected="${withAi === (name === 'ai')}" style="position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 100%; padding: 0 9px; background: none; border: none; font-family: inherit; font-size: 11.3px; font-weight: 700; white-space: nowrap; color: ${palette.softColor}; cursor: pointer;">${html}</button>`;
+            const modeSwitch = guided ? `<span class="set-mode-tabs" role="tablist" style="position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center; height: 24px; padding: 2px; border-radius: 9px; background: ${theme.isDark() ? 'rgba(0, 0, 0, 0.26)' : 'rgba(0, 0, 0, 0.07)'};">`
+                + `<span class="set-mode-thumb" style="position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 7px; background: ${theme.isDark() ? 'rgba(255, 255, 255, 0.16)' : '#fff'}; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22); translate: ${withAi ? '0' : '100%'} 0; transition: translate 0.22s cubic-bezier(0.3, 0.7, 0.3, 1);"></span>`
+                + tab('ai', `${aiWord}${gensBadge(false)}`) + tab('manual', plainWord) + `</span>` : '';
             const manualBody = box
                 + `<div style="margin-top: 6.8px;">${foldingSection(tr('routesLabel'), routes, false, 'routes')}</div>`;
 
@@ -6685,7 +6715,7 @@ function catalog(container) {
             // the presses under it.
             const editForm = $(card, `<div class="set-edit-form" style="user-select: text; -webkit-user-select: text;">
                 <div class="set-edit-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 13.7px;">
-                    <div style="display: flex; align-items: center; gap: 30.6px; min-width: 0;"><span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; white-space: nowrap; color: ${palette.heading};">${tr(guided ? 'formNew' : 'formEdit')}</span>${guided ? `<span style="display: inline-flex; align-items: center; gap: 8.5px;">${modeSwitch}${gensBadge(mode !== 'ai')}</span>` : ''}</div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">${guided ? '' : `<span class="set-edit-title" style="font-size: 13.3px; font-weight: 700; white-space: nowrap; color: ${palette.heading};">${tr('formEdit')}</span>`}${modeSwitch}</div>
                     <div class="set-edit-actions" style="display: flex; align-items: center; gap: 5.1px;">
                         <button class="set-save-btn"${saveHidden ? ' hidden' : ''} style="padding: 3.4px 8.5px; background: ${palette.accent}; color: ${palette.onAccent}; border: none; border-radius: 10.2px; font-weight: 600; font-size: 12.3px; cursor: pointer;">${tr('save')}</button>
                         <button class="set-cancel-btn" aria-label="${tr('cancel')}" style="display: inline-flex; align-items: center; justify-content: center; width: 23.9px; height: 23.9px; margin-right: -5.1px; padding: 0; background: transparent; color: ${palette.softColor}; border: none; border-radius: 10.2px; cursor: pointer;">
@@ -6723,26 +6753,19 @@ function catalog(container) {
                     saveForms();
                 }
 
-                const toggle = editForm.querySelector('.set-mode-switch');
-                if (toggle) {
-                    const on = name === 'ai';
-                    toggle.setAttribute('aria-checked', on);
-                    toggle.querySelector('.set-mode-track').style.background = on ? palette.accent : palette.softBorder;
-                    toggle.querySelector('.set-mode-knob').style.left = (on ? 13 : 2) + 'px';
-                }
+                const thumb = editForm.querySelector('.set-mode-thumb');
+                if (thumb) thumb.style.translate = `${name === 'ai' ? '0' : '100%'} 0`;
+                editForm.querySelectorAll('.set-mode-switch').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.mode === name)));
                 editForm.querySelectorAll('.set-mode-panel').forEach(p => { p.hidden = p.dataset.mode !== name; });
                 editForm.querySelector('.set-save-btn').hidden = name === 'ai';
-                const gens = editForm.querySelector('.set-gens');
-                if (gens) gens.hidden = name !== 'ai';
 
                 if (name === 'ai') drawGen(set.id, editForm.querySelector('.ai-gen'));
                 checkLangs();
             };
 
-            const modeToggle = editForm.querySelector('.set-mode-switch');
-            if (modeToggle) {
-                modeToggle.addEventListener('click', () => showMode(current === 'manual' ? 'ai' : 'manual'));
-            }
+            editForm.querySelectorAll('.set-mode-switch').forEach((tab) => tab.addEventListener('click', () => {
+                if (tab.dataset.mode !== current) showMode(tab.dataset.mode);
+            }));
 
             // The set from the model -- see aiGen.
             const genEl = editForm.querySelector('.ai-gen');
@@ -7003,6 +7026,35 @@ function catalog(container) {
             // Through the form rather than on the button: a field is drawn
             // again when it swaps to "Other" and back, and the "(?)" with it --
             // see bindLangField.
+            const openLangs = (open) => {
+                // How tall they stand now, mid-way if they are still on the move (as the style says it: the box on the screen is measured by an enlarged page)
+                const from = { height: getComputedStyle(langsEl).height, marginBottom: getComputedStyle(langsEl).marginBottom };
+                langsEl.getAnimations().forEach((animation) => animation.cancel());
+                langsEl.querySelector('.set-langs-full').style.display = open ? 'block' : 'none';
+                const short = langsEl.querySelector('.set-langs-short');
+                short.style.display = open ? 'none' : 'flex';
+                short.setAttribute('aria-expanded', String(open));
+                langsEl.style.marginBottom = open ? '13.7px' : '5px';
+                // One grows into the other: the height goes from the old to the new, what comes in fading in
+                if (!stillMotion()) {
+                    const to = { height: getComputedStyle(langsEl).height, marginBottom: langsEl.style.marginBottom };
+                    langsEl.animate([Object.assign({ overflow: 'hidden' }, from), Object.assign({ overflow: 'hidden' }, to)], { duration: 260, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' });
+                    langsEl.querySelector(open ? '.set-langs-full' : '.set-langs-short').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+                }
+                if (form) {
+                    form.langsOpen = open;
+                    saveForms();
+                }
+            };
+            langsEl.querySelector('.set-langs-short').addEventListener('click', () => openLangs(true));
+            // A press anywhere else folds the fields away. On the way down, while a field drawn again by its own press ("Other") is still
+            // in place; and it takes itself off once the form has been drawn anew
+            const foldLangs = (e) => {
+                if (!langsEl.isConnected) return document.removeEventListener('click', foldLangs, true);
+                if (!langsEl.contains(e.target) && langsEl.querySelector('.set-langs-full').style.display !== 'none') openLangs(false);
+            };
+            document.addEventListener('click', foldLangs, true);
+
             langsEl.addEventListener('click', (e) => {
                 if (!e.target.closest('.set-voices-help') || !form) return;
                 form.voicesHelp = !form.voicesHelp;
