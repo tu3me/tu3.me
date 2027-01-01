@@ -123,6 +123,7 @@ const UI_STRINGS = {
         viewEarly: 'Early repetitions',
         viewBounceWord: 'Bounce',
         viewBounce: '{bounce} when it’s time to repeat',
+        viewDashes: 'Dashes around cards with a timer',
 
         stage: 'Stage {n}',
         intervalsHint: 'How long a word waits on each stage before it comes up again. In minutes, unless the number is followed by {h} or {d}.',
@@ -355,6 +356,7 @@ const UI_STRINGS = {
         viewEarly: 'Ранние повторения',
         viewBounceWord: 'Подпрыгивают',
         viewBounce: '{bounce}, когда пора повторить',
+        viewDashes: 'Пунктир у карточек с таймером',
 
         stage: 'Стадия {n}',
         intervalsHint: 'Сколько слово ждёт на каждой стадии, прежде чем появиться снова. В минутах, если к числу не дописать {h} или {d}.',
@@ -578,6 +580,7 @@ const UI_STRINGS = {
         viewEarly: 'Ранні повторення',
         viewBounceWord: 'Підстрибують',
         viewBounce: '{bounce}, коли час повторити',
+        viewDashes: 'Пунктир у карток із таймером',
 
         stage: 'Стадія {n}',
         intervalsHint: 'Скільки слово чекає на кожній стадії, перш ніж з’явитися знову. У хвилинах, якщо до числа не дописати {h} або {d}.',
@@ -801,6 +804,7 @@ const UI_STRINGS = {
         viewEarly: 'Repeticiones anticipadas',
         viewBounceWord: 'Rebotar',
         viewBounce: '{bounce} cuando toque repasar',
+        viewDashes: 'Línea discontinua en tarjetas con temporizador',
 
         stage: 'Etapa {n}',
         intervalsHint: 'Cuánto espera una palabra en cada etapa antes de volver a salir. En minutos, salvo que el número lleve {h} o {d}.',
@@ -1024,6 +1028,7 @@ const UI_STRINGS = {
         viewEarly: 'Répétitions anticipées',
         viewBounceWord: 'Rebondir',
         viewBounce: '{bounce} quand il est temps de réviser',
+        viewDashes: 'Pointillés autour des cartes avec minuteur',
 
         stage: 'Étape {n}',
         intervalsHint: 'Combien de temps un mot attend à chaque étape avant de revenir. En minutes, sauf si le nombre est suivi de {h} ou {d}.',
@@ -1247,6 +1252,7 @@ const UI_STRINGS = {
         viewEarly: 'Vorzeitige Wiederholungen',
         viewBounceWord: 'Hüpfen',
         viewBounce: '{bounce}, wenn es Zeit zum Wiederholen ist',
+        viewDashes: 'Gestrichelter Rand um Karten mit Timer',
 
         stage: 'Stufe {n}',
         intervalsHint: 'Wie lange ein Wort auf jeder Stufe wartet, bevor es wieder drankommt. In Minuten, außer wenn hinter der Zahl {h} oder {d} steht.',
@@ -1470,6 +1476,7 @@ const UI_STRINGS = {
         viewEarly: 'Ripetizioni anticipate',
         viewBounceWord: 'Rimbalzo',
         viewBounce: '{bounce} quando è ora di ripassare',
+        viewDashes: 'Tratteggio attorno alle carte con timer',
 
         stage: 'Fase {n}',
         intervalsHint: 'Quanto aspetta una parola in ogni fase prima di ripresentarsi. In minuti, a meno che il numero non abbia {h} o {d}.',
@@ -1693,6 +1700,7 @@ const UI_STRINGS = {
         viewEarly: 'Repetições antecipadas',
         viewBounceWord: 'Quicar',
         viewBounce: '{bounce} quando for hora de revisar',
+        viewDashes: 'Tracejado nos cartões com temporizador',
 
         stage: 'Etapa {n}',
         intervalsHint: 'Quanto tempo uma palavra espera em cada etapa antes de voltar. Em minutos, a menos que o número tenha {h} ou {d}.',
@@ -1916,6 +1924,7 @@ const UI_STRINGS = {
         viewEarly: 'Vroege herhalingen',
         viewBounceWord: 'Stuiteren',
         viewBounce: '{bounce} als het tijd is om te herhalen',
+        viewDashes: 'Stippellijn rond kaarten met timer',
 
         stage: 'Fase {n}',
         intervalsHint: 'Hoe lang een woord in elke fase wacht voordat het terugkomt. In minuten, tenzij het getal {h} of {d} heeft.',
@@ -2139,6 +2148,7 @@ const UI_STRINGS = {
         viewEarly: 'Wczesne powtórki',
         viewBounceWord: 'Podskakiwanie',
         viewBounce: '{bounce}, gdy czas na powtórkę',
+        viewDashes: 'Przerywana ramka kart z odliczaniem',
 
         stage: 'Etap {n}',
         intervalsHint: 'Jak długo słowo czeka na każdym etapie, zanim wróci. W minutach, chyba że po liczbie jest {h} lub {d}.',
@@ -2362,6 +2372,7 @@ const UI_STRINGS = {
         viewEarly: 'Erken tekrarlar',
         viewBounceWord: 'zıplasın',
         viewBounce: 'Tekrar zamanı gelince {bounce}',
+        viewDashes: 'Zamanlayıcılı kartlarda kesik çizgi',
 
         stage: 'Aşama {n}',
         intervalsHint: 'Bir kelimenin her aşamada yeniden gelmeden önce ne kadar beklediği. Sayıda {h} veya {d} yoksa dakika sayılır.',
@@ -2585,6 +2596,7 @@ const UI_STRINGS = {
         viewEarly: '早めの復習',
         viewBounceWord: '弾ませる',
         viewBounce: '復習のタイミングで{bounce}',
+        viewDashes: 'タイマー付きカードの点線',
 
         stage: 'ステージ {n}',
         intervalsHint: '各ステージで単語が次に出題されるまでの待ち時間です。数字に {h} か {d} を付けない場合は分単位です。',
@@ -2808,6 +2820,7 @@ const UI_STRINGS = {
         viewEarly: '이른 복습',
         viewBounceWord: '튀어 오르기',
         viewBounce: '복습할 때가 되면 {bounce}',
+        viewDashes: '타이머가 있는 카드의 점선',
 
         stage: '단계 {n}',
         intervalsHint: '각 단계에서 단어가 다시 나오기까지 기다리는 시간입니다. 숫자에 {h} 또는 {d}가 없으면 분 단위입니다.',
@@ -3031,6 +3044,7 @@ const UI_STRINGS = {
         viewEarly: '提前复习',
         viewBounceWord: '跳动',
         viewBounce: '到复习时间时{bounce}',
+        viewDashes: '倒计时卡片的虚线框',
 
         stage: '第 {n} 阶段',
         intervalsHint: '单词在每个阶段再次出现前等待的时间。数字后不加 {h} 或 {d} 时，单位为分钟。',
@@ -3254,6 +3268,7 @@ const UI_STRINGS = {
         viewEarly: 'Lượt ôn sớm',
         viewBounceWord: 'Nảy lên',
         viewBounce: '{bounce} khi đến lúc ôn lại',
+        viewDashes: 'Viền nét đứt quanh thẻ có hẹn giờ',
 
         stage: 'Giai đoạn {n}',
         intervalsHint: 'Thời gian một từ chờ ở mỗi giai đoạn trước khi xuất hiện lại. Tính bằng phút, trừ khi số có kèm {h} hoặc {d}.',

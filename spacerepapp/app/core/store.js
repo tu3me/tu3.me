@@ -285,6 +285,10 @@ function store() {
      * words alone, as the catalog's mockup does, and the card of a word has
      * the translation on its back and every mark under it whatever the view.
      * The same goes for a view that turned them off before.
+     *
+     * `dashes` off takes the dashed line off the words whose timers run (the
+     * owner, 2 January 2027) -- see edge in hunt.js -- and off their big cards
+     * with it. That is all: the sign of a hidden game still takes them last.
      */
     const VIEW_DEFAULTS = {
         original: true,
@@ -295,7 +299,8 @@ function store() {
         missed: false,
         regular: false,
         early: false,
-        bounce: true
+        bounce: true,
+        dashes: true
     };
 
     let views = {};

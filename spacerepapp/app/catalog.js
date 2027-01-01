@@ -2349,6 +2349,8 @@ function catalog(container) {
             sad: progress.lastFailed,
             timer,
             bouncing: view.srs && view.bounce,
+            // (a word with no timer has no dashes to take off, and is not drawn again when the switch is pressed)
+            undashed: !!timer && !view.dashes,
             wordSize: view.original ? view.originalSize : null,
             transSize: view.translation ? view.translationSize : null,
             lang: lang
@@ -2602,7 +2604,7 @@ function catalog(container) {
     const EMPTY_WORD_WIDE = [46, 58, 40, 64, 52, 44, 60, 48, 56, 42];
 
     function createBubble(bubbleData, parent, order) {
-        const { word, translation, bgColor, textColor, transColor, marks, stage, sad, timer, lang, bouncing, wordSize, transSize } = bubbleData;
+        const { word, translation, bgColor, textColor, transColor, marks, stage, sad, timer, lang, bouncing, wordSize, transSize, undashed } = bubbleData;
 
         // The repetition timeline: one mark per repetition or elapsed interval,
         // drawn as a single picture -- see marksSvg.
@@ -2647,7 +2649,7 @@ function catalog(container) {
         const lift = ` z-index: ${-(order || 0)};`;
 
         const bubbleHtml = `
-            <div class="word-bubble-card bubble-uneven" data-press style="${bubbleMotion(stage, timer, sad, order || 0, bouncing)} --bubble: ${bgColor};${lift} border: none; padding: 5.1px 8.5px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; position: relative; user-select: none; cursor: pointer; flex: 0 1 auto; ${wordHtml || transHtml ? 'min-width: 41px;' : BARE_BUBBLE} max-width: 100%;">
+            <div class="word-bubble-card bubble-uneven" data-press${undashed ? ' data-undashed' : ''} style="${bubbleMotion(stage, timer, sad, order || 0, bouncing)} --bubble: ${bgColor};${lift} border: none; padding: 5.1px 8.5px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; position: relative; user-select: none; cursor: pointer; flex: 0 1 auto; ${wordHtml || transHtml ? 'min-width: 41px;' : BARE_BUBBLE} max-width: 100%;">
                 ${wordHtml}
                 ${dotsRow}
                 ${transHtml}
@@ -4435,9 +4437,17 @@ function catalog(container) {
         early: [{ id: 'mark-ring-dark', size: 5 }, { id: 'mark-ring-red', size: 5 }]
     };
 
+    /*
+     * Switches the analytics do not know yet: analytics is a stage of its own,
+     * done when the owner asks for it (the owner, 26 November 2026). A press of
+     * one is written as a press of a switch, with nothing to say which, and no
+     * `view` event goes with it; what is set goes in `state.views` with the rest.
+     */
+    const VIEW_UNTRACKED = new Set(['dashes']);
+
     function viewMenuHtml(view) {
         const check = (key, label, after) => `<div class="set-view-row" style="display: flex; align-items: center; gap: 6.8px; min-height: 27.3px;">
-                <input class="set-view-check" id="set-view-${key}" type="checkbox" data-press="${key}" ${view[key] ? 'checked' : ''} style="flex: none; width: 15px; height: 15px; margin: 0; accent-color: ${palette.accent}; cursor: pointer;">
+                <input class="set-view-check" id="set-view-${key}" type="checkbox" data-view="${key}"${VIEW_UNTRACKED.has(key) ? '' : ` data-press="${key}"`} ${view[key] ? 'checked' : ''} style="flex: none; width: 15px; height: 15px; margin: 0; accent-color: ${palette.accent}; cursor: pointer;">
                 <label for="set-view-${key}" data-untracked style="flex: 1; min-width: 0; font-size: 12.8px; font-weight: 600; line-height: 1.2; color: ${palette.dialogText}; cursor: pointer;">${label}</label>
                 ${after || ''}
             </div>`;
@@ -4455,6 +4465,11 @@ function catalog(container) {
                 ${MARK_SAMPLES[key].map(m => `<svg width="${m.size}" height="${m.size}" viewBox="0 0 10 10" style="display: block; overflow: visible;"><use href="#${m.id}" /></svg>`).join('')}
             </span>`;
 
+        // The dashes of a word whose timer runs, on a plate like the marks': a line round the edge, as on the bubble
+        const dashes = `<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; flex: none; width: 23px; height: 14.5px; background: #ffffff; border-radius: 4.3px; box-shadow: 0 0 0 0.5px ${palette.softBorder};">
+                <svg width="17" height="9" viewBox="0 0 17 9" style="display: block; overflow: visible;"><rect x="0.65" y="0.65" width="15.7" height="7.7" rx="3" fill="none" stroke="#4a3323" stroke-width="1.3" stroke-dasharray="2.4 1.9" stroke-linecap="round" /></svg>
+            </span>`;
+
         return `${check('original', tr('viewOriginal'), sizes('original'))}
             ${check('translation', tr('viewTranslation'), sizes('translation'))}
             ${check('srs', tr('viewSrs'))}
@@ -4463,6 +4478,7 @@ function catalog(container) {
                 ${check('regular', tr('viewRegular'), sample('regular'))}
                 ${check('early', tr('viewEarly'), sample('early'))}
                 ${check('bounce', tr('viewBounce', { bounce: `<span class="set-view-hop" style="display: inline-block;">${tr('viewBounceWord')}</span>` }))}
+                ${check('dashes', tr('viewDashes'), dashes)}
             </div>`;
     }
 
@@ -4571,14 +4587,14 @@ function catalog(container) {
 
         const change = (changes) => {
             store.setView(set, changes);
-            Object.entries(changes).forEach(([what, value]) => track('view', set.id, what, Number(value)));
+            Object.entries(changes).filter(([what]) => !VIEW_UNTRACKED.has(what)).forEach(([what, value]) => track('view', set.id, what, Number(value)));
 
             redrawBubbles(card, set);
             settle();
         };
 
         panel.querySelectorAll('.set-view-check').forEach(box => {
-            box.addEventListener('change', () => change({ [box.dataset.press]: box.checked }));
+            box.addEventListener('change', () => change({ [box.dataset.view]: box.checked }));
         });
 
         panel.querySelectorAll('[data-side]').forEach(btn => {
@@ -7212,9 +7228,14 @@ function catalog(container) {
             // growTiles.
             const growsTiles = grows && !stillMotion();
 
+            // A set short of hunt.LEAST words can open none of its games, and its hidden ones are not drawn at all
+            // (the owner, 2 January 2027): its empty cards say what it lacks. With no tile left the row goes too, and
+            // the card ends under the words the card's padding away, the words' own room taken back (BUBBLE_ROOM).
+            const rowGames = totalWords < hunt.LEAST ? ROW_GAMES.filter(g => !hiddenIn(g, set)) : ROW_GAMES;
+
             // Whether any tile of the row has a name under it -- a game open, or one still to come -- which is what
             // the air under the row goes by: see BARE_FOOT
-            const named = ROW_GAMES.some(g => !hiddenIn(g, set));
+            const named = rowGames.some(g => !hiddenIn(g, set));
 
             $(card, `
                 <div class="set-card-header" style="display: flex; gap:4.3px; justify-content: space-between; align-items: center; margin: -${HEAD_LIFT}px 0 6.8px;">
@@ -7233,17 +7254,17 @@ function catalog(container) {
                     ${begun ? `<span class="set-progress-percent" style="flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 2.6px 5px; border-radius: 999px; background: ${pill.bg}; color: ${pill.ink}; font-size: ${PLATE_TYPE}px; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;">${progress}%</span>` : ''}
                 </div>
 
-                <div class="set-words-frame" style="margin: 0 -${BUBBLE_ROOM + WORDS_REACH}px;">
+                <div class="set-words-frame" style="margin: 0 -${BUBBLE_ROOM + WORDS_REACH}px${rowGames.length ? '' : ` -${BUBBLE_ROOM}px`};">
                     <div class="set-words-bubbles" style="padding: ${BUBBLE_ROOM + HEAD_LIFT}px ${BUBBLE_ROOM}px ${BUBBLE_ROOM}px; display: flex; flex-wrap: wrap; gap: 5.1px; justify-content: center;"></div>
                 </div>
 
-                <div class="set-actions-group" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10.2px ${ROW_GAP}px; padding-top: ${15.4 - BUBBLE_ROOM + TILES_SINK}px; margin-bottom: ${named ? -(TILES_SINK + NAMES_CLOSER) : BARE_FOOT}px;">
-                    ${ROW_GAMES.map(g => {
+                ${rowGames.length ? `<div class="set-actions-group" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10.2px ${ROW_GAP}px; padding-top: ${15.4 - BUBBLE_ROOM + TILES_SINK}px; margin-bottom: ${named ? -(TILES_SINK + NAMES_CLOSER) : BARE_FOOT}px;">
+                    ${rowGames.map(g => {
                         if (hiddenIn(g, set)) return hiddenTileBtn(set, g, !named);
 
                         return tileBtn(g.soon ? 'set-soon-btn' : 'set-play-btn', '', g.title, `data-game="${g.id}"`, unfinished(g));
                     }).join('')}
-                </div>
+                </div>` : ''}
             `);
 
             // Render bubbles into the container

@@ -571,7 +571,9 @@ function hunt() {
      * sign flung itself at them and stayed out on the spot where its card lay).
      * It never moves house to one of its own accord. Pressed out from under its
      * card with an open one near, the sign may first try a dashed one and
-     * bounce off its edge.
+     * bounce off its edge. The set's view can take the line off (`dashes`,
+     * the owner, 2 January 2027: the bubble comes with data-undashed), and the
+     * word stays the sign's last choice all the same.
      */
     const timed = (card) => !!card.querySelector(':scope > .bubble-timer-badge');
     const openOf = (cards) => cards.filter(card => card && !timed(card));
@@ -587,7 +589,7 @@ function hunt() {
 
     function edge(card) {
         let line = card.querySelector(':scope > .chase-line');
-        if (!timed(card)) {
+        if (!timed(card) || card.hasAttribute('data-undashed')) {
             if (line) line.remove();
             return;
         }

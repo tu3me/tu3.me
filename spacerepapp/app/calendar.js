@@ -106,6 +106,9 @@ function calendar() {
     const WEEK = 11;
     const GAP = 2;
 
+    // The gold ring round the day gone by being looked at, drawn outside the day
+    const PICK_RING = 2;
+
     /*
      * The draft's colours on the navy, taken as they are; the cream has the
      * nearest of its own. Fills read the same on both, so they are shared
@@ -941,7 +944,7 @@ function calendar() {
 
             // A day gone by is pressed for its ring, and today brings today's back; the one looked at is ringed in gold
             const pressed = !blank && calendarIn && day >= s.first && day <= s.today;
-            const picked = day === past ? ` box-shadow: 0 0 0 2px ${FACE.gold};` : '';
+            const picked = day === past ? ` box-shadow: 0 0 0 ${PICK_RING}px ${FACE.gold};` : '';
 
             // The gift, small, on its day ahead: the sign of the game it is, or a parcel for a generation. A gift to take
             // is drawn over the days instead, large -- see the button below
@@ -1008,9 +1011,29 @@ function calendar() {
 
         const giftOn = !blank && s.ready;
         const giftLabel = giftOn && gift.kind === 'game' ? tr('calGiftGame') : tr('calGift');
+        /*
+         * The scroller clips at its padding box, and the gold ring round the
+         * day looked at is drawn outside the day: it was cut at the right on the
+         * last day of the week, and at the top or the bottom in the first or
+         * the last week in sight (the owner, 2 January 2027). So the scroller
+         * has room for it, taken back by its margins, and nothing moves: the
+         * ring's width at the right, and above and below a gap between weeks,
+         * the weeks stopping a gap lower (scroll-padding). A gap and not the
+         * ring's width: the gap is 2 pixels of the screen, a little less than 2
+         * of the zoomed app's, and the rest showed an edge of the week beyond.
+         * The box round it is a flow-root to keep the margins in: the arrows and
+         * the gift stand in it, where they stood.
+         *
+         * What the room above and below shows, besides, is the gap under a week
+         * scrolled away and over one to come: the months' names went on into it
+         * past the arrows, in bits, so the column of the names is cut off there
+         * (clip-path, the column 10 pixels wide); and the ring of a day in such
+         * a week lay in it, a gold line over the calendar, so the ring is off
+         * while its day is out of the box (see mountDays).
+         */
         const calColumn = `<div data-flip="cal" style="flex: none; position: relative; left: -3.6px;">
-                <div style="position: relative;">
-                    <div class="cal-scroll" style="height: calc(var(--pitch, 13px) * ${PAGE} - var(--gap, 2px)); overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
+                <div style="position: relative; display: flow-root;">
+                    <div class="cal-scroll" style="height: calc(var(--pitch, 13px) * ${PAGE} - var(--gap, 2px)); padding: var(--gap, 2px) ${PICK_RING}px var(--gap, 2px) 0; margin: calc(-1 * var(--gap, 2px)) -${PICK_RING}px calc(-1 * var(--gap, 2px)) 0; scroll-padding-block: var(--gap, 2px); clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 10px calc(100% - var(--gap, 2px)), 0 calc(100% - var(--gap, 2px)), 0 var(--gap, 2px), 10px var(--gap, 2px)); overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
                         <div style="position: relative; display: flex; gap: 3px;">
                             <div style="position: relative; width: 10px;">${labels}</div>
                             <div class="cal-grid" style="display: grid; grid-template-columns: repeat(7, 12px); grid-auto-rows: var(--week, ${WEEK}px); gap: var(--gap, ${GAP}px) 2px; align-content: start;">${cells.join('')}</div>
@@ -1102,7 +1125,20 @@ function calendar() {
 
         const cells = box.querySelector('.cal-grid').children;
         const rows = cells.length / 7;
-        const update = hints(box, box.parentElement);
+        const hint = hints(box, box.parentElement);
+
+        // The ring of the day looked at, on while any of the day is in the box, the room over and under the weeks
+        // included, and off while none is: out of sight by a week, its lower or upper edge lay in that room -- see html
+        const picked = drawn.past !== null && drawn.past !== undefined ? cells[drawn.past - drawn.anchor] : null;
+        const ring = picked ? picked.style.boxShadow : '';
+        const update = () => {
+            hint();
+            if (!picked) return;
+
+            const at = picked.getBoundingClientRect();
+            const view = box.getBoundingClientRect();
+            picked.style.boxShadow = at.bottom > view.top + 0.5 && at.top < view.bottom - 0.5 ? ring : 'none';
+        };
         let last = -1;
 
         const jump = (row) => {
