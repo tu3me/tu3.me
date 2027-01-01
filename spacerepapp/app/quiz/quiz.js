@@ -440,12 +440,53 @@ function quiz(container) {
     let lit = [];
     let marks = 0;
 
+    /*
+     * The colour sweeps on and off rather than blinking (the owner, 1 January
+     * 2027): put up, a word's fill grows across it from the left, and taken
+     * down, it goes off it the same way, its left edge running to the right --
+     * the words of a line one after another, as they are read. The whole of
+     * the fill at once and not a letter at a time: one even stroke along a
+     * word reads the same in every script. The ink changes at once: every
+     * ink of the ramp is dark, and reads on the paper and on the fill alike.
+     *
+     * Each word knows which sweep it is in (`wipe`), so that one taken down a
+     * moment ago and lit again at once is not cleared by the end of the old
+     * sweep.
+     */
+    const WIPE = 200;
+    const WIPE_STEP = 70;
+
+    // And the colour follows the voice in (the owner, the same day): the voice is asked for a quarter of a second after
+    // the press (SAY_DELAY), and the fill starts to grow, and the ink to change, 200 ms after that
+    const WIPE_AFTER = () => SAY_DELAY + 200;
+
+    function clearMark(el) {
+        el.style.backgroundImage = '';
+        el.style.backgroundSize = '';
+        el.style.backgroundPosition = '';
+        el.style.backgroundRepeat = '';
+        el.style.color = '';
+    }
+
     function unlight() {
-        lit.forEach(el => {
-            el.style.background = '';
-            el.style.color = '';
-        });
+        const going = lit;
         lit = [];
+
+        going.forEach((el, i) => {
+            const wipe = el.__wipe = (el.__wipe || 0) + 1;
+            if (still() || !el.isConnected) return clearMark(el);
+
+            el.style.backgroundPosition = 'right center';
+            const run = el.__wipeRun = el.animate([{ backgroundSize: '100% 100%' }, { backgroundSize: '0% 100%' }],
+                { duration: WIPE, delay: i * WIPE_STEP, easing: 'ease-in', fill: 'forwards' });
+
+            // By a timer rather than the animation's end, which a page out of sight never reaches
+            setTimeout(() => {
+                if (el.__wipe !== wipe) return;
+                run.cancel();
+                clearMark(el);
+            }, WIPE + i * WIPE_STEP + 20);
+        });
     }
 
     function light(marked) {
@@ -453,9 +494,18 @@ function quiz(container) {
 
         lit = marked.map(m => m.el);
 
-        marked.forEach(({ el, fill, ink }) => {
-            if (fill) el.style.background = fill;
-            if (ink) el.style.color = ink;
+        marked.forEach(({ el, fill, ink }, i) => {
+            const wipe = el.__wipe = (el.__wipe || 0) + 1;
+            if (el.__wipeRun) el.__wipeRun.cancel();
+            el.__wipeRun = null;
+
+            const wait = still() ? 0 : WIPE_AFTER() + i * WIPE_STEP;
+            if (fill) {
+                Object.assign(el.style, { backgroundImage: `linear-gradient(${fill}, ${fill})`, backgroundRepeat: 'no-repeat', backgroundPosition: 'left center', backgroundSize: '100% 100%' });
+                if (!still()) el.animate([{ backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }], { duration: WIPE, delay: wait, easing: 'ease-out', fill: 'backwards' });
+            }
+            if (ink && !wait) el.style.color = ink;
+            else if (ink) setTimeout(() => { if (el.__wipe === wipe) el.style.color = ink; }, wait);
         });
 
         marks += 1;
@@ -468,9 +518,12 @@ function quiz(container) {
      * language, or the voice list had not arrived yet and the word turned out
      * unsayable once it did — and the last two answer within a quarter of a
      * second, which would put the colour on the question and take it off again
-     * in one blink.
+     * in one blink. Counted from the moment the voice is asked for, and the
+     * colour comes in 200 ms after that (WIPE_AFTER) and takes WIPE to grow:
+     * it stands a quarter of a second whole after that (450 until 1 January
+     * 2027, when it was up at the press).
      */
-    const MARK_LEAST = 450;
+    const MARK_LEAST = 650;
 
     function until(mark) {
         const born = Date.now();

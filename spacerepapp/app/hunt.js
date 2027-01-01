@@ -563,12 +563,15 @@ function hunt() {
 
     /*
      * The chase (the catalog's mockup, option 13.1, the owner, 28 December
-     * 2026). A word whose timer runs is closed to the sign: a dashed line runs
-     * round it, just inside its ragged edge, and no sign hides under it, runs
-     * to it or moves house to it. Pressed out from under its card, the sign may
-     * first try a dashed one and bounce off its edge; with nothing but dashed
-     * cards round it, it flings itself at them and stays out on the spot where
-     * its card lay, and hides under that card as it comes back.
+     * 2026). A word whose timer runs is the sign's last choice: a dashed line
+     * runs round it, just inside its ragged edge, and the sign hides under it,
+     * runs to it only when there is no other card for it -- a new word or one
+     * due comes first, to be opened (the owner, 1 January 2027; until then it
+     * was closed to the sign, and with nothing but dashed cards round it the
+     * sign flung itself at them and stayed out on the spot where its card lay).
+     * It never moves house to one of its own accord. Pressed out from under its
+     * card with an open one near, the sign may first try a dashed one and
+     * bounce off its edge.
      */
     const timed = (card) => !!card.querySelector(':scope > .bubble-timer-badge');
     const openOf = (cards) => cards.filter(card => card && !timed(card));
@@ -939,12 +942,13 @@ function hunt() {
         const open = openOf(near);
         const shut = near.filter(card => timed(card)).sort(() => Math.random() - 0.5);
 
-        // Nothing open round it: it flings itself at up to three of the dashed cards and is left out on the spot
-        if (!open.length) return strand(set, box, runner, from, at, shut.slice(0, 1 + Math.floor(Math.random() * Math.min(3, shut.length))), start, slow);
+        // No card round it at all (a set of one word): it is left out on the spot
+        if (!near.length) return strand(set, box, runner, from, at, [], start, slow);
 
-        const to = choose(set, open);
+        // Under an open card when there is one, and under a dashed one when there is nothing else
+        const to = choose(set, open.length ? open : shut);
         const legs = [
-            ...(shut.length && Math.random() < BOUNCE ? [{ to: under(shut[0]), card: shut[0], part: 0.55, bump: true }] : []),
+            ...(open.length && shut.length && Math.random() < BOUNCE ? [{ to: under(shut[0]), card: shut[0], part: 0.55, bump: true }] : []),
             { to: under(to), card: to, part: 1, knock: true }
         ];
 
@@ -956,7 +960,7 @@ function hunt() {
         });
     }
 
-    // Left with nothing but dashed cards round it: at each of `shut` and back to the spot, and out on the spot it stays
+    // Left with no card round it: at each of `shut`, if any, and back to the spot, and out on the spot it stays
     function strand(set, box, runner, from, at, shut, start, slow) {
         const mine = state[set.id];
         mine.stranded = placeOf(at);

@@ -3077,15 +3077,18 @@ function catalog(container) {
      * when the word is above the middle of the screen, over it when below --
      * it grows out of the word and moves off it, up or down, and never lies
      * over it, so that the sign of a hidden game making off from behind the
-     * word is seen, and the card waits for nothing. Half a card off the word
-     * (CARD_OFF; right against it at first, the rows next to it, where the
-     * sign runs, were under the card). In the middle of the screen across, as
-     * before, and kept on the screen, closer to the word where it must. Until
+     * word is seen, and the card waits for nothing. A row and a half of the
+     * words off the word (CARD_ROWS: the height of the word and the gap
+     * between rows, one and a half times), so that the row next to it, where
+     * the sign runs, is seen whole (the owner, the same day: right against it
+     * at first, the row was under the card, and half a card off it went too
+     * far). In the middle of the screen across, as before, and kept on the
+     * screen, closer to the word where it must. Until
      * then it went to the middle of the screen, and with a sign behind the
      * word it first stepped up out of the words and stood there while the sign
      * made off (the catalog's mockup, its option 11.4).
      */
-    const CARD_OFF = WORD_CARD_H / 2;
+    const CARD_ROWS = 1.5;
     const CARD_EDGE = 8;
 
     function placeCard(table, cardEl, bubble) {
@@ -3097,7 +3100,8 @@ function catalog(container) {
         const zoom = cardEl.getBoundingClientRect().width / WORD_CARD_W || 1;
         const view = table.parentElement.getBoundingClientRect();
         const below = slot.top + slot.height / 2 < view.top + view.height / 2;
-        const top = below ? slot.bottom + CARD_OFF * zoom : slot.top - CARD_OFF * zoom - at.height;
+        const off = CARD_ROWS * (slot.height + (parseFloat(getComputedStyle(bubble.parentElement).rowGap) || 0) * zoom);
+        const top = below ? slot.bottom + off : slot.top - off - at.height;
         const kept = Math.max(view.top + CARD_EDGE * zoom, Math.min(view.bottom - CARD_EDGE * zoom - at.height, top));
 
         table.style.translate = `0 ${(kept - at.top) / zoom}px`;
@@ -7838,10 +7842,12 @@ function catalog(container) {
 
     // And the onboarding is told, so that it decides its card again on every
     // arrival: a game played in between is what opens the colours card -- see
-    // onboarding.setSession.
+    // onboarding.setSession. The calendar too, which goes back to today's ring
+    // from whatever day gone by it was showing -- see calendar.setSession.
     catalog.setSession = (value) => {
         session = value;
         onboarding.setSession(value);
+        calendar.setSession();
     };
 
     /*

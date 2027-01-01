@@ -25,8 +25,8 @@
  * repeats included (the owner: all of them, for now). It is of dots, a dot an
  * answer, and a grey one for every card to be repeated now, which its answer
  * takes; its first round is ten and each round after it as many as go round
- * its layer close together, drawn as a layer of its own round the older ones
- * (see ringLength and ringSvg). Right answers go round one way and mistakes
+ * its layer a pitch apart, the layers a pitch apart too, drawn as a layer of
+ * its own round the older ones (see ringLength and ringSvg). Right answers go round one way and mistakes
  * the other, and where they meet as the round closes is the colour it earns:
  * five of them, silver up to perfect, the more right the dearer. The day is
  * named by the last round closed, not the best one (the owner), and painted
@@ -75,7 +75,7 @@
  * Catalog only, like onboarding.js.
  */
 function calendar() {
-    // The first round of a day; the rounds after it take as many dots as go round their layer close together -- see
+    // The first round of a day; the rounds after it take as many dots as go round their layer a pitch apart -- see
     // ringLength
     const RING = 10;
 
@@ -629,14 +629,38 @@ function calendar() {
      * last layer had only the dots there were, its other places empty.
      *
      * The first round is RING dots; each round after it as many as go round its
-     * layer close together, of the size the dots have when it comes -- 18, 24,
-     * 35, 47 (the mockup's DOTS_AT and the rest of it).
+     * layer a pitch apart, the layers a pitch apart too -- 16, 23, 29, 35, 41
+     * (see ringLength).
      */
     const R0 = 25.2;
     const DOTS_AT = 25;
-    const dotsStep = (layers) => (layers > 2 ? Math.min(7.2, 15 / (layers - 1)) : layers > 1 ? 10 : 0);
-    const dotsRadius = (layers) => (layers > 2 ? 0.36 * dotsStep(layers) : 3.5);
-    const ringLength = (k) => (k ? Math.floor(2 * Math.PI * DOTS_AT / (2 * dotsRadius(k + 1) * 1.22)) : RING);
+
+    // The ring drawn in one measure, the pitch -- from a dot to the next along its layer, and from a layer to the next
+    // (see ringSvg): a dot's radius is DOT_SHARE of it, and a reward's dot MEDAL_SIZE dots (the one that names the day;
+    // the others half that). The card's half-diagonal, CARD_SHARE of it, stops as far short of the first layer's dots
+    // as a layer's dots stand from the next layer's -- a pitch less two dots' radii (the owner, 2 January 2027: it was
+    // 0.7, and there was room to spare round it)
+    const DOT_SHARE = 1 / 2.8;
+    const CARD_SHARE = RING / (2 * Math.PI) - DOT_SHARE - (1 - 2 * DOT_SHARE);
+    const MEDAL_SIZE = 1.05;
+
+    // The card in the middle holding something to take: at least this much of its own size, 25 by 19, to be pressed
+    const TAKE_CARD = 1.15;
+
+    /*
+     * How many dots each round is (the owner, 2 January 2027): as many as go
+     * round its layer a pitch apart, the layers a pitch apart as well, so that
+     * every dot of the ring stands as far from the next as any other does. The
+     * first is RING, a pitch and a half or so from the middle, and every layer
+     * out is a pitch further and a whole turn of pitches longer -- 10, 16, 23,
+     * 29, 35, 41, 48. The rounds of the days gone by are counted with these
+     * too, their rewards and the words they earned: until that day they were
+     * 10, 18, 24, 35, 47, 59, from the way the ring was drawn then.
+     */
+    const ringLength = (k) => (k ? Math.round(RING + 2 * Math.PI * k) : RING);
+
+    // How far out the k-th layer stands, in pitches: the first where its RING dots go round a pitch apart
+    const layerAt = (k) => RING / (2 * Math.PI) + k;
 
     const turnAt = (turn, r) => [25 + r * Math.sin(turn * 2 * Math.PI), 20 - r * Math.cos(turn * 2 * Math.PI)];
     const arc = (a, b, r) => {
@@ -659,16 +683,25 @@ function calendar() {
 
         const count = layers.length;
 
-        // Where each layer runs and how large its dots are: a ring alone on the circle, its dots as wide as they fit ten
-        // to it; layers spread from the outside inwards, one size of dot for all
-        const spread = DOTS_AT - (count - 1) * dotsStep(count);
-        const radiusOf = (k) => (count > 1 ? spread + (DOTS_AT - spread) * k / (count - 1) : 0);
-        const bead = count > 1 ? Math.min(dotsRadius(count), ...layers.map((layer, k) => 0.44 * 2 * Math.PI * radiusOf(k) / layer.length)) : 0;
-        const alone = Math.min(5.1, 2 * Math.PI * R0 / RING * 0.36);
-        const step = count > 1 ? Math.min(5, 14.5 / (count - 1)) : 0;
-        const thin = Math.min(3.6, step * 0.7);
-        const hole = count > 1 ? radiusOf(0) - bead : R0 - 2.3;
-        const reach = count > 1 ? DOTS_AT + bead - R0 : 3;
+        /*
+         * Where each layer runs, in one measure, the pitch (the owner, 2
+         * January 2027): a pitch from a dot to the next along a layer and from
+         * a layer to the next, the first layer where its ten go round so, the
+         * card in the middle inside it, with room round it. The whole is drawn
+         * at the pitch that puts the outermost layer at DOTS_AT: two layers
+         * stand by the edge with the card and empty room inside, and every layer
+         * more makes all of it smaller alike -- the card, the dots, the room
+         * between them -- the layers coming in to fill the middle, a view from
+         * further off. Until then the layers were crowded into a band round a
+         * card that kept its size (for a day, they were drawn so without their
+         * sizes changing, and were a pitch apart along a layer and not from one
+         * to the next).
+         */
+        const pitch = DOTS_AT / layerAt(count - 1);
+        const bead = pitch * DOT_SHARE;
+        const radiusOf = (k) => pitch * layerAt(k);
+        const hole = pitch * CARD_SHARE;
+        const reach = DOTS_AT + bead - R0;
 
         let body = '';
         const medals = [];
@@ -678,11 +711,12 @@ function calendar() {
 
         layers.forEach((layer, k) => {
             const depth = count - 1 - k;
-            const r = count > 1 ? bead : alone;
-            const radius = count > 1 ? radiusOf(k) : R0 - (alone - 3);
+            const r = bead;
+            const radius = radiusOf(k);
             const round = 2 * Math.PI * radius;
             const mine = list.slice(layer.from, layer.from + layer.length);
-            const across = count > 1 && depth ? thin : 4.6;
+            // A reward's dot: twice a dot for the one that names the day, a little over a dot for the others
+            const across = bead * MEDAL_SIZE;
 
             // The right ones from the top round to the right, the mistakes from the top round to the left; each dot
             // knows the answer it stands for, for the drawing in of the new ones (growRing). The grey ones go on from
@@ -705,8 +739,8 @@ function calendar() {
             // A full layer's reward, and the room the dots leave it
             const full = mine.length === layer.length;
             const best = full && k === lastFull;
-            const gap = full ? { at: greens % layer.length, radius: (best ? across : across / 2) + 0.6 } : null;
-            const half = gap ? Math.max(gap.radius + r + 0.25, round / (layer.length + 1)) : 0;
+            const gap = full ? { at: greens % layer.length, radius: (best ? across : across / 2) + 0.3 * bead } : null;
+            const half = gap ? Math.max(gap.radius + r + 0.15 * bead, round / (layer.length + 1)) : 0;
 
             let g = '';
             for (let i = 0; i < layer.length; i++) {
@@ -725,13 +759,13 @@ function calendar() {
 
             if (full) {
                 const [x, y] = turnAt(greens / layer.length % 1, radius);
-                medals.push({ x, y, across, best, medal: medalFor(reds, layer.length), at: layer.from + layer.length - 1 });
+                medals.push({ x, y, best, r: (best ? 1 : 0.5) * across + 0.15 * bead, medal: medalFor(reds, layer.length), at: layer.from + layer.length - 1 });
             }
         });
 
         // The last reward on top of the rest
         medals.sort((a, b) => a.best - b.best);
-        const dots = medals.map(d => `<circle class="ring-medal" data-medal="${d.medal}" data-at="${d.at}" cx="${d.x.toFixed(2)}" cy="${d.y.toFixed(2)}" r="${((d.best ? 1 : 0.5) * d.across + 0.3).toFixed(2)}" fill="${MEDAL[d.medal]}" stroke="#fff" stroke-width="0.6" />`).join('');
+        const dots = medals.map(d => `<circle class="ring-medal" data-medal="${d.medal}" data-at="${d.at}" cx="${d.x.toFixed(2)}" cy="${d.y.toFixed(2)}" r="${d.r.toFixed(2)}" fill="${MEDAL[d.medal]}" stroke="#fff" stroke-width="${(0.12 * bead).toFixed(2)}" />`).join('');
 
         // Round the ring, a band in five parts tells where the green has to meet the red for each reward: from the top
         // round to the right, silver to perfect. Seen while the pointer is over the ring, or for a moment after a press on
@@ -740,7 +774,7 @@ function calendar() {
         const radius = R0 + reach + 2 + 1;
         const parts = (cls) => MEDALS.map((m, i) => `<path${cls ? ` class="${cls}" data-medal="${m}"` : ''} d="${arc(i / 5 + 0.006, (i + 1) / 5 - 0.006, radius)}" fill="none" stroke="${MEDAL[m]}" stroke-width="2" />`).join('');
 
-        return { svg: `${body}${dots}<g class="ring-band">${parts('')}</g><g class="ring-sectors">${parts('ring-sector')}</g>`, hole, reach };
+        return { svg: `${body}${dots}<g class="ring-band">${parts('')}</g><g class="ring-sectors">${parts('ring-sector')}</g>`, hole, reach, dot: bead };
     }
 
     /*
@@ -802,15 +836,27 @@ function calendar() {
         // while there is something to come, a tick when today has its round and nothing waits. A day gone by with no
         // round closed has it grey, with a dash: nothing is to come on it
         const ring = ringSvg(list, c, past !== null ? 0 : s.toRepeat);
-        const grown = Math.max(0.74, Math.min(1.45, 0.74 + (ring.hole - 8.4) * 0.055)) / 0.74;
         const spent = past !== null && !medal;
         const colour = medal ? MEDAL[medal] : spent ? c.unlit : FACE.gold;
         const ink = medal ? inkOn(medal) : spent ? look.body : '#3a2800';
         const mark = spent ? '–' : waits || !medal ? '?' : '✓';
         const middle = `<button type="button" class="${waits ? 'cal-bonus' : 'cal-bonus-try'} bubble-uneven"${waits ? ` aria-label="${esc(tr(waitsCalendar ? 'calGiftCalendar' : 'bankPick'))}"` : ' tabindex="-1" aria-hidden="true"'} style="--bubble: ${colour}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${ink}; cursor: pointer; transform-origin: 50% 100%;${waits ? ' animation: cal-jump 1.3s ease-in-out infinite;' : ''}">${mark}</button>`;
-        const ringBox = (w, h, scale) => `<span data-flip="ring" class="cal-ring" style="flex: none; position: relative; width: ${w}px; height: ${h}px; display: grid; place-items: center;">
+        /*
+         * And its size, at the ring's own measure (the owner, 2 January 2027):
+         * while it holds nothing, a share of the pitch (CARD_SHARE, the
+         * half-diagonal of its 25 by 19), with room round it inside the first
+         * layer -- a layer more, and it is smaller with the dots, down to a dot
+         * or two -- and while it holds something to take, at a size to be
+         * pressed (TAKE_CARD), over the inner dots, the layers staying as they
+         * are. Until then the layers kept a hole for it at the size it had.
+         */
+        const held = (w) => {
+            const rest = ring.hole * (w / 50) / Math.hypot(12.5, 9.5);
+            return waits ? Math.max(rest, TAKE_CARD) : rest;
+        };
+        const ringBox = (w, h) => `<span data-flip="ring" class="cal-ring" style="flex: none; position: relative; width: ${w}px; height: ${h}px; display: grid; place-items: center;">
                 <svg width="${w}" height="${h}" viewBox="0 0 50 40" style="position: absolute; inset: 0; overflow: visible;">${ring.svg}</svg>
-                <span class="ring-hold" style="display: inline-block; transform: scale(${(scale * grown).toFixed(3)});">${middle}</span>
+                <span class="ring-hold" style="position: relative; z-index: 1; display: inline-block; transform: scale(${held(w).toFixed(3)});">${middle}</span>
             </span>`;
 
         /*
@@ -860,7 +906,7 @@ function calendar() {
          */
         if (!calendarIn && !only && !measure) {
             return `<div class="cal-day-alone" style="width: 100%; display: flex; gap: 18px; align-items: center; padding-right: 3.6px;">
-                ${ringBox(94, 75, 1.05)}
+                ${ringBox(94, 75)}
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px;">
                     ${soFar}
                     ${plate}
@@ -1006,7 +1052,7 @@ function calendar() {
                 ${calColumn}
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: -3.6px;${bankOn ? '' : ' justify-content: center;'}">
                     <div style="display: flex; align-items: center; gap: 13px; height: 64px;">
-                        ${ringBox(62, 50, 0.74)}
+                        ${ringBox(62, 50)}
                         <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px;">
                             ${soFar}
                             ${plate}
@@ -1756,14 +1802,18 @@ function calendar() {
 
         ringShown = { key, count, layers: layers.length };
 
-        if (!MOTION || !box) return;
+        if (!MOTION || !box) return 0;
 
         // A layer that was not there, of answers or of cards to repeat, comes in round the rest
+        let long = 0;
         layers.forEach((layer, k) => {
-            if (k > 0 && k >= wasLayers) layer.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards', delay: 80 });
+            if (k > 0 && k >= wasLayers) {
+                layer.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards', delay: 80 });
+                long = 530;
+            }
         });
 
-        if (was >= count) return;
+        if (was >= count) return long;
 
         const fresh = [...box.querySelectorAll('.ring-bead[data-at]')].filter(p => +p.dataset.at >= was).sort((a, b) => a.dataset.at - b.dataset.at);
         const step = Math.min(70, 2800 / Math.max(1, fresh.length));
@@ -1792,6 +1842,8 @@ function calendar() {
             dot.style.transformOrigin = 'center';
             dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 520, delay: 200 + fresh.length * step, easing: 'ease-out', fill: 'backwards' });
         });
+
+        return Math.max(long, 200 + fresh.length * step + 520);
     }
 
     // A wave along the newest round, the outer layer only (the mockup, 31 December 2026): its dots swell and brighten one
@@ -1933,8 +1985,10 @@ function calendar() {
         fitWords(root);
 
         if (!handing) {
-            if (drawn.past) fillRing(root);
-            else growRing(root);
+            // Over the page's header while its dots are drawn in and swell, as for the band and the wave: at the top of
+            // the card, under the header, their top was cut off (the owner, 1 January 2027)
+            const filling = drawn.past ? fillRing(root) : growRing(root);
+            if (filling) lift(filling);
             growPath(root);
         }
     }
@@ -1943,12 +1997,14 @@ function calendar() {
     // them. What today's ring showed last (ringShown) is not touched
     function fillRing(root) {
         const box = root.querySelector('[data-flip="ring"]');
-        if (!MOTION || !box) return;
+        if (!MOTION || !box) return 0;
 
         const dots = [...box.querySelectorAll('.ring-bead[data-at]')].sort((a, b) => a.dataset.at - b.dataset.at);
         const step = Math.min(40, 1200 / Math.max(1, dots.length));
         fillIn(dots, step, 60);
         box.querySelectorAll('.ring-medal').forEach(dot => dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, delay: 120 + dots.length * step, easing: 'ease-out', fill: 'backwards' }));
+
+        return 120 + dots.length * step + 420;
     }
 
     // The words beside the ring in the room they have: a line too long for it -- a number of three figures, a long word
@@ -2001,6 +2057,11 @@ function calendar() {
     calendar.read = read;
     calendar.takeWord = takeWord;
     calendar.keepUp = keepUp;
+
+    // Each arrival at the screen -- the page opened, or served again whole by the browser's Back button, a game played
+    // in between -- starts on today, whatever day gone by was being looked at: today's ring is what draws in what was
+    // added (the owner, 1 January 2027). See catalog.setSession
+    calendar.setSession = () => { viewing = null; };
 
     // Back from a game a little while ago with answers of today: the strip opens on this card, for the ring to draw
     // them in -- see onboarding.js and growRing
