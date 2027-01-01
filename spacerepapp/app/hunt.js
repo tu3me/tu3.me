@@ -1,143 +1,215 @@
 /**
  * The hidden games of a set, and the hunt for them: the owner's model of 27
- * December 2026 (drafts/catalog/MOTIVATION.md). The look and the ways of the
- * sign are the catalog's mockup at its default options (drafts/catalog/,
- * hunt.js and the page), written anew here: the mockup had no brief to be
- * cheap, and drew a sign of every kind into every set to try them.
+ * December 2026 (drafts/catalog/MOTIVATION.md) as the owner changed it on 1
+ * January 2027. The look and the ways of the sign are the catalog's mockup at
+ * its default options (drafts/catalog/, hunt.js and the page -- its option 18
+ * for the chase), written anew here: the mockup had no brief to be cheap, and
+ * drew a sign of every kind into every set to try them.
  *
  * Every game of a set starts hidden -- a dashed outline in a colour, with a
- * sign in it -- and the set opens them anew, one after another, in a fixed
- * order (the owner): Quiz, Wordcraft, Flashcards, Snake, Word search. Until
- * the first is open, the set's words are repeated in the catalog's own card.
+ * sign in it -- and the set opens them one after another. The set where a
+ * game was opened first of all opens them in the order of the row (the
+ * owner): Quiz, Wordcraft, Flashcards, Snake, Word search; every other set in
+ * an order of its own, dealt by its id, the same on every device. A set of
+ * fewer than LEAST words opens none: it shows empty cards for the rest (see
+ * the words in catalog.js). The cards of the words ask nothing (the mockup's
+ * 18): a word is repeated in a game, and so a set has nothing to repeat its
+ * words with until its first game is found.
  *
- * A game's sign comes out when the set's bar lights an element of its own: the
- * second for the first game, the fourth, sixth, eighth and tenth for the
- * others. In the very first set, for the very first game, it comes out sooner
- * too: once any hidden game has been pressed and the set has any progress --
- * the press is what makes the player wonder, a part of the onboarding.
+ * The first game's sign comes out once FIRST_AFTER of the set's cards have
+ * been opened. Every next one is a gift of the calendar, some days after the
+ * game before it was opened (calendar.js): pressed on its day, the sign jumps
+ * out of the calendar into its set, the page scrolled to it on the way
+ * (fromCalendar). Until 1 January 2027 the signs came out as the set's bar lit
+ * its elements and ran up into the bar to be taken there, and a game waited on
+ * the intervals of the repetitions: the owner took it off the bar so that
+ * nothing holds a player up.
  *
- * Out, the sign hides behind the set's words, in the third row or the lowest
- * there is, and looks out from behind its card now and then, now and then
- * moving to the next card of the row; a wave run along the bar by a press
- * brings it out towards the press; now and then, of its own accord, it runs to
- * the next card of its row. Each time its card is pressed it runs like a mouse
- * from a cat, straight to a card next to it -- up a row, now and then along its
- * own row -- and in the first row towards the card nearest to its element,
- * from under which, pressed, it jumps into the
- * bar, onto the element after the ones lit (on one already lit if all are,
- * which opens it at once), not always at the first go. When
- * its element lights, the sign beats in its colour; pressed, it is the
- * achievement: a plate with the sign, then the sign flies into the hidden game
- * that wears it, and the outline crumbles off the game's own tile.
+ * Out, the sign hides behind one of the set's words and looks out from behind
+ * its card now and then, now and then moving house to the card beside it; a
+ * wave run along the bar by a press brings it out towards the press. Each
+ * time its card is opened it runs like a mouse from a cat to a card next to it
+ * -- beside it, above or below -- the new and the due words first, and of
+ * those the ones not opened yet. Each run in a row is slower than the one
+ * before, and a tired sign weaves as it goes; a card opened elsewhere, or REST
+ * left in peace, and it has its breath back. Opened under its card after RUNS
+ * runs, it has no run left: it pants, totters and keels over where its card
+ * lay, and the card coming back slaps down on it and turns over with the sign
+ * on its face. Pressed, that is the achievement: a plate with the sign, then
+ * the sign flies into the hidden game that wears it, and the outline crumbles
+ * off the game's own tile.
  *
  * What is open is the set's: a record of the catalog's own in the set's
  * journal of achievements, `{ opened: 'quiz', at }` under `catalog` (see
  * store.achieve), which travels with the set and lives as long as it. Where
- * the sign is in its hunt is the device's (settings.hunt) and nothing else's:
- * lost, the hunt starts again from its row on that device, which costs a few
- * presses.
+ * the sign is in its hunt, and how many cards were opened before it came out,
+ * is the device's (settings.hunt) and nothing else's: lost, the hunt starts
+ * again on that device, which costs a few presses.
  */
 function hunt() {
     const ORDER = ['quiz', 'wordcraft', 'flashcards', 'snake', 'search'];
-    const MARKS = [2, 4, 6, 8, 10];
+
+    // The words a set needs before any of its games can open (the owner, 1 January 2027)
+    const LEAST = 10;
+
+    // The cards of a set opened before the sign of its first game comes out (the owner)
+    const FIRST_AFTER = 2;
+
+    /*
+     * The chase (the mockup's 18): the runs a sign has in it, how much slower
+     * each run in a row is than the first, how long it rests before it is
+     * fresh again, and how long it takes to be down once it can run no more --
+     * the card of the word waits that long before it comes out over the spot.
+     */
+    const RUNS = 5;
+    const TIRE = 0.6;
+    const REST = 10000;
+    const FALL = 2450;
 
     // The signs a hidden game may wear, and the colours, dealt to a set by its id -- the same set the same way on every
-    // device and at every draw (the mockup dealt them at random on every load)
-    const KINDS = ['fire', 'heart', 'gift', 'star', 'lock', 'bolt', 'crown', 'trophy', 'gem', 'key'];
+    // device and at every draw (the mockup dealt them at random on every load). The gift left them on 1 January 2027, as
+    // in the mockup (the owner, 31 December 2026): a gift is what the calendar gives, and a game must not be told by it
+    const KINDS = ['fire', 'heart', 'star', 'lock', 'bolt', 'crown', 'trophy', 'gem', 'key'];
     const PALETTE = ['#ef6f5a', '#d9a520', '#9b72d4', '#4a90d9', '#2f9e6e', '#e86aa6', '#17a5b8', '#f08a24', '#7a8cf0', '#8bbf2f', '#d95b8c', '#3fb8a0'];
 
-    // The row it first hides in, counted from nought: the third (the owner)
-    const FIRST_ROW = 2;
     const SIZE = 19;
-
-    // The elements of the bar a sign may stand on: the thirteenth is the plate of the percent (the catalog's mockup)
-    const BAR = 12;
 
     const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // What the catalog lends: the drawing of a sign, a dot of the bar made a sign where it stands, and what follows a game
-    // opened (settings are written with base.js's saveSetting, the device's own record)
+    // What the catalog lends: the drawing of a sign, and what follows a game opened (settings are written with base.js's
+    // saveSetting, the device's own record)
     let drawSign = () => '';
-    let signStep = () => {};
-    let signInk = () => '#94a3b8';
     let opened = () => {};
 
-    // Where each set's sign is: { game, row, card } while it hides (a row of the words, from the top, and the card it is
-    // behind, by its place among them), { game, dot } once it is in the bar. And whether a hidden game was ever pressed
-    // on this device -- see released
+    // Each set's hunt on this device, by set id: `peeks`, the cards opened before its first game's sign came out; and
+    // while a sign is out, `game`, whose it is, and where it is -- `card`, the card it hides behind (by its place among
+    // the words), `stranded`, the card whose spot it was left out on (`tired`, down there for good), or `face`, the card
+    // that turned over with it on its face
     let state = {};
-    let pressedOnce = false;
 
     const persist = () => saveSetting('hunt', state);
 
     // The card each set's sign hides behind on this screen, by set id: chosen anew when the words are drawn
     const hidingIn = new Map();
 
+    // The runs each sign has made in a row, and when it made the last, by set id -- for the life of the page
+    const runs = new Map();
+    const ranAt = new Map();
+
+    // The cards opened in this page's life, `set id:place`: the sign runs to the others first
+    const seen = new Set();
+
     const hashOf = (text) => [...String(text)].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7) >>> 0;
+
+    // A list shuffled by a seed: the same seed, the same order
+    function dealBy(seed, list) {
+        let at = seed || 1;
+        const next = () => {
+            at = (Math.imul(at, 1103515245) + 12345) >>> 0;
+            return at / 4294967296;
+        };
+        const out = list.slice();
+        for (let i = out.length - 1; i > 0; i--) {
+            const k = Math.floor(next() * (i + 1));
+            [out[i], out[k]] = [out[k], out[i]];
+        }
+        return out;
+    }
+
     const dealt = new Map();
 
     function looksOf(set) {
         if (dealt.has(set.id)) return dealt.get(set.id);
 
-        let seed = hashOf(set.id) || 1;
-        const next = () => {
-            seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-            return seed / 4294967296;
-        };
-        const deal = (list) => {
-            const out = list.slice();
-            for (let i = out.length - 1; i > 0; i--) {
-                const k = Math.floor(next() * (i + 1));
-                [out[i], out[k]] = [out[k], out[i]];
-            }
-            return out;
-        };
-        const kinds = deal(KINDS);
-        const colours = deal(PALETTE);
+        const kinds = dealBy(hashOf(set.id), KINDS);
+        const colours = dealBy(hashOf(set.id) ^ 0x5bd1e995, PALETTE);
         const looks = Object.fromEntries(ORDER.map((game, i) => [game, { kind: kinds[i], colour: colours[i] }]));
 
         dealt.set(set.id, looks);
         return looks;
     }
 
-    const openedIn = (set) => new Set(((set.achievements && set.achievements.catalog) || []).map(entry => entry.opened).filter(Boolean));
+    // The games the set has opened, the first opening of each, in the order they were opened
+    function openingsOf(set) {
+        const first = new Map();
+        ((set.achievements && set.achievements.catalog) || []).forEach(entry => {
+            if (!ORDER.includes(entry.opened) || !Number.isFinite(entry.at)) return;
+            if (!first.has(entry.opened) || entry.at < first.get(entry.opened)) first.set(entry.opened, entry.at);
+        });
+        return [...first].map(([game, at]) => ({ game, at })).sort((a, b) => a.at - b.at);
+    }
 
-    // The next game the set opens, or null when it has them all
-    const nextOf = (set) => {
-        const open = openedIn(set);
-        return ORDER.find(game => !open.has(game)) || null;
+    const openedIn = (set) => new Set(openingsOf(set).map(entry => entry.game));
+    const enough = (set) => (set.words || []).length >= LEAST;
+
+    /*
+     * The set of the first game ever opened, the deleted sets too: it opens its
+     * games in the order of the row, and every other set in one dealt by its
+     * id (the owner). Before any game is open, every set is that one.
+     */
+    function firstSet() {
+        let first = null;
+        store.allSets().forEach(set => {
+            if (set.tray || set.traybank) return;
+            const at = openingsOf(set).reduce((least, entry) => Math.min(least, entry.at), Infinity);
+            if (at < Infinity && (!first || at < first.at)) first = { id: set.id, at };
+        });
+        return first && first.id;
+    }
+
+    const orderOf = (set) => {
+        const first = firstSet();
+        return first === null || first === set.id ? ORDER : dealBy(hashOf('order' + set.id), ORDER);
     };
 
-    // Whether the sign of the set's next game is out
-    function released(set, lit) {
-        const game = nextOf(set);
-        if (!game) return false;
+    // The next game the set opens, or null when it has them all
+    const nextGame = (set) => {
+        const open = openedIn(set);
+        return orderOf(set).find(game => !open.has(game)) || null;
+    };
 
-        const k = ORDER.indexOf(game);
-        if (lit >= MARKS[k]) return true;
+    const FIELDS = ['game', 'card', 'stranded', 'tired', 'face'];
 
-        const first = k === 0 && store.sets().every(one => openedIn(one).size === 0);
-        return first && pressedOnce && lit >= 1;
-    }
+    // The sets whose sign has just come out, to be drawn looking out at once (see mount and back)
+    const justOut = new Set();
 
-    // The sign's state for a set, made when it comes out and dropped when its game is opened or it has no game to go to
-    function stateOf(set, lit) {
-        const game = nextOf(set);
-        let mine = state[set.id];
+    /*
+     * The sign of the set, if it is out: what state says, made good against
+     * the set as it is now -- its game opened meanwhile on another device takes
+     * it back in, and the set's first sign comes out once enough cards were
+     * opened. (From 1 January 2027 for a day the calendar and the ring were
+     * signs to be found as well; the owner had them back on the card of the day
+     * the same evening.)
+     */
+    function stateOf(set) {
+        const mine = state[set.id];
+        if (!mine) return null;
 
-        if (mine && mine.game !== game) {
-            delete state[set.id];
-            mine = null;
+        const game = nextGame(set);
+        if (mine.game && mine.game !== game) {
+            FIELDS.forEach(key => delete mine[key]);
+            persist();
+        }
+        if (!game || !enough(set)) return null;
+
+        if (!mine.game && !openedIn(set).size && (mine.peeks || 0) >= FIRST_AFTER) {
+            mine.game = game;
+            justOut.add(set.id);
             persist();
         }
 
-        if (!mine && game && released(set, lit)) {
-            mine = state[set.id] = { game: game, row: FIRST_ROW };
-            persist();
-        }
-
-        return mine || null;
+        return mine.game ? mine : null;
     }
+
+    // A sign that has run and not rested since lies low: it neither looks out nor moves house of its own accord (the
+    // mockup's 18)
+    const winded = (set) => runs.has(set.id) && performance.now() - ranAt.get(set.id) < REST;
+
+    const boxOf = (set) => document.querySelector(`.set-card[data-set-id="${CSS.escape(String(set.id))}"] .set-words-bubbles`);
+    // The cards of the words, the ones folded out of sight in a long set too (shown tells them apart): a card's place
+    // among them is its word's place in the set
+    const cardsIn = (box) => [...box.querySelectorAll('.word-bubble-card')];
+    const placeOf = (card) => cardsIn(card.parentElement).indexOf(card);
 
     /* ------------------------------------------------------------------ *
      *  The words: the sign behind them
@@ -148,12 +220,59 @@ function hunt() {
     // The rows of the words as laid out: each a list of its cards, top first
     function rowsOf(box) {
         const rows = [];
-        [...box.querySelectorAll('.word-bubble-card')].filter(shown).forEach(card => {
+        cardsIn(box).filter(shown).forEach(card => {
             const last = rows[rows.length - 1];
             if (last && Math.abs(last[0].offsetTop - card.offsetTop) < 4) last.push(card);
             else rows.push([card]);
         });
         return rows;
+    }
+
+    const middleOf = (el) => el.offsetLeft + el.offsetWidth / 2;
+    const nearest = (cards, x) => cards.slice().sort((a, b) => Math.abs(middleOf(a) - x) - Math.abs(middleOf(b) - x))[0];
+
+    // The cards next to one: on either side in its row, and the ones over and under it in the rows above and below (the
+    // nearest where none stands over it)
+    function neighboursOf(box, card) {
+        const rows = rowsOf(box);
+        const r = rows.findIndex(row => row.includes(card));
+        if (r < 0) return [];
+
+        const own = rows[r];
+        const k = own.indexOf(card);
+        const near = [own[k - 1], own[k + 1]].filter(Boolean);
+
+        [r - 1, r + 1].filter(n => n >= 0 && n < rows.length).forEach(n => {
+            const line = rows[n];
+            const over = line.filter(el => el.offsetLeft < card.offsetLeft + card.offsetWidth && el.offsetLeft + el.offsetWidth > card.offsetLeft);
+            near.push(...(over.length ? over : [nearest(line, middleOf(card))]));
+        });
+
+        return near;
+    }
+
+    /*
+     * Where the sign would rather be (the mockup's 18): a new word first, then
+     * one due, then one whose time has not come; and of each, one not opened in
+     * this page's life before one that was. One of the likeliest, at random.
+     */
+    function rankOf(set, card) {
+        const place = placeOf(card);
+        const word = (set.words || [])[place];
+        const progress = word && spacedRepetitions.getWordProgress(word);
+        const stage = !progress ? 1 : !progress.stage ? 0 : progress.nextRepetition === null || Date.now() >= progress.nextRepetition ? 1 : 2;
+
+        return stage + (seen.has(`${set.id}:${place}`) ? 3 : 0);
+    }
+
+    function choose(set, cards) {
+        if (!cards.length) return null;
+
+        const ranks = cards.map(card => rankOf(set, card));
+        const least = Math.min(...ranks);
+        const best = cards.filter((_, i) => ranks[i] === least);
+
+        return best[Math.floor(Math.random() * best.length)];
     }
 
     /*
@@ -208,7 +327,7 @@ function hunt() {
         peeker.firstChild.style.transform = shift(SIDES[side].hid, SIDES[side].turn);
 
         // Which card of the set it is behind, by its place among them: to look at, there is no other way to tell
-        peeker.dataset.card = String([...card.parentElement.querySelectorAll('.word-bubble-card')].indexOf(card));
+        peeker.dataset.card = String(placeOf(card));
     }
 
     // The card over the rest and the sign just under it, for `ms`; then each back where it was
@@ -265,12 +384,13 @@ function hunt() {
 
     const signHtml = (look) => `<span style="display: block; width: ${SIZE}px; height: ${SIZE}px; filter: ${OUTLINE};">${drawSign(look.kind, SIZE, look.colour, 1)}</span>`;
 
+    // The colour of the set's own card, for the sign's outline
+    const groundOf = (box) => getComputedStyle(box.closest('.set-card')).backgroundColor;
+
     // The sign behind a card of the words: its little window put there, and its looks out started. `fresh` -- it has just
-    // run here: it looks out at once, so that it is seen where it went, except in the top row of the words, where it
-    // lies low (popping up over that card straight away it seemed not to have hidden at all)
+    // run here, or come out: it looks out at once, so that it is seen where it went
     function place(set, box, at, fresh, wait) {
         const mine = state[set.id];
-        const host = box.closest('.set-card');
         let peeker = box.querySelector(':scope > .hunt-peek');
 
         if (!peeker) {
@@ -278,12 +398,12 @@ function hunt() {
             peeker.className = 'hunt-peek';
             peeker.style.zIndex = '-100000';
             peeker.innerHTML = signHtml(looksOf(set)[mine.game]);
-            peeker.style.setProperty('--sign-line', getComputedStyle(host).backgroundColor);
+            peeker.style.setProperty('--sign-line', groundOf(box));
             box.style.position = 'relative';
             box.append(peeker);
         }
 
-        const index = [...box.querySelectorAll('.word-bubble-card')].indexOf(at);
+        const index = placeOf(at);
         if (mine.card !== index) {
             mine.card = index;
             persist();
@@ -292,8 +412,7 @@ function hunt() {
         hidingIn.set(set.id, at);
         stand(peeker, at, 'top');
 
-        const top = rowsOf(box)[0] || [];
-        if (fresh && MOTION && !top.includes(at)) {
+        if (fresh && MOTION) {
             peep(peeker, at, 'top');
             later(peeker, set, 2500 + Math.random() * 3000);
         } else {
@@ -301,10 +420,10 @@ function hunt() {
         }
     }
 
-    // When anything was last pressed: the sign keeps still for a while after it, and while a card of a word is open
+    // When anything was last pressed: the sign keeps still for a while after it, and while a card of a word or a window is open
     let pressed = 0;
     document.addEventListener('pointerdown', () => { pressed = performance.now(); }, true);
-    const busy = () => !!document.querySelector('.word-card-overlay, .achieve-veil');
+    const busy = () => !!document.querySelector('.word-card-overlay, .achieve-veil, .cal-reveal-veil, .cal-prize-veil, .cal-pick-veil');
 
     function later(peeker, set, wait) {
         clearTimeout(peeker.__timer);
@@ -312,7 +431,7 @@ function hunt() {
             if (!peeker.isConnected) return;
 
             const card = hidingIn.get(set.id);
-            if (!card || !card.isConnected || busy() || document.hidden) {
+            if (!card || !card.isConnected || busy() || document.hidden || winded(set)) {
                 later(peeker, set, 2000 + Math.random() * 3000);
                 return;
             }
@@ -351,7 +470,7 @@ function hunt() {
         const beside = openOf([row[here - 1], row[here + 1]]);
         const mine = state[set.id];
 
-        if (!beside.length || !mine) return false;
+        if (!beside.length || !mine || !mine.game || winded(set)) return false;
 
         const to = beside[Math.floor(Math.random() * beside.length)];
         const rand = (lo, hi) => lo + Math.random() * (hi - lo);
@@ -435,7 +554,7 @@ function hunt() {
             peeker.style.visibility = '';
 
             const there = back ? from : to;
-            if (!box.isConnected || !there.isConnected || !state[set.id] || !(state[set.id].row >= 0)) return;
+            if (!box.isConnected || !there.isConnected || !state[set.id] || !state[set.id].game) return;
             place(set, box, there, false, 1800 + Math.random() * 4000);
         }, total + 20);
 
@@ -449,10 +568,7 @@ function hunt() {
      * to it or moves house to it. Pressed out from under its card, the sign may
      * first try a dashed one and bounce off its edge; with nothing but dashed
      * cards round it, it flings itself at them and stays out on the spot where
-     * its card lay. If that card comes back with a timer, it rises, slaps down
-     * on the sign and turns over with the sign on its face, the word and the
-     * timer gone from it, and a press on it is the achievement; back without
-     * one -- a mistake, or put back unanswered -- the sign hides under it.
+     * its card lay, and hides under that card as it comes back.
      */
     const timed = (card) => !!card.querySelector(':scope > .bubble-timer-badge');
     const openOf = (cards) => cards.filter(card => card && !timed(card));
@@ -522,44 +638,93 @@ function hunt() {
         return face;
     }
 
-    // The card back with a timer over the sign out in the open: it rises a little, slaps down -- a smack, a thud -- and
-    // turns over with the sign on its face
-    function slap(card, look) {
-        faceOf(card, look);
-        if (!MOTION) return;
+    /*
+     * The card back over the sign lying on its spot (the catalog's mockup, as
+     * the owner had it: 1 January 2027): it comes down on it from a little
+     * above and a little larger, the sign under it as it lies; smacks down --
+     * a burst of noise, a low thud -- and squashes with the smack; and turns
+     * over about the level axis, the sign going on its face as it stands edge
+     * on, so that it is on the side turned up and not on the one with the
+     * word. Until then it was a small hop and a turn about the upright axis,
+     * and the sign showed on both sides. By timers rather than the animations'
+     * ends, which a page out of sight never reaches.
+     */
+    const SLAP_DOWN = 300;
+    const SLAP_SQUASH = 160;
+    const SLAP_EDGE = 170;
+    const SLAP_ROUND = 210;
 
-        card.classList.remove('hunt-face');
+    function slap(card, look, lying) {
+        if (!MOTION) {
+            faceOf(card, look);
+            if (lying) lying.remove();
+            return;
+        }
+
+        // Over the sign it comes down on, which stands over the words (see lyingAt), for as long as it takes
+        const was = { position: card.style.position, zIndex: card.style.zIndex };
+        if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+        card.style.zIndex = '41';
+
         card.animate([
-            { transform: 'translateY(0)' },
-            { transform: 'translateY(-7px) scale(1.04)', offset: 0.4 },
-            { transform: 'translateY(1px) scale(1.06, 0.9)', offset: 0.62 },
-            { transform: 'none' }
-        ], { duration: 380, easing: 'ease-out' });
+            { translate: '0 -14px', scale: '1.15' },
+            { translate: '0 -18px', scale: '1.18', offset: 0.5 },
+            { translate: '0 0', scale: '1' }
+        ], { duration: SLAP_DOWN, easing: 'ease-in' });
+
         setTimeout(() => {
-            sfx.gust(0, 40, 0.05);
-            sfx.thud(0);
-        }, 230);
+            if (lying) lying.remove();
+            sfx.pop(0, 0.5, 0.11);
+            sfx.note(0, 190, 60, 0.14, 0.16, 'sine');
+            card.animate([{ scale: '1.2 0.7' }, { scale: '1 1' }], { duration: SLAP_SQUASH, easing: 'ease-out' });
+        }, SLAP_DOWN);
+
+        let edge = null;
         setTimeout(() => {
-            card.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }], { duration: 150, easing: 'ease-in' });
-            setTimeout(() => {
-                card.classList.add('hunt-face');
-                card.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], { duration: 170, easing: 'ease-out' });
-            }, 150);
-        }, 420);
+            edge = card.animate([{ rotate: '1 0 0 0deg' }, { rotate: '1 0 0 90deg' }], { duration: SLAP_EDGE, easing: 'ease-in', fill: 'forwards' });
+        }, SLAP_DOWN + SLAP_SQUASH);
+
+        setTimeout(() => {
+            card.style.position = was.position;
+            card.style.zIndex = was.zIndex;
+            if (edge) edge.cancel();
+            if (!card.isConnected) return;
+
+            faceOf(card, look);
+            card.animate([{ rotate: '1 0 0 -90deg' }, { rotate: '1 0 0 0deg' }], { duration: SLAP_ROUND, easing: 'ease-out' });
+        }, SLAP_DOWN + SLAP_SQUASH + SLAP_EDGE);
+    }
+
+    // The sign down on the spot of a card, over the words: keeling over (`falling`, the mockup's sign-end in app.css), or
+    // lying there already
+    function lyingAt(box, card, look, falling) {
+        box.querySelectorAll(':scope > .hunt-sit').forEach(el => el.remove());
+
+        const one = document.createElement('span');
+        one.className = 'hunt-sit';
+        one.innerHTML = signHtml(look);
+        one.style.cssText = `position: absolute; left: 0; top: 0; z-index: 40; pointer-events: none; translate: ${middleOf(card) - SIZE / 2}px ${card.offsetTop + (card.offsetHeight - SIZE) / 2}px;`;
+        one.style.setProperty('--sign-line', groundOf(box));
+        one.firstElementChild.classList.add(falling && MOTION ? 'is-falling' : 'is-down');
+        box.style.position = 'relative';
+        box.append(one);
+
+        return one;
     }
 
     /*
-     * After a set is drawn: its sign, if it is out and in hiding, goes behind
-     * the card of its row it was behind (any card of the row the first time),
-     * and starts looking out from there.
+     * After a set is drawn: its sign, if it is out, goes back where it was --
+     * behind the card it was behind (one of the likeliest the first time), on
+     * the face of the card that took it, or down on the spot of the card that
+     * is out, to be slapped as that comes back.
      */
-    function mount(card, set, lit) {
-        const mine = stateOf(set, lit);
+    function mount(card, set) {
+        const mine = stateOf(set);
         const box = card.querySelector('.set-words-bubbles');
 
         if (!box) return;
-        box.querySelectorAll(':scope > .hunt-peek, :scope > .hunt-run').forEach(el => el.remove());
-        if (!mine || !(mine.row >= 0)) {
+        box.querySelectorAll(':scope > .hunt-peek, :scope > .hunt-run, :scope > .hunt-sit').forEach(el => el.remove());
+        if (!mine) {
             hidingIn.delete(set.id);
             return;
         }
@@ -568,131 +733,185 @@ function hunt() {
         requestAnimationFrame(() => {
             if (!box.isConnected) return;
 
-            const rows = rowsOf(box);
-            if (!rows.length) return;
+            const cards = cardsIn(box);
+            if (!cards.length) return;
 
-            const cards = box.querySelectorAll('.word-bubble-card');
             const look = looksOf(set)[mine.game];
 
-            // Left out in the open on the spot of its card, and the card is back: with a timer it slaps down on the
-            // sign (once it has landed), without one the sign hides under it
             if (mine.stranded !== undefined) {
-                const card = cards[mine.stranded];
-                if (card && timed(card)) {
-                    mine.face = mine.stranded;
-                    delete mine.stranded;
-                    persist();
+                const at = cards[mine.stranded];
+
+                // Down for good while its card is out; once the card is back, it is on its face
+                if (at && mine.tired && busy()) {
                     hidingIn.delete(set.id);
-                    setTimeout(() => { if (card.isConnected) slap(card, look); }, 400);
+                    lyingAt(box, at, look, false);
                     return;
                 }
-                if (card) mine.card = mine.stranded;
+                if (at && mine.tired) mine.face = mine.stranded;
+                else if (at) mine.card = mine.stranded;
                 delete mine.stranded;
+                delete mine.tired;
                 persist();
             }
 
-            if (mine.face !== undefined && cards[mine.face]) {
-                hidingIn.delete(set.id);
-                faceOf(cards[mine.face], look);
-                return;
+            if (mine.face !== undefined) {
+                if (cards[mine.face]) {
+                    hidingIn.delete(set.id);
+                    faceOf(cards[mine.face], look);
+                    return;
+                }
+                delete mine.face;
+                persist();
             }
 
-            const row = rows[Math.min(mine.row, rows.length - 1)];
+            const seenNow = cards.filter(shown);
             const kept = cards[mine.card];
-            const open = openOf(row);
-            const pool = open.length ? open : row;
-            place(set, box, kept && pool.includes(kept) ? kept : pool[Math.floor(Math.random() * pool.length)], false);
+            const open = openOf(seenNow);
+            const pool = open.length ? open : seenNow;
+            if (!pool.length) return;
+
+            // (just out, the set's first sign: it looks out at once)
+            const fresh = justOut.delete(set.id);
+            if (fresh) sfx.note(0, 900, 1650, 0.11, 0.07, 'sine');
+            place(set, box, kept && pool.includes(kept) ? kept : choose(set, pool), fresh);
         });
     }
 
-    // A card of the words put back unanswered: the sign left out on its spot hides under it
+    /*
+     * A card of the words put back (a card asks nothing, so every card is put
+     * back so). The sign down on its spot is slapped by it as it lands; one
+     * left out there hides under it again; and the set's first sign, once
+     * enough of its cards have been opened, comes out now, as the card goes
+     * back -- it looks out from behind one of the words at once.
+     */
+    const LANDS = 400;
+
     function back(set) {
         const mine = state[set.id];
-        if (!mine || mine.stranded === undefined) return;
+        const box = boxOf(set);
+        const cards = box ? cardsIn(box) : [];
 
-        const box = document.querySelector(`.set-card[data-set-id="${CSS.escape(String(set.id))}"] .set-words-bubbles`);
-        const card = box && box.querySelectorAll('.word-bubble-card')[mine.stranded];
+        if (mine && mine.game && mine.stranded !== undefined) {
+            const card = cards[mine.stranded];
+            const tired = mine.tired;
+
+            if (tired && card) mine.face = mine.stranded;
+            else if (card) mine.card = mine.stranded;
+            delete mine.stranded;
+            delete mine.tired;
+            persist();
+            if (!card) return;
+
+            box.querySelectorAll(':scope > .hunt-run').forEach(el => el.remove());
+            if (tired) {
+                const look = looksOf(set)[mine.game];
+                const lying = box.querySelector(':scope > .hunt-sit');
+                setTimeout(() => { if (card.isConnected) slap(card, look, lying); }, LANDS);
+            } else {
+                place(set, box, card, false);
+            }
+            return;
+        }
+
+        if (!box || hidingIn.has(set.id) || (mine && mine.face !== undefined) || !stateOf(set)) return;
+
+        setTimeout(() => {
+            const now = boxOf(set);
+            const live = stateOf(set);
+            if (!now || !live || hidingIn.has(set.id) || live.face !== undefined) return;
+
+            const all = cardsIn(now).filter(shown);
+            const open = openOf(all);
+            const at = choose(set, open.length ? open : all);
+            if (!at) return;
+
+            justOut.delete(set.id);
+            sfx.note(0, 900, 1650, 0.11, 0.07, 'sine');
+            place(set, now, at, true);
+        }, LANDS);
+    }
+
+    // Cards turned through on the big card slap nothing (the mockup, 29 December 2026): a sign left out on the spot of the
+    // card turned from -- run out of breath or not -- slips under that card, and has its breath back
+    function passOver(set) {
+        const mine = state[set.id];
+        if (!mine || !mine.game || mine.stranded === undefined) return;
+
+        const box = boxOf(set);
+        const card = box ? cardsIn(box)[mine.stranded] : null;
+        if (card) mine.card = mine.stranded;
         delete mine.stranded;
+        delete mine.tired;
         persist();
-        if (!card) return;
+        runs.delete(set.id);
 
-        box.querySelectorAll(':scope > .hunt-run').forEach(el => el.remove());
-        place(set, box, card, false);
+        if (!box) return;
+        box.querySelectorAll(':scope > .hunt-run, :scope > .hunt-sit').forEach(el => el.remove());
+        if (card) place(set, box, card, false);
     }
 
     // A press on the card with the sign on its face: the achievement, and no word is opened. Hands back whether it was that
     function takeFace(set, card) {
         const mine = state[set.id];
-        if (!mine || mine.face === undefined || !card || card !== card.parentElement.querySelectorAll('.word-bubble-card')[mine.face]) return false;
+        if (!mine || !mine.game || mine.face === undefined || !card || card !== cardsIn(card.parentElement)[mine.face]) return false;
 
         const look = looksOf(set)[mine.game];
         const face = card.querySelector('.sign-face svg') || card;
-        claim(set, face, { kind: look.kind, colour: look.colour, game: mine.game, reached: true });
+        claim(set, face, { kind: look.kind, colour: look.colour, game: mine.game });
         return true;
     }
 
     /*
-     * A card of the words opened: if the set's sign was behind it, it has been
-     * found (after the catalog's mockup). Bared, it takes fright -- now and
-     * then, and never quite the same way -- and is off like a mouse from a cat
-     * (the owner, 27 December 2026), and only ever under a card next to it,
-     * never past one, and straight there: mostly the nearest card of the row
-     * above, which bobs as it gets in; now and then one beside it in its own
-     * row (SIDEWAYS). For part of that day it now and then took a couple of
-     * steps towards another of those first, turned and made for the one it hid
-     * under; the owner had that dashing about taken out. A run takes the longer
-     * the further it goes (STRIDE): a dash of one length for every way looked
-     * like the sign being somewhere else all at once.
+     * A card of the words opened: counted towards the set's first sign, and if
+     * the set's sign was behind it, it has been found (after the catalog's
+     * mockup). Bared, it takes fright -- now and then, and never quite the same
+     * way -- and is off like a mouse from a cat (the owner, 27 December 2026),
+     * and only ever under a card next to it, never past one, and straight
+     * there: beside it, above or below, where it would rather be (choose); now
+     * and then it tries a dashed card first and bounces off its edge. A run
+     * takes the longer the further it goes (STRIDE): a dash of one length for
+     * every way looked like the sign being somewhere else all at once. Each run
+     * in a row is slower by TIRE, and the tired one weaves (the mockup's 18).
      *
-     * In the first row it makes for the card nearest to its element of the bar,
-     * one card at a press, as anywhere in the words (the owner, the same day:
-     * it ran along the row past several at once). Pressed under that card, it
-     * comes out from under its top and jumps up into the element after the
-     * ones lit -- the last of them, lit, if all are -- losing its colour and
-     * shrinking on the way, the sign of the bar from then on. Three ways, as
-     * often each (the owner, the same day): it gets in at the first go; or it
-     * rams the element beside its own, is thrown back down and goes on to its
-     * own; or it rams its own too hard, bounces off and gets in at the second
-     * go -- one miss at most, at the mockup's own pace (the owner, the same
-     * day: up to three rams were too many, and slowed down they dragged).
+     * A card opened elsewhere gives it its breath back. Its own card opened
+     * after RUNS runs, it runs no more: it is down on the spot (spent).
      *
-     * All of it while the card of the word comes out, slower for it (see flipOut
-     * in catalog.js): the page is dimmed only as the card arrives. Hands back
-     * how long the run takes, in ms; nothing where the sign was not there.
+     * All of it while the card of the word comes out, beside the word and off
+     * it (see placeCard in catalog.js), so that it is seen: the page is dimmed
+     * only as the card arrives. Hands back how long the run takes, in ms;
+     * nothing where the sign was not there.
      */
-    const SIDEWAYS = 0.25;
     const BOUNCE = 0.35;
 
-    // Left with nothing but dashed cards round it: at each of `shut` and back to the spot, and out on the spot it stays
-    function strand(set, box, runner, from, at, shut, start) {
-        const mine = state[set.id];
-        mine.stranded = [...box.querySelectorAll('.word-bubble-card')].indexOf(at);
-        persist();
+    function pressedWord(set, bubble) {
+        const index = bubble ? placeOf(bubble) : -1;
+        if (index >= 0) seen.add(`${set.id}:${index}`);
 
-        const legs = [];
-        shut.forEach(card => {
-            legs.push({ to: under(card), card, part: 0.55, bump: true });
-            legs.push({ to: from, card: at, part: 1 });
-        });
+        if (!openedIn(set).size) {
+            const book = state[set.id] || (state[set.id] = {});
+            if ((book.peeks || 0) < FIRST_AFTER) {
+                book.peeks = (book.peeks || 0) + 1;
+                persist();
+            }
+        }
 
-        return run(box, runner, from, legs, start, () => { runner.style.zIndex = '40'; });
-    }
-
-    const middleOf = (el) => el.offsetLeft + el.offsetWidth / 2;
-    const nearest = (cards, x) => cards.slice().sort((a, b) => Math.abs(middleOf(a) - x) - Math.abs(middleOf(b) - x))[0];
-
-    // Where the sign lies under a card: somewhere along its middle
-    const under = (card) => [card.offsetLeft + card.offsetWidth * (0.3 + Math.random() * 0.4) - SIZE / 2, card.offsetTop + (card.offsetHeight - SIZE) / 2];
-
-    function pressedWord(set, bubble, lit) {
-        const mine = state[set.id];
+        const mine = stateOf(set);
         const at = hidingIn.get(set.id);
 
-        if (!mine || !(mine.row >= 0) || !at || !at.isConnected || (bubble && at !== bubble && !at.contains(bubble))) return 0;
+        if (!mine || !at || !at.isConnected) return 0;
+
+        if (bubble && at !== bubble && !at.contains(bubble)) {
+            runs.delete(set.id);
+            return 0;
+        }
+
+        const now = performance.now();
+        if (now - (ranAt.get(set.id) || 0) > REST) runs.delete(set.id);
+        ranAt.set(set.id, now);
+        const n = (runs.get(set.id) || 0) + 1;
+        runs.set(set.id, n);
 
         const box = at.parentElement;
-        const rows = rowsOf(box);
-        const row = rows.findIndex(list => list.includes(at));
         const peeker = box.querySelector(':scope > .hunt-peek');
         const look = looksOf(set)[mine.game];
 
@@ -702,96 +921,90 @@ function hunt() {
         }
         hidingIn.delete(set.id);
 
+        if (n > RUNS) return spent(set, box, at, look);
+
         // Seen behind the card as it goes, somewhere along it
         const runner = document.createElement('span');
         const from = under(at);
         runner.className = 'hunt-run';
         runner.innerHTML = signHtml(look);
         runner.style.cssText = `position: absolute; left: 0; top: 0; z-index: -100000; pointer-events: none; translate: ${from[0]}px ${from[1]}px;`;
-        runner.style.setProperty('--sign-line', getComputedStyle(box.closest('.set-card')).backgroundColor);
+        runner.style.setProperty('--sign-line', groundOf(box));
         box.append(runner);
 
         const start = MOTION ? DIP * 0.6 + fright(runner) : 0;
+        const slow = 1 + TIRE * (n - 1);
 
-        if (row > 0) {
-            // The cards next to it: the nearest of the row above, and the ones on either side in its own
-            const above = nearest(rows[row - 1], middleOf(at));
-            const own = rows[row].indexOf(at);
-            const beside = [rows[row][own - 1], rows[row][own + 1]].filter(Boolean);
-            const open = openOf([above, ...beside]);
-            const shut = [above, ...beside].filter(card => timed(card)).sort(() => Math.random() - 0.5);
+        const near = neighboursOf(box, at);
+        const open = openOf(near);
+        const shut = near.filter(card => timed(card)).sort(() => Math.random() - 0.5);
 
-            // Nothing open round it: it flings itself at up to three of the dashed cards and is left out on the spot
-            if (!open.length) return strand(set, box, runner, from, at, shut.slice(0, 1 + Math.floor(Math.random() * Math.min(3, shut.length))), start);
+        // Nothing open round it: it flings itself at up to three of the dashed cards and is left out on the spot
+        if (!open.length) return strand(set, box, runner, from, at, shut.slice(0, 1 + Math.floor(Math.random() * Math.min(3, shut.length))), start, slow);
 
-            const sides = open.filter(card => card !== above);
-            const sideways = sides.length > 0 && (!open.includes(above) || Math.random() < SIDEWAYS);
-            const to = sideways ? sides[Math.floor(Math.random() * sides.length)] : above;
+        const to = choose(set, open);
+        const legs = [
+            ...(shut.length && Math.random() < BOUNCE ? [{ to: under(shut[0]), card: shut[0], part: 0.55, bump: true }] : []),
+            { to: under(to), card: to, part: 1, knock: true }
+        ];
 
-            if (!sideways) mine.row = row - 1;
-            persist();
+        return run(box, runner, from, legs, start, slow, () => {
+            runner.remove();
+            if (!box.isConnected || !to.isConnected || !state[set.id] || !state[set.id].game) return;
+            sfx.bubble(6);
+            place(set, box, to, true);
+        });
+    }
 
-            // Now and then it tries a dashed one first, and bounces off its edge
-            const legs = [
-                ...(shut.length && Math.random() < BOUNCE ? [{ to: under(shut[0]), card: shut[0], part: 0.55, bump: true }] : []),
-                { to: under(to), card: to, part: 1, knock: true }
-            ];
-            return run(box, runner, from, legs, start, () => {
-                runner.remove();
-                if (!box.isConnected || !to.isConnected || !state[set.id] || !(state[set.id].row >= 0)) return;
-                sfx.bubble(6);
-                place(set, box, to, true);
-            });
-        }
-
-        // In the first row: a card nearer to its element, if it is not under the nearest yet
-        const dot = Math.min(lit + 1, BAR);
-        const top = rows[0];
-        const near = launchOf(box, top, dot);
-
-        const own = top.indexOf(at);
-        const toward = near && near !== at ? top[own + (top.indexOf(near) > own ? 1 : -1)] : null;
-
-        // (a dashed card on its way along the row: as near as it gets, and it jumps from here)
-        if (toward && !timed(toward)) {
-            return run(box, runner, from, [{ to: under(toward), card: toward, part: 1, knock: true }], start, () => {
-                runner.remove();
-                if (!box.isConnected || !toward.isConnected || !state[set.id] || !(state[set.id].row >= 0)) return;
-                sfx.bubble(6);
-                place(set, box, toward, true);
-            });
-        }
-
-        delete mine.row;
-        delete mine.card;
-        mine.dot = dot;
+    // Left with nothing but dashed cards round it: at each of `shut` and back to the spot, and out on the spot it stays
+    function strand(set, box, runner, from, at, shut, start, slow) {
+        const mine = state[set.id];
+        mine.stranded = placeOf(at);
         persist();
 
-        return toBar(set, box, runner, look, dot, lit, start);
+        const legs = [];
+        shut.forEach(card => {
+            legs.push({ to: under(card), card, part: 0.55, bump: true });
+            legs.push({ to: from, card: at, part: 1 });
+        });
+
+        return run(box, runner, from, legs, start, slow, () => { runner.style.zIndex = '40'; });
     }
 
-    // The card of the first row nearest to the element `dot` of the bar: the one the sign jumps into the bar from
-    function launchOf(box, top, dot) {
-        const step = box.closest('.set-card').querySelectorAll('.set-progress-step')[dot - 1];
-        if (!step) return null;
+    // No run left in it: down on the spot of its card, for the card to slap as it comes back -- see back
+    function spent(set, box, at, look) {
+        const mine = state[set.id];
+        mine.stranded = placeOf(at);
+        mine.tired = true;
+        delete mine.card;
+        persist();
+        runs.delete(set.id);
 
-        const room = box.getBoundingClientRect();
-        const aim = step.getBoundingClientRect();
-        return nearest(top, (aim.left + aim.width / 2 - room.left) / appScale());
+        lyingAt(box, at, look, true);
+
+        // A squeak as it is found out, the breath going out of it, and the bump of its fall
+        sfx.note(60, 900, 1650, 0.11, 0.07, 'sine');
+        sfx.note(700, 620, 380, 0.5, 0.04, 'sine');
+        sfx.thud(FALL - 250);
+
+        return MOTION ? FALL : 0;
     }
+
+    // Where the sign lies under a card: somewhere along its middle
+    const under = (card) => [card.offsetLeft + card.offsetWidth * (0.3 + Math.random() * 0.4) - SIZE / 2, card.offsetTop + (card.offsetHeight - SIZE) / 2];
 
     /*
      * A run under the words: the legs one after another from `start` ms from
      * now, and `then` when it is over. The first starts with a draw back (some
      * do not). A dash takes RUN for every STRIDE of its way, the length of a run
-     * to the row above, and never less. Hands back when it is over, in ms from
-     * now.
+     * to the row above, and never less, and `slow` times that for a sign that
+     * has run before. Hands back when it is over, in ms from now.
      */
     const WIND = 80;
     const RUN = 360;
     const STRIDE = 65;
 
-    function run(box, runner, from, legs, start, then) {
+    function run(box, runner, from, legs, start, slow, then) {
         if (!MOTION) {
             then();
             return 0;
@@ -806,13 +1019,14 @@ function hunt() {
             const leg = {
                 from: here,
                 end,
-                wind: i === 0 && Math.random() >= 0.4 ? WIND : 1,
-                ms: RUN * (0.7 + Math.random() * 0.3) * Math.max(1, length / STRIDE),
+                wind: i === 0 && slow === 1 && Math.random() >= 0.4 ? WIND : 1,
+                ms: RUN * (0.7 + Math.random() * 0.3) * Math.max(1, length / STRIDE) * slow,
                 card: one.card,
-                knock: one.knock
+                knock: one.knock,
+                slow
             };
 
-            setTimeout(() => dash(box, runner, leg), t);
+            setTimeout(() => (slow > 1 ? trudge : dash)(box, runner, leg), t);
             t += leg.wind + leg.ms;
 
             // Into the dashed edge of a card: it shudders, with a knock
@@ -830,13 +1044,19 @@ function hunt() {
         return t + 20;
     }
 
+    // The card it goes under bobs as it gets in; on its way the sign is over the cards after the one it makes for and
+    // under that one
+    function knockAt(leg) {
+        if (leg.knock) setTimeout(() => {
+            leg.card.animate([{ translate: '0 0' }, { translate: '0 -5px', offset: 0.35 }, { translate: '0 2px', offset: 0.7 }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
+        }, leg.ms * 0.85);
+    }
+
     /*
      * One leg, the dash of a caught mouse: it draws back for an instant, then
      * is off all at once, faster and faster, stretched along its way and
      * jinking once on it, dust kicked up where it was, and it is gone under the
-     * card without slowing down -- or, cut short, it slows to a stop. The card
-     * is knocked as the sign gets in under it, not before: a quick bob. On its
-     * way it is over the cards after the one it makes for and under that one.
+     * card without slowing down -- or, cut short, it slows to a stop.
      */
     function dash(box, runner, leg) {
         const icon = runner.firstElementChild;
@@ -871,10 +1091,7 @@ function hunt() {
             runner.style.zIndex = String((parseInt(leg.card.style.zIndex, 10) || 0) - 1);
             sfx.note(0, 500, 1900, 0.13, 0.05, 'triangle');
             dust(box, x0, y0, ux, uy, false);
-
-            if (leg.knock) setTimeout(() => {
-                leg.card.animate([{ translate: '0 0' }, { translate: '0 -5px', offset: 0.35 }, { translate: '0 2px', offset: 0.7 }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
-            }, leg.ms * 0.85);
+            knockAt(leg);
 
             icon.animate([
                 { transform: shape(0.7, 1.3, -14 * way) },
@@ -892,6 +1109,34 @@ function hunt() {
                 { translate: spot(x1, y1) }
             ], { duration: leg.ms, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)', fill: 'forwards' });
         }, leg.wind);
+    }
+
+    /*
+     * A leg of a sign that has run before (the mockup's 18): it does not run
+     * straight, it weaves from side to side, leaning, and drags on between one
+     * stumble and the next -- the wider and the more leaning, the more it has
+     * run.
+     */
+    function trudge(box, runner, leg) {
+        const icon = runner.firstElementChild;
+        const [x0, y0] = leg.from;
+        const [x1, y1] = leg.end;
+        const length = Math.hypot(x1 - x0, y1 - y0) || 1;
+        const side = [-(y1 - y0) / length, (x1 - x0) / length];
+        const wide = 2.6 * leg.slow;
+        const sway = (t) => Math.sin(Math.PI * 5 * t) * Math.sin(Math.PI * t);
+        const frames = Array.from({ length: 25 }, (_, i) => {
+            const t = i / 24;
+            const along = t - 0.8 * Math.sin(Math.PI * 4 * t) / (Math.PI * 4);
+            return { translate: `${x0 + (x1 - x0) * along + side[0] * sway(t) * wide}px ${y0 + (y1 - y0) * along + side[1] * sway(t) * wide}px` };
+        });
+
+        runner.style.zIndex = String((parseInt(leg.card.style.zIndex, 10) || 0) - 1);
+        sfx.note(0, 420, 900, 0.16, 0.04, 'triangle');
+        knockAt(leg);
+
+        icon.animate(frames.map((_, i) => ({ transform: `rotate(${(sway(i / 24) * 7 * leg.slow).toFixed(2)}deg)` })), { duration: leg.ms, easing: 'linear', fill: 'forwards' });
+        runner.animate(frames, { duration: leg.ms, easing: 'linear', fill: 'forwards' });
     }
 
     /*
@@ -957,174 +1202,138 @@ function hunt() {
         }
     }
 
-    /*
-     * Into the bar, from under the card of the first row nearest to the
-     * element: from where it was bared, over the page and under the card
-     * coming out, up to the element -- straight in, or after one ram (see
-     * pressedWord). On the last leg it
-     * shrinks to the size of the bar's signs and loses its colour; the element
-     * is given the sign where it stands, without the set drawn anew, and bobs
-     * with it.
-     */
-    // The legs at the bar, the mockup's: up at the element it rams, thrown back down, and the jump in -- quicker after a
-    // miss, fear growing (HASTE). For a while they were half as long again, with a moment's pause after the throw, and
-    // dragged (the owner)
-    const RAM_UP = 300;
-    const RAM_BACK = 170;
-    const TO_BAR = 280;
-    const HASTE = 0.62;
+    /* ------------------------------------------------------------------ *
+     *  Out of the calendar
+     * ------------------------------------------------------------------ */
 
-    function toBar(set, box, runner, look, dot, lit, start) {
-        const card = box.closest('.set-card');
-        const steps = card.querySelectorAll('.set-progress-step');
-        const step = steps[dot - 1];
-        const sign = { dot, kind: look.kind, colour: look.colour, reached: lit >= dot, game: state[set.id].game };
-        const land = () => {
-            if (!step || !step.isConnected) return;
-            signStep(step, sign);
-            reach(set, sign);
-            bind(set, step, sign);
-            if (MOTION) step.animate([{ transform: 'scale(1)' }, { transform: 'scale(2.2)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
+    /*
+     * The gift of the calendar pressed (calendar.js): the sign of the set's
+     * next game is out, written down at once, and jumps out of the calendar
+     * into its set. It leaps up off its day; the page scrolls to the set's
+     * words where they are not in sight, the sign hanging where it is, so that
+     * the player sees where it goes (the owner, 1 January 2027); and it comes
+     * down on an arc to the card it makes for, which bobs as it gets in under
+     * it, and looks out from there at once. Over the page, in a layer of its
+     * own in the body, in the page's units. Hands back whether it went.
+     */
+    const HOP = 320;
+    const DIVE = 560;
+
+    function fromCalendar(set, from) {
+        const game = nextGame(set);
+        if (!game || !enough(set)) return false;
+
+        const mine = state[set.id] || (state[set.id] = {});
+        FIELDS.forEach(key => delete mine[key]);
+        mine.game = game;
+        persist();
+        runs.delete(set.id);
+
+        const look = looksOf(set)[game];
+        const hideIn = () => {
+            const box = boxOf(set);
+            if (!box || !state[set.id] || state[set.id].game !== game) return null;
+
+            const all = cardsIn(box).filter(shown);
+            const open = openOf(all);
+            return choose(set, open.length ? open : all);
+        };
+        const settle = (card) => {
+            if (!card || !card.isConnected) return;
+            card.animate([{ translate: '0 0' }, { translate: '0 -5px', offset: 0.35 }, { translate: '0 2px', offset: 0.7 }, { translate: '0 0' }], { duration: 200, easing: 'ease-out' });
+            sfx.bubble(6);
+            place(set, card.parentElement, card, true);
         };
 
-        if (!MOTION || !step) {
-            runner.remove();
-            land();
-            return 0;
-        }
-
-        // Whether it misses first, and how, chosen now, so that the time of the whole run is known to the card coming
-        // out: straight in, ramming the element beside its own, or ramming its own, a third of the time each
-        const dice = Math.random();
-        const beside = dot === 1 ? 2 : dot === BAR ? BAR - 1 : dot + (Math.random() < 0.5 ? -1 : 1);
-        const ram = dice < 1 / 3 ? null : dice < 2 / 3 ? steps[beside - 1] : step;
-        const flight = ram ? RAM_UP + RAM_BACK + TO_BAR * HASTE : TO_BAR;
-
-        // Off from where it was bared, once its fright is over, as in the mockup: from under its card straight up over
-        // the page. For a while it first came out from under the card's top in a dash of the words, and the whole
-        // flight was then a few pixels under the bar, a jerk or two (the owner)
-        setTimeout(() => fly(runner, step, ram, look, land), start);
-
-        return start + flight + 40;
-    }
-
-    // Over the page, from where the runner is to the element, ramming `ram` first where there is one
-    function fly(runner, step, ram, look, land) {
-        if (!runner.isConnected || !step.isConnected) {
-            runner.remove();
-            land();
-            return;
+        if (!MOTION || !from || !boxOf(set)) {
+            settle(hideIn());
+            return true;
         }
 
         const scale = appScale();
-        const start = runner.getBoundingClientRect();
-        const centre = (el) => {
-            const r = el.getBoundingClientRect();
-            return [(r.left + r.width / 2) / scale - SIZE / 2, (r.top + r.height / 2) / scale - SIZE / 2];
-        };
-        const pose = ([x, y], turn, k) => `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${k})`;
+        const start = from.getBoundingClientRect();
+        const size = Math.max(0.6, start.width / scale / SIZE);
+        const pose = (x, y, turn, k) => `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${k})`;
 
-        // A layer over the page, under the card coming out, in the page's own units
         const layer = document.createElement('span');
         layer.style.cssText = `position: fixed; left: 0; top: 0; width: ${Math.ceil(innerWidth / scale)}px; height: ${Math.ceil(innerHeight / scale)}px; z-index: 90; pointer-events: none;`;
-        layer.innerHTML = `<span style="position: absolute; left: 0; top: 0; display: grid; --sign-line: ${runner.style.getPropertyValue('--sign-line')};">${signHtml(look).replace('display: block;', 'display: block; grid-area: 1 / 1;')}<span style="grid-area: 1 / 1; opacity: 0;">${drawSign(look.kind, SIZE, signInk(), 1)}</span></span>`;
-        runner.remove();
+        layer.innerHTML = `<span style="position: absolute; left: 0; top: 0; --sign-line: #0f2b3c;">${signHtml(look)}</span>`;
         document.body.append(layer);
 
         const flyer = layer.firstElementChild;
-        const [coloured, grey] = flyer.children;
-        let here = [start.left / scale, start.top / scale];
-        let lean = 0;
-        let size = 1;
+        const x0 = (start.left + start.width / 2) / scale - SIZE / 2;
+        const y0 = (start.top + start.height / 2) / scale - SIZE / 2;
+        const up = y0 - 34;
 
-        // One leg: from where it is to a new spot, kicking up dust behind it
-        const go = (to, turn, k, ms, easing) => {
-            const length = Math.hypot(to[0] - here[0], to[1] - here[1]) || 1;
-            dust(document.body, here[0], here[1], (to[0] - here[0]) / length, (to[1] - here[1]) / length, true);
-            flyer.animate([{ transform: pose(here, lean, size) }, { transform: pose(to, turn, k) }], { duration: ms, easing, fill: 'forwards' });
-            here = to;
-            lean = turn;
-            size = k;
-        };
-        const rush = 'cubic-bezier(0.45, 0.05, 0.85, 0.6)';
-        const [x1, y1] = centre(step);
-        const side = x1 >= here[0] ? 1 : -1;
-        let t = 0;
+        sfx.note(0, 700, 1500, 0.14, 0.07, 'sine');
+        flyer.animate([{ transform: pose(x0, y0, 0, size) }, { transform: pose(x0, up, -12, size * 1.15) }], { duration: HOP, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' });
 
-        flyer.style.transform = pose(here, 0, 1);
+        setTimeout(async () => {
+            await bring(boxOf(set));
 
-        // Up at the one beside its own, or at its own too hard: the element shudders, the sign is thrown back down,
-        // leaning the other way, and goes again at once
-        if (ram) {
-            const [x, y] = centre(ram);
-            const way = x >= here[0] ? 1 : -1;
+            const card = hideIn();
+            if (!card) {
+                layer.remove();
+                return;
+            }
 
-            go([x, y + 3], 24 * way, 0.8, RAM_UP, rush);
+            const to = card.getBoundingClientRect();
+            const x1 = (to.left + to.width / 2) / scale - SIZE / 2;
+            const y1 = (to.top + to.height / 2) / scale - SIZE / 2;
+            const peak = Math.min(up, y1) - 40;
+            const frames = Array.from({ length: 21 }, (_, i) => {
+                const t = i / 20;
+                const u = 1 - t;
+                return {
+                    transform: pose(u * x0 + t * x1, u * u * up + 2 * u * t * peak + t * t * y1, -12 * u + 18 * t, size * 1.15 * u + 0.85 * t)
+                };
+            });
+
+            sfx.whoosh(0);
+            flyer.animate(frames, { duration: DIVE, easing: 'cubic-bezier(0.45, 0, 0.7, 1)', fill: 'forwards' });
             setTimeout(() => {
-                sfx.note(0, 260, 110, 0.09, 0.05, 'square');
-                ram.animate([{ translate: '0 0' }, { translate: `${2 * way}px -3px` }, { translate: `${-2 * way}px 1px` }, { translate: '0 0' }], { duration: 200 });
-                go([x - 6 * way, y + 20], -28 * way, 1, RAM_BACK, 'ease-out');
-            }, RAM_UP);
-            t = RAM_UP + RAM_BACK;
-        }
+                layer.remove();
+                settle(card);
+            }, DIVE + 20);
+        }, HOP);
 
-        const last = ram ? TO_BAR * HASTE : TO_BAR;
-        setTimeout(() => {
-            coloured.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: last, fill: 'forwards' });
-            grey.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: last, fill: 'forwards' });
-            go([x1, y1], 10 * side, 11 / SIZE, last, rush);
-        }, t);
-
-        setTimeout(() => {
-            layer.remove();
-            land();
-        }, t + last + 20);
+        return true;
     }
 
-    /* ------------------------------------------------------------------ *
-     *  The bar: the sign on its element
-     * ------------------------------------------------------------------ */
+    // The page scrolled so that `el` is in sight under the header, in the middle of what is left where it fits there;
+    // resolved once it is there (or at once where it is in sight already)
+    function bring(el) {
+        return new Promise(done => {
+            if (!el) return done();
 
-    // The sign that stands in the set's bar, if any: on which element, how it looks, and whether its element is lit
-    function barSign(set, lit) {
-        const mine = stateOf(set, lit);
-        if (!mine || !mine.dot) return null;
+            const r = el.getBoundingClientRect();
+            const head = document.querySelector('.dict-header');
+            const top = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+            const room = innerHeight - top;
 
-        const look = looksOf(set)[mine.game];
-        return { dot: mine.dot, kind: look.kind, colour: look.colour, reached: lit >= mine.dot, game: mine.game };
-    }
+            if (r.top >= top - 2 && r.bottom <= innerHeight + 2) return done();
 
-    // After the bar is drawn: the sign whose element has lit sounds, once in this page's life, and is to be pressed
-    const sounded = new Set();
+            // (as far as the page goes: at its top or its foot already, there is nothing to wait for)
+            const most = document.documentElement.scrollHeight - innerHeight;
+            const by = Math.max(-scrollY, Math.min(most - scrollY, r.top - top - Math.max(8, (room - r.height) / 2)));
+            if (Math.abs(by) < 2) return done();
 
-    function reach(set, sign) {
-        const key = `${set.id}:${sign.game}`;
-        if (!sign.reached || sounded.has(key)) return;
+            // Done once the page is there: scrollend says when, the end of a scroll before this one included, which is
+            // why the place is looked at; the timer is for a browser without it
+            const goal = scrollY + by;
+            let over = false;
+            const finish = () => {
+                if (over) return;
+                over = true;
+                window.removeEventListener('scrollend', check);
+                done();
+            };
+            const check = () => { if (Math.abs(scrollY - goal) <= 2) finish(); };
 
-        sounded.add(key);
-        sfx.note(250, 660, 990, 0.25, 0.07, 'sine');
-        sfx.note(360, 990, 1320, 0.35, 0.06, 'sine');
-    }
-
-    function bind(set, step, sign) {
-        const svg = step.querySelector('svg');
-        if (!svg || !sign.reached) return;
-
-        svg.addEventListener('click', (event) => {
-            event.stopPropagation();
-            claim(set, svg, sign);
+            window.addEventListener('scrollend', check);
+            window.scrollBy({ top: by, behavior: 'smooth' });
+            setTimeout(finish, 1500);
         });
-    }
-
-    function mountBar(card, set, lit) {
-        const sign = barSign(set, lit);
-        if (!sign) return;
-
-        const step = card.querySelectorAll('.set-progress-step')[sign.dot - 1];
-        if (!step) return;
-
-        reach(set, sign);
-        bind(set, step, sign);
     }
 
     /*
@@ -1138,7 +1347,7 @@ function hunt() {
      */
     function curious(card, set, x) {
         const peeker = card.querySelector('.set-words-bubbles > .hunt-peek');
-        if (!peeker || !MOTION) return;
+        if (!peeker || !MOTION || winded(set)) return;
 
         clearTimeout(peeker.__timer);
         peeker.__timer = setTimeout(() => {
@@ -1163,17 +1372,14 @@ function hunt() {
      * the words surface out of it -- "Hidden game", "Find it!" by turns --
      * stay a moment and sink back, and the sign comes out of the murk again,
      * as the answer in a magic ball. A bell of the game's own pitch rings as
-     * the words come. It is also what lets the very first sign out early (see
-     * released): once the words have sunk back, the catalog is drawn again for
-     * it, if the set has the progress that sign needs -- drawn at once, it took
-     * the words away before they were read.
+     * the words come.
      */
     const MELT = 600;
     const SURFACE = 1000;
     const STAY = 1800;
     const hinted = new Map();
 
-    function pressHidden(set, game, tile, lit) {
+    function pressHidden(set, game, tile) {
         const icon = tile.querySelector('.hidden-icon');
         const words = tile.querySelector('.hidden-words');
         if (!icon || !words) return;
@@ -1202,12 +1408,6 @@ function hunt() {
             icon.animate([clear(0), murk(MELT / all), murk((all - MELT) / all), clear(1)], { duration: all, easing: 'ease-in-out' });
             words.animate([murk(0), murk(MELT / words_), clear((MELT + SURFACE) / words_), clear((MELT + SURFACE + STAY) / words_), murk(1)], { duration: words_, easing: 'ease-in-out' });
         }
-
-        if (!pressedOnce) {
-            pressedOnce = true;
-            saveSetting('huntPressed', true);
-            if (lit >= 1 && released(set, lit)) setTimeout(() => opened(), MOTION ? all + 100 : 0);
-        }
     }
 
     /* ------------------------------------------------------------------ *
@@ -1215,7 +1415,7 @@ function hunt() {
      * ------------------------------------------------------------------ */
 
     /*
-     * The sign out of the bar onto a plate in the middle of the screen, with
+     * The sign off the card onto a plate in the middle of the screen, with
      * its words, little lights floating up round it and the sound of an
      * achievement; a press anywhere, and the plate goes, the sign flies into the
      * hidden game that wears it, and the outline of the game crumbles off its
@@ -1310,11 +1510,14 @@ function hunt() {
                 big.style.visibility = 'hidden';
                 const dx = (to.left + to.width / 2 - from.left - from.width / 2) / scale;
                 const dy = (to.top + to.height / 2 - from.top - from.height / 2) / scale;
-                await flyer.animate([
+                flyer.animate([
                     { transform: 'none' },
                     { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 60}px) scale(0.7) rotate(-12deg)`, offset: 0.55 },
                     { transform: `translate(${dx}px, ${dy}px) scale(${26 / (from.width / scale)})` }
-                ], { duration: 700, easing: 'cubic-bezier(0.45, 0, 0.3, 1)', fill: 'forwards' }).finished.catch(() => {});
+                ], { duration: 700, easing: 'cubic-bezier(0.45, 0, 0.3, 1)', fill: 'forwards' });
+
+                // By a timer rather than the animation's end, which a page out of sight never reaches
+                await new Promise(resolve => setTimeout(resolve, 700));
                 flyer.remove();
                 veil.remove();
                 crumble(tile, colour);
@@ -1330,7 +1533,7 @@ function hunt() {
         veil.addEventListener('click', leave);
     }
 
-    // Bits out of a point, flying apart and going -- the sign leaving the bar
+    // Bits out of a point, flying apart and going -- the sign leaving the card
     function burst(host, cx, cy, colours, count, from, by) {
         for (let i = 0; i < count; i++) {
             const bit = document.createElement('span');
@@ -1410,26 +1613,38 @@ function hunt() {
     }
 
     hunt.ORDER = ORDER;
+    hunt.LEAST = LEAST;
     hunt.use = (lend) => {
         drawSign = lend.drawSign || drawSign;
-        signStep = lend.signStep || signStep;
-        signInk = lend.signInk || signInk;
         opened = lend.opened || opened;
     };
     hunt.setSaved = (settings) => {
         state = (settings && settings.hunt && typeof settings.hunt === 'object') ? settings.hunt : {};
-        pressedOnce = !!(settings && settings.huntPressed);
     };
     hunt.hidden = (set, game) => ORDER.includes(game) && !openedIn(set).has(game);
     hunt.look = (set, game) => looksOf(set)[game];
+
+    // What the calendar reads of a set to give its gifts: the games it opened and when, the next one, whether its sign is
+    // out on this device, and whether the set has the words to open any. (A sign whose game has been opened since, on
+    // another device, is not out, though state has not caught up with it yet: that happens as the set is drawn.)
+    hunt.plan = (set) => {
+        const mine = state[set.id];
+        const next = nextGame(set);
+
+        return { opened: openingsOf(set), next, out: !!(mine && mine.game && mine.game === next), enough: enough(set) };
+    };
+    hunt.fromCalendar = fromCalendar;
+    hunt.bring = bring;
+
+    // The sign of a game as the calendar draws it, `size` across, in the game's colour
+    hunt.sign = (look, size) => drawSign(look.kind, size, look.colour, 1);
     hunt.mount = mount;
-    hunt.mountBar = mountBar;
     hunt.curious = curious;
-    hunt.barSign = barSign;
     hunt.pressedWord = pressedWord;
     hunt.pressHidden = pressHidden;
     hunt.arrive = arrive;
     hunt.back = back;
+    hunt.passOver = passOver;
     hunt.takeFace = takeFace;
 }
 hunt();

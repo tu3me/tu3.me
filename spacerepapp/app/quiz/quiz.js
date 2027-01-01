@@ -664,7 +664,9 @@ function quiz(container) {
      * word's colour off the same ramp — see WORD_FILLS. A colour kept for
      * single letters would have been saying the next tap marks something else.
      */
-    function sayLater(text, lang, mark, asked) {
+    // (`volume` and `heard`: the word of the question said by itself, at its own loudness, and told when it is going
+    // to be heard -- see sayQuestion)
+    function sayLater(text, lang, mark, asked, volume, heard) {
         clearTimeout(sayTimer);
 
         sayTimer = setTimeout(() => {
@@ -674,7 +676,8 @@ function quiz(container) {
             // and then there is nothing to wait behind: the mark stands its
             // minimum and goes. The silence itself is not answered; see
             // speech.say.
-            if (!speech.say(text, lang, done, asked)) done();
+            if (!speech.say(text, lang, done, asked, volume)) done();
+            else if (heard) heard();
         }, SAY_DELAY);
     }
 
@@ -694,12 +697,46 @@ function quiz(container) {
         sayLater(word.textContent, lang, light([tint(word, wordsIn(root).indexOf(word))]));
     }
 
-    function sayLine(root, text, lang, asked) {
+    function sayLine(root, text, lang, asked, volume, heard) {
         // A colour each, so the line reads as the words it is made of rather
         // than as one long stripe. They repeat past the fourth word, which is
         // where a question stops being a question and starts being a sentence.
-        sayLater(text, lang, light(wordsIn(root).map(tint)), asked);
+        sayLater(text, lang, light(wordsIn(root).map(tint)), asked, volume, heard);
     }
+
+    /*
+     * The word of the question said by itself as the question comes up (the
+     * owner, 1 January 2027), once a question -- the screen is drawn again
+     * when the voices come in, and that is no new question -- and lit word by
+     * word as it is said, as a press beside the words has it. On, at full,
+     * until somebody chooses otherwise in the panel behind the gear (`quizSay`,
+     * `quizSayVolume`, the snake's way: never quieter than 0.05, quiet is the
+     * switch's job). Not under the app's sound off, as nothing said by itself
+     * is. The word only: the options are its translations, the language the
+     * player has already, and the quiz asks no other way round.
+     */
+    const saysOn = () => page.setting('quizSay', true);
+    const saysHow = () => Math.max(0.05, page.setting('quizSayVolume', 1));
+    let saidFor = null;
+
+    function sayQuestion(root, item) {
+        const key = `${state.sessionAt}:${state.currentIndex}`;
+        if (!saysOn() || speech.muted() || saidFor === key) return;
+
+        sayLine(root, item.word.original, item.originalLang, false, saysHow(), () => { saidFor = key; });
+    }
+
+    const settingsLines = () => [{
+        name: 'say_word',
+        label: 'Say the word',
+        sound: true,
+        on: saysOn,
+        set: (value) => page.saveSetting('quizSay', value),
+        volume: {
+            get: saysHow,
+            set: (value) => page.saveSetting('quizSayVolume', value)
+        }
+    }];
 
     function render() {
         container.innerHTML = '';
@@ -773,7 +810,7 @@ function quiz(container) {
             page.home();
         });
 
-        page.settingsButton(header, palette.backBtn, palette.chromeBorder);
+        page.settingsButton(header, palette.backBtn, palette.chromeBorder, settingsLines());
 
         // The star at the head of the sound's third, as Snake has it -- and
         // whatever light is still on its way to it, going on from where it was
@@ -798,6 +835,7 @@ function quiz(container) {
          * translations, which is the language the player already has.
          */
         listen(questionCard, currentItem.word.original, currentItem.originalLang);
+        sayQuestion(questionCard, currentItem);
 
         // Drawn before the voices were known, so the speakers — on the question
         // and on every option — were drawn on trust. One redraw when the list

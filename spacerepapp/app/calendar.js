@@ -1,44 +1,50 @@
 /**
- * The ring of the day, the calendar it gives, the piggy bank it fills and the
- * gifts the calendar brings: the owner's model of 23-27 December 2026
- * (drafts/catalog/MOTIVATION.md). The look is the catalog's mockup,
- * drafts/catalog/, at its default options; written anew here rather than
- * copied, since the mockup had no brief to be cheap. The card stands fourth in
- * the onboarding strip (onboarding.js), as its summary.
+ * The card of the day: the ring of the day, the calendar, the piggy bank the
+ * ring fills and the gifts the calendar brings -- the owner's model of 23-27
+ * December 2026 (drafts/catalog/MOTIVATION.md) as the owner changed it on 1
+ * January 2027. The look is the catalog's mockup, drafts/catalog/, at its
+ * default options; written anew here rather than copied, since the mockup had
+ * no brief to be cheap. The card stands fourth in the onboarding strip
+ * (onboarding.js), as its summary.
  *
  * Three blocks, each with gifts of its own (the owner): the ring fills the
- * bank, the calendar gives freezes and generations, and a set opens its games
- * (catalog.js).
+ * bank, the calendar gives the set its next game, and a set's games open by
+ * the hunt for their signs (hunt.js).
  *
- * The ring counts every answer of the day -- every game, the catalog's own
- * card, early answers and repeats included (the owner: all of them, for now).
- * Its first round is ten answers and each round after it twice the one
- * before, drawn as a layer of its own round the older ones. Right answers go
- * round one way and mistakes the other, and where they meet as the round
- * closes is the colour it earns: five of them, silver up to perfect, the more
- * right the dearer. The day is named by the last round closed, not the best
- * one (the owner), and painted in the calendar in its colour. One round closed
- * keeps a day.
+ * The ring is on the card from the first day; the calendar is its gift (the
+ * owner, 1 January 2027, in the evening): until it is taken the card is the
+ * day alone, the ring and the words beside it, and the first round closed
+ * makes the card in the ring jump, which pressed opens the calendar in a
+ * window (openReveal). Taken, it goes into the journal (`calendar`, see
+ * store.js), which is how the card knows to show it. For a day the first day
+ * was three goals instead (the mockup's option 20.6) -- to find a game, to
+ * get the calendar and to find the tracker of the reviews -- the calendar and
+ * the ring signs to be caught among the words.
+ *
+ * The ring counts every answer of the day -- every game, early answers and
+ * repeats included (the owner: all of them, for now). It is of dots, a dot an
+ * answer, and a grey one for every card to be repeated now, which its answer
+ * takes; its first round is ten and each round after it as many as go round
+ * its layer close together, drawn as a layer of its own round the older ones
+ * (see ringLength and ringSvg). Right answers go round one way and mistakes
+ * the other, and where they meet as the round closes is the colour it earns:
+ * five of them, silver up to perfect, the more right the dearer. The day is
+ * named by the last round closed, not the best one (the owner), and painted
+ * in the calendar in its colour. One round closed keeps a day.
  *
  * Nothing here is kept but what a press took. The days, the rounds and their
- * colours, the streak and the freezes it spent are read off the answers
- * themselves, which every set already carries and every device already has: a
+ * colours, the streak, the gifts and when they come are read off the answers
+ * and the sets' journals of achievements, which every device already has: a
  * calendar of its own would be a second account of the same events, free to
  * drift from the first. So a change of these rules changes the past days too
  * -- the owner's call for now, with few players about.
  *
- * The very first round ever closed gives the calendar itself: until then the
- * card is the day alone, and the card in the middle of the ring jumps once the
- * round is full; pressed, the calendar comes out in a window and flies into
- * the card. Taken, it goes into the journal (`calendar`, store.takeCalendar),
- * which is how the card knows to show it.
- *
- * Every round closed after that is a word for the bank: the card in the ring
- * jumps, and pressed, opens into three words to take one of. A day missed
- * strikes the last word out -- a frozen day too: a freeze is the calendar's,
- * and the bank's day is missed all the same (the owner) -- and after a miss
- * the first round closed brings the struck word back instead of a new one.
- * Ten words not struck go to the catalog as a set (Add).
+ * Every round closed once the calendar is in is a word for the bank: the card
+ * in the ring jumps, and pressed, opens into three words to take one of. A day
+ * missed strikes the last word out, and after a miss the first round closed
+ * brings the struck word back instead of a new one. Ten words not struck go to
+ * the catalog as a set (Add), and never fewer. The very first round ever
+ * closed gives the calendar instead of a word.
  *
  * The words are vocab.js's reserve, in its order, passing over any the
  * player has in a set or in the bank already (the owner, 27 December 2026).
@@ -46,24 +52,32 @@
  * and nothing is remembered for it. A tray bank the owner put on the server by
  * hand (server/traybank.py) comes first, where there is one for the pair.
  *
- * The gifts come with the streak: the first on the 7th day of a run, and each
- * interval after it two days longer -- the 16th, the 27th, the 40th (the
- * owner, 27 December 2026; 3, 7, 14, 30 and on until then). A freeze and a
- * generation of a set by the model come in turn, the freeze first. On a
- * gift's day the plan is not needed: taking the gift keeps the day; one left
- * without either breaks the run, and the counting starts again. A gift is
- * taken on its day, or is gone with it.
+ * The gift (the owner, 1 January 2027) is one at a time: the nearest of the
+ * sets' next games. A set's second game comes two days after its first was
+ * opened, the third three days after the second, the fourth four, the fifth
+ * five (gapAfter); a set's first game is found by its cards (hunt.js), and a
+ * set short of words opens none. Once there is nothing left to open, the gift
+ * is a free generation of a set by the model, the first six days after the
+ * last game and every next one a day further away (GEN_FIRST). Dots stand on
+ * the days up to the gift's, and come in one after another, the gift after
+ * them, once a page's life. On its day -- or any day after: a gift waits to be
+ * taken -- it jumps over today; pressed, the sign of a game jumps out of the
+ * calendar into its set, where it is to be caught (hunt.fromCalendar), and a
+ * generation bursts out and flies to the New set button. Until then the gifts
+ * came with the streak (the 7th day of a run, and each interval after it two
+ * days longer), a freeze and a generation in turn, and went with their day.
  *
  * A freeze is spent by itself, on a day missed while a run is going: the run
- * lives on, and the day adds nothing to it. Two are held at most. They stand
- * in the catalog's header, by the gear (see freezeSvg).
+ * lives on, and the day adds nothing to it. Two are held at most, and no gift
+ * brings one any more; those taken until 1 January 2027 keep. They stand in the
+ * catalog's header, by the gear (see freezeSvg).
  *
  * Catalog only, like onboarding.js.
  */
 function calendar() {
-    // The first round of a day, and how much bigger each next one is
+    // The first round of a day; the rounds after it take as many dots as go round their layer close together -- see
+    // ringLength
     const RING = 10;
-    const GROWTH = 2;
 
     // Words of the bank that make a set
     const BANK = 10;
@@ -114,7 +128,6 @@ function calendar() {
      */
     const MEDALS = ['silver', 'gold', 'ruby', 'diamond', 'perfect'];
     const MEDAL = { silver: '#aebfd6', gold: '#ffcc4d', ruby: '#f2557f', diamond: '#8be4f7', perfect: '#b794f6' };
-    const MEDAL_NAME = { silver: 'daySilver', gold: 'dayGold', ruby: 'dayRuby', diamond: 'dayDiamond', perfect: 'dayPerfect' };
     // The dark ones are written on in white, the light ones in the deep green of a kept day
     const inkOn = (medal) => (medal === 'ruby' || medal === 'perfect' ? '#fff' : '#06281c');
     const medalFor = (reds, length) => MEDALS[MEDALS.length - Math.max(1, Math.ceil(reds * MEDALS.length / length))];
@@ -122,9 +135,12 @@ function calendar() {
     // Ice: a frozen day in the calendar, and a freeze held
     const ICE = '#8fd3f4';
 
-    // The day of a run the k-th gift comes on (from 0): 7, then 9 more, 11 more... -- the owner, 27 December 2026
-    const giftAt = (k) => 7 * (k + 1) + k * (k + 1);
-    const giftKind = (k) => (k % 2 ? 'gen' : 'freeze');
+    // The days after a set's k-th game was opened (from 1) that its next comes in, as a gift (the owner, 1 January 2027):
+    // 2, 3, 4 and 5. And the first generation once nothing is left to open, the days after the last game; each next one
+    // a day further away
+    const gapAfter = (k) => k + 1;
+    const GEN_FIRST = 6;
+
 
     const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -189,7 +205,7 @@ function calendar() {
         const rings = [];
 
         for (let from = 0, k = 0; ; k++) {
-            const length = RING * Math.pow(GROWTH, k);
+            const length = ringLength(k);
             if (from + length > list.length) return rings;
 
             let reds = 0;
@@ -221,12 +237,16 @@ function calendar() {
             (set.words || []).forEach(word => {
                 if (!word.repetitions || !word.repetitions.length) return;
 
+                // The run of a game each answer came in, its mark whole (store.js, runMark): what the last game added
+                // to the ring is read off it -- see growRing
+                const runs = new Map(word.repetitions.map(rep => [rep.timestamp, rep.run || '']));
+
                 spacedRepetitions.getWordProgress(word, now).answers.forEach(answer => {
                     const day = dayOf(answer.timestamp);
 
                     if (first === null || day < first) first = day;
                     if (!days.has(day)) days.set(day, []);
-                    days.get(day).push({ t: answer.timestamp, ok: !!answer.success, early: !!answer.early && timed });
+                    days.get(day).push({ t: answer.timestamp, ok: !!answer.success, early: !!answer.early && timed, run: runs.get(answer.timestamp) || '' });
                 });
             });
         });
@@ -250,71 +270,67 @@ function calendar() {
         };
 
         const journal = store.inventory();
-        const calendarAt = journal.reduce((at, entry) => (entry.type === 'calendar' && (at === null || entry.at < at) ? entry.at : at), null);
+        const firstOf = (type) => journal.reduce((at, entry) => (entry.type === type && (at === null || entry.at < at) ? entry.at : at), null);
+        const calendarAt = firstOf('calendar');
 
-        // The gifts taken, by the day they were the gift of, and what they were
+        // The gifts taken, by the day they were taken on: a generation, or until 1 January 2027 a freeze. Such a day is
+        // kept, as a day was when a gift came with the streak and was taken on it
         const taken = new Map();
         journal.forEach(entry => {
             if ((entry.type === 'genGift' || entry.type === 'freezeGift') && Number.isInteger(entry.day)) taken.set(entry.day, entry.type);
         });
 
         /*
-         * The runs, day by day. A day is kept by a round closed, or, on a
-         * gift's day, by the gift taken. Today counts once it is kept and is
-         * not missed until it is over: a run lives on through a today not yet
-         * played. `step` is which gift of the run comes next, and starts over
-         * with the run.
+         * The runs, day by day. A day is kept by a round closed, or by a gift
+         * taken on it. Today counts once it is kept and is not missed until it
+         * is over: a run lives on through a today not yet played.
          *
          * A day missed while a run goes and a freeze is held is frozen: the run
          * lives on and the day adds nothing to it, and the freeze is spent. A
-         * freeze comes in on the day of its gift, taken.
-         *
-         * A gift's day gone by untaken but kept by a round keeps the run, and
-         * its gift is gone with the day. Were those to wait, a long history
-         * would hand a player a gift for every run in it at once.
+         * freeze came in on the day it was taken.
          */
         const byGift = new Set();
         const frozen = new Set();
-        const earned = [];
-        let due = null;
         let total = 0;
         let run = 0;
         let record = 0;
-        let step = 0;
         let freezes = 0;
 
         for (let day = first; day <= today; day++) {
-            const gift = run + 1 === giftAt(step);
-            const kept = ringed(day) || (gift && taken.has(day));
-
-            if (kept) {
+            if (ringed(day) || taken.has(day)) {
                 total++;
                 run++;
                 record = Math.max(record, run);
 
                 if (!ringed(day)) byGift.add(day);
-
-                if (gift) {
-                    earned.push({ day: day, kind: giftKind(step) });
-                    if (taken.get(day) === 'freezeGift') freezes = Math.min(FREEZE_MOST, freezes + 1);
-                    step++;
-                }
+                if (taken.get(day) === 'freezeGift') freezes = Math.min(FREEZE_MOST, freezes + 1);
             } else if (day < today) {
                 if (run > 0 && freezes > 0) {
                     frozen.add(day);
                     freezes--;
                 } else {
                     run = 0;
-                    step = 0;
                 }
-            } else if (gift) {
-                due = { day: day, kind: giftKind(step) };
             }
         }
 
-        const own = due || earned.find(g => g.day === today) || null;
-        const ready = own && !taken.has(today) ? own : null;
-        const keptToday = ringed(today) || byGift.has(today);
+        const gift = giftOf(journal);
+
+        /*
+         * The cards to be repeated now (the owner, 1 January 2027): the ones
+         * not begun -- stage 0 -- and the ones whose time has come, an empty
+         * dot of the ring each (see ringSvg). Of every live set but one short of
+         * words with none of its games open: no game asks its words yet, and
+         * their dots could never be filled. By the timers of the words
+         * themselves, in a set whose timers are switched off too.
+         */
+        const dueNow = (word) => {
+            const next = spacedRepetitions.getWordProgress(word, now).nextRepetition;
+            return next === null || now >= next;
+        };
+        const toRepeat = store.sets()
+            .filter(set => !set.tray && !set.traybank && ((set.words || []).length >= hunt.LEAST || hunt.ORDER.some(game => !hunt.hidden(set, game))))
+            .reduce((n, set) => n + (set.words || []).filter(dueNow).length, 0);
 
         return {
             today: today,
@@ -329,23 +345,59 @@ function calendar() {
             record: record,
             freezes: freezes,
 
-            // Today's gift, when it is there to take, and what it is
-            ready: ready,
-
-            // The day the next gift comes if every day from today is kept:
-            // today is a day of the run once it is kept, or the next one.
-            giftDay: ready ? ready.day : today + giftAt(step) - run - (keptToday ? 0 : 1),
+            // The one gift of the calendar, and whether its day has come -- see giftOf
+            gift: gift,
+            ready: !!gift && gift.day <= today,
 
             // The generations gifts brought, which is what the free ones count up from -- see gensLeft
             gens: journal.filter(entry => entry.type === 'genGift').length,
 
             calendarAt: calendarAt,
+            toRepeat: toRepeat,
 
             // Whether a round was ever closed: the calendar waits to be taken from then on
             firstRing: [...ringsBy.values()].some(list => list.length > 0),
 
             bank: bankOf(first, today, rings, byGift, calendarAt)
         };
+    }
+
+    /*
+     * The gift: of the sets that have found their first game and have a next
+     * one whose sign is not out yet, the one whose next game comes first --
+     * gapAfter(k) days after its k-th was opened; the first of the list if two
+     * come on one day. A set's first game is found by its cards, not given
+     * (hunt.js), and a set short of words opens nothing. With nothing left to
+     * open in any set, a generation: GEN_FIRST days after the last game opened
+     * anywhere, or after the last generation taken since, each one a day
+     * further than the one before. None while something is still to be opened
+     * but not by the calendar -- a first game, or a sign out being caught.
+     */
+    function giftOf(journal) {
+        let best = null;
+        let more = false;
+        let lastGame = null;
+
+        store.allSets().forEach(set => {
+            if (set.tray || set.traybank) return;
+
+            const plan = hunt.plan(set);
+            plan.opened.forEach(entry => { if (lastGame === null || entry.at > lastGame) lastGame = entry.at; });
+
+            if (set.archived || !plan.enough || !plan.next) return;
+            more = true;
+            if (!plan.opened.length || plan.out) return;
+
+            const day = dayOf(plan.opened[plan.opened.length - 1].at) + gapAfter(plan.opened.length);
+            if (!best || day < best.day) best = { kind: 'game', day: day, set: set, game: plan.next, look: hunt.look(set, plan.next) };
+        });
+
+        if (best || more || lastGame === null) return best;
+
+        const since = journal.filter(entry => entry.type === 'genGift' && entry.at > lastGame).sort((a, b) => a.at - b.at);
+        const from = since.length ? since[since.length - 1].at : lastGame;
+
+        return { kind: 'gen', day: dayOf(from) + GEN_FIRST + since.length };
     }
 
     const traySet = () => store.allSets().find(set => set.tray && !set.archived) || null;
@@ -507,12 +559,35 @@ function calendar() {
     let changed = () => {};
     let redraw = () => {};
 
-    // The gifts already grown into sight in this page's life, by day.
+    // The gifts whose way has come into sight in this page's life, one key to a gift -- see growPath
     const grown = new Set();
 
-    // How many of today's answers the ring showed when it was last drawn in this page's life, so that the ones that
-    // came since are drawn in one by one -- see growRing
+    // The calendar being handed over, the card drawn meanwhile without the dots on the way to the gift -- see openReveal
+    let handing = false;
+
+    // How many of today's answers the ring showed when it was last drawn in this page's life, and in how many layers, so
+    // that the ones that came since are drawn in one by one -- see growRing
     let ringShown = null;
+
+    /*
+     * And on the page's first drawing of it, what the last game added, to be
+     * drawn in the same way (the owner, 1 January 2027): back from a game the
+     * page is a new one, and knew nothing of how the ring stood before. Read
+     * off the answers, not kept: the answers of today of the run the last of
+     * them came in (its mark, see read), if that was a little while ago at
+     * most -- a page opened later has nothing to show, and the ring stands.
+     */
+    const JUST_PLAYED = 10 * 60 * 1000;
+
+    function lastGameOf(list) {
+        const last = list[list.length - 1];
+        if (!last || !last.run || Date.now() - last.t > JUST_PLAYED) return 0;
+
+        return list.filter(answer => answer.run === last.run).length;
+    }
+
+    // A day gone by whose ring the card shows instead of today's, pressed in the calendar; none for today -- see html
+    let viewing = null;
 
     // A line round the grown gift, in the ink of the headings -- light on the
     // navy, navy on the cream -- so that it does not run into the coloured
@@ -529,17 +604,40 @@ function calendar() {
     /*
      * ---- The ring ----
      *
-     * In the units of a drawing 50 wide and 40 high, a circle round its middle
-     * (the mockup's option 12.9.1: round): wider and higher than the place it
-     * stands in, which it overflows. The newest round runs on its edge, as
-     * thick as a round alone would be; the older ones go in from it, the more
-     * of them the thinner, as far as the card in the middle. Each segment is an
-     * arc of its own -- the mockup cut one outline into dashes with a mask, a
-     * mask per layer per draw -- and a round that is full has a dot where its
-     * green met its red, in the colour it earned; the dot of the last one,
-     * which names the day, twice the size and on top.
+     * A ring of dots round the card in its middle (the catalog's mockup, its
+     * option 12 at 12.13: the owner, 30 December 2026), in the units of a
+     * drawing 50 wide and 40 high: wider and higher than the place it stands
+     * in, which it overflows. A dot is an answer, green or red -- the right
+     * ones from the top round to the right, the mistakes from the top round to
+     * the left -- and an answer before its time is a small ring instead, as on
+     * the plates of the counters (12.17); and a card to be repeated now is a
+     * grey dot, after the green ones, which its answer takes (the owner, 1
+     * January 2027). So the ring holds from the morning as many dots as there
+     * is to repeat, in as many layers as they take, one at least, and a layer
+     * they do not fill is closed with grey rings, the places an answer before
+     * its time would take; a word whose time comes again in the day adds a grey
+     * dot, and an answer with nothing left to repeat -- an early one -- takes
+     * the next place. The words beside the ring count the grey dots only. Each
+     * round closed is a layer: the newest runs on the outside, the older ones
+     * inside it, all their dots of one size that fits the tightest (12.14). A
+     * layer that is full has the dot of its reward where its green met its red,
+     * in its colour, the dots round it making room; the dot of the last one,
+     * which names the day, twice the size and on top. Until 1 January 2027 the
+     * ring was of arcs, and each round twice the one before; until the evening
+     * of that day a round was drawn whole, grey where it had no answers, and
+     * the next one came in only once it was full. For an hour that evening the
+     * last layer had only the dots there were, its other places empty.
+     *
+     * The first round is RING dots; each round after it as many as go round its
+     * layer close together, of the size the dots have when it comes -- 18, 24,
+     * 35, 47 (the mockup's DOTS_AT and the rest of it).
      */
     const R0 = 25.2;
+    const DOTS_AT = 25;
+    const dotsStep = (layers) => (layers > 2 ? Math.min(7.2, 15 / (layers - 1)) : layers > 1 ? 10 : 0);
+    const dotsRadius = (layers) => (layers > 2 ? 0.36 * dotsStep(layers) : 3.5);
+    const ringLength = (k) => (k ? Math.floor(2 * Math.PI * DOTS_AT / (2 * dotsRadius(k + 1) * 1.22)) : RING);
+
     const turnAt = (turn, r) => [25 + r * Math.sin(turn * 2 * Math.PI), 20 - r * Math.cos(turn * 2 * Math.PI)];
     const arc = (a, b, r) => {
         const [x1, y1] = turnAt(a, r);
@@ -547,76 +645,112 @@ function calendar() {
         return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r.toFixed(2)} ${r.toFixed(2)} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
     };
 
-    function ringSvg(list, c) {
-        // The layers: the rounds of the day, closed or filling, and one at least
+    function ringSvg(list, c, toRepeat = 0) {
+        // The dots: the answers of the day and after them the cards to be repeated now. The layers they fill: the
+        // rounds, closed or filling, and one at least
+        const total = list.length + toRepeat;
         const layers = [];
         for (let from = 0, k = 0; ; k++) {
-            const length = RING * Math.pow(GROWTH, k);
+            const length = ringLength(k);
             layers.push({ from, length });
-            if (list.length <= from + length) break;
+            if (total <= from + length) break;
             from += length;
         }
 
         const count = layers.length;
+
+        // Where each layer runs and how large its dots are: a ring alone on the circle, its dots as wide as they fit ten
+        // to it; layers spread from the outside inwards, one size of dot for all
+        const spread = DOTS_AT - (count - 1) * dotsStep(count);
+        const radiusOf = (k) => (count > 1 ? spread + (DOTS_AT - spread) * k / (count - 1) : 0);
+        const bead = count > 1 ? Math.min(dotsRadius(count), ...layers.map((layer, k) => 0.44 * 2 * Math.PI * radiusOf(k) / layer.length)) : 0;
+        const alone = Math.min(5.1, 2 * Math.PI * R0 / RING * 0.36);
         const step = count > 1 ? Math.min(5, 14.5 / (count - 1)) : 0;
         const thin = Math.min(3.6, step * 0.7);
-        const depthAt = (depth) => (depth ? 2.3 + (step - thin) + thin / 2 + (depth - 1) * step : 0);
-        const hole = count > 1 ? R0 - depthAt(count - 1) - thin / 2 : R0 - 2.3;
+        const hole = count > 1 ? radiusOf(0) - bead : R0 - 2.3;
+        const reach = count > 1 ? DOTS_AT + bead - R0 : 3;
 
-        let paths = '';
-        const dots = [];
+        let body = '';
+        const medals = [];
+
+        // The layer whose reward names the day: the last one full
+        const lastFull = layers.filter(layer => list.length >= layer.from + layer.length).length - 1;
 
         layers.forEach((layer, k) => {
             const depth = count - 1 - k;
-            const width = depth ? thin : 4.6;
-            const r = R0 - depthAt(depth);
+            const r = count > 1 ? bead : alone;
+            const radius = count > 1 ? radiusOf(k) : R0 - (alone - 3);
+            const round = 2 * Math.PI * radius;
             const mine = list.slice(layer.from, layer.from + layer.length);
+            const across = count > 1 && depth ? thin : 4.6;
 
-            // The right ones from the top round to the right, the mistakes from the top round to the left; each
-            // segment knows the answer it stands for, for the drawing in of the new ones (growRing)
-            const seg = new Array(layer.length).fill(null);
+            // The right ones from the top round to the right, the mistakes from the top round to the left; each dot
+            // knows the answer it stands for, for the drawing in of the new ones (growRing). The grey ones go on from
+            // the green ones
+            const seat = new Array(layer.length).fill(null);
             let greens = 0;
             let reds = 0;
             mine.forEach((answer, j) => {
-                if (answer.ok) seg[greens++] = { colour: FACE.done, at: layer.from + j };
-                else seg[layer.length - 1 - reds++] = { colour: c.coral, at: layer.from + j };
+                const one = { colour: answer.ok ? FACE.done : c.coral, at: layer.from + j, early: answer.early };
+                if (answer.ok) seat[greens++] = one;
+                else seat[layer.length - 1 - reds++] = one;
             });
+            const greys = Math.max(0, Math.min(layer.length, total - layer.from) - mine.length);
+            for (let i = 0; i < greys; i++) seat[greens + i] = { colour: c.unlit };
 
-            // The gap between two segments as wide on every layer: the mockup's, a third of a segment at most
-            const gap = Math.min(2, 90 / layer.length / 3) / 90 * (R0 / r);
+            // The places left in the layer, there only to close it, are grey rings: the look of an answer before its
+            // time, which is what would fill them (the owner, 1 January 2027), so the grey dots stay the cards there are
+            for (let i = 0; i < layer.length; i++) if (!seat[i]) seat[i] = { colour: c.unlit, hollow: true };
+
+            // A full layer's reward, and the room the dots leave it
+            const full = mine.length === layer.length;
+            const best = full && k === lastFull;
+            const gap = full ? { at: greens % layer.length, radius: (best ? across : across / 2) + 0.6 } : null;
+            const half = gap ? Math.max(gap.radius + r + 0.25, round / (layer.length + 1)) : 0;
 
             let g = '';
             for (let i = 0; i < layer.length; i++) {
-                const s = seg[i];
-                g += `<path${s ? ` data-at="${s.at}"` : ''} d="${arc(i / layer.length + gap / 2, (i + 1) / layer.length - gap / 2, r)}" fill="none" stroke="${s ? s.colour : c.unlit}" stroke-width="${width}" />`;
-            }
-            paths += `<g class="ring-layer" data-from="${layer.from}">${g}</g>`;
+                const along = gap && layer.length > 1
+                    ? (gap.at / layer.length * round + half + ((i - gap.at + layer.length) % layer.length) * (round - 2 * half) / (layer.length - 1)) % round
+                    : i / layer.length * round;
+                const one = seat[i];
+                const [x, y] = turnAt(along / round, radius);
+                const look = one.early || one.hollow
+                    ? `r="${(r * 0.7).toFixed(2)}" fill="none" stroke="${one.colour}" stroke-width="${(r * 0.6).toFixed(2)}"`
+                    : `r="${r.toFixed(2)}" fill="${one.colour}"`;
 
-            if (mine.length === layer.length) {
-                const [x, y] = turnAt(greens / layer.length % 1, r);
-                dots.push({ x, y, width, medal: medalFor(reds, layer.length), at: layer.from + layer.length - 1 });
+                g += `<circle class="ring-bead"${one.at !== undefined ? ` data-at="${one.at}"` : ''} cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" ${look} />`;
+            }
+            body += `<g class="ring-layer" data-from="${layer.from}">${g}</g>`;
+
+            if (full) {
+                const [x, y] = turnAt(greens / layer.length % 1, radius);
+                medals.push({ x, y, across, best, medal: medalFor(reds, layer.length), at: layer.from + layer.length - 1 });
             }
         });
 
-        const last = dots[dots.length - 1];
-        const medals = dots.map(d => `<circle class="ring-medal" data-medal="${d.medal}" data-at="${d.at}" cx="${d.x.toFixed(2)}" cy="${d.y.toFixed(2)}" r="${((d === last ? 2 : 1) * d.width / 2 + 0.3).toFixed(2)}" fill="${MEDAL[d.medal]}" stroke="#fff" stroke-width="0.6" />`).join('');
+        // The last reward on top of the rest
+        medals.sort((a, b) => a.best - b.best);
+        const dots = medals.map(d => `<circle class="ring-medal" data-medal="${d.medal}" data-at="${d.at}" cx="${d.x.toFixed(2)}" cy="${d.y.toFixed(2)}" r="${((d.best ? 1 : 0.5) * d.across + 0.3).toFixed(2)}" fill="${MEDAL[d.medal]}" stroke="#fff" stroke-width="0.6" />`).join('');
 
-        // Round the circle, a band in five parts tells where the green has to meet the red for each reward: from the
-        // top round to the right, silver to perfect. Seen while the pointer is over the ring, or for a moment after a
-        // press on it (the mockup's 12.6.1.4)
-        const radius = R0 + 2.3 + 2 + 1;
-        const band = MEDALS.map((m, i) => `<path d="${arc(i / 5 + 0.006, (i + 1) / 5 - 0.006, radius)}" fill="none" stroke="${MEDAL[m]}" stroke-width="2" />`).join('');
+        // Round the ring, a band in five parts tells where the green has to meet the red for each reward: from the top
+        // round to the right, silver to perfect. Seen while the pointer is over the ring, or for a moment after a press on
+        // it (the mockup's 12.6.1.4, 2.0 thick and 2.0 off the dots); and each part of it on its own, as the rewards of
+        // its colour circle (the mockup, 31 December 2026 -- see circleMedals)
+        const radius = R0 + reach + 2 + 1;
+        const parts = (cls) => MEDALS.map((m, i) => `<path${cls ? ` class="${cls}" data-medal="${m}"` : ''} d="${arc(i / 5 + 0.006, (i + 1) / 5 - 0.006, radius)}" fill="none" stroke="${MEDAL[m]}" stroke-width="2" />`).join('');
 
-        return { svg: `${paths}${medals}<g class="ring-band">${band}</g>`, hole };
+        return { svg: `${body}${dots}<g class="ring-band">${parts('')}</g><g class="ring-sectors">${parts('ring-sector')}</g>`, hole, reach };
     }
 
     /*
-     * The card, as markup. Before the calendar is taken it is the day alone: the
-     * ring, large, at the left, and the heading and the day's two counts. After,
-     * the calendar and its three figures at the left, and at the right the ring,
-     * smaller, the heading and the counts, and under them the bank, once it has
-     * a word. `only` draws the calendar column alone and blank but for today, for
-     * the window it is given in (see openReveal).
+     * The card, as markup. Until the calendar and the ring are both in, it is
+     * the goals of the first day (goalsHtml): the rocket at the left, where the
+     * calendar comes, or the calendar once it has. After, the calendar and its
+     * three figures at the left, and at the right the ring, the heading and the
+     * counts, and under them the bank, once it has a word. `only` draws the
+     * calendar column alone and blank but for today, for the window it is
+     * given in (see openReveal).
      */
     // `measure`: the card as it is once it holds the calendar and the bank, drawn only to be measured (the strip of the
     // onboarding is that tall from the start) and never mounted
@@ -628,17 +762,28 @@ function calendar() {
 
         if (!measure) drawn = shown;
 
-        const list = s.answers(s.today);
-        const medal = s.medal(s.today);
         const calendarIn = s.calendarAt !== null;
+
+        /*
+         * A day gone by, pressed in the calendar (the owner, 1 January 2027):
+         * the ring shows it as it stood at the end of that day -- its answers,
+         * its rounds and rewards, the last layer closed with empty places --
+         * and the words beside it say which day it was, and how many answers it
+         * had, or, with none, that it was a day off. Today's cards to repeat are
+         * not in it, nor anything to take. From the first day with answers to
+         * yesterday; the day pressed again, or today, brings today back.
+         */
+        const past = !only && !measure && calendarIn && viewing !== null && viewing >= s.first && viewing < s.today ? viewing : null;
+        shown.past = past;
+        const day = past !== null ? past : s.today;
+        const list = s.answers(day);
+        const medal = s.medal(day);
 
         // The card in the middle jumps while something waits: the calendar, before it is taken, once a round is full; a
         // word to take, after
         const waitsCalendar = !calendarIn && s.firstRing;
-        const waitsWord = calendarIn && s.bank.pending > 0 && s.bank.offer.length > 0;
+        const waitsWord = calendarIn && past === null && s.bank.pending > 0 && s.bank.offer.length > 0;
         const waits = waitsCalendar || waitsWord;
-
-        const heading = medal ? dayName(medal) : esc(tr('calMore', { n: Math.max(1, RING - list.length) }));
 
         // What a plate of the counters says: the answers made in their time with a full dot and the early ones with a
         // ring, the two marks of the card of a word (there in grey and red, here in the plates' mint and coral). A
@@ -652,28 +797,73 @@ function calendar() {
                 [early, `<circle cx="5" cy="5" r="3.5" fill="none" stroke="${colour}" stroke-width="3" />`]
             ].filter(([n]) => n > 0).map(([n, shape]) => `${dot(shape)}${Math.min(n, 999)}`).join('<span style="display: inline-block; width: 0.6em;"></span>');
         };
-        const pill = (text, colour, big) => (text ? `<span style="display: inline-block; padding: ${big ? '4px 11px' : '3px 9px'}; border-radius: 999px; background: ${c.slot}; font-size: ${big ? 13 : 11.5}px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
-        const tally = (big) => `<span data-flip="tally" style="display: inline-flex; gap: ${big ? 8 : 6}px; white-space: nowrap;">${pill(counts(list.filter(a => a.ok), c.mint), c.mint, big)}${pill(counts(list.filter(a => !a.ok), c.coral), c.coral, big)}</span>`;
 
         // The card in the middle of the ring: in the colour of the day once it has one, gold before; a question mark
-        // while there is something to come, a tick when today has its round and nothing waits
-        const ring = ringSvg(list, c);
+        // while there is something to come, a tick when today has its round and nothing waits. A day gone by with no
+        // round closed has it grey, with a dash: nothing is to come on it
+        const ring = ringSvg(list, c, past !== null ? 0 : s.toRepeat);
         const grown = Math.max(0.74, Math.min(1.45, 0.74 + (ring.hole - 8.4) * 0.055)) / 0.74;
-        const colour = medal ? MEDAL[medal] : FACE.gold;
-        const ink = medal ? inkOn(medal) : '#3a2800';
-        const mark = waits || !medal ? '?' : '✓';
+        const spent = past !== null && !medal;
+        const colour = medal ? MEDAL[medal] : spent ? c.unlit : FACE.gold;
+        const ink = medal ? inkOn(medal) : spent ? look.body : '#3a2800';
+        const mark = spent ? '–' : waits || !medal ? '?' : '✓';
         const middle = `<button type="button" class="${waits ? 'cal-bonus' : 'cal-bonus-try'} bubble-uneven"${waits ? ` aria-label="${esc(tr(waitsCalendar ? 'calGiftCalendar' : 'bankPick'))}"` : ' tabindex="-1" aria-hidden="true"'} style="--bubble: ${colour}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${ink}; cursor: pointer; transform-origin: 50% 100%;${waits ? ' animation: cal-jump 1.3s ease-in-out infinite;' : ''}">${mark}</button>`;
         const ringBox = (w, h, scale) => `<span data-flip="ring" class="cal-ring" style="flex: none; position: relative; width: ${w}px; height: ${h}px; display: grid; place-items: center;">
                 <svg width="${w}" height="${h}" viewBox="0 0 50 40" style="position: absolute; inset: 0; overflow: visible;">${ring.svg}</svg>
                 <span class="ring-hold" style="display: inline-block; transform: scale(${(scale * grown).toFixed(3)});">${middle}</span>
             </span>`;
 
+        /*
+         * The words beside the ring (the mockup's 21.4 and 21.6, the owner, 31
+         * December 2026 -- 1 January 2027): before any answer today, how many
+         * cards are to be repeated now, as many as the ring has grey dots, and
+         * from the first answer, how many answers the day has, the number in the
+         * colour of the day's reward (pressed, its rewards circle -- see
+         * circleMedals). Under them the counters, on one plate, a press on which
+         * tells what the dots mean. The name of the day went from here the same
+         * day; it was the heading until then. Until the evening of 1 January
+         * the answers had the cards still waiting after them, "14 / 3", and the
+         * cards were the begun ones whose time had come or, with none, the ones
+         * not begun.
+         */
+        const waiting = s.toRepeat;
+        const starred = (text, style, attrs) => {
+            const [before, number, after] = (text + '**').split('*');
+            return `${esc(before)}<span${attrs} style="${style}">${esc(number)}</span>${esc(after)}`;
+        };
+        const line = (text, size, colour) => `<span style="display: block; font-size: ${size}px;${colour ? ` color: ${colour};` : ''}">${text}</span>`;
+
+        // (a day gone by is named by its date, in the language of the screen: "Tue, 30 December")
+        const dateLine = () => {
+            const text = new Intl.DateTimeFormat(tr.now, { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dateOf(day));
+            return text.charAt(0).toLocaleUpperCase(tr.now) + text.slice(1);
+        };
+        const soFar = past !== null && !list.length
+            ? `<p data-flip="head" class="cal-so-far" style="margin: 0; font-weight: 800; line-height: 1.2; white-space: nowrap; color: ${look.heading};">${line(esc(dateLine()), 15, look.body)}${line(esc(tr('ringDayOff')), 17)}<span style="display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.25; white-space: normal; text-wrap: balance; color: ${look.body};">${esc(tr('ringDayOffNote'))}</span></p>`
+            : list.length
+            ? `<p data-flip="head" class="cal-so-far" style="margin: 0; font-weight: 800; line-height: 1.2; white-space: nowrap; color: ${look.heading};">${line(esc(past !== null ? dateLine() : tr('ringSoFar')), 15, look.body)}${line(starred(tr('ringDone', { n: list.length }), `color: ${medal ? MEDAL[medal] : FACE.done};${medal ? ' cursor: pointer;' : ''}`, `${medal ? ` class="cal-reward-word" data-medal="${medal}"` : ''} data-count="${list.length}"`), list.length > 99 ? 17 : 19)}</p>`
+            : waiting ? `<p data-flip="head" class="cal-so-far" style="margin: 0; font-weight: 800; line-height: 1.15; white-space: nowrap; color: ${look.heading};">${line(esc(tr('ringToday')), 14, look.body)}${line(starred(tr('ringCards', { n: waiting }), `color: ${FACE.done};`, ''), 19)}${line(esc(tr('ringCardsEnd', { n: waiting })), 12.5, look.body)}</p>` : '';
+        const count = (text, colour) => (text ? `<span style="display: inline-block; padding: 3px 0; font-size: 11.5px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
+        const legendRow = (hollow, colour, key) => `<span style="display: flex; align-items: center; gap: 7px;"><svg viewBox="0 0 10 10" width="9" height="9" style="flex: none;" aria-hidden="true">${hollow ? `<circle cx="5" cy="5" r="3.5" fill="none" stroke="${colour}" stroke-width="3" />` : `<circle cx="5" cy="5" r="5" fill="${colour}" />`}</svg>${esc(tr(key))}</span>`;
+        const legend = `<span class="cal-tally-hint" hidden style="position: absolute; right: 0; bottom: calc(100% + 7px); z-index: 7; padding: 7px 10px; border-radius: 9px; background: ${c.pop}; border: 1px solid ${c.dash}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font-size: 11.5px; font-weight: 600; line-height: 1.5; text-align: left; white-space: nowrap; color: ${look.heading};">${legendRow(false, c.mint, 'tallyRightOnTime')}${legendRow(true, c.mint, 'tallyRightEarly')}${legendRow(false, c.coral, 'tallyWrongOnTime')}${legendRow(true, c.coral, 'tallyWrongEarly')}</span>`;
+        const plate = list.length ? `<span data-flip="tally" class="cal-tally" style="position: relative; cursor: pointer; align-self: flex-start; display: inline-flex; gap: 6px; padding: 0 9px; border-radius: 999px; background: ${c.slot}; white-space: nowrap;">${count(counts(list.filter(a => a.ok), c.mint), c.mint)}${count(counts(list.filter(a => !a.ok), c.coral), c.coral)}${legend}</span>` : '';
+
+        /*
+         * Before the calendar is taken the card is the day alone (the owner, 1
+         * January 2027, in the evening: the ring is on the card from the start,
+         * and the first round closed gives the calendar, as it did until that
+         * morning): the ring, large, at the left, and at the right the words
+         * beside it and the counters. For a day it was the goals of the first
+         * day instead -- to find a game, to get the calendar, to find the
+         * tracker -- the calendar and the ring signs to be caught among the
+         * words.
+         */
         if (!calendarIn && !only && !measure) {
             return `<div class="cal-day-alone" style="width: 100%; display: flex; gap: 18px; align-items: center; padding-right: 3.6px;">
                 ${ringBox(94, 75, 1.05)}
-                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
-                    <h2 data-flip="head" style="margin: 0; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${heading}</h2>
-                    ${tally(true)}
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px;">
+                    ${soFar}
+                    ${plate}
                 </div>
             </div>`;
         }
@@ -682,9 +872,11 @@ function calendar() {
         // answer, so that a new player opens on today with a little of the
         // month before it. Pages are counted from there, and stay where they
         // are: they are what a picture drawn in the calendar would be drawn on.
+        // The last page reaches the gift, however far ahead it is.
         const anchor = weekOf(s.first) - BEHIND * 7;
         const todayRow = (weekOf(s.today) - anchor) / 7;
-        const rows = Math.ceil((todayRow + AHEAD + 1) / PAGE) * PAGE;
+        const giftRow = !blank && s.gift ? (weekOf(Math.max(s.gift.day, s.today)) - anchor) / 7 : 0;
+        const rows = Math.ceil((Math.max(todayRow + AHEAD, giftRow) + 1) / PAGE) * PAGE;
         const open = Math.max(0, Math.min(rows - PAGE, todayRow - BEHIND));
 
         shown.open = open;
@@ -693,18 +885,27 @@ function calendar() {
         // A day is the colour of what it earned, frozen in ice, or nothing (the mockup: nothing but the rewards' colours
         // is ever in the calendar, a day missed has none)
         const cells = [];
+        const gift = !blank ? s.gift : null;
+        const giftColour = FACE.gold;
 
         for (let i = 0; i < rows * 7; i++) {
             const day = anchor + i;
             const snap = i % 7 ? '' : 'scroll-snap-align: start; ';
             const edge = day === s.today ? ` box-sizing: border-box; border: 1.5px solid ${look.heading};` : '';
 
-            // The next gift, small, on its day ahead. A gift to take is drawn
-            // over the days instead, large -- see the button below.
-            if (!blank && !s.ready && day === s.giftDay && day > s.today) {
-                cells.push(`<span style="${snap}display: grid; place-items: center; border-radius: 2.5px; font-size: 10px; line-height: 1;">🎁</span>`);
+            // A day gone by is pressed for its ring, and today brings today's back; the one looked at is ringed in gold
+            const pressed = !blank && calendarIn && day >= s.first && day <= s.today;
+            const picked = day === past ? ` box-shadow: 0 0 0 2px ${FACE.gold};` : '';
+
+            // The gift, small, on its day ahead: the sign of the game it is, or a parcel for a generation. A gift to take
+            // is drawn over the days instead, large -- see the button below
+            if (gift && !s.ready && day === gift.day) {
+                cells.push(`<span class="cal-gift-soon" style="${snap}display: grid; place-items: center; border-radius: 2.5px; font-size: 10px; line-height: 1; cursor: pointer;"><span style="display: inline-block;">${giftFace()}</span></span>`);
                 continue;
             }
+
+            // And a dot on each day between today and the gift's, in the gift's colour: the way to it
+            const path = gift && day > s.today && day < gift.day ? `<span class="cal-path-dot" style="grid-area: 1 / 1; width: 3.6px; height: 3.6px; border-radius: 50%; background: ${giftColour};"></span>` : '';
 
             let fill = day === s.today ? 'transparent' : c.empty;
             let ink = look.body;
@@ -722,7 +923,7 @@ function calendar() {
             // A frozen day wears its snowflake, the date over it under the pointer as on any day
             const flake = frozen ? `<span style="grid-area: 1 / 1; opacity: 0.9;">${freezeSvg(8)}</span>` : '';
 
-            cells.push(`<span${blank && day === s.today ? ' class="cal-today"' : ''} style="${snap}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; background: ${fill};${edge}">${flake}<span class="cal-date" style="grid-area: 1 / 1;">${dateOf(day).getUTCDate()}</span></span>`);
+            cells.push(`<span${day === s.today ? ` class="${blank ? 'cal-today ' : ''}cal-now"` : ''}${pressed ? ` data-day="${day}"` : ''} style="${snap}border-radius: 2.5px; display: grid; place-items: center; font-size: 7.5px; font-weight: 700; line-height: 1; color: ${ink}; background: ${fill};${edge}${picked}${pressed && day !== s.today ? ' cursor: pointer;' : ''}">${flake}${path}<span class="cal-date" style="grid-area: 1 / 1;">${dateOf(day).getUTCDate()}</span></span>`);
         }
 
         // A month has the weeks whose last day is in it. Its name, turned, keeps
@@ -760,6 +961,7 @@ function calendar() {
         const stat = (n, text, colour) => `<span style="text-align: center; line-height: 1;"><b style="display: block; font-size: 13px; line-height: 1.05; color: ${colour};">${n}</b><span style="display: block; font-size: 9px; font-weight: 700; line-height: 1; color: ${look.body};">${esc(text)}</span></span>`;
 
         const giftOn = !blank && s.ready;
+        const giftLabel = giftOn && gift.kind === 'game' ? tr('calGiftGame') : tr('calGift');
         const calColumn = `<div data-flip="cal" style="flex: none; position: relative; left: -3.6px;">
                 <div style="position: relative;">
                     <div class="cal-scroll" style="height: calc(var(--pitch, 13px) * ${PAGE} - var(--gap, 2px)); overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;">
@@ -769,7 +971,7 @@ function calendar() {
                         </div>
                     </div>
                     ${blank ? '' : arrow(true, 'left') + arrow(false, 'left')}
-                    ${giftOn ? `<button type="button" class="cal-gift" data-day="${s.ready.day}" data-kind="${s.ready.kind}" aria-label="${esc(tr(s.ready.kind === 'freeze' ? 'calGiftFreeze' : 'calGift'))}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">🎁</button>` : ''}
+                    ${giftOn ? `<button type="button" class="cal-gift" data-day="${s.today}" data-kind="${gift.kind}" aria-label="${esc(giftLabel)}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">${giftFace()}</button>` : ''}
                 </div>
                 ${blank ? '' : `<div class="cal-figures" style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">
                     ${stat(s.total, tr('calTotal'), c.mint)}${stat(s.record, tr('calRecord'), c.gold)}${stat(s.streak, tr('calStreak'), c.coral)}
@@ -785,7 +987,7 @@ function calendar() {
         // that scrolls sideways (the mockup's option 7.2), there once it has a
         // word or one is waiting to be taken.
         const b = s.bank;
-        const bankOn = b.words.length > 0 || waitsWord || !!measure;
+        const bankOn = b.words.length > 0 || waits || !!measure;
         const word = (w, i) => {
             const off = i >= b.words.length - b.struck;
 
@@ -805,9 +1007,9 @@ function calendar() {
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: -3.6px;${bankOn ? '' : ' justify-content: center;'}">
                     <div style="display: flex; align-items: center; gap: 13px; height: 64px;">
                         ${ringBox(62, 50, 0.74)}
-                        <div style="min-width: 0; display: flex; flex-direction: column; gap: 7px;">
-                            <h2 data-flip="head" style="margin: 0; font-size: 18px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; color: ${look.heading}; text-wrap: balance; min-width: 0;">${heading}</h2>
-                            ${tally(false)}
+                        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px;">
+                            ${soFar}
+                            ${plate}
                         </div>
                     </div>
                     ${bank}
@@ -815,13 +1017,9 @@ function calendar() {
             </div>`;
     }
 
-    // The name of a day after its reward, the reward's own word in its colour: the strings mark that word with
-    // asterisks, since where it stands in the phrase is the language's business ("*Ruby* day!", "*ルビー*の日！")
-    function dayName(medal) {
-        const [before, word, after] = (tr(MEDAL_NAME[medal]) + '**').split('*');
-
-        return `${esc(before)}<span class="cal-reward-word" data-medal="${medal}" style="color: ${MEDAL[medal]}; cursor: pointer;">${esc(word)}</span>${esc(after)}`;
-    }
+    // What a gift looks like: a parcel, whatever is in it -- a game's sign comes out of it only as it is opened, so that
+    // which game is next is not known (the owner, 1 January 2027)
+    const giftFace = () => '🎁';
 
     // The marks that there is more up or down, each shown while there is.
     function hints(box, wrap) {
@@ -870,15 +1068,15 @@ function calendar() {
 
         jump(stood !== null ? stood : drawn.open);
 
-        // The gift to take, over its day: its foot on the day's foot, kept
-        // there as the weeks scroll, and gone while its day is out of sight.
-        // Grown out of the day the first time it is drawn in a page's life.
+        // The gift to take, over today: its foot on the day's foot, kept there
+        // as the weeks scroll, and gone while its day is out of sight. It comes
+        // in after the dots on the way to it, once a page's life (growPath).
         const gift = box.parentElement.querySelector('.cal-gift');
 
         if (gift) {
             const cell = cells[Number(gift.dataset.day) - drawn.anchor];
             const place = () => {
-                if (!cell) return;
+                if (!cell || gift.dataset.taken) return;
 
                 const scale = appScale();
                 const wrap = box.parentElement.getBoundingClientRect();
@@ -894,14 +1092,31 @@ function calendar() {
             box.addEventListener('scroll', place);
             gift.addEventListener('click', (event) => {
                 event.stopPropagation();
-                collectGift(gift);
+                if (gift.dataset.kind === 'game') takeGame(gift);
+                else collectGift(gift);
             });
-
-            if (!grown.has(gift.dataset.day)) {
-                grown.add(gift.dataset.day);
-                if (MOTION) gift.animate([{ scale: 0.3 }, { scale: 1.15, offset: 0.7 }, { scale: 1 }], { duration: 650, delay: 250, easing: 'ease-out', fill: 'backwards' });
-            }
         }
+
+        // A day gone by, pressed: its ring on the card, or today's again -- see html
+        box.querySelector('.cal-grid').addEventListener('click', (event) => {
+            const cell = event.target.closest('[data-day]');
+            if (!cell) return;
+
+            event.stopPropagation();
+            const day = Number(cell.dataset.day);
+            const next = day === drawn.s.today || day === viewing ? null : day;
+            if (next === viewing) return;
+
+            viewing = next;
+            redrawCard();
+        });
+
+        // The gift of a day to come, pressed: a wave runs from today along the dots to it
+        const soon = box.querySelector('.cal-gift-soon');
+        if (soon) soon.addEventListener('click', (event) => {
+            event.stopPropagation();
+            wavePath(box);
+        });
 
         /*
          * Only a scroll somebody made moves where the calendar stands. A box
@@ -1017,26 +1232,118 @@ function calendar() {
     }
 
     /*
-     * The gift taken. Written down at the first press -- into the journal,
-     * with the day it was the gift of, which is what keeps that day -- so a
+     * The gift of a game taken (the owner, 1 January 2027): its sign is out,
+     * and jumps out of the calendar into its set, the page scrolled to it
+     * (hunt.fromCalendar). The calendar is drawn again once it is there, with
+     * the next gift, if there is one, and its dots.
+     */
+    const OPEN_SHOW = 900;
+
+    function takeGame(button) {
+        const gift = drawn && drawn.s.gift;
+        if (!gift || gift.kind !== 'game' || button.dataset.taken) return;
+
+        button.dataset.taken = '1';
+        button.style.animation = 'none';
+
+        // The parcel bursts where it stands, and the sign of the game rises out of it, larger, a moment to be seen -- then
+        // it is off into its set
+        const scale = appScale();
+        const r = button.getBoundingClientRect();
+        const x = (r.left + r.width / 2) / scale;
+        const y = (r.top + r.height / 2) / scale;
+        const layer = document.createElement('span');
+        layer.style.cssText = 'position: fixed; inset: 0; z-index: 85; pointer-events: none;';
+        document.body.append(layer);
+        bitsAt(layer, x, y, [FACE.gold, ACCENT, FACE.done, '#ffffff', gift.look.colour]);
+
+        const sign = document.createElement('span');
+        sign.style.cssText = `position: absolute; left: ${x - 12}px; top: ${y - 12}px; width: 24px; height: 24px; filter: ${OUTLINE_OF(drawn.look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));`;
+        sign.innerHTML = hunt.sign(gift.look, 24);
+        layer.append(sign);
+
+        button.animate([{ scale: 1, opacity: 1 }, { scale: 1.9, opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+        sfx.pop(0, 0.3, 0.1);
+        if (MOTION) sign.animate([
+            { transform: 'translateY(6px) scale(0.2)', opacity: 0 },
+            { transform: 'translateY(-16px) scale(1.45)', opacity: 1, offset: 0.6 },
+            { transform: 'translateY(-12px) scale(1.2)', opacity: 1 }
+        ], { duration: 520, easing: 'ease-out', fill: 'forwards' });
+        sfx.note(120, 660, 1320, 0.35, 0.06, 'sine');
+
+        setTimeout(() => {
+            const sent = hunt.fromCalendar(gift.set, sign);
+            layer.remove();
+            button.style.visibility = 'hidden';
+            if (sent) setTimeout(() => { if (!document.querySelector('.word-card-overlay, .achieve-veil')) redraw(); }, 2400);
+        }, MOTION ? OPEN_SHOW : 0);
+    }
+
+    // Bits of the app's colours out of a point, flying apart and going: a gift bursting. In `host`, over the page
+    function bitsAt(host, x, y, colours) {
+        if (!MOTION) return;
+
+        for (let i = 0; i < 18; i++) {
+            const bit = document.createElement('span');
+            const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.35;
+            const reach = 30 + Math.random() * 40;
+            const size = 4 + Math.random() * 4;
+
+            bit.style.cssText = `position: absolute; left: ${x - size / 2}px; top: ${y - size / 2}px; width: ${size}px; height: ${size}px; border-radius: ${i % 3 ? '50%' : '1.5px'}; background: ${colours[i % colours.length]}; pointer-events: none;`;
+            host.append(bit);
+            bit.animate([
+                { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+                { transform: `translate(${Math.cos(angle) * reach}px, ${Math.sin(angle) * reach}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }
+            ], { duration: 650 + Math.random() * 250, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' });
+        }
+    }
+
+    /*
+     * A wave from today to the gift (the owner, 1 January 2027): today's cell
+     * swells, then each dot on the way in turn, a note rising with each, and
+     * the gift hops at the end -- how far off it is, shown rather than counted.
+     */
+    const WAVE_STEP = 90;
+
+    function wavePath(box) {
+        const today = box.querySelector('.cal-now');
+        const dots = [...box.querySelectorAll('.cal-path-dot')];
+        const gift = box.querySelector('.cal-gift-soon > span');
+        const swell = (el, delay, by) => el.animate([{ transform: 'scale(1)' }, { transform: `scale(${by})`, offset: 0.4 }, { transform: 'scale(1)' }], { duration: 320, delay, easing: 'ease-out' });
+
+        if (!MOTION) return;
+        if (today) swell(today, 0, 1.18);
+        dots.forEach((dot, i) => {
+            swell(dot, WAVE_STEP * (i + 1), 2);
+            sfx.bubble(4 + i * 2, WAVE_STEP * (i + 1), true);
+        });
+        if (gift) {
+            const at = WAVE_STEP * (dots.length + 1);
+            gift.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-5px) scale(1.35)', offset: 0.45 }, { transform: 'translateY(0) scale(1)' }], { duration: 420, delay: at, easing: 'ease-out' });
+            sfx.note(at, 990, 1320, 0.3, 0.05, 'sine');
+        }
+    }
+
+    /*
+     * The gift of a generation taken. Written down at the first press -- into
+     * the journal, with the day it was taken on, which keeps that day -- so a
      * page closed in the middle of what follows has lost nothing.
      *
      * It bursts where it stood, into bits of the app's colours, and what it
      * held comes out of it to the middle of the screen: the spark of a
-     * generation or the snowflake of a freeze, and +1. A press anywhere then
-     * and that shrinks away to where it is kept -- the New set button, where
-     * generations are spent, or the freezes in the header -- which gives a
-     * little jump to take it. Over the whole page and inside the body's zoom,
-     * as the window of words is -- see openPick.
+     * generation and +1. A press anywhere then and that shrinks away to the
+     * New set button, where generations are spent, which gives a little jump
+     * to take it. Over the whole page and inside the body's zoom, as the window
+     * of words is -- see openPick. Until 1 January 2027 a gift could be a
+     * freeze too, which went to the freezes in the header.
      */
     async function collectGift(gift) {
         if (gift.dataset.taken || document.querySelector('.cal-prize-veil')) return;
 
         gift.dataset.taken = '1';
 
-        const freeze = gift.dataset.kind === 'freeze';
         const day = Number(gift.dataset.day);
-        await (freeze ? store.takeFreeze(day) : store.takeGift(day));
+        await store.takeGift(day);
 
         const c = COLOURS[drawn.look.dark ? 'dark' : 'light'];
         const scale = appScale();
@@ -1050,31 +1357,17 @@ function calendar() {
         document.body.append(veil);
         veil.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, {}], { duration: 350 });
 
-        const colours = freeze ? [ICE, '#ffffff', '#c8ecff', ACCENT, FACE.gold] : [FACE.gold, ACCENT, FACE.done, '#ffffff', '#b79cf0'];
-
-        for (let i = 0; i < 18; i++) {
-            const bit = document.createElement('span');
-            const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.35;
-            const reach = 30 + Math.random() * 40;
-            const size = 4 + Math.random() * 4;
-
-            bit.style.cssText = `position: absolute; left: ${x - size / 2}px; top: ${y - size / 2}px; width: ${size}px; height: ${size}px; border-radius: ${i % 3 ? '50%' : '1.5px'}; background: ${colours[i % colours.length]}; pointer-events: none;`;
-            veil.append(bit);
-            bit.animate([
-                { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
-                { transform: `translate(${Math.cos(angle) * reach}px, ${Math.sin(angle) * reach}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }
-            ], { duration: 650 + Math.random() * 250, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' });
-        }
+        bitsAt(veil, x, y, [FACE.gold, ACCENT, FACE.done, '#ffffff', '#b79cf0']);
 
         gift.style.animation = 'none';
         gift.animate([{ scale: 1, opacity: 1 }, { scale: 1.9, opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
 
-        const tone = freeze ? ICE : FACE.gold;
+        const tone = FACE.gold;
         const prize = document.createElement('button');
         prize.type = 'button';
         prize.className = 'cal-prize';
-        prize.setAttribute('aria-label', tr(freeze ? 'calGiftFreeze' : 'calGift'));
-        prize.innerHTML = `${freeze ? freezeSvg(34) : SPARK(34, FACE.gold)}<span>+1</span>`;
+        prize.setAttribute('aria-label', tr('calGift'));
+        prize.innerHTML = `${SPARK(34, FACE.gold)}<span>+1</span>`;
         prize.style.cssText = `position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px 12px 16px; border: 2px solid ${tone}; border-radius: 99px; background: ${c.pop}; color: ${drawn.look.heading}; font-family: inherit; font-size: 30px; font-weight: 900; line-height: 1; cursor: pointer; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);`;
         veil.append(prize);
 
@@ -1095,8 +1388,8 @@ function calendar() {
 
             prize.style.animation = 'none';
 
-            // Where it is kept: the freezes in the header (the gear where there is none yet), or the New set button
-            const button = freeze ? (document.querySelector('.dict-freezes') || document.querySelector('#settings-btn')) : document.querySelector('#add-set-btn');
+            // Where it is kept: the New set button
+            const button = document.querySelector('#add-set-btn');
             const at = prize.getBoundingClientRect();
 
             veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 450, fill: 'forwards' });
@@ -1104,16 +1397,17 @@ function calendar() {
             if (button && button.getBoundingClientRect().width) {
                 const end = button.getBoundingClientRect();
 
-                await prize.animate([{ transform: 'none', opacity: 1 }, {
+                prize.animate([{ transform: 'none', opacity: 1 }, {
                     transform: `translate(${(end.left + end.width / 2 - at.left - at.width / 2) / scale}px, ${(end.top + end.height / 2 - at.top - at.height / 2) / scale}px) scale(0.12)`,
                     opacity: 0.7
-                }], { duration: 560, easing: 'cubic-bezier(0.55, 0, 0.35, 1)', fill: 'forwards' }).finished;
+                }], { duration: 560, easing: 'cubic-bezier(0.55, 0, 0.35, 1)', fill: 'forwards' });
 
+                // By a timer rather than the animation's end, which a page out of sight never reaches
+                await wait(560);
                 veil.remove();
                 changed();
 
-                const landed = freeze ? document.querySelector('.dict-freezes') || button : button;
-                if (landed && landed.isConnected) landed.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+                if (button.isConnected) button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
             } else {
                 veil.remove();
                 changed();
@@ -1257,16 +1551,23 @@ function calendar() {
     }
 
     /*
-     * The calendar given (the mockup's option 9.3). The card in the ring opens
-     * into a plate over the page: a line, the calendar, empty but for today,
-     * and a line under it, in a gold frame. A press anywhere, and it is taken
-     * -- into the journal, at once -- and the calendar flies down into the card,
-     * which is drawn again with the calendar in it; the plate and its words fade
-     * where they hang. Over the page and inside the body's zoom, as the other
-     * windows of this card are.
+     * The calendar given (the mockup's option 9.3), once the first round of the
+     * ring is full. The card in the ring opens into a plate over the page: a
+     * line, the calendar, empty but for today, and a line under it, in a gold
+     * frame. A press anywhere, and it is taken -- into the journal, at once --
+     * and the calendar flies down into the card, which is drawn again with the
+     * calendar in it, the ring and the words beside it going from where they
+     * stood to where they stand now; the plate and its words fade where they
+     * hang. Landed, the dots on the way to the next gift come in. Over the page
+     * and inside the body's zoom, as the other windows of this card are. (For a
+     * day, 1 January 2027, the calendar was a sign to be found among the words
+     * and came out of it; the owner had it back in the ring that evening.)
      */
+    const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
     function openReveal(from) {
         if (document.querySelector('.cal-reveal-veil') || !drawn) return;
+        handing = true;
 
         sfx.achieve();
 
@@ -1303,14 +1604,14 @@ function calendar() {
         const days = cal.querySelector('.cal-scroll');
         if (days) mountDays(days, cal);
 
-        // Out of the card: the plate from where the card is, small and not there yet, to the middle of the screen
-        const start = from.getBoundingClientRect();
+        // Out of the card in the ring: the plate from where it is, small and not there yet, to the middle of the screen
+        const first = from.getBoundingClientRect();
         const end = plate.getBoundingClientRect();
 
         if (MOTION) {
             veil.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, {}], { duration: 320 });
             plate.animate([
-                { transform: `translate(${(start.left + start.width / 2 - end.left - end.width / 2) / scale}px, ${(start.top + start.height / 2 - end.top - end.height / 2) / scale}px) scale(${Math.max(0.1, start.width / end.width)})`, opacity: 0 },
+                { transform: `translate(${(first.left + first.width / 2 - end.left - end.width / 2) / scale}px, ${(first.top + first.height / 2 - end.top - end.height / 2) / scale}px) scale(${Math.max(0.1, first.width / end.width)})`, opacity: 0 },
                 { opacity: 1, offset: 0.25 },
                 { transform: 'none', opacity: 1 }
             ], { duration: 560, easing: 'cubic-bezier(0.3, 1.2, 0.5, 1)' });
@@ -1335,17 +1636,18 @@ function calendar() {
             changed();
 
             // The card's calendar takes the place of the one in the air, which goes to it shrinking; the rest of the
-            // card -- the ring, the heading, the counts -- comes from where it stood
-            const cardCal = document.querySelector('.onb-card [data-flip="cal"]');
+            // card -- the ring, the words beside it, the counts -- comes from where it stood
+            const card = document.querySelector('.onb-card');
+            const cardCal = card && card.querySelector('[data-flip="cal"]');
             const duration = MOTION ? 620 : 0;
             const easing = 'cubic-bezier(0.3, 1.1, 0.4, 1)';
 
-            document.querySelectorAll('.onb-card [data-flip]').forEach(el => {
+            if (card && duration) card.querySelectorAll('[data-flip]').forEach(el => {
                 if (el.dataset.flip === 'cal') return;
 
                 const old = was[el.dataset.flip];
                 const now = el.getBoundingClientRect();
-                if (!old || !now.width || !now.height || !duration) return;
+                if (!old || !now.width || !now.height) return;
 
                 el.style.transformOrigin = '0 0';
                 el.animate([
@@ -1358,15 +1660,20 @@ function calendar() {
                 const target = cardCal.getBoundingClientRect();
                 cardCal.style.visibility = 'hidden';
                 frame.style.transformOrigin = '0 0';
-                await frame.animate([
+                frame.animate([
                     { transform: 'none', opacity: 1 },
                     { transform: `translate(${(target.left - air.left) / scale}px, ${(target.top - air.top) / scale}px) scale(${target.width / air.width}, ${target.height / air.height})`, opacity: 0.6 }
-                ], { duration, easing, fill: 'forwards' }).finished;
+                ], { duration, easing, fill: 'forwards' });
+
+                // By a timer rather than the animation's end, which a page out of sight never reaches
+                await wait(duration);
                 cardCal.style.visibility = '';
                 cardCal.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 200 });
             }
 
             veil.remove();
+            handing = false;
+            if (card) growPath(card);
         };
 
         const onKey = (event) => {
@@ -1378,52 +1685,127 @@ function calendar() {
     }
 
     /*
+     * The dots on the way to the gift come in one after another, and the gift
+     * after them, a soft note each: once a page's life for each gift, the first
+     * time the calendar shows it (the owner, 1 January 2027: at every load).
+     */
+    const PATH_STEP = 130;
+
+    function growPath(root) {
+        const s = drawn && drawn.s;
+        if (!s || !s.gift || handing) return;
+
+        const key = `${s.gift.kind}:${s.gift.day}:${s.gift.set ? s.gift.set.id : ''}:${s.gift.game || ''}`;
+        if (grown.has(key)) return;
+        grown.add(key);
+        if (!MOTION) return;
+
+        const dots = [...root.querySelectorAll('.cal-path-dot')];
+        const gift = root.querySelector('.cal-gift-soon > span, .cal-gift');
+
+        dots.forEach((dot, i) => {
+            dot.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.6)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 360, delay: 250 + i * PATH_STEP, easing: 'ease-out', fill: 'backwards' });
+            sfx.bubble(4 + i * 2, 250 + i * PATH_STEP, true);
+        });
+        if (gift) {
+            gift.animate([{ scale: 0.3, opacity: 0 }, { scale: 1.3, opacity: 1, offset: 0.7 }, { scale: 1, opacity: 1 }], { duration: 650, delay: 250 + dots.length * PATH_STEP, easing: 'ease-out', fill: 'backwards' });
+            sfx.note(250 + dots.length * PATH_STEP, 990, 1320, 0.3, 0.05, 'sine');
+        }
+    }
+
+    /*
      * The answers that came since the ring was last drawn, drawn in one by one:
      * each new segment fades in after the one before it, a layer that has just
      * begun comes in from a little outside, and a round that has closed puts
      * out its dot. The first draw of a page has nothing new: the ring stands as
-     * it is.
+     * it is. `since`, where given, is the count to draw in from -- nought for the
+     * ring just given, which gathers the whole day, in three seconds at most.
      */
-    function growRing(root) {
+    /*
+     * Dots filled in one after another over their empty look (the owner, 1
+     * January 2027: they came out of nothing, over bare places in the ring).
+     * Each is drawn grey first -- a grey dot, as the card to repeat it stood
+     * for, or a grey ring where it is an answer before its time, as the empty
+     * place it took -- and takes its colour at its turn, swelling a little. By
+     * timers, which a page out of sight still keeps.
+     */
+    function fillIn(dots, step, from) {
+        const grey = drawn.c.unlit;
+
+        dots.forEach((dot, i) => {
+            const side = dot.getAttribute('fill') === 'none' ? 'stroke' : 'fill';
+            const colour = dot.getAttribute(side);
+            dot.setAttribute(side, grey);
+
+            setTimeout(() => {
+                if (!dot.isConnected) return;
+                dot.setAttribute(side, colour);
+                dot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+            }, from + i * step);
+        });
+    }
+
+    function growRing(root, since) {
         const count = drawn.s.answers(drawn.s.today).length;
         const key = `${drawn.s.today}`;
-        const was = ringShown && ringShown.key === key ? ringShown.count : count;
-
-        ringShown = { key, count };
-
-        if (!MOTION || was >= count) return;
-
         const box = root.querySelector('[data-flip="ring"]');
-        if (!box) return;
+        const layers = box ? [...box.querySelectorAll('.ring-layer')] : [];
+        const before = ringShown && ringShown.key === key ? ringShown : null;
+        const was = since !== undefined ? since : before ? before.count : ringShown ? count : count - lastGameOf(drawn.s.answers(drawn.s.today));
+        const wasLayers = since !== undefined ? 1 : before ? before.layers : layers.length;
 
-        const fresh = [...box.querySelectorAll('path[data-at]')].filter(p => +p.dataset.at >= was).sort((a, b) => a.dataset.at - b.dataset.at);
-        fresh.forEach((path, i) => path.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 120 + i * 70, easing: 'ease-out', fill: 'backwards' }));
+        ringShown = { key, count, layers: layers.length };
 
-        box.querySelectorAll('.ring-layer').forEach(layer => {
-            const from = +layer.dataset.from;
-            if (from > 0 && from >= was) layer.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards', delay: 80 });
+        if (!MOTION || !box) return;
+
+        // A layer that was not there, of answers or of cards to repeat, comes in round the rest
+        layers.forEach((layer, k) => {
+            if (k > 0 && k >= wasLayers) layer.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards', delay: 80 });
         });
+
+        if (was >= count) return;
+
+        const fresh = [...box.querySelectorAll('.ring-bead[data-at]')].filter(p => +p.dataset.at >= was).sort((a, b) => a.dataset.at - b.dataset.at);
+        const step = Math.min(70, 2800 / Math.max(1, fresh.length));
+        fillIn(fresh, step, 120);
+
+        // The number beside it counts up with the dots, the word after it in the form for each number
+        const number = root.querySelector('.cal-so-far [data-count]');
+        if (number) {
+            const show = (n) => {
+                const [before, figure, after] = (tr('ringDone', { n }) + '**').split('*');
+                const ahead = number.previousSibling;
+                const behind = number.nextSibling;
+                number.textContent = figure;
+                if (ahead && ahead.nodeType === Node.TEXT_NODE) ahead.textContent = before;
+                else if (before) number.before(before);
+                if (behind && behind.nodeType === Node.TEXT_NODE) behind.textContent = after;
+                else if (after) number.after(after);
+            };
+            show(Math.max(was, 1));
+            fresh.forEach((_, i) => setTimeout(() => { if (number.isConnected) show(was + i + 1); }, 120 + i * step));
+        }
 
         box.querySelectorAll('.ring-medal').forEach(dot => {
             if (+dot.dataset.at < was) return;
             dot.style.transformBox = 'fill-box';
             dot.style.transformOrigin = 'center';
-            dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 520, delay: 200 + fresh.length * 70, easing: 'ease-out', fill: 'backwards' });
+            dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 520, delay: 200 + fresh.length * step, easing: 'ease-out', fill: 'backwards' });
         });
     }
 
-    // A wave along the newest round: what is still to fill is all of it (a press before there is anything to take)
+    // A wave along the newest round, the outer layer only (the mockup, 31 December 2026): its dots swell and brighten one
+    // after another, from the top round to the right
     function waveRing(box) {
         const layers = box.querySelectorAll('.ring-layer');
-        const parts = layers.length ? [...layers[layers.length - 1].querySelectorAll('path')] : [];
+        const parts = layers.length ? [...layers[layers.length - 1].querySelectorAll('.ring-bead')] : [];
         const STEP = 35;
 
         parts.forEach((part, i) => {
-            const width = Number(part.getAttribute('stroke-width'));
             part.animate([
-                { strokeWidth: width, filter: 'brightness(1)' },
-                { strokeWidth: width * 1.4, filter: 'brightness(1.4)', offset: 0.4 },
-                { strokeWidth: width, filter: 'brightness(1)' }
+                { transform: 'scale(1)', filter: 'brightness(1)' },
+                { transform: 'scale(1.45)', filter: 'brightness(1.4)', offset: 0.4 },
+                { transform: 'scale(1)', filter: 'brightness(1)' }
             ], { duration: 340, delay: i * STEP, easing: 'ease-out' });
         });
 
@@ -1439,6 +1821,11 @@ function calendar() {
         if (!svg || !dots.length) return;
 
         sfx.haze();
+
+        // The part of the band in their colour shows at the ring's edge while they circle, and is gone as they come home (the
+        // mockup, 1 January 2027)
+        const sector = svg.querySelector(`.ring-sector[data-medal="${medal}"]`);
+        if (sector) sector.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: MOTION ? 900 : 1, easing: 'ease-in-out' });
 
         const reach = 4;
         const smooth = (v) => v * v * v * (v * (v * 6 - 15) + 10);
@@ -1522,6 +1909,19 @@ function calendar() {
             });
         }
 
+        // The counters pressed: what the dots mean, for a moment
+        const plate = root.querySelector('.cal-tally');
+        if (plate) {
+            let hiding = 0;
+            plate.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const hint = plate.querySelector('.cal-tally-hint');
+                hint.hidden = !hint.hidden;
+                clearTimeout(hiding);
+                if (!hint.hidden) hiding = setTimeout(() => { hint.hidden = true; }, 3200);
+            });
+        }
+
         root.addEventListener('click', (event) => {
             const word = event.target.closest('.cal-reward-word');
             if (!word || !ring) return;
@@ -1530,17 +1930,91 @@ function calendar() {
             circleMedals(ring, word.dataset.medal);
         });
 
-        growRing(root);
+        fitWords(root);
+
+        if (!handing) {
+            if (drawn.past) fillRing(root);
+            else growRing(root);
+            growPath(root);
+        }
+    }
+
+    // The ring of a day gone by filled in as it is shown: its answers one after another, quickly, and its rewards after
+    // them. What today's ring showed last (ringShown) is not touched
+    function fillRing(root) {
+        const box = root.querySelector('[data-flip="ring"]');
+        if (!MOTION || !box) return;
+
+        const dots = [...box.querySelectorAll('.ring-bead[data-at]')].sort((a, b) => a.dataset.at - b.dataset.at);
+        const step = Math.min(40, 1200 / Math.max(1, dots.length));
+        fillIn(dots, step, 60);
+        box.querySelectorAll('.ring-medal').forEach(dot => dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, delay: 120 + dots.length * step, easing: 'ease-out', fill: 'backwards' }));
+    }
+
+    // The words beside the ring in the room they have: a line too long for it -- a number of three figures, a long word
+    // of another language -- takes a smaller letter until it fits, down to 11 (the owner, 1 January 2027: the word of
+    // the answers stood out over the edge of the app)
+    function fitWords(root) {
+        root.querySelectorAll('.cal-so-far > span').forEach(line => {
+            let size = parseFloat(line.style.fontSize);
+            while (line.scrollWidth > line.clientWidth + 0.5 && size > 11) {
+                size -= 0.5;
+                line.style.fontSize = `${size}px`;
+            }
+        });
+    }
+
+    /*
+     * The ring keeps up with the day while the page is open (the owner, 1
+     * January 2027): a word whose time comes adds its grey dot. The catalog
+     * asks at every tick of its bubbles (refreshBubbles), and the card of the
+     * day is drawn again in its place when the dots have changed, and only
+     * then -- into a new element rather than the old one filled again, so
+     * that what mount hung on the old one goes with it. Not while a window
+     * of this card is open.
+     */
+    function keepUp() {
+        if (!drawn || !drawn.look || !drawn.s || handing || document.querySelector('.cal-reveal-veil, .cal-pick-veil')) return;
+
+        const body = document.querySelector('.onb-card .onb-body');
+        if (!body || !body.querySelector('[data-flip="ring"]')) return;
+
+        const s = read();
+        const then = drawn.s;
+        if (s.today === then.today && s.toRepeat === then.toRepeat && s.answers(s.today).length === then.answers(then.today).length) return;
+
+        redrawCard();
+    }
+
+    // The card of the day drawn again where it stands -- into a new element rather than the old one filled again, so
+    // that what mount hung on the old one goes with it
+    function redrawCard() {
+        const body = document.querySelector('.onb-card .onb-body');
+        if (!drawn || !drawn.look || !body || !body.querySelector('[data-flip="ring"]')) return;
+
+        const fresh = body.cloneNode(false);
+        fresh.innerHTML = html(drawn.look);
+        body.replaceWith(fresh);
+        mount(fresh);
     }
 
     calendar.read = read;
     calendar.takeWord = takeWord;
+    calendar.keepUp = keepUp;
 
-    // Something to take today, which opens the strip on this card -- see onboarding.js: a gift of the calendar, or
-    // the calendar itself, once a round is full
+    // Back from a game a little while ago with answers of today: the strip opens on this card, for the ring to draw
+    // them in -- see onboarding.js and growRing
+    calendar.justPlayed = () => {
+        const s = read();
+        return lastGameOf(s.answers(s.today)) > 0;
+    };
+
+    // Something to take today, which opens the strip on this card -- see onboarding.js: the calendar itself, once a
+    // round is full, and after it a gift of the calendar whose day has come. (A game's gift may come due before the
+    // calendar is taken, a set's first game found and its ring not closed yet: it waits, unseen, for the calendar.)
     calendar.giftReady = () => {
         const s = read();
-        return !!s.ready || (s.firstRing && s.calendarAt === null);
+        return s.calendarAt === null ? s.firstRing : s.ready;
     };
     calendar.gensLeft = gensLeft;
     calendar.freezes = () => read().freezes;

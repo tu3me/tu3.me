@@ -2859,6 +2859,26 @@ function calendar() {
             });
         }
 
+        // With the dots goes the piece of the edging that is theirs (the owner, 1 January 2027): the sixth of the way round where a reward
+        // of that colour stands, so that it is seen what the colour of a dot has to do with its place on the ring. It fades in and is gone again
+        // just as the dots come to rest
+        const showSector = (svg, colour) => {
+            const i = MEDALS.findIndex((name) => AWARD[name] === colour);
+            if (i < 0) return;
+            svg.querySelectorAll('.ring-sector').forEach((old) => old.remove());
+            // (just outside the dot that stands farthest from the middle)
+            const outer = Math.max(0, ...[...svg.querySelectorAll('.ring-bead, .ring-medal')].map((dot) => Math.hypot(dot.cx.baseVal.value - 25, dot.cy.baseVal.value - 20) + dot.r.baseVal.value));
+            const thick = 2;
+            const radius = (outer || ROUND + 3) + 1 + thick / 2;
+            const at = (turn) => `${25 + radius * Math.sin(turn * 2 * Math.PI)} ${20 - radius * Math.cos(turn * 2 * Math.PI)}`;
+            const arc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const shape = { class: 'ring-sector', d: `M ${at(i / MEDALS.length)} A ${radius} ${radius} 0 0 1 ${at((i + 1) / MEDALS.length)}`, fill: 'none', stroke: colour, 'stroke-width': thick, 'stroke-linecap': 'round', opacity: 0 };
+            Object.entries(shape).forEach(([key, value]) => arc.setAttribute(key, value));
+            svg.append(arc);
+            arc.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.65 }, { opacity: 0 }], { duration: 900, easing: 'linear', fill: 'forwards' })
+                .finished.finally(() => arc.remove());
+        };
+
         // 12.5.3-5: a press on the word of the reward sends the dots of its colour each round a small circle about its own place and back.
         // (A short pulse in place was too little to see; wide wanderings about the whole ring were more than was wanted)
         if (card) card.addEventListener('click', (event) => {
@@ -2875,6 +2895,7 @@ function calendar() {
             if (!dots.length) return;
             // (one sound for the whole flight and nothing else, at the press or on the way home: the achievement sound 10.15 of the options)
             if (window.__playAchieve) window.__playAchieve(14);
+            showSector(svg, word.dataset.colour);
 
             // Over the question card in the middle while they are about, not behind it; presses still go to the card
             svg.style.zIndex = '3';

@@ -837,6 +837,10 @@ body {
  */
 .ring-band { opacity: 0; transition: opacity 0.12s; pointer-events: none; }
 .ring-band.is-on { opacity: 1; }
+/* A part of the band on its own, seen while the rewards of its colour circle (circleMedals); and the dots of the ring,
+   which swell about their own middles */
+.ring-sector { opacity: 0; pointer-events: none; }
+.ring-bead, .ring-medal { transform-box: fill-box; transform-origin: center; }
 
 /* Over the page's header (.dict-header, z-index 6), while the band, the wave or the circling dots are seen -- see mount in calendar.js */
 .cal-ring.is-up { z-index: 7; }
@@ -850,10 +854,32 @@ body {
 /*
  * The hunt for a set's hidden games (hunt.js). The sign looks out of a little
  * window just outside an edge of its card, which cuts off whatever of it is
- * still behind the card. In the bar, once the dot it stands on is lit, it beats
- * like a heart, two beats and a rest, and is pressed.
+ * still behind the card.
  */
 .hunt-peek { position: absolute; overflow: hidden; pointer-events: none; display: grid; place-items: center; }
+
+/* The sign that can run no more (the catalog's mockup, 18): it stands panting hard, takes a step, totters and keels over
+   backwards, and does not get up. It turns about its feet (50% 90%), so lying down its middle is 40% to the side of them:
+   the step is that long, and it comes to lie in the very middle of the place the card will cover (the owner, 29 December
+   2026) */
+.hunt-sit > span { transform-origin: 50% 90%; }
+.hunt-sit > .is-falling { animation: sign-end 2.6s -0.15s both; }
+.hunt-sit > .is-down { transform: translate(40%, -40%) rotate(-90deg); }
+@keyframes sign-end {
+    0% { transform: scale(1, 1); }
+    8% { transform: scale(1.22, 0.74); }
+    18% { transform: scale(0.9, 1.2); }
+    28% { transform: scale(1.22, 0.74); }
+    38% { transform: scale(0.9, 1.2); }
+    48% { transform: scale(1.22, 0.74); }
+    56% { transform: scale(1, 1); animation-timing-function: ease-out; }
+    64% { transform: translate(20%, -22%) rotate(10deg); animation-timing-function: ease-in; }
+    71% { transform: translate(40%, 0) rotate(0); animation-timing-function: ease-in-out; }
+    77% { transform: translate(40%, 0) rotate(14deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6); }
+    91% { transform: translate(40%, -40%) rotate(-92deg); animation-timing-function: ease-out; }
+    95% { transform: translate(40%, -56%) rotate(-80deg); animation-timing-function: ease-in; }
+    100% { transform: translate(40%, -40%) rotate(-90deg); }
+}
 
 /* The chase (hunt.js): the dashed line round a word whose timer runs, under the plate of the timer; and a card turned
    over with the sign on its face, the word and the timer hidden under it */
@@ -864,14 +890,6 @@ body {
 /* The line box set the word's lower-case letters below the middle of its bubble (the owner, 28 December 2026): lifted
    back to it, as in the catalog's mockup */
 .set-words-bubbles .bubble-word-text { position: relative; top: -1.7px; }
-.hunt-bar-sign.sign-reached { transform-origin: 50% 50%; animation: sign-heartbeat 1.3s ease-in-out infinite; cursor: pointer; }
-@keyframes sign-heartbeat {
-    0% { transform: scale(1.25); }
-    14% { transform: scale(2.1); }
-    28% { transform: scale(1.25); }
-    42% { transform: scale(1.9); }
-    70%, 100% { transform: scale(1.25); }
-}
 
 /* The +1 a gift held, waiting in the middle of the screen to be pressed -- see collectGift in calendar.js. */
 @keyframes cal-prize-breathe {

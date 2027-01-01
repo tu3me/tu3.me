@@ -26,11 +26,9 @@
  * Paths are relative to the app root, so they work from any page. The .html
  * suffix is not written anywhere: nav adds it where it is required.
  */
+// In the order a set opens them, which is the order of the row (the owner, 1 January 2027): Quiz, Wordcraft,
+// Flashcards, Snake, Word search -- see hunt.js. Flashcards stood first until then.
 const GAMES = [
-    {
-        id: 'flashcards',
-        pitch: 'Classic spaced-repetition cards for fast, effortless active recall.'
-    },
     {
         id: 'quiz',
         pitch: 'Adaptive multiple-choice drills that get harder as your vocabulary grows.'
@@ -38,6 +36,10 @@ const GAMES = [
     {
         id: 'wordcraft',
         pitch: 'Break words into fragments and piece them back together — getting harder with every level.'
+    },
+    {
+        id: 'flashcards',
+        pitch: 'Classic spaced-repetition cards for fast, effortless active recall.'
     },
     {
         id: 'snake',

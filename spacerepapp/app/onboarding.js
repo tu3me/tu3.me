@@ -123,6 +123,12 @@ function onboarding() {
      * passed: a reader who has paged further is not taken back, and one who
      * has paged back to read again is not taken away until the next mark.
      *
+     * A card of the catalog's words opened counts as an answer does (1 January
+     * 2027): a card asks nothing since then, and a new player answers nothing
+     * until a game is found. They are counted on the device
+     * (settings.cardsOpened), and a card put back turns the strip there and
+     * then, where it passes a mark (cardOpened).
+     *
      * The mark passed last is written down (settings.onboardingAuto), so that a
      * page opened again does not turn the strip a second time for it. Where
      * nothing is written -- a reader from before -- the marks already passed
@@ -130,10 +136,12 @@ function onboarding() {
      */
     const AUTO_MARKS = [2, 4, 6];
     let autoStep = null;
+    let cardsOpened = 0;
 
     const answersGiven = () => store.allSets().reduce((n, set) => (set.tray || set.traybank ? n
         : n + (set.words || []).reduce((m, w) => m + ((w.repetitions && w.repetitions.length) || 0), 0)), 0);
     const stepFor = (count) => AUTO_MARKS.filter(mark => count >= mark).length;
+    const stepNow = () => stepFor(answersGiven() + cardsOpened);
 
     /*
      * Which way the last arrow went, so the card comes in from that side.
@@ -352,22 +360,24 @@ function onboarding() {
              * The calendar, the piggy bank and the gifts -- see calendar.js
              * (the owner, 9 December 2026; a picture of it from the day
              * before). No large title: it has its own heading inside, beside
-             * the word today earns. Due once something has been answered,
-             * since its days are read off the answers; and wired up after it
-             * is drawn (`mount`), since it scrolls and is pressed.
+             * the word today earns. Due from the start, since the ring is on it
+             * from the first day (1 January 2027; once something had been
+             * answered until then); and wired up after it is drawn (`mount`),
+             * since it scrolls and is pressed.
              *
              * Not a card of the onboarding's funnel -- see remember: it is no
              * help card, and the analytics are a stage of their own.
              */
             id: 'calendar',
             untracked: true,
-            moment: answered,
+            moment: () => true,
             title: null,
             body: () => calendar.html(look),
             // As tall as it is once it holds the calendar and the bank: the strip is that tall from the start
             measure: () => calendar.html(look, false, true),
             mount: (root) => calendar.mount(root),
-            urgent: () => calendar.giftReady()
+            // (on the day of a gift or of the calendar, and back from a game, for the ring to draw in what it added)
+            urgent: () => calendar.giftReady() || calendar.justPlayed()
         }
     ];
 
@@ -685,6 +695,7 @@ function onboarding() {
         if (!ghost || !nav) {
             if (ghost) ghost.remove();
             paint(strip, cards);
+            hint(strip, cards);
             return;
         }
 
@@ -699,6 +710,66 @@ function onboarding() {
         ghost.style.cssText = 'position: relative;';
         nav.outerHTML = navHtml(cards);
         wire(strip, cards);
+        hint(strip, cards);
+    }
+
+    /*
+     * To show that the strip goes sideways (the catalog's mockup, the owner,
+     * 30 December 2026): a moment after a card comes to stand it drives a
+     * quarter of the way left, the next one peeking in from the right, holds
+     * there a moment, and both go back. Each of the cards before the summary
+     * of the day, once a load (the owner, 1 January 2027: the first one only
+     * until then) -- as the strip opens on it, or turns to it by itself as the
+     * player goes (see AUTO_MARKS). Not the summary, which has nothing after
+     * it; and none once the strip has been touched, by a finger, an arrow, a
+     * key or a wheel: whoever has turned it knows it turns.
+     */
+    let touched = false;
+    const hinted = new Set();
+    let hintWaits = 0;
+
+    function hint(strip, cards) {
+        const card = cards[place];
+        if (touched || !card || card.id === 'calendar' || place >= cards.length - 1 || hinted.has(card.id)) return;
+
+        const spare = () => { touched = true; };
+        ['pointerdown', 'wheel', 'keydown'].forEach(type => strip.addEventListener(type, spare, { once: true, passive: true }));
+
+        clearTimeout(hintWaits);
+        hintWaits = setTimeout(() => {
+            if (touched || sliding || cards[place] !== card || hinted.has(card.id) || !strip.isConnected) return;
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            const standing = strip.querySelector('.onb-card');
+            const next = neighbour(strip, cards[place + 1]);
+            const width = strip.offsetWidth;
+            const reach = width * 0.24;
+
+            // The next card stands off to the side from the first moment to the last, and not only while it moves: it
+            // is drawn over the first one, and in the moment between the end of the move and its going it flashed
+            // there (the owner, 1 January 2027)
+            next.style.transform = `translateX(${width}px)`;
+
+            hinted.add(card.id);
+            sliding = true;
+            strip.style.overflowX = 'clip';
+
+            const moving = [[standing, 0], [next, width]];
+            moving.forEach(([el, base]) => el.animate([
+                { transform: `translateX(${base}px)`, easing: 'ease-in-out' },
+                { transform: `translateX(${base - reach}px)`, offset: 0.42 },
+                { transform: `translateX(${base - reach}px)`, offset: 0.56, easing: 'ease-in-out' },
+                { transform: `translateX(${base}px)` }
+            ], { duration: 1200, fill: 'forwards' }));
+
+            // By a timer rather than the animation's end, which a page out of sight never reaches
+            setTimeout(() => {
+                next.remove();
+                standing.getAnimations().forEach(run => run.cancel());
+                strip.style.overflowX = '';
+                sliding = false;
+            }, 1220);
+        }, 1200);
     }
 
     // One card on, or one back, and nothing past either end.
@@ -945,7 +1016,8 @@ function onboarding() {
         live = cards.length > 0;
 
         // A card that has to be seen today comes first: the calendar on the
-        // day of a gift, which is taken by opening the app -- see calendar.js.
+        // day of a gift, which is taken by opening the app, and back from a
+        // game, whose answers its ring draws in -- see calendar.js.
         const urgent = cards.findIndex(card => card.urgent && card.urgent());
 
         place = urgent >= 0 ? urgent
@@ -981,6 +1053,7 @@ function onboarding() {
     onboarding.setSaved = (settings) => {
         at = (settings && settings.onboardingAt) || null;
         autoStep = settings && Number.isInteger(settings.onboardingAuto) ? settings.onboardingAuto : null;
+        cardsOpened = settings && Number.isInteger(settings.cardsOpened) ? settings.cardsOpened : 0;
 
         read.clear();
         ((settings && settings.onboardingRead) || []).forEach(id => read.add(id));
@@ -1017,7 +1090,7 @@ function onboarding() {
         if (!live || cards.length === 0) return null;
 
         // A mark of the answers passed since the last one turns the strip on to its card, if it stands short of it
-        const step = stepFor(answersGiven());
+        const step = stepNow();
         if (autoStep === null) autoStep = step;
         if (step > autoStep) {
             autoStep = step;
@@ -1036,8 +1109,25 @@ function onboarding() {
 
         paint(strip, cards);
         swipeable(strip, cards);
+        hint(strip, cards);
 
         return strip;
+    };
+
+    // A card of the catalog's words put back (see openWordCard): counted, and the strip on the screen slides on to the
+    // card of a mark it passes, as the arrows turn it -- the catalog is not drawn again for it
+    onboarding.cardOpened = () => {
+        cardsOpened++;
+        save('cardsOpened', cardsOpened);
+
+        const step = stepNow();
+        if (autoStep === null || step <= autoStep) return;
+
+        autoStep = step;
+        save('onboardingAuto', step);
+
+        const strip = document.querySelector('.onb-strip');
+        if (strip && live && step > place) go(strip, here(), step - place);
     };
 }
 onboarding();

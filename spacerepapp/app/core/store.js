@@ -399,8 +399,11 @@ function store() {
      * many runs there have been, which were played to the end -- count the
      * distinct words carrying one mark and hold that against the size written in
      * it -- and how long a run took, from the first of its answers to the last.
-     * Nothing reads them yet. They are recorded because they are cheap to
-     * record now and impossible to recover later.
+     * Nothing reads them one by one yet. They are recorded because they are
+     * cheap to record now and impossible to recover later. The mark whole is
+     * read as the name of a run: the card of the day finds the answers of the
+     * last one by it, to draw in what the last game added (calendar.js,
+     * 1 January 2027).
      *
      * Distinct words, not records: it is one answer per word per run, but that
      * is three guards in three games rather than something the shape forbids.
