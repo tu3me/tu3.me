@@ -832,9 +832,12 @@ body {
 .ring-band { opacity: 0; transition: opacity 0.12s; pointer-events: none; }
 .ring-band.is-on { opacity: 1; }
 /* A part of the band on its own, seen while the rewards of its colour circle (circleMedals); and the dots of the ring,
-   which swell about their own middles */
+   which swell about their own middles. A reward's triangle swells and turns about its middle, not that of the box
+   round it (the middle of a triangle is nearer its side than its corner): the ring's own measure, and the point its
+   markup names -- see ringSvg in calendar.js */
 .ring-sector { opacity: 0; pointer-events: none; }
-.ring-bead, .ring-medal { transform-box: fill-box; transform-origin: center; }
+.ring-bead { transform-box: fill-box; transform-origin: center; }
+.ring-medal { transform-box: view-box; }
 
 /* Over the page's header (.dict-header, z-index 6), while the band, the wave or the circling dots are seen -- see mount in calendar.js */
 .cal-ring.is-up { z-index: 7; }

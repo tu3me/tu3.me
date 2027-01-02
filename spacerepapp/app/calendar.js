@@ -646,13 +646,35 @@ function calendar() {
     const DOTS_AT = 25;
 
     // The ring drawn in one measure, the pitch -- from a dot to the next along its layer, and from a layer to the next
-    // (see ringSvg): a dot's radius is DOT_SHARE of it, and a reward's dot MEDAL_SIZE dots (the one that names the day;
-    // the others half that). The card's half-diagonal, CARD_SHARE of it, stops as far short of the first layer's dots
+    // (see ringSvg): a dot's radius is DOT_SHARE of it, and the reward's MEDAL_SIZE dots, with a little more round it
+    // (see the gap there). The card's half-diagonal, CARD_SHARE of it, stops as far short of the first layer's dots
     // as a layer's dots stand from the next layer's -- a pitch less two dots' radii (the owner, 2 January 2027: it was
     // 0.7, and there was room to spare round it)
     const DOT_SHARE = 1 / 2.8;
     const CARD_SHARE = RING / (2 * Math.PI) - DOT_SHARE - (1 - 2 * DOT_SHARE);
-    const MEDAL_SIZE = 1.05;
+    const MEDAL_SIZE = 1.26;
+
+    /*
+     * A reward is a triangle with a corner to the middle of the ring, its
+     * corners rounded, in a white ring as the dot was (the owner, 2 January
+     * 2027: until then a dot of its colour in a white ring; the triangle went
+     * without the ring first, its shape thought enough to tell it from the
+     * dots, and it stood out too little among them). From its middle to a
+     * corner, in shares of the radius the dot had, and how much of a side the
+     * rounding of a corner takes at either end: about as much of it to be seen
+     * as of the dot, and the corner to the middle short of the layer inside.
+     */
+    const MEDAL_CORNER = 1.4;
+    const MEDAL_ROUND = 0.16;
+
+    /*
+     * The white ring round the reward: a share of a dot, and never under what
+     * shows white on the screen (the owner, 2 January 2027): in a ring of three
+     * layers a share of a dot was a third of a pixel, and grey more than white,
+     * and 0.9 of the ring's measure, a pixel and a fifth, was too thick.
+     */
+    const MEDAL_RIM = 0.15;
+    const MEDAL_RIM_LEAST = 0.55;
 
     // The card in the middle holding something to take: at least this much of its own size, 25 by 19, to be pressed
     const TAKE_CARD = 1.15;
@@ -670,7 +692,7 @@ function calendar() {
      */
     const MEDAL_PEAK = 1.2;
     const MEDAL_GROW_MOST = 3;
-    const peakOf = (dot) => Math.min(MEDAL_GROW_MOST, Math.max(1, MEDAL_PEAK * DOT_SHARE * DOTS_AT / layerAt(0) / +dot.getAttribute('r')));
+    const peakOf = (dot) => Math.min(MEDAL_GROW_MOST, Math.max(1, MEDAL_PEAK * DOT_SHARE * DOTS_AT / layerAt(0) / +dot.dataset.r));
 
     /*
      * How many dots each round is (the owner, 2 January 2027): as many as go
@@ -727,6 +749,7 @@ function calendar() {
         const radiusOf = (k) => pitch * layerAt(k);
         const hole = pitch * CARD_SHARE;
         const reach = DOTS_AT + bead - R0;
+        const rim = Math.max(MEDAL_RIM * bead, MEDAL_RIM_LEAST);
 
         let body = '';
         const medals = [];
@@ -740,7 +763,6 @@ function calendar() {
             const radius = radiusOf(k);
             const round = 2 * Math.PI * radius;
             const mine = list.slice(layer.from, layer.from + layer.length);
-            // A reward's dot: twice a dot for the one that names the day, a little over a dot for the others
             const across = bead * MEDAL_SIZE;
 
             // The right ones from the top round to the right, the mistakes from the top round to the left; each dot
@@ -761,10 +783,14 @@ function calendar() {
             // time, which is what would fill them (the owner, 1 January 2027), so the grey dots stay the cards there are
             for (let i = 0; i < layer.length; i++) if (!seat[i]) seat[i] = { colour: c.unlit, hollow: true };
 
-            // A full layer's reward, and the room the dots leave it
-            const full = mine.length === layer.length;
-            const best = full && k === lastFull;
-            const gap = full ? { at: greens % layer.length, radius: (best ? across : across / 2) + 0.3 * bead } : null;
+            /*
+             * The reward, and the room the dots leave it: for the layer that
+             * names the day alone, the last one full, its colour being the
+             * day's (the owner, 2 January 2027: until then every full layer had
+             * one, and the one that names the day was larger than the others).
+             */
+            const named = k === lastFull;
+            const gap = named ? { at: greens % layer.length, radius: across + 0.3 * bead } : null;
             const half = gap ? Math.max(gap.radius + r + 0.15 * bead, round / (layer.length + 1)) : 0;
 
             let g = '';
@@ -782,15 +808,36 @@ function calendar() {
             }
             body += `<g class="ring-layer" data-from="${layer.from}">${g}</g>`;
 
-            if (full) {
-                const [x, y] = turnAt(greens / layer.length % 1, radius);
-                medals.push({ x, y, best, r: (best ? 1 : 0.5) * across + 0.15 * bead, medal: medalFor(reds, layer.length), at: layer.from + layer.length - 1 });
+            if (named) {
+                const size = across + 0.15 * bead;
+                // (one too large for its corner to stop short of the layer inside moves out, as far as the layer
+                // outside lets it: the tip of a rounded corner stands back from the corner by 3/4 of its rounding)
+                const room = pitch - 1.15 * bead;
+                const tip = (1 - 0.75 * MEDAL_ROUND) * MEDAL_CORNER * size + rim / 2;
+                const base = MEDAL_CORNER * size / 2 + rim / 2;
+                const out = Math.max(0, Math.min(tip - room, room - base));
+                const [x, y] = turnAt(greens / layer.length % 1, radius + out);
+                medals.push({ x, y, r: size, medal: medalFor(reds, layer.length), at: layer.from + layer.length - 1 });
             }
         });
 
-        // The last reward on top of the rest
-        medals.sort((a, b) => a.best - b.best);
-        const dots = medals.map(d => `<circle class="ring-medal" data-medal="${d.medal}" data-at="${d.at}" cx="${d.x.toFixed(2)}" cy="${d.y.toFixed(2)}" r="${d.r.toFixed(2)}" fill="${MEDAL[d.medal]}" stroke="#fff" stroke-width="${(0.12 * bead).toFixed(2)}" />`).join('');
+        // (its middle kept, for it to swell and turn about: see playRing and circleMedals)
+        const dots = medals.map(d => {
+            const toward = Math.atan2(20 - d.y, 25 - d.x);
+            const corners = [0, 1, 2].map(k => {
+                const a = toward + k * 2 * Math.PI / 3;
+                return [d.x + MEDAL_CORNER * d.r * Math.cos(a), d.y + MEDAL_CORNER * d.r * Math.sin(a)];
+            });
+            const point = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+            const cutFrom = (from, to) => point([from[0] + (to[0] - from[0]) * MEDAL_ROUND, from[1] + (to[1] - from[1]) * MEDAL_ROUND]);
+            // (each corner cut back along both its sides, and a curve round it from one cut to the other)
+            let shape = `M${cutFrom(corners[0], corners[1])}`;
+            for (let k = 1; k <= 3; k++) {
+                const here = corners[k % 3];
+                shape += `L${cutFrom(here, corners[k - 1])}Q${point(here)} ${cutFrom(here, corners[(k + 1) % 3])}`;
+            }
+            return `<path class="ring-medal" data-medal="${d.medal}" data-at="${d.at}" data-x="${d.x.toFixed(2)}" data-y="${d.y.toFixed(2)}" data-r="${d.r.toFixed(2)}" d="${shape}Z" fill="${MEDAL[d.medal]}" stroke="#fff" stroke-width="${rim.toFixed(2)}" style="transform-origin: ${d.x.toFixed(2)}px ${d.y.toFixed(2)}px;" />`;
+        }).join('');
 
         // Round the ring, a band in five parts tells where the green has to meet the red for each reward: from the top
         // round to the right, silver to perfect. Seen while the pointer is over the ring, or for a moment after a press on
@@ -2178,8 +2225,6 @@ function calendar() {
             const medal = medals.find(dot => +dot.dataset.at >= from && +dot.dataset.at < from + length);
             if (!medal) return;
 
-            medal.style.transformBox = 'fill-box';
-            medal.style.transformOrigin = 'center';
             medal.animate([{ transform: 'scale(0)' }, { transform: `scale(${Math.max(1.4, peakOf(medal)).toFixed(3)})`, offset: 0.6 }, { transform: 'scale(1)' }], { duration: 520, delay: t, easing: 'ease-out', fill: 'backwards' });
             end = Math.max(end, t + 520);
             t += MEDAL_OUT;
@@ -2242,8 +2287,8 @@ function calendar() {
     const SECTOR_TAIL = 300;
     const SECTOR_STAY = 80;
 
-    // The rewards of one colour go each round a small circle about its place and home again, at a press on the word
-    // of that colour in the heading (the mockup's 12.5.3-5)
+    // The reward goes round a small circle about its place and home again, at a press on the word of its colour in the
+    // heading (the mockup's 12.5.3-5; with a reward to every full layer until 2 January 2027, all of that colour did)
     function circleMedals(box, medal) {
         const svg = box.querySelector('svg');
         const dots = [...box.querySelectorAll(`.ring-medal[data-medal="${medal}"]`)].filter(dot => !dot.__away);
@@ -2290,16 +2335,21 @@ function calendar() {
         dots.forEach(dot => {
             dot.__away = true;
             const peak = peakOf(dot);
+            const x = +dot.dataset.x;
+            const y = +dot.dataset.y;
+            const toward = Math.atan2(20 - y, 25 - x);
             const way = Math.random() < 0.5 ? -1 : 1;
             const from = Math.random() * Math.PI * 2;
             const frames = Array.from({ length: 61 }, (_, i) => {
                 const t = i / 60;
                 const far = reach * smooth(Math.min(1, t / 0.25, (1 - t) / 0.25));
                 const angle = from + way * Math.PI * 3 * t;
-                return { transform: `translate(${(Math.cos(angle) * far).toFixed(2)}px, ${(Math.sin(angle) * far).toFixed(2)}px) scale(${(1 + (peak - 1) * far / reach).toFixed(3)})` };
+                const dx = Math.cos(angle) * far;
+                const dy = Math.sin(angle) * far;
+                // (its corner kept to the middle of the ring wherever the circle takes it)
+                const turn = ((Math.atan2(20 - y - dy, 25 - x - dx) - toward) * 180 / Math.PI + 540) % 360 - 180;
+                return { transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${turn.toFixed(1)}deg) scale(${(1 + (peak - 1) * far / reach).toFixed(3)})` };
             });
-            dot.style.transformBox = 'fill-box';
-            dot.style.transformOrigin = 'center';
             dot.animate(frames, { duration: MOTION ? CIRCLE : 1, easing: 'linear' }).finished.finally(() => { delete dot.__away; });
         });
     }
