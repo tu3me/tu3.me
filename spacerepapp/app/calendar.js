@@ -119,6 +119,19 @@ function calendar() {
         dark: { empty: '#1d3f52', slot: '#1a4154', dash: '#4a7186', unlit: '#2f5669', arrow: '#5c7c8f', word: '#eef1f3', off: '#2b5062', pop: '#1a4154', mint: '#4fd1a5', gold: '#f2b807', coral: '#ef6f5a' },
         light: { empty: '#e3d9c8', slot: '#e3d9c8', dash: '#b9a782', unlit: '#d3c5ab', arrow: '#a8977c', word: '#ffffff', off: '#e8dfd0', pop: '#ffffff', mint: '#1f8469', gold: '#a87600', coral: '#c63f2a' }
     };
+
+    /*
+     * The look of a hint that pops up over the page -- the card's, and the
+     * notes over the word card the catalog brings up (the owner, 2 January
+     * 2027: those were cream and larger, in a look of their own) -- the card's
+     * lifted navy, or white on the cream, with a fine line round it, in the ink
+     * of the page.
+     */
+    const hintLook = (dark, ink) => {
+        const c = COLOURS[dark ? 'dark' : 'light'];
+        return `border-radius: 9px; background: ${c.pop}; border: 1px solid ${c.dash}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font-size: 11.5px; font-weight: 600; color: ${ink};`;
+    };
+
     const FACE = { done: '#4fd1a5', gold: '#f2b807' };
     const ACCENT = '#ef6f5a';
 
@@ -965,7 +978,7 @@ function calendar() {
             : waiting ? `<p data-flip="head" class="cal-so-far" style="margin: 0; font-weight: 800; line-height: 1.15; white-space: nowrap; color: ${look.heading};">${line(esc(tr('ringToday')), 14, look.body)}${line(starred(tr('ringCards', { n: waiting }), `color: ${FACE.done};`, ''), 19)}${line(esc(tr('ringCardsEnd', { n: waiting })), 12.5, look.body)}</p>` : '';
         const count = (text, colour) => (text ? `<span style="display: inline-block; padding: 3px 0; font-size: 11.5px; font-weight: 800; line-height: 1.1; color: ${colour};">${text}</span>` : '');
         const legendRow = (hollow, colour, key) => `<span style="display: flex; align-items: center; gap: 7px;"><svg viewBox="0 0 10 10" width="9" height="9" style="flex: none;" aria-hidden="true">${hollow ? `<circle cx="5" cy="5" r="3.5" fill="none" stroke="${colour}" stroke-width="3" />` : `<circle cx="5" cy="5" r="5" fill="${colour}" />`}</svg>${esc(tr(key))}</span>`;
-        const legend = `<span class="cal-tally-hint" hidden style="position: absolute; right: 0; bottom: calc(100% + 7px); z-index: 7; padding: 7px 10px; border-radius: 9px; background: ${c.pop}; border: 1px solid ${c.dash}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font-size: 11.5px; font-weight: 600; line-height: 1.5; text-align: left; white-space: nowrap; color: ${look.heading};">${legendRow(false, c.mint, 'tallyRightOnTime')}${legendRow(true, c.mint, 'tallyRightEarly')}${legendRow(false, c.coral, 'tallyWrongOnTime')}${legendRow(true, c.coral, 'tallyWrongEarly')}</span>`;
+        const legend = `<span class="cal-tally-hint" hidden style="position: absolute; right: 0; bottom: calc(100% + 7px); z-index: 7; padding: 7px 10px; ${hintLook(look.dark, look.heading)} line-height: 1.5; text-align: left; white-space: nowrap;">${legendRow(false, c.mint, 'tallyRightOnTime')}${legendRow(true, c.mint, 'tallyRightEarly')}${legendRow(false, c.coral, 'tallyWrongOnTime')}${legendRow(true, c.coral, 'tallyWrongEarly')}</span>`;
         const plate = list.length ? `<span data-flip="tally" class="cal-tally" style="position: relative; cursor: pointer; align-self: flex-start; display: inline-flex; gap: 6px; padding: 0 9px; border-radius: 999px; background: ${c.slot}; white-space: nowrap;">${count(counts(list.filter(a => a.ok), c.mint), c.mint)}${count(counts(list.filter(a => !a.ok), c.coral), c.coral)}${legend}</span>` : '';
 
         /*
@@ -1111,6 +1124,7 @@ function calendar() {
                         </div>
                     </div>
                     ${blank ? '' : arrow(true, 'left') + arrow(false, 'left')}
+                    ${gift && !s.ready ? `<div class="cal-gift-hint" hidden style="position: absolute; left: 0; z-index: 7; width: max-content; max-width: 190px; padding: 6px 9px; ${hintLook(look.dark, look.heading)} line-height: 1.3; text-wrap: balance;">${esc(tr('calGiftSoon', { n: gift.day - s.today }))}</div>` : ''}
                     ${giftOn ? `<button type="button" class="cal-gift" data-day="${s.today}" data-kind="${gift.kind}" aria-label="${esc(giftLabel)}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">${giftFace()}</button>` : ''}
                 </div>
                 ${blank ? '' : `<div class="cal-figures" style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">
@@ -1141,7 +1155,7 @@ function calendar() {
         const bank = bankOn ? `<div class="cal-bank" style="position: relative; margin-top: auto;">
                 <span style="position: absolute; inset: -5px -6px; border: 1.5px dashed ${c.dash}; border-radius: 11px; pointer-events: none;"></span>
                 <div class="bank-scroll" style="display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 1px 0; margin: -1px 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x pan-y;">${b.words.map(word).join('')}${place.repeat(Math.max(0, BANK - b.words.length))}${add}</div>
-                <div class="cal-bank-hint" hidden style="position: absolute; right: -6px; top: calc(100% + 9px); z-index: 6; max-width: 210px; padding: 6px 9px; border-radius: 9px; background: ${c.pop}; border: 1px solid ${c.dash}; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); font-size: 11.5px; font-weight: 600; line-height: 1.3; color: ${look.heading};">${esc(tr('bankNeed', { n: Math.max(1, BANK - b.ready) }))}</div>
+                <div class="cal-bank-hint" hidden style="position: absolute; right: -6px; top: calc(100% + 9px); z-index: 6; max-width: 210px; padding: 6px 9px; ${hintLook(look.dark, look.heading)} line-height: 1.3;">${esc(tr('bankNeed', { n: Math.max(1, BANK - b.ready) }))}</div>
             </div>` : '';
 
         return `<div style="display: flex; gap: 12px; align-items: stretch; padding-right: 3.6px; width: 100%; min-width: 0; box-sizing: border-box;">
@@ -1284,10 +1298,20 @@ function calendar() {
             redrawCard();
         });
 
-        // The gift of a day to come, pressed: a wave runs from today along the dots to it
+        /*
+         * The gift of a day to come, pressed: a wave runs from today along the
+         * dots to it, and a hint says what it takes -- so many days without a
+         * break, the days until its day (the owner, 2 January 2027) -- over
+         * the gift's row or under it, whichever leaves it more of the calendar.
+         * A press that puts the hint away runs no wave.
+         */
         const soon = box.querySelector('.cal-gift-soon');
+        const soonHint = box.parentElement.querySelector('.cal-gift-hint');
         if (soon) soon.addEventListener('click', (event) => {
             event.stopPropagation();
+            if (!soonHint) return wavePath(box);
+            if (!showHint(soonHint, soon, 4000)) return;
+            placeHint(soonHint, soon, box);
             wavePath(box);
         });
 
@@ -1336,7 +1360,6 @@ function calendar() {
      */
     function mountBank(bank) {
         const hint = bank.parentElement.querySelector('.cal-bank-hint');
-        let hiding = 0;
 
         const words = bank.querySelectorAll('.cal-word');
         const lastWord = words[words.length - 1];
@@ -1361,9 +1384,7 @@ function calendar() {
             // Not ready: what is missing, said at the press rather than under
             // the pointer, which a phone has none of (the owner).
             if (drawn.s.bank.ready < BANK) {
-                hint.hidden = false;
-                clearTimeout(hiding);
-                hiding = setTimeout(() => { hint.hidden = true; }, 2600);
+                showHint(hint, event.target.closest('.cal-bank-add'), 2600);
                 return;
             }
 
@@ -2354,6 +2375,54 @@ function calendar() {
         });
     }
 
+    /*
+     * The card's hints -- what the dots mean, what the bank is short of, what
+     * the gift to come takes -- one at a time, and put away by the next press
+     * anywhere at all, the hint itself included, or when their time is up (the
+     * owner, 2 January 2027: until then a press elsewhere left them up until
+     * their time was up). A press on what brought one up puts it away too,
+     * and brings nothing up again: showHint says whether it did bring it up.
+     */
+    let hintUp = null;
+
+    function hideHint() {
+        if (!hintUp) return;
+        hintUp.el.hidden = true;
+        clearTimeout(hintUp.timer);
+        hintUp = null;
+    }
+
+    function showHint(el, by, ms) {
+        const again = !!hintUp && hintUp.el === el;
+        hideHint();
+        if (again || !el) return false;
+
+        el.hidden = false;
+        hintUp = { el, by, timer: setTimeout(hideHint, ms) };
+        return true;
+    }
+
+    // (before what is pressed hears of it: the thing that brought the hint up is left to put it away itself)
+    document.addEventListener('pointerdown', (event) => {
+        if (hintUp && !(hintUp.by && event.target instanceof Node && hintUp.by.contains(event.target))) hideHint();
+    }, true);
+
+    // A hint over the thing pressed or under it, whichever leaves it more of the box it is in sight in; in the page's
+    // measure, the rects being the screen's, with the body's zoom in them
+    function placeHint(hint, at, box) {
+        const frame = hint.offsetParent;
+        if (!frame) return;
+
+        const outer = frame.getBoundingClientRect();
+        const k = outer.width / frame.offsetWidth || 1;
+        const cell = at.getBoundingClientRect();
+        const view = box.getBoundingClientRect();
+        const over = cell.top - view.top > view.bottom - cell.bottom;
+
+        hint.style.top = over ? '' : `${(cell.bottom - outer.top) / k + 5}px`;
+        hint.style.bottom = over ? `${(outer.bottom - cell.top) / k + 5}px` : '';
+    }
+
     function mount(root) {
         if (!drawn) return;
 
@@ -2417,18 +2486,12 @@ function calendar() {
             });
         }
 
-        // The counters pressed: what the dots mean, for a moment
+        // The counters pressed: what the dots mean, for a moment -- see showHint
         const plate = root.querySelector('.cal-tally');
-        if (plate) {
-            let hiding = 0;
-            plate.addEventListener('click', (event) => {
-                event.stopPropagation();
-                const hint = plate.querySelector('.cal-tally-hint');
-                hint.hidden = !hint.hidden;
-                clearTimeout(hiding);
-                if (!hint.hidden) hiding = setTimeout(() => { hint.hidden = true; }, 3200);
-            });
-        }
+        if (plate) plate.addEventListener('click', (event) => {
+            event.stopPropagation();
+            showHint(plate.querySelector('.cal-tally-hint'), plate, 3200);
+        });
 
         root.addEventListener('click', (event) => {
             const word = event.target.closest('.cal-reward-word');
@@ -2528,6 +2591,7 @@ function calendar() {
     calendar.gensLeft = gensLeft;
     calendar.freezes = () => read().freezes;
     calendar.freezeSvg = freezeSvg;
+    calendar.hintLook = hintLook;
     calendar.html = html;
     calendar.mount = mount;
     calendar.onChanged = (then) => { changed = then; };

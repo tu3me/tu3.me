@@ -3419,25 +3419,36 @@ function catalog(container) {
             }
             if (was === kind) return;
 
+            // In the look of the calendar's hints (calendar.hintLook), the page's navy or white: what is drawn in it is
+            // drawn for that ground
+            const dark = theme.isDark();
+            const t = tokens.of(dark);
+
             let html;
             if (kind === 'dots') {
+                // (drawn here rather than taken from the marks' symbols: their dark grey is lost on the navy)
+                const grey = dark ? t.muted : '#52525bcc';
                 const dot = (mark) => {
                     const icon = MARK_ICONS[mark];
-                    return `<svg width="14" height="14" viewBox="0 0 4 4" style="flex: none; overflow: visible;" aria-hidden="true"><use href="#${icon.id}" x="${(4 - icon.size) / 2}" y="${(4 - icon.size) / 2}" width="${icon.size}" height="${icon.size}" /></svg>`;
+                    const colour = icon.id.endsWith('-red') ? '#ff1744' : grey;
+                    const shape = icon.id.startsWith('mark-ring')
+                        ? `<circle cx="5" cy="5" r="3.5" fill="none" stroke="${colour}" stroke-width="3" />`
+                        : `<circle cx="5" cy="5" r="${5 * icon.size / 4}" fill="${colour}" />`;
+                    return `<svg width="10" height="10" viewBox="0 0 10 10" style="flex: none; overflow: visible;" aria-hidden="true">${shape}</svg>`;
                 };
                 // (every kind of them, whether the word has any or not)
                 const kinds = [['OK', 'noteRight'], ['FAIL', 'noteMistake'], ['MISSED', 'noteMissed'], ['EARLY_OK', 'noteEarlyRight'], ['EARLY_FAIL', 'noteEarlyMistake']];
-                html = `<b>${escapeText(tr('noteHistory'))}</b>${kinds.map(([mark, key]) => `<div style="display: flex; align-items: center; gap: 8px;">${dot(mark)}<span>${escapeText(tr(key))}</span></div>`).join('')}`;
+                html = `<b>${escapeText(tr('noteHistory'))}</b>${kinds.map(([mark, key]) => `<div style="display: flex; align-items: center; gap: 7px;">${dot(mark)}<span>${escapeText(tr(key))}</span></div>`).join('')}`;
             } else {
                 const stage = spacedRepetitions.getWordProgress(word).stage || 0;
                 const steps = spacedRepetitions.intervals().map((ms, i) => ({ ms, i })).filter(({ ms }) => ms > 0).map(({ ms, i }) => {
                     const colors = getStageColors(i);
-                    return `<span class="word-card-step" style="padding: 1px 6px; border-radius: 8px; font-weight: 700; background: ${colors.fill}; color: ${colors.ink}; box-shadow: ${i === stage ? '0 0 0 2px #4a3323' : 'inset 0 0 0 1px rgba(74, 51, 35, 0.18)'};">${getCompactTimerText(Date.now() + ms)}</span>`;
+                    return `<span class="word-card-step" style="padding: 1px 6px; border-radius: 8px; font-weight: 700; background: ${colors.fill}; color: ${colors.ink}; box-shadow: ${i === stage ? `0 0 0 2px ${t.ink}` : 'inset 0 0 0 1px rgba(74, 51, 35, 0.18)'};">${getCompactTimerText(Date.now() + ms)}</span>`;
                 });
                 html = `<b>${escapeText(tr('noteSrs'))}</b><div>${escapeText(tr('noteSrsText'))}</div><div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;">${steps.join('')}</div><div>${escapeText(tr('noteSrsEnd'))}</div>`;
             }
 
-            note = $(table, `<div class="word-card-note" data-kind="${kind}" style="position: absolute; bottom: ${table.offsetHeight + 12}px; left: 0; width: ${WORD_CARD_W}px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 14px; background: #fffaf0; color: #3f2f1c; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); font-size: 13px; line-height: 1.3; z-index: 2;">${html}</div>`);
+            note = $(table, `<div class="word-card-note" data-kind="${kind}" style="position: absolute; bottom: ${table.offsetHeight + 12}px; left: 50%; translate: -50% 0; width: max-content; max-width: ${WORD_CARD_W}px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 7px 10px; ${calendar.hintLook(dark, t.ink)} line-height: 1.4; z-index: 2;">${html}</div>`);
 
             // Over the card; where there is not the room up there, it comes down as far as it must to stay on the screen
             const zoom = cardEl.getBoundingClientRect().width / WORD_CARD_W || 1;
