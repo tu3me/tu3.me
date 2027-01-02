@@ -1382,13 +1382,32 @@ function hunt() {
      * the words surface out of it -- "Hidden game", "Find it!" by turns --
      * stay a moment and sink back, and the sign comes out of the murk again,
      * as the answer in a magic ball. A bell of the game's own pitch rings as
-     * the words come.
+     * the words come, and they stand clear soon after it, some 0.7 s from the
+     * press: the timing of the mockup, where at 1.35 and 1.05 s they seemed to
+     * lag behind the bell (the owner, 29 December 2026). Here they stood clear
+     * at some 1.8 s until 2 January 2027, the whole taking 5 s where the
+     * mockup's takes 3, the easing laid over all of it (the owner, that day).
      */
-    const MELT = 600;
-    const SURFACE = 1000;
-    const STAY = 1800;
+    const MELT = 500;       // the sign going; the words begin to surface with it half gone
+    const SURFACE = 450;    // the words coming
+    const STAY = 1200;      // the words, clear, before they sink
+    const SINK = 500;       // the words going
+    const BACK = 600;       // the sign coming back
     const hinted = new Map();
 
+    // The way a tile's hint is going, while it goes: its animations, and the time its words sink
+    const hinting = new WeakMap();
+
+    /*
+     * A press while a tile's hint is still going takes that one away, in
+     * whatever phase it is, and starts its own from what is on the screen, so
+     * nothing jumps: the sign melts on from where it is, and words on the
+     * screen melt away where they stand while the new ones surface in their
+     * place -- as in the mockup. Until 2 January 2027 a press here started
+     * over from the beginning: the sign came back whole for a moment, the
+     * words were gone at once (the owner, that day: the reaction to a press
+     * was not the mockup's).
+     */
     function pressHidden(set, game, tile) {
         const icon = tile.querySelector('.hidden-icon');
         const words = tile.querySelector('.hidden-words');
@@ -1396,28 +1415,67 @@ function hunt() {
 
         const n = hinted.get(set.id + game) || 0;
         hinted.set(set.id + game, n + 1);
-        words.textContent = tr(n % 2 ? 'hiddenHint2' : 'hiddenHint1');
 
         const pitch = { flashcards: 523.25, quiz: 587.33, wordcraft: 659.25, snake: 783.99, search: 880 }[game] || 659.25;
         const f = pitch * (n % 2 ? 1 : 1.5);
         sfx.note(0, f * 1.2, f * 0.6, 0.45, 0.035, 'sine');
         sfx.note(560, f, f, 0.8, 0.05, 'sine');
+        sfx.note(560, f * 3, f * 3, 0.15, 0.012, 'sine');
         sfx.note(700, f * 1.5, f * 1.5, 0.7, 0.03, 'sine');
 
-        const murk = (offset) => ({ opacity: 0, filter: 'blur(7px)', offset });
-        const clear = (offset) => ({ opacity: 1, filter: 'blur(0px)', offset });
-        const all = MELT + SURFACE + STAY + SURFACE + MELT;
-        const words_ = MELT + SURFACE + STAY + SURFACE;
+        const murk = { opacity: 0, filter: 'blur(7px)' };
+        const clear = { opacity: 1, filter: 'blur(0px)' };
+        // (what an animation on its way has made of it this moment)
+        const lookNow = (el) => {
+            const style = getComputedStyle(el);
+            return { opacity: style.opacity, filter: style.filter === 'none' ? 'blur(0px)' : style.filter };
+        };
+
+        const prev = hinting.get(tile);
+        const iconFrom = prev ? lookNow(icon) : clear;
+        const shown = prev ? lookNow(words) : null;
+        if (prev) {
+            clearTimeout(prev.timer);
+            prev.anims.forEach(a => a.cancel());
+            hinting.delete(tile);
+        }
         [icon, words].forEach(el => el.getAnimations().forEach(a => a.cancel()));
 
         // Without motion the words are simply there for a while, and the sign gone meanwhile
         if (!MOTION) {
-            icon.animate([{ opacity: 0 }, { opacity: 0 }], { duration: words_ });
-            words.animate([{ opacity: 1 }, { opacity: 1 }], { duration: words_ });
-        } else {
-            icon.animate([clear(0), murk(MELT / all), murk((all - MELT) / all), clear(1)], { duration: all, easing: 'ease-in-out' });
-            words.animate([murk(0), murk(MELT / words_), clear((MELT + SURFACE) / words_), clear((MELT + SURFACE + STAY) / words_), murk(1)], { duration: words_, easing: 'ease-in-out' });
+            words.textContent = tr(n % 2 ? 'hiddenHint2' : 'hiddenHint1');
+            icon.animate([{ opacity: 0 }, { opacity: 0 }], { duration: MELT / 2 + SURFACE + STAY + SINK });
+            words.animate([{ opacity: 1 }, { opacity: 1 }], { duration: MELT / 2 + SURFACE + STAY + SINK });
+            return;
         }
+
+        const crossfade = !!shown && parseFloat(shown.opacity) > 0.05;
+        if (crossfade) {
+            const old = words.cloneNode(true);
+            old.classList.remove('hidden-words');
+            words.after(old);
+            old.animate([shown, murk], { duration: SINK, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
+        }
+        words.textContent = tr(n % 2 ? 'hiddenHint2' : 'hiddenHint1');
+
+        const run = { anims: [], timer: 0 };
+        hinting.set(tile, run);
+        const add = (anim) => { run.anims.push(anim); return anim; };
+
+        const melt = add(icon.animate([iconFrom, murk], { duration: MELT, easing: 'ease-in-out', fill: 'forwards' }));
+        // The words wait for the sign to be half gone, and none when it was going already and had no words up
+        const wait = prev && !crossfade ? 0 : MELT / 2;
+        add(words.animate([murk, clear], { duration: SURFACE, delay: wait, easing: 'ease-out', fill: 'both' }));
+        run.timer = setTimeout(() => {
+            const out = add(words.animate([clear, murk], { duration: SINK, easing: 'ease-in', fill: 'forwards' }));
+            out.onfinish = () => {
+                words.getAnimations().forEach(a => a.cancel());
+                melt.cancel();
+                add(icon.animate([murk, clear], { duration: BACK, easing: 'ease-out' })).onfinish = () => {
+                    if (hinting.get(tile) === run) hinting.delete(tile);
+                };
+            };
+        }, wait + SURFACE + STAY);
     }
 
     /* ------------------------------------------------------------------ *
