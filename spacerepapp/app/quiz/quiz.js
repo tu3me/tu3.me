@@ -64,7 +64,7 @@ function quiz(container) {
     let palette = {};
 
     function getEmptyState() {
-        return { selectedSetId: null, currentIndex: 0, sessionResults: [], sessionPool: null, sessionAt: null, allowEarly: false, starLevel: 0 };
+        return { selectedSetId: null, currentIndex: 0, sessionResults: [], sessionEarly: [], sessionPool: null, sessionAt: null, allowEarly: false, starLevel: 0 };
     }
 
     /*
@@ -255,6 +255,30 @@ function quiz(container) {
         waveStar(container.querySelector('.quiz-star'));
     }
 
+    // Whether the answer just written came ahead of the word's timer, a ring among the dots -- see page.wasEarly. A run
+    // saved before these were kept has no list of them, and its answers read as in their time
+    function noteEarly(word) {
+        if (!state.sessionEarly) state.sessionEarly = [];
+        state.sessionEarly[state.currentIndex] = page.wasEarly(word);
+    }
+
+    /*
+     * The way back to the catalog, by Back or at the end of the run: the dots
+     * along the top gathered into a heap first, which the catalog takes over
+     * and flies into the ring of the day (page.gather; the owner, 2 January
+     * 2027). Once only, whatever is pressed meanwhile.
+     */
+    let leaving = false;
+
+    async function leave(then) {
+        if (leaving) return;
+        leaving = true;
+
+        const group = container.querySelector('.quiz-dots-group');
+        if (group) await page.gatherRun([...group.children], 'quiz', state);
+        then();
+    }
+
     /*
      * The end of a session with the star full: it goes into the set's
      * achievements, flies out of the header to the middle of the screen and
@@ -304,7 +328,11 @@ function quiz(container) {
             </svg>
         </div>`);
 
-        veil.addEventListener('click', () => page.home());
+        // (the veil and the star going as the dots gather, the way out being the catalog's heap -- see leave)
+        veil.addEventListener('click', () => {
+            if (!still) veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: page.GATHER, fill: 'forwards' });
+            leave(() => page.home());
+        });
 
         if (small) small.style.visibility = 'hidden';
         if (still) return;
@@ -805,6 +833,7 @@ function quiz(container) {
 
             state.sessionPool = pool;
             state.sessionResults = new Array(pool.length).fill(null);
+            state.sessionEarly = new Array(pool.length).fill(false);
             state.currentIndex = 0;
 
             // When this run was dealt its words, which is what every answer in it
@@ -832,7 +861,7 @@ function quiz(container) {
             if (res === 'correct') bg = palette.okText;
             if (res === 'wrong') bg = palette.errText;
 
-            return page.dotHtml('quiz-dot', bg, idx === state.currentIndex, item.word, palette);
+            return page.dotHtml('quiz-dot', bg, idx === state.currentIndex, item.word, palette, !!res && !!(state.sessionEarly || [])[idx]);
         }).join('');
 
         // The dots are redrawn as soon as the answer is scored, not only on the
@@ -860,7 +889,7 @@ function quiz(container) {
 
             // Whatever is being said belongs to this screen and goes with it.
             speech.hush();
-            page.home();
+            leave(() => page.home());
         });
 
         page.settingsButton(header, palette.backBtn, palette.chromeBorder, settingsLines());
@@ -1175,9 +1204,16 @@ function quiz(container) {
             if (state.currentIndex >= pool.length) {
                 state.sessionPool = null;
 
-                // A full star ends it in the middle of the screen -- see winStar
-                if (state.starLevel >= STAR_TOP) winStar();
-                else page.finish();
+                // A full star ends it in the middle of the screen -- see winStar. Without, the dots gather on the way out
+                if (state.starLevel >= STAR_TOP) {
+                    winStar();
+                } else {
+                    const ended = page.endSession();
+                    leave(async () => {
+                        await ended;
+                        page.home();
+                    });
+                }
             } else {
                 render();
                 page.save();
@@ -1224,7 +1260,8 @@ function quiz(container) {
             });
 
             optBtn.addEventListener('click', () => {
-                if (optBtn.dataset.disabled === 'true') return;
+                // (nothing more is answered on the way out, while the dots gather -- see leave)
+                if (optBtn.dataset.disabled === 'true' || leaving) return;
 
                 // Clicking moves the cursor too, so mouse and keyboard never disagree
                 highlight(optIndex);
@@ -1240,6 +1277,7 @@ function quiz(container) {
 
                         store.recordRepetition(currentItem, 1, 'quiz', { at: state.sessionAt, size: state.sessionPool.length });
                         state.sessionResults[state.currentIndex] = 'correct';
+                        noteEarly(currentItem.word);
                         starAnswered(true);
 
                         // The chime of the stage the word has come to
@@ -1254,6 +1292,7 @@ function quiz(container) {
 
                         store.recordRepetition(currentItem, 0, 'quiz', { at: state.sessionAt, size: state.sessionPool.length });
                         state.sessionResults[state.currentIndex] = 'wrong';
+                        noteEarly(currentItem.word);
                         starAnswered(false);
                         sfx.lose();
 
@@ -1318,11 +1357,6 @@ function quiz(container) {
             // The way out and the sound stand on the page, like dict's header
             // buttons, and are outlined the same — see tokens.chrome.
             chromeBorder: t.chrome,
-            // Marks where you are right now — the dot you are on, and in quiz
-            // the option under the keyboard cursor. Its own token rather than
-            // the accent, because `ring` also paints the buttons, and "you are
-            // here" should not shout in the same colour as "press this".
-            cursor: t.progress,
             // The stage in the dot of the word in play -- see page.dotHtml
             stageInk: t.muted,
             backBtn: t.muted,
@@ -1345,9 +1379,9 @@ function quiz(container) {
             // is an offer, not the thing to press.
             sayIcon: t.muted,
 
-            // Still read by the dots along the top, which are too small to fill.
-            okText: t.ok,
-            errText: t.err,
+            // Still read by the dots along the top, which are too small to fill: the ring's colours, see page.RING_OK
+            okText: page.RING_OK,
+            errText: page.RING_ERR,
 
             // The star's edge: its own gold on the dark theme, and a deeper
             // one on the light, where the gold is pale against the page --
@@ -1383,6 +1417,8 @@ function quiz(container) {
         selectedSetId: state.selectedSetId,
         currentIndex: state.currentIndex,
         sessionResults: state.sessionResults,
+        // Which of them came ahead of their timers, rings among the dots -- see noteEarly
+        sessionEarly: state.sessionEarly,
         sessionPool: state.sessionPool,
 
         // Goes with the pool it belongs to. Left out, a run that was interrupted

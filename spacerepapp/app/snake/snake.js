@@ -567,6 +567,29 @@ function snake(container) {
         const HEART_SCALE = Math.round((CAP_HEIGHT / HEART_INK) * 1000) / 1000;
         const HEART_PATH = 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
 
+        /*
+         * The hearts the snake catches and carries, drawn (the owner, 2 January
+         * 2027; the emoji ❤️ and 🖤 until then, which every system drew in
+         * a way of its own): the heart to catch above, filled, and stroked in
+         * its own colour so that it is as plump as that outline -- red while it
+         * is the player's, black once it has paid for a crash. In a box `size`
+         * square at x, y, as the emoji stood at that size. The links still hold
+         * the two emoji as what they carry -- the round is saved with them --
+         * and only the drawing of them has changed: see HEART_OF.
+         */
+        const heartAt = (red, size, x, y) => {
+            const colour = red ? palette.heartToCatch : palette.heartSpent;
+            return `<path d="${HEART_PATH}" transform="translate(${x} ${y}) scale(${size / 24})" fill="${colour}" stroke="${colour}" stroke-width="2" stroke-linejoin="round" />`;
+        };
+
+        // What a link's char says of a heart: red, black, or none
+        const HEART_OF = { '❤️': true, '🖤': false };
+
+        // And their sizes, the emoji's: on the board to be caught, on a link, in the air
+        const HEART_ON_BOARD = 16.4;
+        const HEART_CARRIED = 12.3;
+        const HEART_FLYING = 15.6;
+
         const heartToCatchHtml = () => `<span class="snake-gathered-heart" aria-hidden="true" style="display: inline-flex; flex: none; margin-inline-start: ${WORD_SPACE / HEART_SCALE}em; font-size: ${BOX_SIZE * HEART_SCALE}px; color: ${palette.heartToCatch};"><svg viewBox="0 0 24 24" style="width: 1em; height: 1em; display: block;" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${HEART_PATH}" /></svg></span>`;
 
         function fitGathered() {
@@ -944,7 +967,7 @@ function snake(container) {
 
             // The board's layers, in the order they are painted -- see put
             layers = {};
-            ['heart', 'letters', 'sweep', 'joints', 'links', 'face', 'carried', 'spark'].forEach(name => {
+            ['heart', 'letters', 'sweep', 'joints', 'links', 'face', 'carried', 'hearts', 'spark'].forEach(name => {
                 layers[name] = scene.appendChild(document.createElementNS(SVG_NS, 'g'));
             });
 
@@ -1026,7 +1049,7 @@ function snake(container) {
             });
         }
 
-        view.dots = (pool, results, currentIndex, heard) => {
+        view.dots = (pool, results, currentIndex, heard, early) => {
             const dotsEl = header.querySelector('#snake-dots');
             if (!dotsEl) return;
 
@@ -1036,9 +1059,10 @@ function snake(container) {
 
             pool.forEach((_, idx) => {
                 const res = results[idx];
+                // (in the ring's colours, see page.RING_OK)
                 let bg = palette.dotIdle;
-                if (res === 'correct') bg = palette.ok;
-                if (res === 'wrong') bg = palette.err;
+                if (res === 'correct') bg = page.RING_OK;
+                if (res === 'wrong') bg = page.RING_ERR;
 
                 /*
                  * And the word that has been heard, before anything has been
@@ -1054,13 +1078,17 @@ function snake(container) {
                  * worth less again — so this is the dot running ahead of the
                  * log by exactly the one thing that is already certain.
                  */
-                if (!res && idx === currentIndex && heard) bg = palette.err;
+                if (!res && idx === currentIndex && heard) bg = page.RING_ERR;
 
                 const isCurrent = idx === currentIndex;
                 const dot = dotsEl.children[idx];
 
-                dot.style.background = bg;
-                dot.style.outline = isCurrent ? `1px solid ${palette.cursor}` : '';
+                // An answer ahead of its timer, a ring, as page.dotHtml draws one
+                const ring = !!res && !!(early || [])[idx];
+                dot.style.background = ring ? 'transparent' : bg;
+                dot.style.boxShadow = ring ? `inset 0 0 0 ${((isCurrent ? DOT_NOW : DOT) * 0.3).toFixed(2)}px ${bg}` : '';
+                // (round the dot in play while it waits, as page.dotHtml has it)
+                dot.style.outline = isCurrent && bg === palette.dotIdle ? `1px solid ${palette.backBtn}` : '';
 
                 // Grown rather than scaled, as it was until it held a figure
                 // (scale 1.15): a figure has to be its own size to be read
@@ -1210,7 +1238,7 @@ function snake(container) {
         view.wave = (from, right) => {
             const dotsEl = header.querySelector('#snake-dots');
             const waiting = dotsEl ? [...dotsEl.children].slice(from + 1) : [];
-            const colour = right ? palette.ok : palette.err;
+            const colour = right ? page.RING_OK : page.RING_ERR;
 
             const answered = dotsEl && dotsEl.children[from];
             if (answered) answered.animate(DOT_SWELL, { duration: BECKON_MS, easing: 'ease-out' });
@@ -2079,8 +2107,8 @@ function snake(container) {
                 stroke="${palette.starEdge}" stroke-width="1.4" stroke-linejoin="round" />`;
         }
 
-        // The heart a link carries, flying: the glyph the board draws it with.
-        const heartHtml = (red) => `<span style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 15.6px; line-height: 1;">${red ? '❤️' : '🖤'}</span>`;
+        // The heart a link carries, flying: the drawing the board has of it (see heartAt).
+        const heartHtml = (red) => `<span style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;"><svg width="${HEART_FLYING}" height="${HEART_FLYING}" viewBox="0 0 ${HEART_FLYING} ${HEART_FLYING}" aria-hidden="true" style="display: block; overflow: visible;">${heartAt(red, HEART_FLYING, 0, 0)}</svg></span>`;
 
         /*
          * Where a fixed box with left and top at nought actually lands.
@@ -3345,9 +3373,7 @@ function snake(container) {
             showLength(now, most, beaten && now === most && !medalGone, seen);
 
             put(layers.heart, 'html', s.phase === 'HEART' && s.heartPos
-                ? `<text x="${(s.heartPos.x + 0.5) * cellSize}" y="${(s.heartPos.y + 0.5) * cellSize}"
-                    font-family="${LETTER_FONT}" font-size="16.4" text-anchor="middle"
-                    dominant-baseline="central">❤️</text>`
+                ? heartAt(true, HEART_ON_BOARD, (s.heartPos.x + 0.5) * cellSize - HEART_ON_BOARD / 2, (s.heartPos.y + 0.5) * cellSize - HEART_ON_BOARD / 2)
                 : '');
 
             // Every letter out there is one to be read and gone for. The blanks
@@ -3475,10 +3501,12 @@ function snake(container) {
 
             const links = kids(layers.links, 'rect', total);
             const carried = kids(layers.carried, 'text', total);
+            const hearts = kids(layers.hearts, 'path', total);
 
             s.snakeBody.forEach((part, idx) => {
                 const link = links[idx];
                 const letter = carried[idx];
+                const heart = hearts[idx];
 
                 put(link, 'display', 'inline');
                 put(link, 'x', part.x * cellSize + SEG_INSET);
@@ -3492,8 +3520,28 @@ function snake(container) {
                 // was carried on, and the link stays -- see view.victory.
                 if (!part.char || flown.has(idx)) {
                     put(letter, 'display', 'none');
+                    put(heart, 'display', 'none');
                     return;
                 }
+
+                // A heart is drawn, in the middle of the link, and a letter is written -- see heartAt
+                const red = HEART_OF[part.char];
+                if (red !== undefined) {
+                    const size = Math.min(HEART_CARRIED, cellSize - SEG_INSET * 2 - 2);
+                    const colour = red ? palette.heartToCatch : palette.heartSpent;
+
+                    put(letter, 'display', 'none');
+                    put(heart, 'display', 'inline');
+                    put(heart, 'd', HEART_PATH);
+                    put(heart, 'transform', `translate(${(part.x + 0.5) * cellSize - size / 2} ${(part.y + 0.5) * cellSize - size / 2}) scale(${size / 24})`);
+                    put(heart, 'fill', colour);
+                    put(heart, 'stroke', colour);
+                    put(heart, 'stroke-width', '2');
+                    put(heart, 'stroke-linejoin', 'round');
+                    return;
+                }
+
+                put(heart, 'display', 'none');
 
                 // In the link rather than the cell: the link is inset
                 const fit = fitOf(part.char, 12.3, 'bold', cellSize - SEG_INSET * 2 - 2);
@@ -4420,7 +4468,7 @@ function snake(container) {
 
     function getEmptyState() {
         return {
-            selectedSetId: null, currentIndex: 0, sessionResults: [], sessionPool: null, sessionAt: null, allowEarly: false,
+            selectedSetId: null, currentIndex: 0, sessionResults: [], sessionEarly: [], sessionPool: null, sessionAt: null, allowEarly: false,
             hadErrorThisRound: false, showHint: false, heardThisRound: false, usedReveal: false, controlMode: 0, starLevel: 0, recordAt: null, savedSnake: null,
             savedDir: null, savedInputQueue: null, savedNextLetterIndex: 0, savedLettersOnBoard: null,
             savedPhase: 'WORD', savedHeartPos: null, savedIsFrozen: false, savedLosingHeartIdx: -1,
@@ -4446,6 +4494,23 @@ function snake(container) {
 
         speech.hush();
         input.detach();
+    }
+
+    /*
+     * The way back to the catalog, by Back or from the end of the run: the
+     * dots along the top gathered into a heap first, which the catalog takes
+     * over and flies into the ring of the day (page.gather; the owner, 2
+     * January 2027). Once only.
+     */
+    let gathering = false;
+
+    async function gatherAnd(then) {
+        if (gathering) return;
+        gathering = true;
+
+        const dots = document.getElementById('snake-dots');
+        if (dots) await page.gatherRun([...dots.children], 'snake', state);
+        then();
     }
 
     /*
@@ -4883,6 +4948,7 @@ function snake(container) {
 
             state.sessionPool = pool;
             state.sessionResults = new Array(pool.length).fill(null);
+            state.sessionEarly = new Array(pool.length).fill(false);
             state.currentIndex = 0;
 
             // When this run was dealt its words, which is what every answer in it
@@ -4945,7 +5011,7 @@ function snake(container) {
 
             onBack: () => {
                 cleanup();
-                page.home();
+                gatherAnd(() => page.home());
             },
 
             /*
@@ -5067,17 +5133,17 @@ function snake(container) {
                 clock.setAcceleration(false);
             },
 
-            onGoDictionary: () => {
+            onGoDictionary: () => gatherAnd(() => {
                 state.sessionPool = null;
                 state.savedSnake = null;
                 page.home();
-            },
+            }),
 
             onGrowMore: () => growMore()
         });
 
         function refreshDots() {
-            view.dots(pool, state.sessionResults, state.currentIndex, state.heardThisRound);
+            view.dots(pool, state.sessionResults, state.currentIndex, state.heardThisRound, state.sessionEarly);
         }
 
         /*
@@ -5249,6 +5315,10 @@ function snake(container) {
              * would have painted it green over a record that says otherwise.
              */
             state.sessionResults[state.currentIndex] = final === 1 ? 'correct' : 'wrong';
+
+            // And whether it came ahead of the word's timer, a ring among the dots -- see page.wasEarly
+            if (!state.sessionEarly) state.sessionEarly = [];
+            state.sessionEarly[state.currentIndex] = page.wasEarly(currentItem.word);
 
             // A heard word told the star at the speaker — see starAnswered
             if (!state.heardThisRound) starAnswered(final === 1);
@@ -5891,13 +5961,14 @@ function snake(container) {
 
             // The set emptied under the screen -- from another device, say:
             // nothing left to grow on, and the session is over already
-            if (!next.length) return page.home();
+            if (!next.length) return gatherAnd(() => page.home());
 
             board.persistTo(state);
             state.savedInputQueue = [];
 
             state.sessionPool = next;
             state.sessionResults = new Array(next.length).fill(null);
+            state.sessionEarly = new Array(next.length).fill(false);
             state.currentIndex = 0;
             state.sessionAt = Date.now();
             state.played = played;
@@ -6235,13 +6306,6 @@ function snake(container) {
             // the header brighter than anything in it (the owner, 3 November
             // 2026).
             stageInk: t.muted,
-            // Marks where you are right now — the dot you are on, and in quiz
-            // the option under the keyboard cursor. Its own token rather than
-            // the accent, because the accent paints the buttons, and "you are
-            // here" should not shout in the same colour as "press this".
-            cursor: t.progress,
-            ok: t.ok,
-            err: t.err,
             /*
              * The star's gold, which is a colour of its own and in no token:
              * nothing else in the app is a prize. One gold in both themes,
@@ -6306,6 +6370,8 @@ function snake(container) {
             // The empty heart after a line collected (see view.gathered): the
             // red of the heart on the board, the same on both themes
             heartToCatch: '#e5364b',
+            // And a heart spent on a crash, black on its link, the same on both themes too
+            heartSpent: '#1d1f24',
             head: t.accent,
             // The two buttons at the end of a session -- back, and "Grow
             // more": buttons to press, in the coral every such button is in
@@ -6355,6 +6421,8 @@ function snake(container) {
         selectedSetId: state.selectedSetId,
         currentIndex: state.currentIndex,
         sessionResults: state.sessionResults,
+        // Which of them came ahead of their timers, rings among the dots
+        sessionEarly: state.sessionEarly,
         sessionPool: state.sessionPool,
 
         // Goes with the pool it belongs to. Left out, a run that was interrupted

@@ -123,16 +123,23 @@ function calendar() {
     const ACCENT = '#ef6f5a';
 
     /*
-     * The rewards of a round, lowest first, in the colours of the mockup's
-     * five (its option 12.7.3): silver, gold, ruby, diamond and the perfect
-     * day, whose names say something in any language. Each takes an equal
-     * share of the ring: of ten answers, two mistakes at most for perfect,
-     * four for diamond, six for ruby, eight for gold.
+     * The rewards of a round, lowest first. Each takes an equal share of the
+     * ring: of ten answers, two mistakes at most for the best, four for the
+     * next, six, eight. The names are the ones the mockup gave them (its
+     * option 12.7.3: silver, gold, ruby, diamond and the perfect day) and stay
+     * as names only: nothing on the screen says them any more, and the colours
+     * mean nothing but the order (the owner, 2 January 2027). They are chosen
+     * for the pictures the days of the calendar will draw in pixels: five hues
+     * from cool to warm -- blue, violet, pink, orange, yellow -- apart from the
+     * mint and the coral of the answers and from the ice of a frozen day, and
+     * light enough to stand out on the navy. On the cream they are faint, the
+     * yellow most (as the gold was). Until that day they were the medals'
+     * colours: #aebfd6, #ffcc4d, #f2557f, #8be4f7, #b794f6.
      */
     const MEDALS = ['silver', 'gold', 'ruby', 'diamond', 'perfect'];
-    const MEDAL = { silver: '#aebfd6', gold: '#ffcc4d', ruby: '#f2557f', diamond: '#8be4f7', perfect: '#b794f6' };
-    // The dark ones are written on in white, the light ones in the deep green of a kept day
-    const inkOn = (medal) => (medal === 'ruby' || medal === 'perfect' ? '#fff' : '#06281c');
+    const MEDAL = { silver: '#6f9bf7', gold: '#a78bfa', ruby: '#f472b6', diamond: '#fb923c', perfect: '#fcd34d' };
+    // Written on in the deep green of a kept day, which reads on every one of them better than white does
+    const inkOn = () => '#06281c';
     const medalFor = (reds, length) => MEDALS[MEDALS.length - Math.max(1, Math.ceil(reds * MEDALS.length / length))];
 
     // Ice: a frozen day in the calendar, and a freeze held
@@ -224,8 +231,10 @@ function calendar() {
      *
      * Every set is read, the deleted ones too: they were played, and the
      * days they were played on happened. The bank's two sets have no answers.
-     * In a set whose timers are switched off (the eye's menu, see
-     * store.viewOf) nothing is early: every word of it is offered as due.
+     * An answer ahead of its timer is early in any set, whatever its view says
+     * (the owner, 2 January 2027: until then nothing was early in a set whose
+     * timers were switched off in the eye's menu, every word of it being
+     * offered as due -- see duePool in store.js).
      */
     function read(now = Date.now()) {
         const today = dayOf(now);
@@ -234,8 +243,6 @@ function calendar() {
 
         store.allSets().forEach(set => {
             if (set.traybank || set.tray) return;
-
-            const timed = store.viewOf(set).srs;
 
             (set.words || []).forEach(word => {
                 if (!word.repetitions || !word.repetitions.length) return;
@@ -249,7 +256,7 @@ function calendar() {
 
                     if (first === null || day < first) first = day;
                     if (!days.has(day)) days.set(day, []);
-                    days.get(day).push({ t: answer.timestamp, ok: !!answer.success, early: !!answer.early && timed, run: runs.get(answer.timestamp) || '' });
+                    days.get(day).push({ t: answer.timestamp, ok: !!answer.success, early: !!answer.early, run: runs.get(answer.timestamp) || '' });
                 });
             });
         });
@@ -651,6 +658,21 @@ function calendar() {
     const TAKE_CARD = 1.15;
 
     /*
+     * How large a reward's dot grows while it moves -- circling its place, or
+     * coming out as its round closes: to a little over a dot of a ring of one
+     * layer, whatever layers the ring has (the owner, 2 January 2027: grown by
+     * a share of its own size, in a ring of many layers it stayed small while
+     * it circled, and was hard to see) -- as large as the day's reward stands
+     * in a ring of one layer, but three times its own size at most: grown all
+     * the way in a ring of many layers, it stood out too much over the dots
+     * round it, and twice was too little (the owner, the same day). As a scale
+     * of its own size, never below one.
+     */
+    const MEDAL_PEAK = 1.2;
+    const MEDAL_GROW_MOST = 3;
+    const peakOf = (dot) => Math.min(MEDAL_GROW_MOST, Math.max(1, MEDAL_PEAK * DOT_SHARE * DOTS_AT / layerAt(0) / +dot.getAttribute('r')));
+
+    /*
      * How many dots each round is (the owner, 2 January 2027): as many as go
      * round its layer a pitch apart, the layers a pitch apart as well, so that
      * every dot of the ring stands as far from the next as any other does. The
@@ -775,7 +797,7 @@ function calendar() {
         // it (the mockup's 12.6.1.4, 2.0 thick and 2.0 off the dots); and each part of it on its own, as the rewards of
         // its colour circle (the mockup, 31 December 2026 -- see circleMedals)
         const radius = R0 + reach + 2 + 1;
-        const parts = (cls) => MEDALS.map((m, i) => `<path${cls ? ` class="${cls}" data-medal="${m}"` : ''} d="${arc(i / 5 + 0.006, (i + 1) / 5 - 0.006, radius)}" fill="none" stroke="${MEDAL[m]}" stroke-width="2" />`).join('');
+        const parts = (cls) => MEDALS.map((m, i) => `<path${cls ? ` class="${cls}" data-medal="${m}" pathLength="1"` : ''} d="${arc(i / 5 + 0.006, (i + 1) / 5 - 0.006, radius)}" fill="none" stroke="${MEDAL[m]}" stroke-width="2" />`).join('');
 
         return { svg: `${body}${dots}<g class="ring-band">${parts('')}</g><g class="ring-sectors">${parts('ring-sector')}</g>`, hole, reach, dot: bead };
     }
@@ -835,14 +857,16 @@ function calendar() {
             ].filter(([n]) => n > 0).map(([n, shape]) => `${dot(shape)}${Math.min(n, 999)}`).join('<span style="display: inline-block; width: 0.6em;"></span>');
         };
 
-        // The card in the middle of the ring: in the colour of the day once it has one, gold before; a question mark
-        // while there is something to come, a tick when today has its round and nothing waits. A day gone by with no
-        // round closed has it grey, with a dash: nothing is to come on it
+        // The card in the middle of the ring: in the colour of the day once it has one, gold before, grey on a day gone
+        // by with no round closed. A question mark on it while there is something under it to take, and nothing else
+        // (the owner, 2 January 2027: the tick of a day with its round and the dash of a day gone by without one were
+        // too small in a ring of many layers to be seen; a card before a round had the question mark till then, with
+        // nothing under it)
         const ring = ringSvg(list, c, past !== null ? 0 : s.toRepeat);
         const spent = past !== null && !medal;
         const colour = medal ? MEDAL[medal] : spent ? c.unlit : FACE.gold;
         const ink = medal ? inkOn(medal) : spent ? look.body : '#3a2800';
-        const mark = spent ? '–' : waits || !medal ? '?' : '✓';
+        const mark = waits ? '?' : '';
         const middle = `<button type="button" class="${waits ? 'cal-bonus' : 'cal-bonus-try'} bubble-uneven"${waits ? ` aria-label="${esc(tr(waitsCalendar ? 'calGiftCalendar' : 'bankPick'))}"` : ' tabindex="-1" aria-hidden="true"'} style="--bubble: ${colour}; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 19px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 13px; font-weight: 900; color: ${ink}; cursor: pointer; transform-origin: 50% 100%;${waits ? ' animation: cal-jump 1.3s ease-in-out infinite;' : ''}">${mark}</button>`;
         /*
          * And its size, at the ring's own measure (the owner, 2 January 2027):
@@ -1054,9 +1078,11 @@ function calendar() {
         // from the start; the struck ones crossed out; places for the rest of
         // the ten; and Add, which says what is missing when there is. One row
         // that scrolls sideways (the mockup's option 7.2), there once it has a
-        // word or one is waiting to be taken.
+        // word: the first one taken stands in the card alone, and the bank
+        // comes round it (revealBank; the owner, 2 January 2027 -- until then
+        // it stood empty while a word waited to be taken).
         const b = s.bank;
-        const bankOn = b.words.length > 0 || waits || !!measure;
+        const bankOn = b.words.length > 0 || !!measure;
         const word = (w, i) => {
             const off = i >= b.words.length - b.struck;
 
@@ -1086,9 +1112,27 @@ function calendar() {
             </div>`;
     }
 
-    // What a gift looks like: a parcel, whatever is in it -- a game's sign comes out of it only as it is opened, so that
-    // which game is next is not known (the owner, 1 January 2027)
-    const giftFace = () => '🎁';
+    /*
+     * What a gift looks like: a parcel, whatever is in it -- a game's sign comes
+     * out of it only as it is opened, so that which game is next is not known
+     * (the owner, 1 January 2027). Drawn (the owner, 2 January 2027; the emoji
+     * until then, which every system drew in a way of its own): a box in the
+     * gold of the way to it, under a lid a shade lighter and a little wider, a
+     * ribbon down them and a bow of two loops on top in a bright red (GIFT_RED;
+     * the app's coral at first, which the owner found too pale the same day).
+     * An em square, as the emoji was, so that the type round it says how large
+     * it is; and as large in its square as the emoji stood in its own.
+     */
+    const GIFT_RED = '#e8202c';
+    const GIFT_KNOT = '#b3121c';
+    const GIFT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" style="display: block; width: 1em; height: 1em; overflow: visible;">
+            <path d="M12 7.9C9.5 2.6 4.3 2.3 4.9 5.8 5.3 8 9 8.3 12 7.9zM12 7.9c2.5-5.3 7.7-5.6 7.1-2.1-.4 2.2-4.1 2.5-7.1 2.1z" fill="${GIFT_RED}" />
+            <rect x="3" y="12.2" width="18" height="10" rx="1.5" fill="${FACE.gold}" />
+            <rect x="1.6" y="7.6" width="20.8" height="5" rx="1.4" fill="${MEDAL.gold}" />
+            <path d="M10.3 7.6h3.4v14.6h-3.4z" fill="${GIFT_RED}" />
+            <rect x="10.4" y="6.3" width="3.2" height="2.9" rx="1.2" fill="${GIFT_KNOT}" />
+        </svg>`;
+    const giftFace = () => GIFT_SVG;
 
     // The marks that there is more up or down, each shown while there is.
     function hints(box, wrap) {
@@ -1497,6 +1541,65 @@ function calendar() {
         });
     }
 
+    // The word's way into the bank, and the longer one to a place out of sight (the mockup's); the width of an empty place
+    const TAKE_FLY = 560;
+    const TAKE_FLY_FAR = 860;
+    const PLACE_WIDE = 36;
+
+    /*
+     * The bank coming into the card with its first word, in two parts (the
+     * catalog's mockup, its 9.3, the owner, 2 January 2027). First, as the word
+     * sets off (growBank): the bank is drawn with the word in it, but its
+     * frame, its places and Add are held back, and the day's ring, words and
+     * counters, which stood in the middle of the column while there was no
+     * bank, rise to its top from where they stood (`was`). Then, the word
+     * landed in its place (revealBank): the frame grows round the word, out
+     * from it, and the places and Add come after it one by one.
+     */
+    const bankParts = () => {
+        const box = document.querySelector('.onb-card .cal-bank');
+        if (!box) return null;
+
+        return { frame: box.firstElementChild, places: [...box.querySelectorAll('.cal-place')], add: box.querySelector('.cal-bank-add') };
+    };
+
+    function growBank(was, scale) {
+        const parts = bankParts();
+
+        if (MOTION && parts) [parts.frame, ...parts.places, parts.add].forEach(el => { if (el) el.style.opacity = '0'; });
+
+        document.querySelectorAll('.onb-card [data-flip]').forEach(el => {
+            const old = was[el.dataset.flip];
+            const now = el.getBoundingClientRect();
+            if (!MOTION || !old || el.dataset.flip === 'cal' || !now.width) return;
+
+            el.animate([
+                { transform: `translate(${(old.left - now.left) / scale}px, ${(old.top - now.top) / scale}px)` },
+                { transform: 'none' }
+            ], { duration: 520, easing: 'cubic-bezier(0.3, 1.1, 0.4, 1)' });
+        });
+    }
+
+    function revealBank() {
+        const parts = bankParts();
+        if (!parts) return;
+
+        const ease = 'cubic-bezier(0.3, 1.2, 0.5, 1)';
+        const shown = [parts.frame, ...parts.places, parts.add].filter(Boolean);
+
+        shown.forEach(el => { el.style.opacity = ''; });
+        if (!MOTION) return;
+
+        // The frame out from the word, which stands at its left end
+        parts.frame.style.transformOrigin = '0 50%';
+        parts.frame.animate([{ opacity: 0, transform: 'scaleX(0.15)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease, fill: 'backwards' });
+
+        // And the places after it, one by one, Add the last
+        shown.slice(1).forEach((el, i) => {
+            el.animate([{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 260 + i * 70, easing: ease, fill: 'backwards' });
+        });
+    }
+
     /*
      * The three words to pick from. The card flies out of its place and opens
      * into a window over the page, the three words in it as bubbles of a set
@@ -1584,39 +1687,154 @@ function calendar() {
             finish();
         };
 
-        // One taken: into the bank, and flown into its first empty place in sight -- or, before the bank is there,
-        // into the card it came out of, which the bank then grows beside
+        /*
+         * One taken (the catalog's mockup, the owner, 2 January 2027): into the
+         * bank, and flown there. The card is drawn again at once, with the word
+         * in the bank but not shown, and the word pressed goes to where the bank
+         * has put it: it is the same card, which shrinks to the card of the bank
+         * on the way -- the translation folds away, the type gets smaller, the
+         * colour turns into the bank's -- and takes the place of the hidden one
+         * without a break. Where the place is is asked for on every frame: the
+         * bank scrolls and the place grows while the word is on its way.
+         *
+         * Into a bank with words, the card of the new one is, until the word
+         * lands, the empty place it takes -- a place's width and colour, the
+         * word in it not shown -- and it stretches to the word's width as the
+         * word comes, the places after it moving over with it. The bank stands
+         * where it stood, and glides on to the place (mountBank), the word
+         * taking longer when the place was out of sight. The first word of the
+         * bank comes alone, and the bank comes round it when it has landed
+         * (growBank, revealBank). Until then the word flew into the first empty
+         * place in sight, and the card was drawn again after it.
+         *
+         * The sound of an achievement as the word is taken, and a soft pop as
+         * it lands, the mockup's.
+         */
         const take = async (word) => {
             if (done) return;
             done = true;
 
             const chosen = offer.find(w => w.original === word.dataset.word);
+            const first = read().bank.words.length === 0;
+            const bankNow = () => document.querySelector('.onb-card .bank-scroll') || document.querySelector('.bank-scroll');
+            const chipNow = () => {
+                const box = bankNow();
+                const chips = box ? box.querySelectorAll('.cal-word') : [];
+                return chips.length ? chips[chips.length - 1] : null;
+            };
+
+            // Where the card's pieces stood, for the bank to come in under them, and where the bank stood scrolled
+            const was = {};
+            if (first) document.querySelectorAll('.onb-card [data-flip]').forEach(el => { was[el.dataset.flip] = el.getBoundingClientRect(); });
+            const old = bankNow();
+            const keepLeft = old ? old.scrollLeft : 0;
+
+            sfx.achieve();
             await takeWord(chosen);
+            changed();
 
-            const box = document.querySelector('.bank-scroll');
-            const slot = box && [...box.querySelectorAll('.cal-place')].find(el => {
-                const r = el.getBoundingClientRect();
-                const b = box.getBoundingClientRect();
-                return r.left >= b.left - 1 && r.right <= b.right + 1;
-            });
-            const target = slot || box || cardNow() || card;
-            const from = word.getBoundingClientRect();
+            const box = bankNow();
+            if (box && !first) box.scrollLeft = keepLeft;
+            if (first) growBank(was, scale);
 
-            word.style.animation = 'none';
             words.filter(w => w !== word).forEach(w => w.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.8)' }], { duration: 200, fill: 'forwards' }));
             panel.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)', boxShadow: 'none' }], { duration: 260, fill: 'forwards' });
             veil.animate([{}, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: 420, fill: 'forwards' });
 
-            if (target && target.isConnected) {
-                const to = target.getBoundingClientRect();
-                await word.animate([{ transform: 'none' }, {
-                    transform: `translate(${(to.left + to.width / 2 - from.left - from.width / 2) / scale}px, ${(to.top + to.height / 2 - from.top - from.height / 2) / scale}px) scale(${Math.max(0.35, to.height / from.height)})`,
-                    opacity: 0.85
-                }], { duration: 480, easing: 'cubic-bezier(0.5, 0, 0.3, 1)', fill: 'forwards' }).finished;
+            const target = chipNow();
+            if (!MOTION || !target) {
+                finish();
+                if (first) revealBank();
+                return;
             }
 
+            // Longer to a place out of sight, which the bank has to bring in first
+            const inSight = (el) => {
+                const at = el.getBoundingClientRect();
+                const view = el.closest('.bank-scroll').getBoundingClientRect();
+                return at.left >= view.left - 1 && at.right <= view.right + 1;
+            };
+            const fly = inSight(target) ? TAKE_FLY : TAKE_FLY_FAR;
+
+            const from = word.getBoundingClientRect();
+            const ghost = word.cloneNode(true);
+            const [original, translation] = ghost.children;
+            const folds = translation.offsetHeight;
+            const startFont = parseFloat(getComputedStyle(word.firstElementChild).fontSize);
+            const startPad = [6.8, 13];
+
+            ghost.style.cssText += `; position: fixed; z-index: 70; margin: 0; box-sizing: border-box; overflow: hidden; justify-content: center; pointer-events: none; animation: none; left: ${from.left / scale}px; top: ${from.top / scale}px; width: ${from.width / scale}px; height: ${from.height / scale}px;`;
+            translation.style.overflow = 'hidden';
+            document.body.append(ghost);
+            word.style.animation = 'none';
+            word.style.visibility = 'hidden';
+
+            // What the card in the bank had of its own, kept to be put back, and the colours the word turns into there
+            const own = { bubble: target.style.getPropertyValue('--bubble'), seen: [...target.children].map(el => el.style.visibility) };
+            const bubbleTo = own.bubble || c.word;
+            const inkTo = getComputedStyle(target).color;
+            const natural = target.getBoundingClientRect().width / scale;
+
+            // The place it takes, standing in for it until it lands; the first word of the bank has none, and is only held back
+            let grow = null;
+            if (first) {
+                target.style.visibility = 'hidden';
+            } else {
+                target.style.setProperty('--bubble', c.slot);
+                target.style.overflow = 'hidden';
+                [...target.children].forEach(el => { el.style.visibility = 'hidden'; });
+                grow = target.animate([{ width: `${PLACE_WIDE}px` }, { width: `${natural}px` }], { duration: fly * 0.8, easing: 'cubic-bezier(0.3, 0.9, 0.4, 1)', fill: 'both' });
+            }
+
+            const t0 = performance.now();
+            const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+            const mix = (a, b, p) => `color-mix(in srgb, ${a} ${(1 - p) * 100}%, ${b} ${p * 100}%)`;
+            let last = from;
+
+            await new Promise(resolve => {
+                const frame = (now) => {
+                    const t = Math.min(1, (now - t0) / fly);
+                    const p = ease(t);
+
+                    if (target.isConnected) {
+                        const at = target.getBoundingClientRect();
+                        const view = target.closest('.bank-scroll').getBoundingClientRect();
+
+                        // While the place is out of the bank's window the word makes for the nearest point of it, and meets the place
+                        // as the bank brings it in
+                        last = { left: Math.min(Math.max(at.left, view.left), Math.max(view.left, view.right - at.width)), top: at.top, width: at.width, height: at.height };
+                    }
+
+                    ghost.style.left = `${(from.left + (last.left - from.left) * p) / scale}px`;
+                    ghost.style.top = `${(from.top + (last.top - from.top) * p) / scale}px`;
+                    ghost.style.width = `${(from.width + (last.width - from.width) * p) / scale}px`;
+                    ghost.style.height = `${(from.height + (last.height - from.height) * p) / scale}px`;
+                    ghost.style.padding = `${startPad[0] + (3 - startPad[0]) * p}px ${startPad[1] + (8 - startPad[1]) * p}px`;
+                    ghost.style.gap = `${2.6 * (1 - p)}px`;
+                    ghost.style.setProperty('--bubble', mix(stone.fill, bubbleTo, p));
+                    original.style.fontSize = `${startFont + (11 - startFont) * p}px`;
+                    original.style.color = mix(stone.ink, inkTo, p);
+                    translation.style.maxHeight = `${folds * (1 - p)}px`;
+                    translation.style.opacity = String(Math.max(0, 1 - p * 1.7));
+
+                    if (t < 1) requestAnimationFrame(frame);
+                    else resolve();
+                };
+
+                requestAnimationFrame(frame);
+            });
+
+            // Landed: the card of the bank is itself again, and the word that flew goes
+            if (grow) grow.cancel();
+            if (own.bubble) target.style.setProperty('--bubble', own.bubble);
+            else target.style.removeProperty('--bubble');
+            target.style.overflow = '';
+            target.style.visibility = '';
+            [...target.children].forEach((el, i) => { el.style.visibility = own.seen[i]; });
+            ghost.remove();
+            sfx.bubble(6);
+            if (first) revealBank();
             finish();
-            changed();
         };
 
         const onKey = (event) => {
@@ -1796,14 +2014,6 @@ function calendar() {
     }
 
     /*
-     * The answers that came since the ring was last drawn, drawn in one by one:
-     * each new segment fades in after the one before it, a layer that has just
-     * begun comes in from a little outside, and a round that has closed puts
-     * out its dot. The first draw of a page has nothing new: the ring stands as
-     * it is. `since`, where given, is the count to draw in from -- nought for the
-     * ring just given, which gathers the whole day, in three seconds at most.
-     */
-    /*
      * Dots filled in one after another over their empty look (the owner, 1
      * January 2027: they came out of nothing, over bare places in the ring).
      * Each is drawn grey first -- a grey dot, as the card to repeat it stood
@@ -1811,10 +2021,10 @@ function calendar() {
      * place it took -- and takes its colour at its turn, swelling a little. By
      * timers, which a page out of sight still keeps.
      */
-    function fillIn(dots, step, from) {
+    function fillIn(dots, times) {
         const grey = drawn.c.unlit;
 
-        dots.forEach((dot, i) => {
+        dots.forEach(dot => {
             const side = dot.getAttribute('fill') === 'none' ? 'stroke' : 'fill';
             const colour = dot.getAttribute(side);
             dot.setAttribute(side, grey);
@@ -1823,37 +2033,167 @@ function calendar() {
                 if (!dot.isConnected) return;
                 dot.setAttribute(side, colour);
                 dot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
-            }, from + i * step);
+            }, times.get(dot));
         });
     }
 
+    /*
+     * The answers that came since the ring was last drawn, drawn in one by one
+     * (see playRing). The first draw of a page has the last game's, if it was
+     * a little while ago (lastGameOf), and nothing else new: the ring stands as
+     * it is. `since`, where given, is the count to draw in from -- nought for the
+     * ring just given, which gathers the whole day, its dots in three seconds at
+     * most.
+     */
+    /*
+     * The heap of dots a game just left hands over (page.gather, prepaint.js),
+     * if it is the heap of the run the last answer of today came in, and not
+     * taken yet. The ring then takes that run's answers of today away and draws
+     * them in again from the heap, at every way back from the game however
+     * long it took, and with nothing kept of what was shown (the owner, 2
+     * January 2027); without one -- a page opened again -- the last game is
+     * drawn in only if it ended a little while ago (lastGameOf).
+     */
+    function heapFor(list) {
+        const heap = document.getElementById('ring-handoff');
+        const last = list[list.length - 1];
+        return heap && !heap.dataset.taken && last && last.run && heap.dataset.run === last.run ? heap : null;
+    }
+
     function growRing(root, since) {
-        const count = drawn.s.answers(drawn.s.today).length;
+        const list = drawn.s.answers(drawn.s.today);
+        const count = list.length;
         const key = `${drawn.s.today}`;
-        const box = root.querySelector('[data-flip="ring"]');
-        const layers = box ? [...box.querySelectorAll('.ring-layer')] : [];
+        const layers = [...root.querySelectorAll('[data-flip="ring"] .ring-layer')];
         const before = ringShown && ringShown.key === key ? ringShown : null;
-        const was = since !== undefined ? since : before ? before.count : ringShown ? count : count - lastGameOf(drawn.s.answers(drawn.s.today));
-        const wasLayers = since !== undefined ? 1 : before ? before.layers : layers.length;
+        const heap = !ringShown && since === undefined ? heapFor(list) : null;
+        const ofHeap = heap ? list.filter(answer => answer.run === list[list.length - 1].run).length : 0;
+        const was = since !== undefined ? since : before ? before.count : ringShown ? count : count - (heap ? ofHeap : lastGameOf(list));
+        const wasLayers = since !== undefined ? 1
+            : before ? before.layers
+            : was < count ? layers.filter(layer => +layer.dataset.from <= was).length : layers.length;
+
+        // (a heap that is not this ring's goes, fading)
+        if (!heap && !ringShown && since === undefined) dropHeap(document.getElementById('ring-handoff'));
 
         ringShown = { key, count, layers: layers.length };
 
-        if (!MOTION || !box) return 0;
+        return playRing(root, was, wasLayers, heap);
+    }
 
-        // A layer that was not there, of answers or of cards to repeat, comes in round the rest
-        let long = 0;
-        layers.forEach((layer, k) => {
-            if (k > 0 && k >= wasLayers) {
-                layer.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards', delay: 80 });
-                long = 530;
-            }
-        });
+    /*
+     * A heap handed over by a game: its dots fly into the ring as the answers
+     * they stand for, each coming to its place as the place takes its colour,
+     * at the place's size and in its colour (the owner, 2 January 2027). One
+     * that no ring takes -- another game's, or a ring out of sight -- fades.
+     */
+    const HEAP_FLY = 420;
 
-        if (was >= count) return long;
+    function dropHeap(heap) {
+        if (!heap || heap.dataset.taken) return null;
 
+        heap.dataset.taken = '1';
+        heap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+        setTimeout(() => heap.remove(), 320);
+        return null;
+    }
+
+    function flyInto(el, bead, colour) {
+        const svg = bead.ownerSVGElement;
+        if (!el.isConnected || !svg || !bead.isConnected) return el.remove();
+
+        // The place as the screen has it: the circle, and a ring's line round it where it is a ring
+        const view = svg.getBoundingClientRect();
+        const k = view.width / 50;
+        const hollow = bead.getAttribute('fill') === 'none';
+        const r = (+bead.getAttribute('r') + (hollow ? +bead.getAttribute('stroke-width') / 2 : 0)) * k;
+        const x = view.left + +bead.getAttribute('cx') * k;
+        const y = view.top + +bead.getAttribute('cy') * k;
+        const from = el.getBoundingClientRect();
+
+        el.animate([
+            { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` },
+            { left: `${x - r}px`, top: `${y - r}px`, width: `${2 * r}px`, height: `${2 * r}px`, ...(hollow ? { borderColor: colour, borderWidth: `${0.6 * r}px` } : { backgroundColor: colour }) }
+        ], { duration: HEAP_FLY, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', fill: 'forwards' });
+        setTimeout(() => el.remove(), HEAP_FLY);
+    }
+
+    /*
+     * The ring drawn in from where it stood: the answers from `was` on, and
+     * the layers from `wasLayers` on, which were not there. Inside out, a
+     * layer at a time (the owner, 2 January 2027: the new layers came in
+     * while the dots of the old ones were filling, and every reward came out
+     * after them all): a layer's new answers fill in one after another, its
+     * reward comes out as it closes, and only then does the layer round it
+     * come in, if it was not there, to fill in its turn. The layers that were
+     * there, on the page's first drawing, are the ones the last game began in
+     * and inside it; the ones it went on into come in. The same for a day gone
+     * by, pressed in the calendar, from nought (fillRing).
+     */
+    const LAYER_IN = 300;
+    const MEDAL_OUT = 380;
+
+    function playRing(root, was, wasLayers, heap) {
+        const box = root.querySelector('[data-flip="ring"]');
+        if (!MOTION || !box) return dropHeap(heap) || 0;
+
+        const layers = [...box.querySelectorAll('.ring-layer')];
         const fresh = [...box.querySelectorAll('.ring-bead[data-at]')].filter(p => +p.dataset.at >= was).sort((a, b) => a.dataset.at - b.dataset.at);
         const step = Math.min(70, 2800 / Math.max(1, fresh.length));
-        fillIn(fresh, step, 120);
+        const medals = [...box.querySelectorAll('.ring-medal')].filter(dot => +dot.dataset.at >= was);
+
+        // A heap of the game's dots, one to each new answer, flies in where the ring is in sight; the first of them has
+        // its way to go before its place takes its colour
+        const seen = box.getBoundingClientRect();
+        const flying = heap && fresh.length && heap.children.length >= fresh.length && seen.bottom > 0 && seen.top < innerHeight ? [...heap.children].slice(-fresh.length) : null;
+        if (flying) {
+            heap.dataset.taken = '1';
+            // (the dots of a run over midnight that were yesterday's have no place in today's ring)
+            [...heap.children].slice(0, heap.children.length - fresh.length).forEach(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
+        } else {
+            dropHeap(heap);
+        }
+
+        // When each new layer comes in (of answers or of cards to repeat), each new dot takes its colour, and each
+        // reward comes out: a layer at a time
+        const times = new Map();
+        let t = 120 + (flying ? HEAP_FLY : 0);
+        let end = 0;
+
+        layers.forEach((layer, k) => {
+            if (k > 0 && k >= wasLayers) {
+                layer.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)', fill: 'backwards', delay: t });
+                end = Math.max(end, t + 450);
+                t += LAYER_IN;
+            }
+
+            fresh.filter(dot => dot.parentNode === layer).forEach(dot => {
+                times.set(dot, t);
+                end = Math.max(end, t + 300);
+                t += step;
+            });
+
+            const from = +layer.dataset.from;
+            const length = layer.querySelectorAll('.ring-bead').length;
+            const medal = medals.find(dot => +dot.dataset.at >= from && +dot.dataset.at < from + length);
+            if (!medal) return;
+
+            medal.style.transformBox = 'fill-box';
+            medal.style.transformOrigin = 'center';
+            medal.animate([{ transform: 'scale(0)' }, { transform: `scale(${Math.max(1.4, peakOf(medal)).toFixed(3)})`, offset: 0.6 }, { transform: 'scale(1)' }], { duration: 520, delay: t, easing: 'ease-out', fill: 'backwards' });
+            end = Math.max(end, t + 520);
+            t += MEDAL_OUT;
+        });
+
+        if (!fresh.length) return end;
+
+        const colours = fresh.map(dot => dot.getAttribute(dot.getAttribute('fill') === 'none' ? 'stroke' : 'fill'));
+        fillIn(fresh, times);
+
+        if (flying) {
+            fresh.forEach((dot, i) => setTimeout(() => flyInto(flying[i], dot, colours[i]), times.get(dot) - HEAP_FLY));
+            setTimeout(() => heap.remove(), end);
+        }
 
         // The number beside it counts up with the dots, the word after it in the form for each number
         const number = root.querySelector('.cal-so-far [data-count]');
@@ -1869,17 +2209,10 @@ function calendar() {
                 else if (after) number.after(after);
             };
             show(Math.max(was, 1));
-            fresh.forEach((_, i) => setTimeout(() => { if (number.isConnected) show(was + i + 1); }, 120 + i * step));
+            fresh.forEach((dot, i) => setTimeout(() => { if (number.isConnected) show(was + i + 1); }, times.get(dot)));
         }
 
-        box.querySelectorAll('.ring-medal').forEach(dot => {
-            if (+dot.dataset.at < was) return;
-            dot.style.transformBox = 'fill-box';
-            dot.style.transformOrigin = 'center';
-            dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 520, delay: 200 + fresh.length * step, easing: 'ease-out', fill: 'backwards' });
-        });
-
-        return Math.max(long, 200 + fresh.length * step + 520);
+        return end;
     }
 
     // A wave along the newest round, the outer layer only (the mockup, 31 December 2026): its dots swell and brighten one
@@ -1901,6 +2234,14 @@ function calendar() {
         parts.slice(0, SEMIS.length).forEach((_, i) => sfx.bubble(SEMIS[i] * 2, i * STEP * parts.length / SEMIS.length, true));
     }
 
+    // How long the rewards circle (circleMedals); and the wave along the band meanwhile: how long it takes on a part of
+    // its way at the mean, how long a part it has gone past takes to fade behind it, and how long the last part stays
+    // at full at the least
+    const CIRCLE = 900;
+    const SECTOR_DRAW = 120;
+    const SECTOR_TAIL = 300;
+    const SECTOR_STAY = 80;
+
     // The rewards of one colour go each round a small circle about its place and home again, at a press on the word
     // of that colour in the heading (the mockup's 12.5.3-5)
     function circleMedals(box, medal) {
@@ -1910,27 +2251,56 @@ function calendar() {
 
         sfx.haze();
 
-        // The part of the band in their colour shows at the ring's edge while they circle, and is gone as they come home (the
-        // mockup, 1 January 2027)
-        const sector = svg.querySelector(`.ring-sector[data-medal="${medal}"]`);
-        if (sector) sector.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: MOTION ? 900 : 1, easing: 'ease-in-out' });
+        /*
+         * The band shows at the ring's edge while they circle: a wave draws it
+         * from the top round to the right, part after part, a little slower as
+         * it comes to the part in their colour, and the parts it has gone past
+         * fade behind it; their part stays a little and is gone as they come
+         * home (the owner, 2 January 2027). The wave starts with the circling
+         * and is over within it, however far it has to go: the press takes no
+         * longer than before. The same day the parts first lit whole, one every
+         * 100 ms, and the wave was abrupt; from 1 January only their part
+         * showed, as in the mockup.
+         */
+        if (MOTION) {
+            const sectors = [...svg.querySelectorAll('.ring-sector')].slice(0, MEDALS.indexOf(medal) + 1);
+            const way = sectors.length * SECTOR_DRAW;
+            // (when the wave's head is where: half as fast again as its mean at the top, half as fast at the end)
+            const when = (share) => way * (1.5 - Math.sqrt(2.25 - 2 * share));
+            const drawing = (offset, opacity, rest) => ({ opacity, strokeDasharray: '1 1', strokeDashoffset: offset, ...rest });
+
+            sectors.forEach((sector, i) => {
+                const last = i === sectors.length - 1;
+                const starts = when(i / sectors.length);
+                const drawn = when((i + 1) / sectors.length);
+                const ends = last ? CIRCLE : drawn + SECTOR_TAIL;
+                const at = (t) => (t - starts) / (ends - starts);
+                sector.animate([
+                    drawing(1, 1),
+                    last ? drawing(0, 1, { offset: at(drawn) }) : drawing(0, 1, { offset: at(drawn), easing: 'ease-in-out' }),
+                    ...(last ? [drawing(0, 1, { offset: at(Math.max(0.6 * CIRCLE, drawn + SECTOR_STAY)), easing: 'ease-in-out' })] : []),
+                    drawing(0, 0)
+                ], { duration: ends - starts, delay: starts });
+            });
+        }
 
         const reach = 4;
         const smooth = (v) => v * v * v * (v * (v * 6 - 15) + 10);
 
         dots.forEach(dot => {
             dot.__away = true;
+            const peak = peakOf(dot);
             const way = Math.random() < 0.5 ? -1 : 1;
             const from = Math.random() * Math.PI * 2;
             const frames = Array.from({ length: 61 }, (_, i) => {
                 const t = i / 60;
                 const far = reach * smooth(Math.min(1, t / 0.25, (1 - t) / 0.25));
                 const angle = from + way * Math.PI * 3 * t;
-                return { transform: `translate(${(Math.cos(angle) * far).toFixed(2)}px, ${(Math.sin(angle) * far).toFixed(2)}px) scale(${(1 + 0.35 * far / reach).toFixed(3)})` };
+                return { transform: `translate(${(Math.cos(angle) * far).toFixed(2)}px, ${(Math.sin(angle) * far).toFixed(2)}px) scale(${(1 + (peak - 1) * far / reach).toFixed(3)})` };
             });
             dot.style.transformBox = 'fill-box';
             dot.style.transformOrigin = 'center';
-            dot.animate(frames, { duration: MOTION ? 900 : 1, easing: 'linear' }).finished.finally(() => { delete dot.__away; });
+            dot.animate(frames, { duration: MOTION ? CIRCLE : 1, easing: 'linear' }).finished.finally(() => { delete dot.__away; });
         });
     }
 
@@ -2029,19 +2399,10 @@ function calendar() {
         }
     }
 
-    // The ring of a day gone by filled in as it is shown: its answers one after another, quickly, and its rewards after
-    // them. What today's ring showed last (ringShown) is not touched
-    function fillRing(root) {
-        const box = root.querySelector('[data-flip="ring"]');
-        if (!MOTION || !box) return 0;
-
-        const dots = [...box.querySelectorAll('.ring-bead[data-at]')].sort((a, b) => a.dataset.at - b.dataset.at);
-        const step = Math.min(40, 1200 / Math.max(1, dots.length));
-        fillIn(dots, step, 60);
-        box.querySelectorAll('.ring-medal').forEach(dot => dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, delay: 120 + dots.length * step, easing: 'ease-out', fill: 'backwards' }));
-
-        return 120 + dots.length * step + 420;
-    }
+    // The ring of a day gone by drawn in as it is shown, as today's is after a game, but from nought (the owner, 2 January
+    // 2027: until then its answers came quicker, its layers stood from the start, and its rewards came after them all).
+    // What today's ring showed last (ringShown) is not touched
+    const fillRing = (root) => playRing(root, 0, 1);
 
     // The words beside the ring in the room they have: a line too long for it -- a number of three figures, a long word
     // of another language -- takes a smaller letter until it fits, down to 11 (the owner, 1 January 2027: the word of
@@ -2103,7 +2464,8 @@ function calendar() {
     // them in -- see onboarding.js and growRing
     calendar.justPlayed = () => {
         const s = read();
-        return lastGameOf(s.answers(s.today)) > 0;
+        const list = s.answers(s.today);
+        return lastGameOf(list) > 0 || !!heapFor(list);
     };
 
     // Something to take today, which opens the strip on this card -- see onboarding.js: the calendar itself, once a

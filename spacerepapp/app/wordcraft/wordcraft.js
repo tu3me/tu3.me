@@ -149,7 +149,7 @@ function wordcraft(container) {
 
     function getEmptyState() {
         return {
-            selectedSetId: null, currentIndex: 0, sessionResults: [], sessionPool: null,
+            selectedSetId: null, currentIndex: 0, sessionResults: [], sessionEarly: [], sessionPool: null,
             sessionAt: null, allowEarly: false, round: null, starLevel: 0
         };
     }
@@ -272,7 +272,7 @@ function wordcraft(container) {
 
         const gone = elapsed();
         const dots = [...group.children];
-        const colour = answered.right ? palette.ok : palette.err;
+        const colour = answered.right ? page.RING_OK : page.RING_ERR;
 
         const answeredDot = dots[answered.from];
         if (answeredDot && gone < DOT_SWELL_MS) {
@@ -402,6 +402,25 @@ function wordcraft(container) {
         keyHandler = null;
     }
 
+    /*
+     * The way back to the catalog, by Back or at the end of the run: the dots
+     * along the top gathered into a heap first, which the catalog takes over
+     * and flies into the ring of the day (page.gather; the owner, 2 January
+     * 2027). Once only, and nothing more is played meanwhile.
+     */
+    let leaving = false;
+
+    async function leave(then) {
+        if (leaving) return;
+        leaving = true;
+        unbindKeys();
+        container.style.pointerEvents = 'none';
+
+        const group = container.querySelector('.wordcraft-dots-group');
+        if (group) await page.gatherRun([...group.children], 'wordcraft', state);
+        then();
+    }
+
     async function winStar() {
         store.achieve(state.selectedSetId, 'wordcraft', 'star', state.sessionResults.filter(r => r === 'correct').length);
         page.endSession();
@@ -434,7 +453,8 @@ function wordcraft(container) {
         // back in the header
         veil.addEventListener('click', () => {
             speech.hush();
-            page.home();
+            if (!still) veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: page.GATHER, fill: 'forwards' });
+            leave(() => page.home());
         });
 
         if (small) small.style.visibility = 'hidden';
@@ -993,6 +1013,7 @@ function wordcraft(container) {
 
             state.sessionPool = pool;
             state.sessionResults = new Array(pool.length).fill(null);
+            state.sessionEarly = new Array(pool.length).fill(false);
             state.currentIndex = 0;
 
             // When this run was dealt its words, which is what every answer in
@@ -1029,9 +1050,10 @@ function wordcraft(container) {
         const dotsHtml = () => pool.map((item, idx) => {
             const res = state.sessionResults[idx];
 
+            // (in the ring's colours, see page.RING_OK)
             let bg = palette.dotIdle;
-            if (res === 'correct') bg = palette.ok;
-            if (res === 'wrong') bg = palette.err;
+            if (res === 'correct') bg = page.RING_OK;
+            if (res === 'wrong') bg = page.RING_ERR;
 
             /*
              * And the word that has been heard, before anything has been
@@ -1047,9 +1069,9 @@ function wordcraft(container) {
              * worth less again — so this is the dot running ahead of the log by
              * exactly the one thing that is already certain.
              */
-            if (!res && idx === state.currentIndex && round.heard) bg = palette.err;
+            if (!res && idx === state.currentIndex && round.heard) bg = page.RING_ERR;
 
-            return page.dotHtml('wordcraft-dot', bg, idx === state.currentIndex, item.word, palette);
+            return page.dotHtml('wordcraft-dot', bg, idx === state.currentIndex, item.word, palette, !!res && !!(state.sessionEarly || [])[idx]);
         }).join('');
 
         const header = $(container, `<div class="wordcraft-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6.8px;">
@@ -1074,7 +1096,7 @@ function wordcraft(container) {
 
             // Whatever is being said belongs to this screen and goes with it.
             speech.hush();
-            page.home();
+            leave(() => page.home());
         });
 
         page.settingsButton(header, palette.backBtn, palette.chromeBorder);
@@ -1340,6 +1362,10 @@ function wordcraft(container) {
              */
             state.sessionResults[state.currentIndex] = final === 1 ? 'correct' : 'wrong';
 
+            // And whether it came ahead of the word's timer, a ring among the dots -- see page.wasEarly
+            if (!state.sessionEarly) state.sessionEarly = [];
+            state.sessionEarly[state.currentIndex] = page.wasEarly(currentItem.word);
+
             // A heard word told the star at the speaker -- see starAnswered
             if (!round.heard) starAnswered(final === 1);
 
@@ -1447,9 +1473,16 @@ function wordcraft(container) {
             if (state.currentIndex >= pool.length) {
                 state.sessionPool = null;
 
-                // A full star ends it in the middle of the screen -- see winStar
-                if (state.starLevel >= STAR_TOP) winStar();
-                else page.finish();
+                // A full star ends it in the middle of the screen -- see winStar. Without, the dots gather on the way out
+                if (state.starLevel >= STAR_TOP) {
+                    winStar();
+                } else {
+                    const ended = page.endSession();
+                    leave(async () => {
+                        await ended;
+                        page.home();
+                    });
+                }
             } else {
                 render();
                 page.save();
@@ -2654,9 +2687,10 @@ function wordcraft(container) {
             chromeBorder: t.chrome,
             backBtn: t.muted,
 
-            // Marks where you are right now — the dot you are on. Its own token
-            // rather than the accent, because "you are here" should not shout
-            // in the same colour as "press this".
+            // Marks where you are right now — the tile under the keyboard. Its
+            // own token rather than the accent, because "you are here" should
+            // not shout in the same colour as "press this". (The dot in play had
+            // it too until 2 January 2027 -- see page.dotHtml.)
             cursor: t.progress,
             // The stage in the dot of the word in play -- see page.dotHtml
             stageInk: t.muted,
@@ -2789,6 +2823,8 @@ function wordcraft(container) {
         selectedSetId: state.selectedSetId,
         currentIndex: state.currentIndex,
         sessionResults: state.sessionResults,
+        // Which of them came ahead of their timers, rings among the dots
+        sessionEarly: state.sessionEarly,
         sessionPool: state.sessionPool,
 
         // Goes with the pool it belongs to: left out, a run that was

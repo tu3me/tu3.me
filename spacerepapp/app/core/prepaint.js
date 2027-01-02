@@ -117,4 +117,47 @@
         // prefers-color-scheme and to no reservation, which is merely the old
         // behaviour rather than a broken one.
     }
+
+    /*
+     * The dots of a game just left, gathered in a heap where its row was
+     * (page.gather in game-page.js; the owner, 2 January 2027): drawn at once on
+     * the catalog, before its first frame and over everything, so that the
+     * game's heap is still there as the catalog comes -- for the ring of the day
+     * to take them in (playRing in calendar.js). Read once, a reload has none.
+     * On the root and not in the body: the places written down are the
+     * screen's, and the body is zoomed. Gone by itself, fading, if nothing has
+     * taken it: a catalog that drew no ring, or drew it out of sight.
+     */
+    try {
+        const kept = sessionStorage.getItem('ring-handoff');
+        sessionStorage.removeItem('ring-handoff');
+
+        const handoff = kept && JSON.parse(kept);
+        const catalog = /(^|\/)(index\.html)?$/.test(location.pathname);
+
+        if (handoff && catalog && Date.now() - handoff.at < 8000 && Array.isArray(handoff.dots)) {
+            const heap = document.createElement('div');
+            heap.id = 'ring-handoff';
+            heap.dataset.run = handoff.run || '';
+            heap.style.cssText = 'position: fixed; inset: 0; z-index: 95; pointer-events: none;';
+
+            handoff.dots.forEach(dot => {
+                const el = document.createElement('span');
+                const paint = dot.hollow ? `border: ${dot.d * 0.3}px solid ${dot.colour};` : `background: ${dot.colour};`;
+                el.style.cssText = `position: absolute; left: ${dot.x - dot.d / 2}px; top: ${dot.y - dot.d / 2}px; width: ${dot.d}px; height: ${dot.d}px; box-sizing: border-box; border-radius: 50%; ${paint}`;
+                heap.append(el);
+            });
+
+            root.append(heap);
+
+            setTimeout(() => {
+                if (heap.dataset.taken || !heap.isConnected) return;
+                heap.style.transition = 'opacity 0.3s';
+                heap.style.opacity = '0';
+                setTimeout(() => heap.remove(), 320);
+            }, 6000);
+        }
+    } catch (e) {
+        // No session storage, or nothing sensible in it: the catalog draws the ring in as it did
+    }
 })();

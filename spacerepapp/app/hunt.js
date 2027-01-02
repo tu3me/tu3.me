@@ -575,7 +575,10 @@ function hunt() {
      * the owner, 2 January 2027: the bubble comes with data-undashed), and the
      * word stays the sign's last choice all the same.
      */
-    const timed = (card) => !!card.querySelector(':scope > .bubble-timer-badge');
+    // (the word's own timer, which the bubble says with data-waits whatever the set's view: with the spaced repetition
+    // system switched off in it the plate of the timer is not drawn, and until 2 January 2027 that made every card of
+    // the set an open one)
+    const timed = (card) => card.hasAttribute('data-waits');
     const openOf = (cards) => cards.filter(card => card && !timed(card));
 
     // The ragged edge of a card (its --bubble-edge, a shape() of app.css) drawn again as a path, INSET in from it
@@ -587,9 +590,10 @@ function hunt() {
         return /^\s*from/.test(part) ? `M${c[0]} ${c[1]}` : c.length === 4 ? `Q${c[2]} ${c[3]} ${c[0]} ${c[1]}` : '';
     }).join('') + 'Z';
 
+    // (drawn where the plate of the timer is, a look, as the plate is)
     function edge(card) {
         let line = card.querySelector(':scope > .chase-line');
-        if (!timed(card) || card.hasAttribute('data-undashed')) {
+        if (!card.querySelector(':scope > .bubble-timer-badge') || card.hasAttribute('data-undashed')) {
             if (line) line.remove();
             return;
         }

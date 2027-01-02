@@ -2348,6 +2348,8 @@ function catalog(container) {
             stage: progress.stage, // TEMP (debug): stage number shown in the bubble
             sad: progress.lastFailed,
             timer,
+            // (whether its timer runs, the view or not: the sign of a hidden game goes by it -- see hunt.js)
+            waits: !!getCompactTimerText(progress.nextRepetition),
             bouncing: view.srs && view.bounce,
             // (a word with no timer has no dashes to take off, and is not drawn again when the switch is pressed)
             undashed: !!timer && !view.dashes,
@@ -2604,7 +2606,7 @@ function catalog(container) {
     const EMPTY_WORD_WIDE = [46, 58, 40, 64, 52, 44, 60, 48, 56, 42];
 
     function createBubble(bubbleData, parent, order) {
-        const { word, translation, bgColor, textColor, transColor, marks, stage, sad, timer, lang, bouncing, wordSize, transSize, undashed } = bubbleData;
+        const { word, translation, bgColor, textColor, transColor, marks, stage, sad, timer, lang, bouncing, wordSize, transSize, undashed, waits } = bubbleData;
 
         // The repetition timeline: one mark per repetition or elapsed interval,
         // drawn as a single picture -- see marksSvg.
@@ -2649,7 +2651,7 @@ function catalog(container) {
         const lift = ` z-index: ${-(order || 0)};`;
 
         const bubbleHtml = `
-            <div class="word-bubble-card bubble-uneven" data-press${undashed ? ' data-undashed' : ''} style="${bubbleMotion(stage, timer, sad, order || 0, bouncing)} --bubble: ${bgColor};${lift} border: none; padding: 5.1px 8.5px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; position: relative; user-select: none; cursor: pointer; flex: 0 1 auto; ${wordHtml || transHtml ? 'min-width: 41px;' : BARE_BUBBLE} max-width: 100%;">
+            <div class="word-bubble-card bubble-uneven" data-press${undashed ? ' data-undashed' : ''}${waits ? ' data-waits' : ''} style="${bubbleMotion(stage, timer, sad, order || 0, bouncing)} --bubble: ${bgColor};${lift} border: none; padding: 5.1px 8.5px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; position: relative; user-select: none; cursor: pointer; flex: 0 1 auto; ${wordHtml || transHtml ? 'min-width: 41px;' : BARE_BUBBLE} max-width: 100%;">
                 ${wordHtml}
                 ${dotsRow}
                 ${transHtml}
@@ -3477,7 +3479,16 @@ function catalog(container) {
             if (!speech.say(text, sayLang, () => {}, speaker) && speech.muted() && speech.readable(text, sayLang)) pulseMute();
         });
 
-        wash.addEventListener('click', () => { if (!busy) putBack(); });
+        // A press off the card, or a key that puts it back, takes a note away first, and the card only at the next (the
+        // owner, 2 January 2027: both went at once)
+        const noteOff = () => {
+            if (!note) return false;
+            note.remove();
+            note = null;
+            return true;
+        };
+
+        wash.addEventListener('click', () => { if (!busy && !noteOff()) putBack(); });
 
         const keys = (e) => {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -3487,7 +3498,7 @@ function catalog(container) {
             }
             if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
-            if (!busy) putBack();
+            if (!busy && !noteOff()) putBack();
         };
         document.addEventListener('keydown', keys);
 
@@ -6048,8 +6059,11 @@ function catalog(container) {
      * READY_MOST (the mockup, 29 December 2026; from nine on, 25 across, until
      * then); it takes back the room it would take over the plate's line, and
      * the set does not grow taller for it. From READY_MIN on -- a run of
-     * Flashcards -- it hops where the set's words hop (the view's `bounce`):
-     * time to repeat. It comes the size of the plate's type and
+     * Flashcards -- it hops: time to repeat. Whatever the set's view says, the
+     * number and its hop alike: the view is how the cards look, and this is
+     * the set's head (the owner, 2 January 2027; until then the number went
+     * with the spaced repetition system switched off, and the hop with the
+     * cards' `bounce`). It comes the size of the plate's type and
      * swells to its own with a spring a moment after the plate has risen into
      * the upper four fifths of the screen, with a pop, each pop of the page a
      * step higher up the scale; a set's number that has swollen once stays at
@@ -6067,7 +6081,7 @@ function catalog(container) {
     let readyPops = 0;
     let readyFoot = null;
 
-    const readyOf = (set, view) => view.srs ? set.words.filter(w => (w.repetitions || []).length > 0 && spacedRepetitions.isWordDue(w)).length : 0;
+    const readyOf = (set) => set.words.filter(w => (w.repetitions || []).length > 0 && spacedRepetitions.isWordDue(w)).length;
 
     // The share of the number's box under its baseline, measured once: small, it is scaled about the baseline, so
     // that it stands on the line of the text beside it (about the bottom of the box it dropped below that line)
@@ -7168,7 +7182,7 @@ function catalog(container) {
              * (see openWordCard), and a set changes only in a game.
              */
             const begun = begunOf(set, progress, ladder);
-            const readyNow = readyOf(set, view);
+            const readyNow = readyOf(set);
             const rungs = begun ? ladder : { lit: 0, grown: 0 };
 
             // The three states of one segment, and the style that draws any of
@@ -7241,7 +7255,7 @@ function catalog(container) {
                 <div class="set-card-header" style="display: flex; gap:4.3px; justify-content: space-between; align-items: center; margin: -${HEAD_LIFT}px 0 6.8px;">
                     <div class="set-title-group" style="display: flex; align-items: center; gap: 6.8px; min-width: 0;">
                         <h4 class="set-title" style="margin: 0; padding: ${TITLE_AIR}px 0; min-width: 0; line-height: ${TITLE_LINE}px; font-size: 15.4px; color: ${palette.title}; font-weight: 700; overflow-wrap: anywhere;">${set.title}</h4>
-                        <span class="set-progress-text"${readyNow ? ` data-ready="${readyNow}"` : ''} style="flex-shrink: 0; background: ${palette.progressPlate}; color: ${palette.barText}; font-size: ${PLATE_TYPE}px; font-weight: 800; padding: 2.6px 6.8px; border-radius: 999px; line-height: 1; display: inline-block;${readyNow ? ' cursor: pointer;' : ''}">${plateInner(totalWords, readyNow, set.id, view.bounce)}</span>
+                        <span class="set-progress-text"${readyNow ? ` data-ready="${readyNow}"` : ''} style="flex-shrink: 0; background: ${palette.progressPlate}; color: ${palette.barText}; font-size: ${PLATE_TYPE}px; font-weight: 800; padding: 2.6px 6.8px; border-radius: 999px; line-height: 1; display: inline-block;${readyNow ? ' cursor: pointer;' : ''}">${plateInner(totalWords, readyNow, set.id, true)}</span>
                     </div>
                     <div class="set-btn-group" style="display: flex; align-items: center; gap: 1.7px; flex: none;">
                         ${buttons}

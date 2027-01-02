@@ -113,13 +113,127 @@ function page() {
     page.DOT_GAP = 4.5;
     page.DOT_FIGURE = 8.5;
 
-    page.dotHtml = (cls, bg, current, word, palette) => {
+    // `hollow`: an answer ahead of the word's timer, a ring as in the ring of the day (calendar.js) -- the line three
+    // tenths of the dot across, the hole two fifths of it (the owner, 2 January 2027)
+    page.dotHtml = (cls, bg, current, word, palette, hollow) => {
         const size = current ? page.DOT_NOW : page.DOT;
         const waiting = current && bg === palette.dotIdle;
-        const ring = current ? `outline: 1px solid ${palette.cursor};` : '';
+        // The line round the dot in play while it is waiting, and only then: a dot with a colour says where the run is
+        // by itself. In the colour the buttons beside it are drawn in, Back and the gear -- their arrow and wheel, not
+        // their outline, which on the dark theme is the waiting dot's own colour (the owner, 2 January 2027; in the
+        // mint of progress and round every dot in play until then)
+        const ring = waiting ? `outline: 1px solid ${palette.backBtn};` : '';
         const stage = waiting ? spacedRepetitions.getWordStats(word).stage || 0 : '';
+        const paint = hollow ? `background: transparent; box-shadow: inset 0 0 0 ${(size * 0.3).toFixed(2)}px ${bg};` : `background: ${bg};`;
 
-        return `<div class="${cls}" style="display: flex; align-items: center; justify-content: center; width: ${size}px; height: ${size}px; border-radius: 50%; background: ${bg}; ${ring} color: ${palette.stageInk}; font-size: ${page.DOT_FIGURE}px; font-weight: 800; line-height: 1; overflow: hidden; cursor: default; font-variant-numeric: tabular-nums; transition: all 0.2s; flex-shrink: 0;">${stage}</div>`;
+        return `<div class="${cls}" style="display: flex; align-items: center; justify-content: center; width: ${size}px; height: ${size}px; border-radius: 50%; ${paint} ${ring} color: ${palette.stageInk}; font-size: ${page.DOT_FIGURE}px; font-weight: 800; line-height: 1; overflow: hidden; cursor: default; font-variant-numeric: tabular-nums; transition: all 0.2s; flex-shrink: 0;">${stage}</div>`;
+    };
+
+    /*
+     * The dots of a game's row in the colours of the dots of the ring of the
+     * day (FACE.done and the coral of calendar.js), on both themes, so that the
+     * heap they gather into on the way out is the ring's before it gets there
+     * (the owner, 2 January 2027; the tokens' ok and err until then).
+     */
+    page.RING_OK = '#4fd1a5';
+    page.RING_ERR = '#ef6f5a';
+
+    // Whether the answer just written for `word` came ahead of its timer, as the ring of the day reads it: the srs's
+    // own word for it, in any set, whatever its view (see viewOf in store.js). A game keeps these with its results
+    // (`sessionEarly`), rings among its dots -- see page.dotHtml
+    page.wasEarly = (word) => {
+        const answers = spacedRepetitions.getWordProgress(word).answers;
+        return !!answers.length && answers[answers.length - 1].early;
+    };
+
+    /*
+     * The row of dots gathered into a heap in its middle as the game is left
+     * (the owner, 2 January 2027), and the heap written down for the catalog:
+     * it draws the heap in the same place before its first frame (prepaint.js)
+     * and flies it into the ring of the day (playRing in calendar.js), so that
+     * what the game added to the ring is seen going there. `looks` are the
+     * dots' answers in the order of the row -- { colour, hollow } for one
+     * answered, null for one not, which fades away: it has no place in the
+     * ring -- and `run` the run's mark (store.js), by which the catalog knows
+     * the heap for its last game's. The heap's places are on the screen, the
+     * left ones of the row going to its left side. Resolves when the dots
+     * are together, by a timer, which a page out of sight still keeps; at
+     * once with nothing answered, or with motion turned down.
+     */
+    page.GATHER = 420;
+    page.HANDOFF = 'ring-handoff';
+
+    // How large a dot is in the heap, of its size in the row
+    const HEAP_DOT = 0.7;
+
+    /*
+     * The heap's shape: round, a ring in layers, as the ring of the day is (the
+     * owner, the same day: on a lattice it came out angular, and laid as a
+     * sunflower lays its seeds it was crooked while it was small). Up to six
+     * dots go on one ring, a pitch apart and a flat side down; more, on the
+     * smallest ring round the rest that keeps clear of them, the rest laid the
+     * same way inside it -- a wreath round a dot from seven. Round the middle.
+     */
+    function heapOf(n, pitch) {
+        if (n === 1) return [{ x: 0, y: 0 }];
+
+        const round = (k, r) => Array.from({ length: k }, (_, i) => {
+            const turn = Math.PI / 2 + Math.PI / k + i * 2 * Math.PI / k;
+            return { x: r * Math.cos(turn), y: r * Math.sin(turn) };
+        });
+        if (n <= 6) return round(n, pitch / (2 * Math.sin(Math.PI / n)));
+
+        for (let k = 6; k < n; k++) {
+            const inner = heapOf(n - k, pitch);
+            const r = k * pitch / (2 * Math.PI);
+            if (r - Math.max(...inner.map(spot => Math.hypot(spot.x, spot.y))) >= 0.8 * pitch) return inner.concat(round(k, r));
+        }
+        return round(n, n * pitch / (2 * Math.PI));
+    }
+
+    page.gather = (dots, looks, run) => new Promise(resolve => {
+        const answered = dots.map((el, i) => ({ el, look: looks[i] })).filter(dot => dot.look);
+        if (!answered.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return resolve();
+
+        const scale = appScale();
+        const row = dots[0].parentElement.getBoundingClientRect();
+        const middle = { x: row.left + row.width / 2, y: row.top + row.height / 2 };
+        const across = page.DOT * scale;
+
+        // The places a dot less a tenth apart, a heap's crowd, and the dots in them smaller than in the row, so that
+        // there is air between them (the owner, 2 January 2027: at their own size they ran into one another)
+        const size = across * HEAP_DOT;
+        const heap = heapOf(answered.length, across * 0.9).sort((a, b) => a.x - b.x || a.y - b.y)
+            .map(spot => ({ x: middle.x + spot.x, y: middle.y + spot.y }));
+
+        answered.forEach(({ el }, i) => {
+            const at = el.getBoundingClientRect();
+            el.style.outline = 'none';
+            el.animate([{ transform: 'none' }, {
+                transform: `translate(${(heap[i].x - at.left - at.width / 2) / scale}px, ${(heap[i].y - at.top - at.height / 2) / scale}px) scale(${size / at.width})`
+            }], { duration: page.GATHER, easing: 'cubic-bezier(0.5, 0, 0.3, 1)', fill: 'forwards' });
+        });
+        dots.filter((el, i) => !looks[i]).forEach(el => el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.4)' }], { duration: page.GATHER * 0.7, fill: 'forwards' }));
+
+        setTimeout(() => {
+            try {
+                sessionStorage.setItem(page.HANDOFF, JSON.stringify({
+                    run, at: Date.now(),
+                    dots: answered.map(({ look }, i) => ({ x: heap[i].x, y: heap[i].y, d: size, colour: look.colour, hollow: !!look.hollow }))
+                }));
+            } catch (e) {
+                // No storage to hand it over in: the catalog draws the ring in as it did
+            }
+            resolve();
+        }, page.GATHER);
+    });
+
+    // A run's row gathered on the way out: its answered dots read off its results and the ones of them kept early,
+    // and its mark as store.js writes it on every answer -- the game, the moment the run was dealt, its size
+    page.gatherRun = (dots, game, state) => {
+        const results = state.sessionResults || [];
+        const looks = results.map((res, i) => (res ? { colour: res === 'correct' ? page.RING_OK : page.RING_ERR, hollow: !!(state.sessionEarly || [])[i] } : null));
+        return state.sessionAt && dots.length ? page.gather(dots, looks, `${game}|${state.sessionAt}|${results.length}`) : Promise.resolve();
     };
 
     /*

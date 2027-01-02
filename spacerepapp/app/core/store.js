@@ -175,15 +175,14 @@ function store() {
      * The catalog calls this to count what is due and never looks at the order;
      * a shuffle it throws away costs nothing on a list this size.
      *
-     * In a set with the spaced repetition system switched off nothing waits for
-     * its turn, so every word of it is due -- see viewOf. That is also what
-     * keeps the catalog's "Nothing to repeat yet" from being asked about it.
+     * The same whatever the set's view says: the view is how a set looks and
+     * nothing more (the owner, 2 January 2027; until then a set with the spaced
+     * repetition system switched off in it had every word due, and was played
+     * whatever its timers said).
      */
     function duePool(setId, allowEarly, limit) {
         const items = wordsOf(setId);
-        const set = live().find(s => s.id === setId);
-        const unspaced = !!set && !viewOf(set).srs;
-        const due = items.filter(i => unspaced || spacedRepetitions.isWordDue(i.word));
+        const due = items.filter(i => spacedRepetitions.isWordDue(i.word));
         const pool = shuffled((allowEarly && due.length === 0) ? items : due);
         return limit ? pool.slice(0, limit) : pool;
     }
@@ -266,8 +265,13 @@ function store() {
      * set on a device: see `views` in track.js, and docs/ANALYTICS.md. By id, and
      * a set that goes keeps its entry: it may come back -- see restore.
      *
-     * `srs` off takes the timers, the marks and the hop off the bubbles and
-     * makes every word of the set due (see duePool), and that is all it does.
+     * Every switch here is a look and nothing more (the owner, 2 January 2027):
+     * what the app does with the words -- which are due, which answer came
+     * early, where the sign of a hidden game would rather hide -- is the same
+     * whatever the view, and so is the count of the words ready in the set's
+     * head, which is no card's. `srs` off takes the timers, the marks and the
+     * hop off the cards, and that is all it does; until that day it made every
+     * word of the set due as well (see duePool), and took the count away.
      * The answers go on being written exactly as they were, with their moment
      * and result, and srs.js reads them by the same rules -- switched back on,
      * the set is what it would have been had the switch never been touched. The
