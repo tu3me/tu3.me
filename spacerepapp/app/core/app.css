@@ -593,6 +593,55 @@ body {
 }
 
 /*
+ * A word whose timer runs ripens (the owner, 2 January 2027): a faint glint
+ * goes over it from left to right, slowly, as over a progress bar in Windows,
+ * and rests a while; along a set the glints follow one another word after
+ * word -- see ripenAt in catalog.js. Light to run, as the owner asked: the band
+ * moves by transform alone, inside a frame that stands still and is cut to the
+ * bubble's edge, so the compositor moves it and nothing is painted again; none
+ * where motion is asked to be spared. Over the colour and under the words, as
+ * the colour is (z-index below nought in the bubble, which is isolated). Off
+ * from the set's view menu (`ripen`).
+ */
+.bubble-sheen {
+    position: absolute;
+    top: -0.4px;
+    right: -0.4px;
+    bottom: -0.4px;
+    left: -0.4px;
+    z-index: -1;
+    border-radius: 6px;
+    overflow: hidden;
+    clip-path: var(--bubble-edge, none);
+    pointer-events: none;
+}
+
+.bubble-sheen::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 60%;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.7) 50%, rgba(255, 255, 255, 0) 100%);
+    transform: translateX(-100%);
+    animation: bubble-ripen 4s linear infinite;
+    animation-delay: var(--ripen-at, 0ms);
+}
+
+/* Across in 3 s of the round's 4, and out of sight for the rest, 1 s (the owner, 2 January 2027: at first it went
+   across in 1.6 s and rested 4.8 s, then 2.4 s and 1 s, and went by too seldom; then it was to go across slower) */
+@keyframes bubble-ripen {
+    0% { transform: translateX(-100%); }
+    75% { transform: translateX(170%); }
+    100% { transform: translateX(170%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bubble-sheen { display: none; }
+}
+
+/*
  * What a word bubble does while it waits its turn.
  *
  * A word whose time has come hops. It says the same thing the missing timer

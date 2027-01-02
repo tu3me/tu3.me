@@ -2353,11 +2353,25 @@ function catalog(container) {
             bouncing: view.srs && view.bounce,
             // (a word with no timer has no dashes to take off, and is not drawn again when the switch is pressed)
             undashed: !!timer && !view.dashes,
+            // (and ripens, the glint going over it, where its timer is shown -- see ripenAt)
+            ripens: !!timer && view.ripen,
             wordSize: view.original ? view.originalSize : null,
             transSize: view.translation ? view.translationSize : null,
             lang: lang
         };
     }
+
+    /*
+     * Where a ripening word's glint stands in its round (see .bubble-sheen in
+     * app.css), as a delay below nought: on one clock for every bubble, each a
+     * RIPEN_STEP behind the one before it in its set, so the glints follow one
+     * another word after word, a wave through the set, and a bubble drawn again
+     * goes on in step rather than starting over. RIPEN_ROUND is the length of
+     * the animation there.
+     */
+    const RIPEN_ROUND = 4000;
+    const RIPEN_STEP = 110;
+    const ripenAt = (order) => -((Date.now() - order * RIPEN_STEP) % RIPEN_ROUND);
 
     // How every timeline status is drawn: a symbol from the sprite in <body> and its output size.
     // OK/LATE_OK and FAIL/LATE_FAIL look the same on purpose; MISSED is the same dark dot at half size.
@@ -2606,7 +2620,7 @@ function catalog(container) {
     const EMPTY_WORD_WIDE = [46, 58, 40, 64, 52, 44, 60, 48, 56, 42];
 
     function createBubble(bubbleData, parent, order) {
-        const { word, translation, bgColor, textColor, transColor, marks, stage, sad, timer, lang, bouncing, wordSize, transSize, undashed, waits } = bubbleData;
+        const { word, translation, bgColor, textColor, transColor, marks, stage, sad, timer, lang, bouncing, wordSize, transSize, undashed, waits, ripens } = bubbleData;
 
         // The repetition timeline: one mark per repetition or elapsed interval,
         // drawn as a single picture -- see marksSvg.
@@ -2652,6 +2666,7 @@ function catalog(container) {
 
         const bubbleHtml = `
             <div class="word-bubble-card bubble-uneven" data-press${undashed ? ' data-undashed' : ''}${waits ? ' data-waits' : ''} style="${bubbleMotion(stage, timer, sad, order || 0, bouncing)} --bubble: ${bgColor};${lift} border: none; padding: 5.1px 8.5px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; position: relative; user-select: none; cursor: pointer; flex: 0 1 auto; ${wordHtml || transHtml ? 'min-width: 41px;' : BARE_BUBBLE} max-width: 100%;">
+                ${ripens ? `<span class="bubble-sheen" aria-hidden="true" style="--ripen-at: ${ripenAt(order || 0)}ms;"></span>` : ''}
                 ${wordHtml}
                 ${dotsRow}
                 ${transHtml}
@@ -4465,7 +4480,7 @@ function catalog(container) {
      * one is written as a press of a switch, with nothing to say which, and no
      * `view` event goes with it; what is set goes in `state.views` with the rest.
      */
-    const VIEW_UNTRACKED = new Set(['dashes']);
+    const VIEW_UNTRACKED = new Set(['dashes', 'ripen']);
 
     function viewMenuHtml(view) {
         const check = (key, label, after) => `<div class="set-view-row" style="display: flex; align-items: center; gap: 6.8px; min-height: 27.3px;">
@@ -4492,6 +4507,9 @@ function catalog(container) {
                 <svg width="17" height="9" viewBox="0 0 17 9" style="display: block; overflow: visible;"><rect x="0.65" y="0.65" width="15.7" height="7.7" rx="3" fill="none" stroke="#4a3323" stroke-width="1.3" stroke-dasharray="2.4 1.9" stroke-linecap="round" /></svg>
             </span>`;
 
+        // The glint of a ripening word, on a plate of a word's colour (on the white of the others it would not show)
+        const ripen = `<span aria-hidden="true" style="position: relative; isolation: isolate; overflow: hidden; display: inline-block; flex: none; width: 23px; height: 14.5px; background: ${getStageColors(3).fill}; border-radius: 4.3px; box-shadow: 0 0 0 0.5px ${palette.softBorder};"><span class="bubble-sheen" style="--ripen-at: ${ripenAt(0)}ms;"></span></span>`;
+
         return `${check('original', tr('viewOriginal'), sizes('original'))}
             ${check('translation', tr('viewTranslation'), sizes('translation'))}
             ${check('srs', tr('viewSrs'))}
@@ -4501,6 +4519,7 @@ function catalog(container) {
                 ${check('early', tr('viewEarly'), sample('early'))}
                 ${check('bounce', tr('viewBounce', { bounce: `<span class="set-view-hop" style="display: inline-block;">${tr('viewBounceWord')}</span>` }))}
                 ${check('dashes', tr('viewDashes'), dashes)}
+                ${check('ripen', tr('viewRipen'), ripen)}
             </div>`;
     }
 

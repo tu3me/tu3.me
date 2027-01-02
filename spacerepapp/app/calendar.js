@@ -1124,7 +1124,7 @@ function calendar() {
                         </div>
                     </div>
                     ${blank ? '' : arrow(true, 'left') + arrow(false, 'left')}
-                    ${gift && !s.ready ? `<div class="cal-gift-hint" hidden style="position: absolute; left: 0; z-index: 7; width: max-content; max-width: 190px; padding: 6px 9px; ${hintLook(look.dark, look.heading)} line-height: 1.3; text-wrap: balance;">${esc(tr('calGiftSoon', { n: gift.day - s.today }))}</div>` : ''}
+                    ${gift && !s.ready ? `<div class="cal-gift-hint" hidden style="position: absolute; left: 0; z-index: 7; width: max-content; max-width: 190px; padding: 6px 9px; ${hintLook(look.dark, look.heading)} line-height: 1.3; text-wrap: balance;">${esc(giftSoonWords(s, gift))}</div>` : ''}
                     ${giftOn ? `<button type="button" class="cal-gift" data-day="${s.today}" data-kind="${gift.kind}" aria-label="${esc(giftLabel)}" style="position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; translate: -50% -100%; padding: 0; border: none; background: none; font-size: 26px; line-height: 1; cursor: pointer; transform-origin: 50% 100%; animation: cal-jump 1.3s ease-in-out infinite; filter: ${OUTLINE_OF(look.heading)} drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));">${giftFace()}</button>` : ''}
                 </div>
                 ${blank ? '' : `<div class="cal-figures" style="margin: 6px 0 0 13px; display: flex; justify-content: space-between; gap: 6px;">
@@ -1161,7 +1161,7 @@ function calendar() {
         return `<div style="display: flex; gap: 12px; align-items: stretch; padding-right: 3.6px; width: 100%; min-width: 0; box-sizing: border-box;">
                 ${calColumn}
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; margin-left: -3.6px;${bankOn ? '' : ' justify-content: center;'}">
-                    <div style="display: flex; align-items: center; gap: 13px; height: 64px;">
+                    <div class="cal-day-row" style="display: flex; align-items: center; gap: 13px; height: 64px;">
                         ${ringBox(62, 50)}
                         <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px;">
                             ${soFar}
@@ -1295,7 +1295,7 @@ function calendar() {
             if (next === viewing) return;
 
             viewing = next;
-            redrawCard();
+            redrawDay(root);
         });
 
         /*
@@ -1357,18 +1357,47 @@ function calendar() {
     /*
      * The bank is one row and stands at its end, the word taken last at its right edge, scrolled there once the card is
      * laid out; a word pressed shows its translation, and Add says what is missing while the bank is short of ten.
+     *
+     * A card drawn again in its place -- a day of the calendar pressed, the catalog drawn anew -- brings the bank back
+     * where it stood, at once, over the same words (bankKept): it ran to its end again at every one of them, every
+     * press on the calendar scrolling it (the owner, 2 January 2027). A word come or gone, and it runs to its end, as
+     * when the page opens. What it is scrolled to by the run is not where it was left: the end is.
      */
+    let bankKept = null;
+
     function mountBank(bank) {
         const hint = bank.parentElement.querySelector('.cal-bank-hint');
 
         const words = bank.querySelectorAll('.cal-word');
         const lastWord = words[words.length - 1];
+        const sig = [...words].map(w => w.dataset.word || w.textContent).join('\n');
+        const again = !!bankKept && bankKept.sig === sig;
+        let running = false;
+
+        bank.addEventListener('scroll', () => {
+            if (!running) bankKept = { sig, left: bank.scrollLeft };
+        }, { passive: true });
+
+        if (again) bank.scrollLeft = bankKept.left;
         requestAnimationFrame(() => {
             if (!bank.isConnected) return;
+
+            // (and once more laid out, where it was not yet when mounted)
+            if (again) {
+                bank.scrollLeft = bankKept.left;
+                return;
+            }
+
             const edge = lastWord ? lastWord.nextElementSibling || lastWord : null;
             const goal = edge ? Math.max(0, edge.offsetLeft + edge.offsetWidth - bank.clientWidth) : 0;
-            if (MOTION && typeof bank.scrollTo === 'function') bank.scrollTo({ left: goal, behavior: 'smooth' });
-            else bank.scrollLeft = goal;
+            bankKept = { sig, left: goal };
+            if (MOTION && typeof bank.scrollTo === 'function') {
+                running = true;
+                setTimeout(() => { running = false; }, 900);
+                bank.scrollTo({ left: goal, behavior: 'smooth' });
+            } else {
+                bank.scrollLeft = goal;
+            }
         });
 
         bank.addEventListener('click', (event) => {
@@ -2376,6 +2405,18 @@ function calendar() {
     }
 
     /*
+     * What the hint of a gift to come says (the owner, 2 January 2027): so
+     * many days without a break, the days until its day; a gift tomorrow, to
+     * come for it then -- and to practise some more first while today has no
+     * ring closed.
+     */
+    function giftSoonWords(s, gift) {
+        const n = gift.day - s.today;
+        if (n > 1) return tr('calGiftSoon', { n });
+        return tr(s.rings(s.today).length ? 'calGiftTomorrow' : 'calGiftTomorrowPractice');
+    }
+
+    /*
      * The card's hints -- what the dots mean, what the bank is short of, what
      * the gift to come takes -- one at a time, and put away by the next press
      * anywhere at all, the hint itself included, or when their time is up (the
@@ -2432,6 +2473,17 @@ function calendar() {
         const bank = root.querySelector('.bank-scroll');
         if (bank) mountBank(bank);
 
+        mountDay(root);
+
+        if (!handing) growPath(root);
+    }
+
+    /*
+     * What of the card is the day's -- the ring, the words beside it, the
+     * counters -- with its presses and its drawing in: at the card's drawing,
+     * and on its own again when a day of the calendar is pressed (redrawDay).
+     */
+    function mountDay(root) {
         const bonus = root.querySelector('.cal-bonus');
         if (bonus) bonus.addEventListener('click', (event) => {
             event.stopPropagation();
@@ -2493,7 +2545,9 @@ function calendar() {
             showHint(plate.querySelector('.cal-tally-hint'), plate, 3200);
         });
 
-        root.addEventListener('click', (event) => {
+        // (heard on the ring's row, which a day pressed draws anew, and not on the card, which would hear it twice then)
+        const row = (ring && ring.closest('.cal-day-row')) || root;
+        row.addEventListener('click', (event) => {
             const word = event.target.closest('.cal-reward-word');
             if (!word || !ring) return;
 
@@ -2508,8 +2562,31 @@ function calendar() {
             // the card, under the header, their top was cut off (the owner, 1 January 2027)
             const filling = drawn.past ? fillRing(root) : growRing(root);
             if (filling) lift(filling);
-            growPath(root);
         }
+    }
+
+    /*
+     * A day of the calendar pressed, or today brought back: the ring's row --
+     * the ring, the words beside it, the counters -- drawn again for it, and
+     * the gold ring moved to it in the calendar; nothing else of the card is
+     * touched (the owner, 2 January 2027: the whole card was drawn again at
+     * every press, and the bank under it ran to its end every time).
+     */
+    function redrawDay(root) {
+        const row = root.querySelector('.cal-day-row');
+        if (!row || !drawn || !drawn.look) return redrawCard();
+
+        const fresh = document.createElement('div');
+        fresh.innerHTML = html(drawn.look);
+        const next = fresh.querySelector('.cal-day-row');
+        if (!next) return redrawCard();
+
+        row.replaceWith(next);
+        root.querySelectorAll('.cal-grid [data-day]').forEach(cell => {
+            const now = fresh.querySelector(`.cal-grid [data-day="${cell.dataset.day}"]`);
+            cell.style.boxShadow = now ? now.style.boxShadow : '';
+        });
+        mountDay(root);
     }
 
     // The ring of a day gone by drawn in as it is shown, as today's is after a game, but from nought (the owner, 2 January

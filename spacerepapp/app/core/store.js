@@ -293,6 +293,9 @@ function store() {
      * `dashes` off takes the dashed line off the words whose timers run (the
      * owner, 2 January 2027) -- see edge in hunt.js -- and off their big cards
      * with it. That is all: the sign of a hidden game still takes them last.
+     *
+     * `ripen` off stills the glint that goes over the words whose timers run
+     * (the owner, 2 January 2027) -- see .bubble-sheen in app.css.
      */
     const VIEW_DEFAULTS = {
         original: true,
@@ -304,7 +307,8 @@ function store() {
         regular: false,
         early: false,
         bounce: true,
-        dashes: true
+        dashes: true,
+        ripen: true
     };
 
     let views = {};
